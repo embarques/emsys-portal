@@ -39,8 +39,9 @@ const ACTION_ICONS: Record<LoanRecordAction, LucideIcon> = {
 };
 
 /**
- * Per-loan mutating shortcuts for the loan view sheet footer.
- * Only permitted actions render — no disabled placeholders (except increase TODO).
+ * Per-loan mutating shortcuts for the loan view sheet footer and loans table
+ * selection toolbar. Only permitted actions render — no disabled placeholders
+ * (except increase TODO).
  */
 export function LoanRecordActions({
   disabled = false,

@@ -40,8 +40,7 @@ import { Switch } from "@/components/ui/switch";
 import { useBranchPicker } from "@/lib/branches/hooks/use-branches";
 import { useContainerPicker } from "@/lib/containers/hooks/use-containers";
 import { useCustomerPicker } from "@/lib/customers/hooks/use-customers";
-import { useEmployees } from "@/lib/employees/hooks/use-employees";
-import { DEFAULT_EMPLOYEE_LIST_PARAMS } from "@/lib/employees/types";
+import { useEmployeePicker } from "@/lib/employees/hooks/use-employees";
 import { useInvoices } from "@/lib/invoices/hooks/use-invoices";
 import { DEFAULT_INVOICE_LIST_PARAMS } from "@/lib/invoices/types";
 import { CUSTOMER_TYPE_RECEIVER, CUSTOMER_TYPE_SENDER } from "@/lib/customers/types";
@@ -1143,7 +1142,7 @@ function EmployeeFilter({
   allLabel: string;
   valueKey: string;
 }) {
-  const employees = useEmployees({ ...DEFAULT_EMPLOYEE_LIST_PARAMS, limit: 200 });
+  const employees = useEmployeePicker(200);
   const items = useMemo(() => employees.data?.items ?? [], [employees.data?.items]);
   const options = useMemo<SearchableSelectOption[]>(() => [
     { value: "", label: allLabel },

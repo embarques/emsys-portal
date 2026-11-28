@@ -67,26 +67,6 @@ export function EmployeeViewSheet({
           icon={UserIcon}
           eyebrow={t("employees.entity")}
           title={employee.name.trim() || dash}
-          meta={
-            <div className="flex flex-wrap items-center gap-2">
-              {department ? (
-                <span className="text-sm text-muted-foreground">{department}</span>
-              ) : null}
-              <Badge variant="outline" className={getEmployeeBranchBadgeClass(employee)}>
-                {employeeLabels.branchLabel(employee)}
-              </Badge>
-              <Badge
-                variant="outline"
-                className={
-                  employee.active
-                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                    : "border-border bg-muted text-muted-foreground"
-                }
-              >
-                {employeeLabels.active(employee.active)}
-              </Badge>
-            </div>
-          }
         />
 
         <RecordViewSheetBody>
@@ -94,6 +74,25 @@ export function EmployeeViewSheet({
             <RecordViewSheetDetailRow
               label={t("employees.view.employeeId")}
               value={formatEmployeeId(employee.id)}
+            />
+            <RecordViewSheetDetailRow
+              label={t("employees.columns.department")}
+              value={department || dash}
+            />
+            <RecordViewSheetDetailRow
+              label={t("employees.columns.active")}
+              value={
+                <Badge
+                  variant="outline"
+                  className={
+                    employee.active
+                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                      : "border-border bg-muted text-muted-foreground"
+                  }
+                >
+                  {employeeLabels.active(employee.active)}
+                </Badge>
+              }
             />
             <RecordViewSheetDetailRow
               label={t("employees.columns.startDate")}
@@ -124,7 +123,11 @@ export function EmployeeViewSheet({
             />
             <RecordViewSheetDetailRow
               label={t("employees.columns.branch")}
-              value={employeeLabels.branchLabel(employee)}
+              value={
+                <Badge variant="outline" className={getEmployeeBranchBadgeClass(employee)}>
+                  {employeeLabels.branchLabel(employee)}
+                </Badge>
+              }
             />
           </RecordViewSheetSection>
 

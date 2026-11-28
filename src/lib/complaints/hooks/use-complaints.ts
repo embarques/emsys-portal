@@ -27,12 +27,11 @@ import type {
   ComplaintPatch,
   ComplaintTarget,
 } from "@/lib/complaints/types";
-import { useEmployees } from "@/lib/employees/hooks/use-employees";
-import { DEFAULT_EMPLOYEE_LIST_PARAMS } from "@/lib/employees/types";
+import { useEmployeePicker } from "@/lib/employees/hooks/use-employees";
 import { queryKeys } from "@/lib/query/query-keys";
 import { useWorkspaceQuery } from "@/lib/query/use-workspace-query";
 import { useAppSelector } from "@/lib/store/hooks";
-import { useUsers } from "@/lib/users/hooks/use-users";
+import { useUserPicker } from "@/lib/users/hooks/use-users";
 
 /** Waits for the session and the transport company header to agree before fetching tenant data. */
 export function useComplaintsQueryEnabled() {
@@ -197,14 +196,14 @@ const PEOPLE_LOOKUP_LIMIT = 200;
 export function useComplaintPeople(enabled = true) {
   const { canViewUsers, canViewEmployees } = useComplaintAccess();
   const ready = useComplaintsQueryEnabled();
-  const users = useUsers(
-    { page: 1, limit: PEOPLE_LOOKUP_LIMIT, sort: "name:asc" },
-    { enabled: enabled && ready && canViewUsers },
-  );
-  const employees = useEmployees(
-    { ...DEFAULT_EMPLOYEE_LIST_PARAMS, limit: PEOPLE_LOOKUP_LIMIT },
-    { enabled: enabled && ready && canViewEmployees },
-  );
+  const users = useUserPicker(PEOPLE_LOOKUP_LIMIT, {
+    active: "all",
+    enabled: enabled && ready && canViewUsers,
+  });
+  const employees = useEmployeePicker(PEOPLE_LOOKUP_LIMIT, {
+    active: "all",
+    enabled: enabled && ready && canViewEmployees,
+  });
 
   return useMemo(() => {
     const userItems = users.data?.items ?? [];

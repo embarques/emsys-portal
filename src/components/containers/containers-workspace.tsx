@@ -534,7 +534,6 @@ export function ContainersWorkspace() {
             onToggleSelectAll={toggleSelectAll}
             onToggleSelect={(id, checked) => toggleSelect(Number(id), checked)}
             onRowClick={setViewContainer}
-            onRowDoubleClick={openEditForm}
             activeRowId={viewContainer ? String(viewContainer.id) : undefined}
             emptyState={
               <>

@@ -9,11 +9,12 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false 
 
 function InvoiceWizardStepFixture() {
   const step = Number(document.documentElement.dataset.step ?? 1) as 1 | 2 | 3;
+  const assigned = document.documentElement.dataset.assigned === "true";
   const [receiverId, setReceiverId] = useState("");
   return <QueryClientProvider client={queryClient}><TooltipProvider>
     <div data-testid="invoice-form-wizard" className="flex h-screen min-h-0 flex-col">
-      <InvoiceForm appearance="wizard" wizardStep={step} wizardTotalSteps={7} showFooter={false}
-        showPaymentLocation={false} initialValues={{ ...createEmptyInvoiceForm(), containerId: "7" }}
+      <InvoiceForm assignedMode={assigned} appearance="wizard" wizardStep={step} wizardTotalSteps={7} showFooter={false}
+        showPaymentLocation={false} initialValues={{ ...createEmptyInvoiceForm(), containerId: "7", pickupId: assigned ? "102" : "" }}
         submitLabel="Save" onSubmit={() => ({ error: null })} onCancel={() => {}}
         onValuesChange={(values: InvoiceFormValues) => setReceiverId(values.receiverId)}
         onContinue={() => document.getElementById("wizard-next")?.focus()} />

@@ -5,6 +5,7 @@ import {
   OpenEmployeesRecoveryAction,
 } from "@/components/accounting/open-employees-recovery-action";
 import { usePinnedEditSnapshot } from "@/lib/forms/use-pinned-edit-snapshot";
+import { PERMISSIONS } from "@/lib/auth/permissions";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { formatFormMutationError } from "@/lib/errors";
 
@@ -270,6 +271,7 @@ export function InvoiceCreateWizard({
   const createAccess = useInvoiceCreateAccess();
   const isAssignedOnly = createAccess.isAssignedOnly;
   const emptyValues = useMemo(() => createEmptyInvoiceForm(), []);
+  const canViewCustomers = hasPermission(PERMISSIONS.clientsView.name, PERMISSIONS.clientsView.resourceType);
   const appointmentId = appointmentPrefill?.pickupId.trim() || null;
   const appointmentReceiverId = appointmentPrefill?.receiverId;
   const appointmentQuery = useOrder(appointmentId, Boolean(appointmentId));
@@ -282,7 +284,7 @@ export function InvoiceCreateWizard({
 
   useEffect(() => {
     // Build once; a background refetch must not replace what the user is editing.
-    if (!appointmentQuery.data || appointmentValues) return;
+    if (!createAccess.ready || !appointmentQuery.data || appointmentValues) return;
 
     let cancelled = false;
     const base = buildInvoiceFormFromAppointment(
@@ -291,9 +293,10 @@ export function InvoiceCreateWizard({
       emptyValues,
     );
 
-    void hydrateInvoiceEditPartyCustomers(base, (customerId) =>
-      ensureCustomerDetail(customerId, { staleTime: 0 }),
-    )
+    const initialParties = canViewCustomers
+      ? hydrateInvoiceEditPartyCustomers(base, (id) => ensureCustomerDetail(id, { staleTime: 0 }))
+      : Promise.resolve(base);
+    void initialParties
       .then((hydrated) => {
         if (!cancelled) setAppointmentValues(hydrated);
       })
@@ -304,7 +307,7 @@ export function InvoiceCreateWizard({
     return () => {
       cancelled = true;
     };
-  }, [appointmentQuery.data, appointmentReceiverId, appointmentValues, emptyValues, ensureCustomerDetail]);
+  }, [appointmentQuery.data, appointmentReceiverId, appointmentValues, canViewCustomers, createAccess.ready, emptyValues, ensureCustomerDetail]);
 
   const initialValues = useMemo(() => {
     if (!appointmentId) return emptyValues;

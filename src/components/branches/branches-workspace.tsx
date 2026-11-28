@@ -475,7 +475,6 @@ export function BranchesWorkspace() {
             onToggleSelectAll={toggleSelectAll}
             onToggleSelect={(id, checked) => toggleSelect(Number(id), checked)}
             onRowClick={setViewBranch}
-            onRowDoubleClick={openEditForm}
             activeRowId={viewBranch ? String(viewBranch.id) : undefined}
             emptyState={
               <>

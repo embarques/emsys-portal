@@ -357,7 +357,6 @@ export function InventorySuppliersWorkspace() {
               setSelectedIds((current) => (checked ? [...current, id] : current.filter((entry) => entry !== id)));
             }}
             onRowClick={setViewSupplier}
-            onRowDoubleClick={canUpdate ? openEditForm : undefined}
             activeRowId={viewSupplier?.id}
             emptyState={
               <p className="text-sm text-muted-foreground">

@@ -11,6 +11,7 @@ import {
   RecordViewSheet,
   RecordViewSheetBody,
   RecordViewSheetContent,
+  RecordViewSheetDetailRow,
   RecordViewSheetHeader,
   RecordViewSheetSection,
 } from "@/components/app-shell/record-view-sheet";
@@ -89,21 +90,24 @@ export function CustomerAddressesSheet({
           <RecordViewSheetHeader
             icon={MapPin}
             eyebrow={t("customers.addresses.sheetTitle")}
-            title={
-              <span className="flex flex-wrap items-center gap-2">
-                <span>{resolvedCustomer?.name ?? customer.name}</span>
-                {addressCount > 0 ? (
-                  <Badge variant="secondary" className="text-xs font-normal">
-                    {countLabel}
-                  </Badge>
-                ) : null}
-              </span>
-            }
-            description={phone || undefined}
+            title={resolvedCustomer?.name ?? customer.name}
           />
 
           <RecordViewSheetBody>
-            <RecordViewSheetSection title={t("customers.view.addresses")} icon={MapPin}>
+            <RecordViewSheetSection
+              title={t("customers.view.addresses")}
+              icon={MapPin}
+              headerAction={
+                addressCount > 0 ? (
+                  <Badge variant="secondary" className="text-xs font-normal">
+                    {countLabel}
+                  </Badge>
+                ) : null
+              }
+            >
+              {phone ? (
+                <RecordViewSheetDetailRow label={t("customers.columns.phone")} value={phone} />
+              ) : null}
               {detailQuery.isFetching && addresses.length <= 1 ? (
                 <div className="flex items-center gap-2 px-4 py-6 text-sm text-muted-foreground">
                   <Loader2 className="size-4 animate-spin" />

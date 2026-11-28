@@ -49,6 +49,13 @@ type Props = {
   onGroupChange?: () => void;
   onChange: (type: TransactionEntryCategory) => void;
   appearance?: "default" | "phone";
+  /**
+   * `responsive` — tile grid from `@2xl`, list below.
+   * `grid` — always a 2×2 tile grid (type-select popup).
+   */
+  layout?: "responsive" | "grid";
+  /** Hide the root “select a type” heading when a host dialog already titles the step. */
+  hideRootPrompt?: boolean;
   inventoryPaymentEnabled?: boolean;
   loanIssueEnabled?: boolean;
   loanIncreaseEnabled?: boolean;
@@ -56,7 +63,9 @@ type Props = {
   loanPaymentEnabled?: boolean;
 };
 
-type PickerProps = Pick<Props, "value" | "onChange"> & { isDisabled: (category: TransactionEntryCategory) => boolean };
+type PickerProps = Pick<Props, "value" | "onChange" | "layout" | "hideRootPrompt"> & {
+  isDisabled: (category: TransactionEntryCategory) => boolean;
+};
 
 export function TransactionTypeSelector({
   value,
@@ -66,6 +75,8 @@ export function TransactionTypeSelector({
   typePickerKey = 0,
   isBusy = false,
   appearance = "default",
+  layout = "responsive",
+  hideRootPrompt = false,
   inventoryPaymentEnabled = true,
   loanIssueEnabled = true,
   loanIncreaseEnabled = true,
@@ -92,7 +103,14 @@ export function TransactionTypeSelector({
         )}
         inert={formActive ? true : undefined}
       >
-        <TransactionTypePicker key={typePickerKey} value={value} onChange={onChange} isDisabled={isDisabled} />
+        <TransactionTypePicker
+          key={typePickerKey}
+          value={value}
+          onChange={onChange}
+          isDisabled={isDisabled}
+          layout={layout}
+          hideRootPrompt={hideRootPrompt}
+        />
       </div>
       {children ? (
         <div
@@ -106,7 +124,13 @@ export function TransactionTypeSelector({
   );
 }
 
-function TransactionTypePicker({ value, onChange, isDisabled }: PickerProps) {
+export function TransactionTypePicker({
+  value,
+  onChange,
+  isDisabled,
+  layout = "responsive",
+  hideRootPrompt = false,
+}: PickerProps) {
   const { t } = useTranslation();
   const pickerId = useId();
   const groups = buildTransactionEntryGroups(t).filter((group) => group.options.length > 0 || group.children.length > 0);
@@ -213,7 +237,7 @@ function TransactionTypePicker({ value, onChange, isDisabled }: PickerProps) {
   const groupTile = (group: TransactionEntryGroup) => {
     const leaf = firstLeafOption(group);
     return (
-      <li key={group.id} className={!openGroup && group.id === "transfers" ? "col-span-2" : undefined}>
+      <li key={group.id}>
         <PickerTile
           icon={group.icon}
           iconClassName={leaf?.iconClassName ?? "text-foreground"}
@@ -230,74 +254,83 @@ function TransactionTypePicker({ value, onChange, isDisabled }: PickerProps) {
     );
   };
 
-  // Wide layout: 2-col root (Transfer spans), 3-col when a level has exactly three tiles (e.g. Invoice).
-  // Narrow keeps the list drill-down.
-  const tileCount = openGroup ? childGroups.length + leafOptions.length : childGroups.length;
-  const gridColsClass = tileCount === 3 ? "grid-cols-3" : "grid-cols-2";
+  // Popup and wide layouts stay on a 2×2 tile grid; nested three-option levels wrap to 2+1.
+  const forceGrid = layout === "grid";
+  const showHeading = Boolean(openGroup) || !hideRootPrompt;
 
   return (
-    <section ref={pickerRef} onKeyDown={handleKeyDown} className="@container space-y-5" aria-labelledby={headingId}>
-      <header className={cn("flex items-center gap-1", openGroup && "-ml-2")}>
-        {openGroup ? (
-          <Button type="button" variant="ghost" size="icon" aria-label={backLabel} onClick={goBack}>
-            <ArrowLeft className="size-4" />
-          </Button>
-        ) : null}
-        <h2 id={headingId} className="text-2xl font-semibold tracking-tight">
-          {openGroup ? openGroup.label : t("accounting.dailyIncome.wizard.typeSelector.prompt")}
-        </h2>
-      </header>
-      <ul className={cn("hidden gap-4 @2xl:grid", gridColsClass)}>
+    <section
+      ref={pickerRef}
+      onKeyDown={handleKeyDown}
+      className="@container space-y-5"
+      aria-labelledby={showHeading ? headingId : undefined}
+      aria-label={!showHeading ? t("accounting.dailyIncome.wizard.typeSelector.ariaLabel") : undefined}
+    >
+      {showHeading ? (
+        <header className={cn("flex items-center gap-1", openGroup && "-ml-2")}>
+          {openGroup ? (
+            <Button type="button" variant="ghost" size="icon" aria-label={backLabel} onClick={goBack}>
+              <ArrowLeft className="size-4" />
+            </Button>
+          ) : null}
+          <h2 id={headingId} className="text-2xl font-semibold tracking-tight">
+            {openGroup ? openGroup.label : t("accounting.dailyIncome.wizard.typeSelector.prompt")}
+          </h2>
+        </header>
+      ) : null}
+      <ul className={cn("grid grid-cols-2 gap-3 sm:gap-4", !forceGrid && "hidden @2xl:grid")}>
         {openGroup
           ? [...childGroups.map(groupTile), ...leafOptions.map(optionTile)]
           : childGroups.map(groupTile)}
       </ul>
-      <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-sm @2xl:hidden">
-        {openGroup ? (
-          <>
-            {childGroups.map((group) => (
-              <li key={group.id}>
-                <PickerRow
-                  icon={group.icon}
-                  label={group.label}
-                  hint={group.description}
-                  idPrefix={`${pickerId}-${group.id}`}
-                  group={group.id}
-                  selected={groupSelected(group)}
-                  disabled={groupDisabled(group)}
-                  onClick={() => enterGroup(group)}
-                />
-              </li>
-            ))}
-            {leafOptions.map((option) => (
-              <li key={option.value}>
-                <PickerRow
-                  icon={option.icon}
-                  label={optionLabel(option)}
-                  hint={OPTIONS_WITH_HINT.has(option.value) ? t(`accounting.dailyIncome.wizard.typeSelector.hints.${option.value}`) : undefined}
-                  idPrefix={`${pickerId}-${option.value}`}
-                  selected={value === option.value}
-                  disabled={isDisabled(option.value)}
-                  onClick={() => onChange(option.value)}
-                />
-              </li>
-            ))}
-          </>
-        ) : childGroups.map((group) => (
-          <li key={group.id}>
-            <PickerRow
-              icon={group.icon}
-              iconClassName={SEMANTIC_ICON_CLASS[group.id]}
-              label={group.label}
-              idPrefix={`${pickerId}-${group.id}`}
-              group={group.id}
-              selected={groupSelected(group)}
-              disabled={groupDisabled(group)}
-              onClick={() => enterGroup(group)}
-            />
-          </li>
-        ))}
-      </ul>
+      {!forceGrid ? (
+        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-sm @2xl:hidden">
+          {openGroup ? (
+            <>
+              {childGroups.map((group) => (
+                <li key={group.id}>
+                  <PickerRow
+                    icon={group.icon}
+                    label={group.label}
+                    hint={group.description}
+                    idPrefix={`${pickerId}-${group.id}`}
+                    group={group.id}
+                    selected={groupSelected(group)}
+                    disabled={groupDisabled(group)}
+                    onClick={() => enterGroup(group)}
+                  />
+                </li>
+              ))}
+              {leafOptions.map((option) => (
+                <li key={option.value}>
+                  <PickerRow
+                    icon={option.icon}
+                    label={optionLabel(option)}
+                    hint={OPTIONS_WITH_HINT.has(option.value) ? t(`accounting.dailyIncome.wizard.typeSelector.hints.${option.value}`) : undefined}
+                    idPrefix={`${pickerId}-${option.value}`}
+                    selected={value === option.value}
+                    disabled={isDisabled(option.value)}
+                    onClick={() => onChange(option.value)}
+                  />
+                </li>
+              ))}
+            </>
+          ) : childGroups.map((group) => (
+            <li key={group.id}>
+              <PickerRow
+                icon={group.icon}
+                iconClassName={SEMANTIC_ICON_CLASS[group.id]}
+                label={group.label}
+                idPrefix={`${pickerId}-${group.id}`}
+                group={group.id}
+                selected={groupSelected(group)}
+                disabled={groupDisabled(group)}
+                onClick={() => enterGroup(group)}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </section>
   );
 }

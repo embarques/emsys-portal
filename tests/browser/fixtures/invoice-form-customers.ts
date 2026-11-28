@@ -13,8 +13,15 @@ export const pickupReceivers = {
   jose: receiver("receiver-jose", "Jose Receiver", "Santiago"),
 };
 
+const directoryReceiver = receiver("receiver-elena", "Elena Receiver", "La Vega");
+
+export function useCustomerAutocomplete(query: string, partyType: string) {
+  const customer = partyType === "receiver" ? directoryReceiver : sender;
+  return { data: customer.name.toLowerCase().includes(query.toLowerCase()) ? [{ customer }] : [], isFetching: false };
+}
+
 const customersById = new Map<string, Customer>(
-  [sender, ...Object.values(pickupReceivers)].map((entry) => [entry.id, entry]),
+  [sender, directoryReceiver, ...Object.values(pickupReceivers)].map((entry) => [entry.id, entry]),
 );
 
 export function useEnsureCustomerDetail() {

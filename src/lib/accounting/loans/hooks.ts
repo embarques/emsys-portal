@@ -23,7 +23,7 @@ export function useLoans(params: LoanListParams) {
   return useWorkspaceQuery({
     queryKey: [...queryKeys.accounting.loans(params), companyId, user?.uid, roleId],
     queryFn: () => fetchLoans(params),
-    enabled: Boolean(companyId && hasPermission("canViewJournal", "journal")),
+    enabled: Boolean(companyId && hasPermission("canListLoan", "loan")),
     placeholderData: (previous, query) => query?.queryKey[3] === companyId && query?.queryKey[4] === user?.uid && query?.queryKey[5] === roleId ? previous : undefined,
   });
 }
@@ -49,7 +49,7 @@ export function useEmployeeActiveLoans(employeeId: number, enabled = true) {
   return useWorkspaceQuery({
     queryKey: [...queryKeys.accounting.loans(params), companyId, user?.uid, roleId],
     queryFn: () => fetchLoans(params),
-    enabled: enabled && employeeId > 0 && Boolean(companyId) && hasPermission("canViewJournal", "journal"),
+    enabled: enabled && employeeId > 0 && Boolean(companyId) && hasPermission("canListLoan", "loan"),
   });
 }
 
@@ -58,7 +58,7 @@ export function useLoan(id: string | null, enabled = true) {
   return useWorkspaceQuery({
     queryKey: [...queryKeys.accounting.loan(id ?? ""), companyId, user?.uid, roleId],
     queryFn: () => fetchLoan(id!),
-    enabled: enabled && Boolean(id) && Boolean(companyId) && hasPermission("canViewJournal", "journal"),
+    enabled: enabled && Boolean(id) && Boolean(companyId) && hasPermission("canViewLoan", "loan"),
   });
 }
 
@@ -67,7 +67,7 @@ export function useLoanTransactions(id: string | null, enabled = true) {
   return useWorkspaceQuery({
     queryKey: [...queryKeys.accounting.loanTransactions(id ?? ""), companyId, user?.uid, roleId],
     queryFn: () => fetchLoanTransactions(id!),
-    enabled: enabled && Boolean(id) && Boolean(companyId) && hasPermission("canViewJournal", "journal"),
+    enabled: enabled && Boolean(id) && Boolean(companyId) && hasPermission("canViewLoan", "loan"),
   });
 }
 

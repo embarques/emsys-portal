@@ -146,6 +146,29 @@ test("route work scope filters by exact employee id and daily-route id, never by
     resolveRouteWorkScope(true, { mode: "dailyRoute", value: "North Jonathan route" }),
     { routeEmployee: "me", scopedRouteId: null, scopeKey: "me", hasScopeFilter: false },
   );
+
+  // Route Deliveries: broad view stays empty until an exact supervisor or daily route is chosen.
+  assert.deepEqual(
+    resolveRouteWorkScope(true, { mode: "", value: "" }, { requireExplicitScope: true }),
+    { routeEmployee: null, scopedRouteId: null, scopeKey: "none", hasScopeFilter: false },
+  );
+  assert.deepEqual(
+    resolveRouteWorkScope(true, { mode: "supervisor", value: "Jonathan A" }, { requireExplicitScope: true }),
+    { routeEmployee: null, scopedRouteId: null, scopeKey: "none", hasScopeFilter: false },
+  );
+  assert.deepEqual(
+    resolveRouteWorkScope(true, { mode: "supervisor", value: "101" }, { requireExplicitScope: true }),
+    {
+      routeEmployee: "101",
+      scopedRouteId: null,
+      scopeKey: "supervisor:101",
+      hasScopeFilter: true,
+    },
+  );
+  assert.deepEqual(
+    resolveRouteWorkScope(false, { mode: "", value: "" }, { requireExplicitScope: true }),
+    { routeEmployee: "me", scopedRouteId: null, scopeKey: "me", hasScopeFilter: false },
+  );
 });
 
 test("barcode delivery requires a pending piece, linked invoice, and positive numeric delivery", () => {

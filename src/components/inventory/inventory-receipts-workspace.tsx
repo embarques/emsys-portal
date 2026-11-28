@@ -399,7 +399,6 @@ export function InventoryReceiptsWorkspace() {
             onToggleSelectAll={selection.toggleAll}
             onToggleSelect={selection.toggle}
             onRowClick={setViewReceipt}
-            onRowDoubleClick={canUpdate ? openEditForm : undefined}
             activeRowId={viewReceipt?.id}
             emptyState={
               <p className="text-sm text-muted-foreground">

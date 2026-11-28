@@ -96,6 +96,7 @@ export function RouteManagerWorkspace() {
     branchCode,
     selectValue,
     setBranchCode,
+    canSelectAnyBranch,
     isReady: isBranchFilterReady,
     branchOptions,
     branches,
@@ -372,23 +373,25 @@ export function RouteManagerWorkspace() {
                     placeholder={t("routes.table.searchPlaceholder")}
                   />
                 </div>
-                <SearchableSelect
-                  id="routes-branch-filter"
-                  aria-label={t("routes.table.branchFilter")}
-                  value={selectValue}
-                  onValueChange={(nextBranchCode) => {
-                    setBranchCode(nextBranchCode);
-                    setPage(1);
-                  }}
-                  options={branchOptions}
-                  loading={branchesLoading}
-                  loadingMessage={t("common.loading")}
-                  placeholder={t("routes.table.branchFilter")}
-                  searchPlaceholder={t("routes.table.branchFilterSearch")}
-                  truncateSelection={false}
-                  fitToOptions
-                  className="max-w-full shrink-0"
-                />
+                {canSelectAnyBranch ? (
+                  <SearchableSelect
+                    id="routes-branch-filter"
+                    aria-label={t("routes.table.branchFilter")}
+                    value={selectValue}
+                    onValueChange={(nextBranchCode) => {
+                      setBranchCode(nextBranchCode);
+                      setPage(1);
+                    }}
+                    options={branchOptions}
+                    loading={branchesLoading}
+                    loadingMessage={t("common.loading")}
+                    placeholder={t("routes.table.branchFilter")}
+                    searchPlaceholder={t("routes.table.branchFilterSearch")}
+                    truncateSelection={false}
+                    fitToOptions
+                    className="max-w-full shrink-0"
+                  />
+                ) : null}
               </div>
             }
             filterPanel={
@@ -458,7 +461,6 @@ export function RouteManagerWorkspace() {
             onToggleSelectAll={toggleSelectAll}
             onToggleSelect={toggleSelect}
             onRowClick={setViewAssignment}
-            onRowDoubleClick={openEditForm}
             activeRowId={viewAssignment?.id}
             emptyState={
               <>

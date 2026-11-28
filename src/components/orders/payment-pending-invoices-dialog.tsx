@@ -43,7 +43,7 @@ export function PaymentPendingInvoicesDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <CompactActionDialogContent
-        className="sm:max-w-xl"
+        className="sm:max-w-2xl"
         data-enter-navigation="ignore"
         onCloseAutoFocus={onCloseAutoFocus}
       >
@@ -192,44 +192,44 @@ function PendingInvoicesSelection({
   return (
     <>
       {body}
-      <CompactActionDialogFooter>
-        <div className="col-span-2 flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 sm:flex-1" aria-live="polite">
-            {selected.length > 0 ? (
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                <span className="text-sm text-muted-foreground">
-                  {t("orders.comments.pendingInvoices.selectedCount", {
-                    count: selected.length,
-                  })}
+      <CompactActionDialogFooter
+        actionsClassName="flex w-full flex-col gap-3 sm:flex-row sm:flex-nowrap sm:items-center sm:justify-between sm:gap-4"
+      >
+        <div className="min-w-0 sm:flex-1" aria-live="polite">
+          {selected.length > 0 ? (
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+              <span className="text-sm text-muted-foreground">
+                {t("orders.comments.pendingInvoices.selectedCount", {
+                  count: selected.length,
+                })}
+              </span>
+              <span className="inline-flex items-baseline gap-1.5">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {t("orders.comments.pendingInvoices.selectedTotal")}
                 </span>
-                <span className="inline-flex items-baseline gap-1.5">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {t("orders.comments.pendingInvoices.selectedTotal")}
-                  </span>
-                  <span className="text-base font-semibold tabular-nums tracking-tight text-foreground">
-                    {selectedTotal}
-                  </span>
+                <span className="text-base font-semibold tabular-nums tracking-tight text-foreground">
+                  {selectedTotal}
                 </span>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                {t("orders.comments.pendingInvoices.noneSelected")}
-              </p>
-            )}
-          </div>
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:flex-row">
-            <Button type="button" variant="outline" className="border-input" onClick={onCancel}>
-              {t("common.actions.cancel")}
-            </Button>
-            <Button
-              type="button"
-              disabled={selected.length === 0}
-              className="bg-[color-mix(in_oklab,var(--primary),black_18%)] text-primary-foreground hover:bg-[color-mix(in_oklab,var(--primary),black_26%)] disabled:bg-muted disabled:text-foreground/55 disabled:opacity-100"
-              onClick={() => onSave(selected)}
-            >
-              {t("orders.comments.pendingInvoices.addToComment")}
-            </Button>
-          </div>
+              </span>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {t("orders.comments.pendingInvoices.noneSelected")}
+            </p>
+          )}
+        </div>
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0 sm:flex-row">
+          <Button type="button" variant="outline" className="border-input" onClick={onCancel}>
+            {t("common.actions.cancel")}
+          </Button>
+          <Button
+            type="button"
+            disabled={selected.length === 0}
+            className="bg-[color-mix(in_oklab,var(--primary),black_18%)] text-primary-foreground hover:bg-[color-mix(in_oklab,var(--primary),black_26%)] disabled:bg-muted disabled:text-foreground/55 disabled:opacity-100"
+            onClick={() => onSave(selected)}
+          >
+            {t("orders.comments.pendingInvoices.addToComment")}
+          </Button>
         </div>
       </CompactActionDialogFooter>
     </>

@@ -62,18 +62,21 @@ export function ClearablePaymentViewSheet({
           icon={Banknote}
           eyebrow={t(`${i18n}.title`)}
           title={payment.paymentReference || dash}
-          meta={
-            <Badge
-              variant="outline"
-              className={cn("font-medium", getClearablePaymentStatusBadgeClass(payment.status))}
-            >
-              {t(`${i18n}.status.${clearablePaymentStatusI18nKey(payment.status)}`)}
-            </Badge>
-          }
         />
 
         <RecordViewSheetBody>
           <RecordViewSheetSection icon={Banknote} title={t(`${i18n}.form.sections.details`)}>
+            <RecordViewSheetDetailRow
+              label={t(`${i18n}.columns.status`)}
+              value={
+                <Badge
+                  variant="outline"
+                  className={cn("font-medium", getClearablePaymentStatusBadgeClass(payment.status))}
+                >
+                  {t(`${i18n}.status.${clearablePaymentStatusI18nKey(payment.status)}`)}
+                </Badge>
+              }
+            />
             <RecordViewSheetDetailRow
               label={t(`${i18n}.form.fields.invoice`)}
               value={payment.invoice.number || dash}

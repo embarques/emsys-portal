@@ -63,7 +63,9 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { normalizeApiError } from "@/lib/api/axios";
 import { formatAuditDateTime } from "@/lib/audit/display";
 import { formatBranchFilterLabel } from "@/lib/branches/display";
-import { useBranchPicker } from "@/lib/branches/hooks/use-branches";
+import { useDirectoryBranchFilter } from "@/lib/branches/hooks/use-directory-branch-filter";
+import { sameBranchCode } from "@/lib/branches/user-branch";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useTranslation } from "@/lib/i18n";
 import { formatFormMutationError } from "@/lib/errors";
 import type { DataTableColumn } from "@/lib/table/types";
@@ -109,6 +111,16 @@ export function UsersWorkspace() {
   const { t } = useTranslation();
   const userLabels = useUserLabels();
   const userFilterFields = useUserFilterFields();
+  const {
+    branchCode,
+    selectValue,
+    setBranchCode,
+    canSelectAnyBranch,
+    isReady: isBranchFilterReady,
+    branchOptions,
+    branches,
+    branchesLoading,
+  } = useDirectoryBranchFilter();
   const { notifyAdded, notifyUpdated, notifySuccess } = useFeedback();
   const [filters, setFilters] = useState<UserFilterState>(defaultFilters);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -124,6 +136,12 @@ export function UsersWorkspace() {
   const [deactivateTarget, setDeactivateTarget] = useState<User | User[] | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const selectedBranchId = useMemo(() => {
+    const code = branchCode.trim();
+    if (!code) return undefined;
+    return branches.find((branch) => sameBranchCode(branch.code, code))?.id;
+  }, [branchCode, branches]);
+
   const listParams = useMemo(
     () =>
       buildUserListParams({
@@ -132,20 +150,24 @@ export function UsersWorkspace() {
         query: debouncedQuery,
         rows: filters.rows,
         sort,
+        branchId: selectedBranchId,
       }),
-    [debouncedQuery, filters.rows, page, pageLimit, sort],
+    [debouncedQuery, filters.rows, page, pageLimit, selectedBranchId, sort],
   );
 
-  const { data, isLoading, isError, error, isFetching } = useUsers(listParams);
-  const { data: branchesData, isLoading: branchesLoading } = useBranchPicker(200, {
-    enabled: filtersOpen,
+  const { data, isLoading, isError, error, isFetching } = useUsers(listParams, {
+    enabled: isBranchFilterReady && (canSelectAnyBranch || Boolean(selectedBranchId)),
   });
   const stats = useUserStats();
   const createUserMutation = useCreateUser();
   const updateUserMutation = useUpdateUser();
   const deactivateUserMutation = useDeactivateUser();
 
-  const users = useResolvedPaginatedItems(data?.items, data?.total, isFetching);
+  const users = useResolvedPaginatedItems(
+    data?.items,
+    data?.total,
+    isFetching || !isBranchFilterReady,
+  );
   const totalUsers = data?.total ?? 0;
   rememberTotal(totalUsers);
   const totalPages = Math.max(1, Math.ceil(totalUsers / pageLimit));
@@ -157,18 +179,20 @@ export function UsersWorkspace() {
     createUserMutation.isPending || updateUserMutation.isPending || deactivateUserMutation.isPending;
 
   useTableSelectionReset(
-    buildTableSelectionResetKey(debouncedQuery, filters.rows),
+    buildTableSelectionResetKey(debouncedQuery, filters.rows, branchCode),
     setSelectedIds,
   );
 
   const branchFilterOptions = useMemo(() => {
-    const apiBranches = branchesData?.items ?? [];
+    const scoped = canSelectAnyBranch
+      ? branches
+      : branches.filter((branch) => sameBranchCode(branch.code, branchCode));
 
-    return apiBranches.map((branch) => ({
+    return scoped.map((branch) => ({
       value: String(branch.id),
       label: formatBranchFilterLabel(branch),
     }));
-  }, [branchesData?.items]);
+  }, [branchCode, branches, canSelectAnyBranch]);
 
   function toggleSelectAll(checked: boolean) {
     if (checked) {
@@ -401,6 +425,7 @@ export function UsersWorkspace() {
   const listErrorMessage = isError ? normalizeApiError(error).message : null;
   const activeFilterCount = countCompleteFilterRows(filters.rows, userFilterFields);
   const hasActiveFilters = Boolean(filters.query.trim()) || activeFilterCount > 0;
+  const hasBranchScope = Boolean(selectedBranchId);
   const listSummary = formatPaginatedListSummary(
     {
       itemCountOnPage: pageUsers.length,
@@ -408,7 +433,7 @@ export function UsersWorkspace() {
       pageSize: pageLimit,
       total: totalUsers,
       noun: t("users.noun"),
-      isFiltered: hasActiveFilters,
+      isFiltered: hasActiveFilters || hasBranchScope,
       isLoading: isFetching,
     },
     t,
@@ -416,7 +441,7 @@ export function UsersWorkspace() {
 
   const deactivateMany = Array.isArray(deactivateTarget) && deactivateTarget.length > 1;
   const filtersPanel = (
-    <TableFilterPanel isLoading={isFetching || isSearchPending}
+    <TableFilterPanel isLoading={isFetching || isSearchPending || !isBranchFilterReady}
       resultSummary={listSummary}
       presets={{
         storageKey: "users",
@@ -510,14 +535,37 @@ export function UsersWorkspace() {
             activeFilterCount={activeFilterCount}
             columnLayout={columnVisibility}
             search={
-              <TableSearchInput
-                value={filters.query}
-                onChange={(query) => {
-                  setFilters((current) => ({ ...current, query }));
-                  setPage(1);
-                }}
-                placeholder={t("users.search.placeholder")}
-              />
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <TableSearchInput
+                    value={filters.query}
+                    onChange={(query) => {
+                      setFilters((current) => ({ ...current, query }));
+                      setPage(1);
+                    }}
+                    placeholder={t("users.search.placeholder")}
+                  />
+                </div>
+                {canSelectAnyBranch ? (
+                  <SearchableSelect
+                    id="users-branch-filter"
+                    aria-label={t("routes.table.branchFilter")}
+                    value={selectValue}
+                    onValueChange={(nextBranchCode) => {
+                      setBranchCode(nextBranchCode);
+                      setPage(1);
+                    }}
+                    options={branchOptions}
+                    loading={branchesLoading}
+                    loadingMessage={t("common.loading")}
+                    placeholder={t("routes.table.branchFilter")}
+                    searchPlaceholder={t("routes.table.branchFilterSearch")}
+                    truncateSelection={false}
+                    fitToOptions
+                    className="max-w-full shrink-0"
+                  />
+                ) : null}
+              </div>
             }
             filterPanel={filtersPanel}
           />
@@ -564,7 +612,6 @@ export function UsersWorkspace() {
             onToggleSelectAll={toggleSelectAll}
             onToggleSelect={toggleSelect}
             onRowClick={setViewUser}
-            onRowDoubleClick={openEditForm}
             activeRowId={viewUser ? String(viewUser.id) : undefined}
             emptyState={
               <>

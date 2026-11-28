@@ -429,7 +429,6 @@ export function ItemsWorkspace() {
             onToggleSelectAll={toggleSelectAll}
             onToggleSelect={toggleSelect}
             onRowClick={setViewItem}
-            onRowDoubleClick={openEditForm}
             activeRowId={viewItem?.itemId}
             emptyState={
               <>

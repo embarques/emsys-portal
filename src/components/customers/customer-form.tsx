@@ -517,6 +517,9 @@ export function CustomerForm({
    * applies. Reset back to the collapsed, default state.
    */
   function handleCustomerTypeChange(nextType: number) {
+    if (isEditing || lockCustomerType) {
+      return;
+    }
     if (normalizeCustomerType(values.customerType) === normalizeCustomerType(nextType)) {
       return;
     }
@@ -875,9 +878,10 @@ export function CustomerForm({
   const selectedType = normalizeCustomerType(values.customerType);
   const selectedTypeKey =
     selectedType === CUSTOMER_TYPE_RECEIVER ? "receiver" : "sender";
+  const customerTypeLocked = isEditing || lockCustomerType;
 
   useEffect(() => {
-    if (isEditing || lockCustomerType) return;
+    if (customerTypeLocked) return;
     document.getElementById(`customerType-${selectedTypeKey}`)?.focus();
     // Autofocus the default type button once when opening add customer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -898,7 +902,7 @@ export function CustomerForm({
                     id="customerType"
                     aria-labelledby="customerType-label"
                     value={selectedTypeKey}
-                    disabled={lockCustomerType}
+                    disabled={customerTypeLocked}
                     onValueChange={(next) =>
                       handleCustomerTypeChange(
                         next === "receiver" ? CUSTOMER_TYPE_RECEIVER : CUSTOMER_TYPE_SENDER,
@@ -910,7 +914,9 @@ export function CustomerForm({
                     ]}
                   />
                 </div>
-                {!lockCustomerType && showAddresses ? (
+                {isEditing ? (
+                  <p className="text-xs text-muted-foreground">{t("customers.form.workflow.typeLockedHint")}</p>
+                ) : !lockCustomerType && showAddresses ? (
                   <p className="text-xs text-muted-foreground">{t("customers.form.workflow.typeChangeHint")}</p>
                 ) : null}
               </div>

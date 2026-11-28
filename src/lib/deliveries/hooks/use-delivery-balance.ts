@@ -6,14 +6,14 @@ import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 import { fetchInvoiceById } from "@/lib/invoices/api/invoices-api";
 import { fetchCurrentUser } from "@/lib/users/api/users-api";
-import { fetchEmployees } from "@/lib/employees/api/employees-api";
-import { fetchActiveRoutes } from "@/lib/pickup-delivery-routes/api/pickup-delivery-routes-api";
 import { fetchChartAccounts } from "@/lib/accounting/chart-accounts/api/chart-accounts-api";
 import { fetchAccountingPaymentMethods, fetchCurrentIncomeStatement } from "@/lib/accounting/daily-income/api";
 import { createJournalCreateSession } from "@/lib/accounting/daily-income/journal-create-session";
 import { useDuplicatePaymentConfirmation } from "@/lib/accounting/daily-income/use-duplicate-payment-confirmation";
 import { DuplicatePaymentCancelledError, type JournalWriteOptions } from "@/lib/accounting/daily-income/duplicate-payment";
 import { requiresBankAccount, type DailyIncomeJournalValues } from "@/lib/accounting/daily-income/types";
+import { useEmployeePicker } from "@/lib/employees/hooks/use-employees";
+import { useDailyRoutePicker } from "@/lib/pickup-delivery-routes/hooks/use-pickup-delivery-routes";
 import { useWorkspaceQuery } from "@/lib/query/use-workspace-query";
 import { queryKeys } from "@/lib/query/query-keys";
 import { store } from "@/lib/store/store";
@@ -49,15 +49,12 @@ export function useDeliveryBalance(target: DeliverTarget, access: ReturnType<typ
     enabled: enabled && branchId > 0,
   });
   const date = statement.data?.businessDate || statement.data?.date || "";
-  const employees = useWorkspaceQuery({
-    queryKey: [...scope, "employees"],
-    queryFn: () => fetchEmployees({ page: 1, limit: 100, sort: "name:asc", active: true }),
+  const employees = useEmployeePicker(100, {
     enabled: enabled && has(PERMISSIONS.employeesView),
   });
-  const routes = useWorkspaceQuery({
-    queryKey: [...scope, "routes", date],
-    queryFn: () => fetchActiveRoutes({ page: 1, limit: 100, date }),
+  const routes = useDailyRoutePicker(100, {
     enabled: enabled && Boolean(date) && has(PERMISSIONS.routesView),
+    date,
   });
   const banks = useWorkspaceQuery({
     queryKey: [...scope, "banks"],

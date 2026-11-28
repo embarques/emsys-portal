@@ -55,15 +55,18 @@ export function CheckViewSheet({
           icon={Banknote}
           eyebrow={t("accounting.checks.entity")}
           title={check.checkNumber || dash}
-          meta={
-            <Badge variant="outline" className={cn("font-medium", getCheckStatusBadgeClass(check.status))}>
-              {t(`accounting.checks.status.${checkStatusI18nKey(check.status)}`)}
-            </Badge>
-          }
         />
 
         <RecordViewSheetBody>
           <RecordViewSheetSection icon={Banknote} title={t("accounting.checks.form.sections.details")}>
+            <RecordViewSheetDetailRow
+              label={t("accounting.checks.form.fields.status")}
+              value={
+                <Badge variant="outline" className={cn("font-medium", getCheckStatusBadgeClass(check.status))}>
+                  {t(`accounting.checks.status.${checkStatusI18nKey(check.status)}`)}
+                </Badge>
+              }
+            />
             <RecordViewSheetDetailRow
               label={t("accounting.checks.form.fields.invoice")}
               value={check.invoice.number || dash}

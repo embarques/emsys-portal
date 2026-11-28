@@ -101,6 +101,17 @@ export const PERMISSIONS = {
   checksCreate: { name: "canCreateCheck", resourceType: "check" },
   checksUpdate: { name: "canUpdateCheck", resourceType: "check" },
   checksDelete: { name: "canDeleteCheck", resourceType: "check" },
+  /**
+   * Loans — dedicated list/view/create plus named payment / increase / decrease.
+   * Until tenants run seed-loan-permissions, journal and income view grants still
+   * alias through VIEW_NAME_ALIASES (API also keeps a temporary journal fallback).
+   */
+  loansList: { name: "canListLoan", resourceType: "loan" },
+  loansView: { name: "canViewLoan", resourceType: "loan" },
+  loansCreate: { name: "canCreateLoan", resourceType: "loan" },
+  loansPay: { name: "canPayLoan", resourceType: "loan" },
+  loansIncrease: { name: "canIncreaseLoan", resourceType: "loan" },
+  loansDecrease: { name: "canDecreaseLoan", resourceType: "loan" },
   /** Zelle / deposit / credit-card clearing directories — dedicated CRUD + list per resource. */
   zellePaymentsList: { name: "canListZellePayment", resourceType: "zelle_payment" },
   zellePaymentsView: { name: "canViewZellePayment", resourceType: "zelle_payment" },
@@ -278,6 +289,25 @@ const VIEW_NAME_ALIASES: Record<string, readonly string[]> = {
   cancreatecheck: ["canviewincomestatement", "canviewincome", "cancreatechecks"],
   canupdatecheck: ["canviewincomestatement", "canviewincome", "canupdatechecks"],
   candeletecheck: ["canviewincomestatement", "canviewincome", "candeletechecks"],
+  canlistloan: [
+    "canlistloan",
+    "canviewloan",
+    "canviewjournal",
+    "canlistjournal",
+    "canviewincomestatement",
+    "canviewincome",
+  ],
+  canviewloan: [
+    "canviewloan",
+    "canviewjournal",
+    "canlistjournal",
+    "canviewincomestatement",
+    "canviewincome",
+  ],
+  cancreateloan: ["cancreateloan", "cancreatejournal"],
+  canpayloan: ["canpayloan", "cancreatejournal"],
+  canincreaseloan: ["canincreaseloan", "cancreatejournal"],
+  candecreaseloan: ["candecreaseloan", "cancreatejournal"],
   canviewchartaccount: ["canviewaccount", "canviewchartaccount"],
   canviewpickup: ["canviewroute", "canviewvehicle", "canviewdispatch"],
   canviewinvoice: ["canviewinvoiceitem"],
@@ -316,9 +346,9 @@ export function permissionIsGranted(
 
   const scoped = grantedKeys.has("daily_route_work:canoperatedailyroute") && !grantedKeys.has("daily_route_work:canmanagedailyrouterecords");
   if (scoped && requiredKey === "change_request:canapprovechangerequest") return false;
-  if(scoped && ["pickup","invoice","journal","labels","inventory_dispatch"].includes(required.resourceType.toLowerCase())) {
+  if(scoped && ["pickup","invoice","journal","loan","labels","inventory_dispatch"].includes(required.resourceType.toLowerCase())) {
     if(/^can(update|delete|void|reconcile|clear|annotate)/i.test(required.name)) return false;
-    if(/^can(view|list|create)/i.test(required.name)) return true;
+    if(/^can(view|list|create|pay|increase|decrease)/i.test(required.name)) return true;
   }
   if(requiredKey === "change_request:canviewchangerequest" && (grantedKeys.has("change_request:cancreatechangerequest") || grantedKeys.has("change_request:canapprovechangerequest"))) return true;
   if (grantedKeys.has(requiredKey)) return true;

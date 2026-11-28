@@ -149,7 +149,7 @@ import { PredefinedRouteFilterRow } from "@/components/orders/predefined-route-f
 import { PredefinedRouteDialog } from "@/components/predefined-routes/predefined-route-dialog";
 import { usePredefinedRouteWorkspace } from "@/lib/predefined-routes/hooks/use-predefined-route-workspace";
 import { usePredefinedRouteFilterOptions } from "@/lib/predefined-routes/hooks/use-predefined-routes";
-import { useUsers } from "@/lib/users/hooks/use-users";
+import { useUserPicker } from "@/lib/users/hooks/use-users";
 import { useGeneratePickupReport } from "@/lib/reports/hooks/use-reports";
 import { useTablePageSize } from "@/lib/table/hooks/use-table-page-size";
 import { useTableSort } from "@/lib/table/use-table-sort";
@@ -437,11 +437,10 @@ export function OrdersWorkspace({
     { ...listParams, routeEmployee, scopedRouteId },
     { routeMode, enabled: !routeMode || routeAccess.canView },
   );
-  const { data: usersData, isLoading: usersLoading } = useUsers({
-    page: 1,
-    limit: 100,
-    sort: "name:asc",
-  }, { enabled: !routeMode });
+  const { data: usersData, isLoading: usersLoading } = useUserPicker(100, {
+    active: "all",
+    enabled: !routeMode,
+  });
   const { data: branchesData, isLoading: branchesLoading } = useBranchPicker(200, {
     enabled: filtersOpen,
   });
@@ -1800,7 +1799,6 @@ export function OrdersWorkspace({
               ) : null
             }
             onRowClick={openViewOrder}
-            onRowDoubleClick={openEditForm}
             activeRowId={viewOrder ? getOrderRecordId(viewOrder) : undefined}
             emptyState={
               <>

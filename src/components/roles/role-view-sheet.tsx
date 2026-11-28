@@ -48,12 +48,15 @@ export function RoleViewSheet({
           icon={Shield}
           eyebrow={t("roles.entity")}
           title={role.name}
-          description={t("roles.view.permissionsAssigned", { count: role.permissions.length })}
         />
 
         <RecordViewSheetBody>
           <RecordViewSheetSection title={t("roles.view.sections.role")} icon={Shield}>
             <RecordViewSheetDetailRow label={t("roles.view.roleId")} value={truncateRoleId(role.roleId)} />
+            <RecordViewSheetDetailRow
+              label={t("roles.permissions.title")}
+              value={t("roles.view.permissionsAssigned", { count: role.permissions.length })}
+            />
           </RecordViewSheetSection>
 
           <RecordViewSheetSection

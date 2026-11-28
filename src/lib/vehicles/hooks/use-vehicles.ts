@@ -1,6 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQueryClient } from "@tanstack/react-query";
+import { usePickerBranchScope } from "@/lib/branches/hooks/use-picker-branch-scope";
 import { useWorkspaceQuery } from "@/lib/query/use-workspace-query";
 
 import {
@@ -29,24 +30,31 @@ function isVehicleListFiltered(params: VehicleListParams): boolean {
     isCompleteFilterRow(row, VEHICLE_TABLE_FILTER_FIELDS),
   );
 
-  return hasListTextSearch(params.search) || hasRowFilters;
+  return hasListTextSearch(params.search) || hasRowFilters || Boolean(params.branchCode?.trim());
 }
 
 export function useVehicleSearch(
   search: VehicleSearchFilter | undefined,
-  options: { enabled?: boolean; limit?: number } = {},
+  options: { enabled?: boolean; limit?: number; branchCode?: string } = {},
 ) {
+  const scope = usePickerBranchScope();
   const { enabled = true, limit = 40 } = options;
+  const branchCode = scope.resolveBranchCode(options.branchCode);
 
   return useWorkspaceQuery({
-    queryKey: queryKeys.vehicles.search(search, limit),
+    queryKey: queryKeys.vehicles.search(search, limit, { branchCode }),
     queryFn: () =>
       fetchVehicles({
         ...DEFAULT_VEHICLE_LIST_PARAMS,
         limit,
         search,
+        ...(branchCode ? { branchCode } : {}),
       }),
-    enabled: enabled && Boolean(search?.value.trim()),
+    enabled:
+      enabled &&
+      scope.ready &&
+      Boolean(search?.value.trim()) &&
+      (scope.canSelectAnyBranch || Boolean(branchCode)),
   });
 }
 
@@ -98,10 +106,16 @@ const NO_VEHICLES: Vehicle[] = [];
 export const VEHICLE_FLEET_SNAPSHOT_LIMIT = 200;
 
 /** Fleet snapshot shared by the KPI cards and compliance alerts. */
-export function useVehicleKpis(options: { enabled?: boolean } = {}) {
+export function useVehicleKpis(options: { enabled?: boolean; branchCode?: string } = {}) {
+  const branchCode = options.branchCode?.trim();
   const query = useWorkspaceQuery({
-    queryKey: queryKeys.vehicles.stats("kpis"),
-    queryFn: () => fetchVehicles({ ...DEFAULT_VEHICLE_LIST_PARAMS, limit: VEHICLE_FLEET_SNAPSHOT_LIMIT }),
+    queryKey: queryKeys.vehicles.stats(branchCode ? `branch:${branchCode}` : "kpis"),
+    queryFn: () =>
+      fetchVehicles({
+        ...DEFAULT_VEHICLE_LIST_PARAMS,
+        limit: VEHICLE_FLEET_SNAPSHOT_LIMIT,
+        ...(branchCode ? { branchCode } : {}),
+      }),
     enabled: options.enabled ?? true,
   });
 
@@ -126,18 +140,21 @@ export function useVehiclePicker(
   limit = 200,
   options: { enabled?: boolean; branchCode?: string } = {},
 ) {
-  const branchCode = options.branchCode?.trim();
-  const branchFilter = branchCode
-    ? { search: { field: "branch.code", operator: "eq" as const, value: branchCode } }
-    : {};
+  const scope = usePickerBranchScope();
+  const branchCode = scope.resolveBranchCode(options.branchCode);
 
   return useVehicles(
     {
       ...DEFAULT_VEHICLE_LIST_PARAMS,
       limit,
-      ...branchFilter,
+      ...(branchCode ? { branchCode } : {}),
     },
-    { enabled: options.enabled ?? Boolean(branchCode) },
+    {
+      enabled:
+        (options.enabled ?? true) &&
+        scope.ready &&
+        (scope.canSelectAnyBranch || Boolean(branchCode)),
+    },
   );
 }
 

@@ -330,7 +330,7 @@ const accountingGroup: NavigationGroup = {
       labelKey: "navigation.items.loans",
       href: "/accounting/loans",
       icon: Banknote,
-      permission: PERMISSIONS.incomeView,
+      permission: PERMISSIONS.loansList,
     },
     {
       labelKey: "navigation.items.chartOfAccounts",

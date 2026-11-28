@@ -307,18 +307,6 @@ export function ComplaintViewSheet({ complaint: row, open, onOpenChange, categor
           icon={MessageSquareWarning}
           eyebrow={t("complaints.entity")}
           title={complaint.subject || complaint.number || dash}
-          meta={
-            <>
-              {complaint.number ? (
-                <Badge variant="outline" className="font-mono">
-                  {complaint.number}
-                </Badge>
-              ) : null}
-              <ComplaintStatusBadge status={complaint.status} />
-              <ComplaintSeverityBadge severity={complaint.severity} />
-              {complaint.category ? <Badge variant="secondary">{complaintCategoryLabel(t, complaint.category, categories)}</Badge> : null}
-            </>
-          }
         />
 
         <RecordViewSheetBody>
@@ -339,6 +327,32 @@ export function ComplaintViewSheet({ complaint: row, open, onOpenChange, categor
           </RecordViewSheetSection>
 
           <RecordViewSheetSection icon={MessageSquareWarning} title={t("complaints.form.sections.complaint")}>
+            <RecordViewSheetDetailRow
+              label={t("complaints.fields.number")}
+              value={
+                complaint.number ? (
+                  <Badge variant="outline" className="font-mono">
+                    {complaint.number}
+                  </Badge>
+                ) : (
+                  dash
+                )
+              }
+            />
+            <RecordViewSheetDetailRow
+              label={t("complaints.fields.status")}
+              value={<ComplaintStatusBadge status={complaint.status} />}
+            />
+            <RecordViewSheetDetailRow
+              label={t("complaints.fields.category")}
+              value={
+                complaint.category ? (
+                  <Badge variant="secondary">{complaintCategoryLabel(t, complaint.category, categories)}</Badge>
+                ) : (
+                  dash
+                )
+              }
+            />
             <RecordViewSheetDetailRow label={t("complaints.fields.description")} value={complaint.description || dash} />
             <RecordViewSheetDetailRow
               label={t("complaints.fields.assignee")}
@@ -377,7 +391,7 @@ export function ComplaintViewSheet({ complaint: row, open, onOpenChange, categor
                     emptyMessage={t("complaints.form.noOptions")}
                   />
                 ) : (
-                  complaintSeverityLabel(t, complaint.severity)
+                  <ComplaintSeverityBadge severity={complaint.severity} />
                 )
               }
             />

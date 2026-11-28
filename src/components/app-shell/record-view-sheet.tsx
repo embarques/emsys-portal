@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
-  SheetDescription,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -28,8 +27,6 @@ type RecordViewSheetContentProps = {
 type RecordViewSheetHeaderProps = {
   compact?: boolean;
   title: React.ReactNode;
-  description?: React.ReactNode;
-  meta?: React.ReactNode;
   /**
    * Optional leading icon in a soft chip — matches section-card icon treatment.
    * Decorative only (`aria-hidden`); keep meaning in the title / eyebrow.
@@ -40,12 +37,6 @@ type RecordViewSheetHeaderProps = {
    * `RecordViewSheetSection` header typography.
    */
   eyebrow?: React.ReactNode;
-  /**
-   * Immutable / read-only shortcuts on the meta row, right-aligned
-   * (print, download, export, open/view). Put mutating actions in
-   * `RecordViewSheetActions` / the sheet footer instead.
-   */
-  actions?: React.ReactNode;
 };
 
 type RecordViewSheetBodyProps = {
@@ -135,11 +126,8 @@ export function RecordViewSheetContent({ children, className }: RecordViewSheetC
 
 export function RecordViewSheetHeader({
   title,
-  description,
-  meta,
   icon: Icon,
   eyebrow,
-  actions,
   compact = false,
 }: RecordViewSheetHeaderProps) {
   return (
@@ -154,7 +142,7 @@ export function RecordViewSheetHeader({
         className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-primary/70 via-primary/40 to-transparent"
         aria-hidden
       />
-      <SheetHeader className={cn("relative pr-10 text-left", compact ? "space-y-2" : "space-y-3")}>
+      <SheetHeader className="relative pr-10 text-left">
         <div className="flex items-start gap-3">
           {Icon ? (
             <div
@@ -176,21 +164,8 @@ export function RecordViewSheetHeader({
             <SheetTitle className="text-xl font-semibold leading-tight tracking-tight [overflow-wrap:anywhere]">
               {title}
             </SheetTitle>
-            {description ? (
-              <SheetDescription className="text-sm leading-relaxed text-muted-foreground">
-                {description}
-              </SheetDescription>
-            ) : null}
           </div>
         </div>
-        {meta || actions ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {meta ? <div className="flex min-w-0 flex-wrap items-center gap-2">{meta}</div> : null}
-            {actions ? (
-              <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{actions}</div>
-            ) : null}
-          </div>
-        ) : null}
       </SheetHeader>
     </div>
   );

@@ -118,7 +118,6 @@ export function EmployeeDepartmentsWorkspace() {
           emptyMessage={t("employeeDepartments.empty")}
           retryLabel={t("employeeDepartments.retry")}
           onRowClick={setViewDepartment}
-          onRowDoubleClick={canUpdate ? openEdit : undefined}
           activeRowId={viewDepartment ? departmentRowId(viewDepartment) : undefined}
         />
         <CatalogTablePagination state={table} />

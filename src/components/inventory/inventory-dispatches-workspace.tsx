@@ -39,7 +39,7 @@ import { CompactActionDialogContent, CompactActionDialogHeader } from "@/compone
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { PERMISSIONS } from "@/lib/auth/permissions";
-import { useEmployees } from "@/lib/employees/hooks/use-employees";
+import { useEmployeePicker } from "@/lib/employees/hooks/use-employees";
 import { areFormValuesEquivalent } from "@/lib/forms/are-form-values-equivalent";
 import {
   formatInventoryDateTime,
@@ -85,7 +85,7 @@ export function InventoryDispatchesWorkspace() {
   const { data: dispatches = [], isError, error } = useInventoryDispatches();
   const { data: items = [] } = useInventoryItems();
   const { data: holders = [] } = useInventoryHolders();
-  const employeesQuery = useEmployees({ page: 1, limit: 200, sort: "name:asc" });
+  const employeesQuery = useEmployeePicker(200);
   const createDispatch = useCreateDispatch();
   const updateDispatch = useUpdateDispatch();
   const postDispatch = usePostDispatch();
@@ -406,7 +406,6 @@ export function InventoryDispatchesWorkspace() {
             onToggleSelectAll={selection.toggleAll}
             onToggleSelect={selection.toggle}
             onRowClick={setViewDispatch}
-            onRowDoubleClick={canUpdate ? openEditForm : undefined}
             activeRowId={viewDispatch?.id}
             emptyState={
               <p className="text-sm text-muted-foreground">

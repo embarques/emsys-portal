@@ -77,6 +77,8 @@ export type VehicleListParams = {
   sort?: ApiListSortInput;
   search?: VehicleSearchFilter;
   filterRows?: TableFilterRowState[];
+  /** When set, scopes the list to `branch.code`. Empty/omitted lists every branch. */
+  branchCode?: string;
 };
 
 /** GET /vehicles?page=1&limit=50&offset=0&sort=name:asc */
@@ -161,6 +163,7 @@ export function buildVehicleListParams(input: {
   query: string;
   rows: TableFilterRowState[];
   sort?: ApiListSortInput;
+  branchCode?: string;
 }): VehicleListParams {
   const params: VehicleListParams = {
     ...DEFAULT_VEHICLE_LIST_PARAMS,
@@ -177,6 +180,11 @@ export function buildVehicleListParams(input: {
   const completeRows = input.rows.filter((row) => isCompleteFilterRow(row));
   if (completeRows.length > 0) {
     params.filterRows = completeRows;
+  }
+
+  const branchCode = input.branchCode?.trim();
+  if (branchCode) {
+    params.branchCode = branchCode;
   }
 
   return params;

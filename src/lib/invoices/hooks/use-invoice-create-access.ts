@@ -5,7 +5,7 @@ import { resolveInvoiceCreateAccess } from "@/lib/invoices/utils/invoice-create-
 
 /**
  * `canCreateInvoice` keeps the regular wizard. `canCreateAssignedInvoice`
- * alone gets the assigned flow: appointment-only, details auto-filled, parties locked.
+ * alone gets the assigned flow: appointment-only, details auto-filled, sender fixed.
  */
 export function useInvoiceCreateAccess() {
   const { hasPermission, loading, roleLoading } = useAuth();

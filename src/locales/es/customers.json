@@ -140,6 +140,7 @@
     "workflow": {
       "contactTitle": "Información del cliente",
       "typeChangeHint": "Cambiar el tipo de cliente borra las direcciones ingresadas aquí.",
+      "typeLockedHint": "El tipo de cliente no se puede cambiar después de crear el cliente.",
       "addressEmptyTitle": "Aún no hay direcciones",
       "addressEmptyHint": "Puedes guardar este cliente sin dirección. Agrega una ahora si tienes los datos de recogida o entrega."
     },

@@ -4,7 +4,10 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { employeeFormSchema } from "@/lib/employees/schemas/employee.schema";
 import { getEmployeeTitleOptions } from "@/lib/employee-titles/utils/title-options";
+import { formatBranchFilterLabel } from "@/lib/branches/display";
 import { useAllBranchOptions } from "@/lib/branches/hooks/use-branches";
+import { useCanSelectAnyBranch } from "@/lib/branches/hooks/use-can-select-any-branch";
+import { resolveUserBranchRef } from "@/lib/branches/user-branch";
 import { MapPin, Phone, Plus, Pencil, User as UserIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
@@ -34,7 +37,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { normalizeApiError } from "@/lib/api/axios";
 import { createSecondaryFirebaseUser } from "@/lib/auth/firebase/firebase-user-admin";
 import { useTranslation } from "@/lib/i18n";
-import { useCreateUser, useUpdateUser, useUsers } from "@/lib/users/hooks/use-users";
+import { useCreateUser, useCurrentUser, useUpdateUser, useUserPicker } from "@/lib/users/hooks/use-users";
 import { useIsGoogleMapsConfigured } from "@/lib/company/hooks/use-current-company";
 import { createEmptyUserForm, type User, type UserFormValues, userToFormValues } from "@/lib/users/types";
 import {
@@ -58,6 +61,7 @@ type EmployeeFormProps = {
 
 export function EmployeeForm({
   initialValues,
+  isEditing = false,
   submitLabel,
   isSubmitting = false,
   externalError = null,
@@ -69,8 +73,9 @@ export function EmployeeForm({
   const googleMapsConfigured = useIsGoogleMapsConfigured();
   const { notifyAdded } = useFeedback();
   const { hasPermission } = useAuth();
+  const { canSelectAnyBranch } = useCanSelectAnyBranch();
+  const currentUserQuery = useCurrentUser();
   const canLink = hasPermission(PERMISSIONS.employeeUserLink.name, PERMISSIONS.employeeUserLink.resourceType) && hasPermission(PERMISSIONS.usersView.name, PERMISSIONS.usersView.resourceType);
-  const usersQuery = useUsers({ page: 1, limit: 200, sort: "name:asc", active: true }, { enabled: canLink });
   const createUserMutation = useCreateUser();
   const updateUserMutation = useUpdateUser();
   const branchesQuery = useAllBranchOptions();
@@ -79,6 +84,11 @@ export function EmployeeForm({
     resolver: zodResolver(employeeFormSchema),
   });
   const values = useWatch({ control }) as EmployeeFormValues;
+  const usersQuery = useUserPicker(200, {
+    active: true,
+    enabled: canLink,
+    branchId: canSelectAnyBranch ? undefined : values.branch?.id,
+  });
   const departmentEditor = useDepartmentWorkspace({
     onSaved: (item) => setValue("department", item.name, { shouldDirty: true, shouldValidate: true }),
   });
@@ -102,6 +112,31 @@ export function EmployeeForm({
     setManualAddressEntry(false);
   }, [initialValues, reset]);
 
+  const branches = useMemo(() => branchesQuery.data ?? [], [branchesQuery.data]);
+  const userBranchRef = resolveUserBranchRef(currentUserQuery.data?.branch, branches);
+
+  useEffect(() => {
+    if (isEditing) return;
+
+    if (!canSelectAnyBranch && userBranchRef) {
+      setValue(
+        "branch",
+        { id: userBranchRef.id, code: userBranchRef.code, name: userBranchRef.name },
+        { shouldDirty: false, shouldValidate: true },
+      );
+      return;
+    }
+
+    const current = getValues("branch");
+    if (current.id > 0) return;
+    if (!userBranchRef) return;
+    setValue(
+      "branch",
+      { id: userBranchRef.id, code: userBranchRef.code, name: userBranchRef.name },
+      { shouldDirty: false, shouldValidate: true },
+    );
+  }, [canSelectAnyBranch, getValues, isEditing, setValue, userBranchRef]);
+
   const departmentOptions = useMemo(() => {
     const names = (departmentsQuery.data ?? []).filter((item) => item.active).map((item) => item.name);
     return Array.from(new Set([...names, values.department].filter(Boolean))).map((name) => ({ value: name, label: name }));
@@ -114,11 +149,32 @@ export function EmployeeForm({
 
 
   const branchOptions = useMemo(() => {
-    const branches = branchesQuery.data ?? [];
-    const selected = values.branch;
-    const items = selected.id && !branches.some((branch) => branch.id === selected.id) ? [selected, ...branches] : branches;
-    return items.map((branch) => ({ value: String(branch.id), label: [branch.name, branch.code].filter(Boolean).join(" · ") || String(branch.id) }));
-  }, [branchesQuery.data, values.branch]);
+    if (canSelectAnyBranch) {
+      const selected = values.branch;
+      const items =
+        selected.id && !branches.some((branch) => branch.id === selected.id)
+          ? [selected, ...branches]
+          : branches;
+      return items.map((branch) => ({
+        value: String(branch.id),
+        label: formatBranchFilterLabel(branch),
+      }));
+    }
+
+    const locked =
+      (values.branch.id > 0 ? values.branch : null) ??
+      (userBranchRef
+        ? { id: userBranchRef.id, code: userBranchRef.code, name: userBranchRef.name }
+        : null);
+    return locked
+      ? [
+          {
+            value: String(locked.id),
+            label: formatBranchFilterLabel(locked),
+          },
+        ]
+      : [];
+  }, [branches, canSelectAnyBranch, userBranchRef, values.branch]);
   const users = useMemo(() => usersQuery.data?.items ?? [], [usersQuery.data?.items]);
   const userOptions = useMemo(() => {
     const selectedUser = values.user;
@@ -141,8 +197,11 @@ export function EmployeeForm({
       ...createEmptyUserForm(),
       email: values.email.trim(),
       name: values.name.trim(),
+      branch: values.branch.id
+        ? { id: values.branch.id, name: values.branch.name }
+        : { id: 0, name: "" },
     }),
-    [values.email, values.name],
+    [values.branch.id, values.branch.name, values.email, values.name],
   );
 
   function updateField<K extends keyof EmployeeFormValues>(key: K, value: EmployeeFormValues[K]) {
@@ -173,7 +232,8 @@ export function EmployeeForm({
   }
 
   function updateBranch(id: string) {
-    const branch = branchesQuery.data?.find((item) => String(item.id) === id);
+    if (!canSelectAnyBranch) return;
+    const branch = branches.find((item) => String(item.id) === id);
     if (branch) updateField("branch", { id: branch.id, code: branch.code, name: branch.name });
   }
 
@@ -284,7 +344,7 @@ export function EmployeeForm({
                     searchPlaceholder={t("employees.form.placeholders.branchSearch")}
                     required
                     options={branchOptions}
-                    disabled={branchesQuery.isLoading}
+                    disabled={branchesQuery.isLoading || !canSelectAnyBranch}
                     mobileSheet
                   />
                 </div>

@@ -41,10 +41,12 @@ import {
   type VehicleFormValues,
 } from "@/lib/vehicles/types";
 import type { SearchableSelectOption } from "@/components/ui/searchable-select";
+import { formatBranchFilterLabel } from "@/lib/branches/display";
 import {
   buildFormBranchOptions,
   findBranchByCodeOrId,
   resolveUserBranchRef,
+  sameBranchCode,
   type BranchRef,
 } from "@/lib/branches/user-branch";
 import { useTranslation } from "@/lib/i18n";
@@ -73,6 +75,7 @@ import {
 } from "@/lib/route-manager/types";
 import type { ActiveRoutesDirectoryVariant } from "@/lib/pickup-delivery-routes/directory-variant";
 import { useWorkspaceTabs } from "@/lib/layout/hooks/use-workspace-tabs";
+import { useCanSelectAnyBranch } from "@/lib/branches/hooks/use-can-select-any-branch";
 import { useAuth } from "@/providers/auth-provider";
 import { useCurrentUser } from "@/lib/users/hooks/use-users";
 
@@ -96,6 +99,7 @@ export function ActiveRouteSection({
   const { t } = useTranslation();
   const copyPrefix = variant?.copyPrefix ?? "dailyRoutes";
   const { displayName } = useAuth();
+  const { canSelectAnyBranch } = useCanSelectAnyBranch();
   const { notifySuccess } = useFeedback();
   const { openFormTab, isDesktopTabs } = useWorkspaceTabs();
   const containersQuery = useContainerPicker(200);
@@ -133,7 +137,10 @@ export function ActiveRouteSection({
     enabled: Boolean(branchCode.trim()),
   });
   const vehicles = useMemo(() => vehiclesQuery.data?.items ?? [], [vehiclesQuery.data?.items]);
-  const previousRoutesQuery = useDailyRoutePicker(200, { enabled: !isEditing });
+  const previousRoutesQuery = useDailyRoutePicker(200, {
+    enabled: !isEditing && Boolean(branchCode.trim()),
+    branchCode: branchCode.trim() || undefined,
+  });
 
   useEffect(() => {
     // Wait until the branch catalog can resolve a real code. Applying a
@@ -200,7 +207,11 @@ export function ActiveRouteSection({
   }, [initialRecord]);
 
   const routeOptions = useMemo(() => {
-    const items = routesQuery.data?.items ?? [];
+    const selected = branchCode.trim();
+    if (!selected) return [];
+    const items = (routesQuery.data?.items ?? []).filter((route) =>
+      sameBranchCode(getRouteBranchCode(route), selected),
+    );
     return [...items]
       .sort((left, right) =>
         formatRouteAssignmentOptionLabel(left).localeCompare(
@@ -216,7 +227,7 @@ export function ActiveRouteSection({
           ...route.employees.map((employee) => employee.name),
         ],
       }));
-  }, [routesQuery.data?.items]);
+  }, [branchCode, routesQuery.data?.items]);
 
   const selectedRoute = selectedRouteQuery.data ?? null;
 
@@ -240,14 +251,41 @@ export function ActiveRouteSection({
     });
   }, [selectedRoute, selectedRouteQuery.isLoading, values.routeRecordId]);
 
-  const branchOptions = useMemo(
-    () => buildFormBranchOptions(branches, values.branch.code.trim() ? values.branch : null),
-    [branches, values.branch],
-  );
+  const branchOptions = useMemo(() => {
+    if (canSelectAnyBranch) {
+      return buildFormBranchOptions(branches, values.branch.code.trim() ? values.branch : null);
+    }
+
+    const userBranch = resolveUserBranchRef(currentUserQuery.data?.branch, branches);
+    const locked =
+      (values.branch.code.trim() ? values.branch : null) ??
+      (userBranch
+        ? { id: userBranch.id, code: userBranch.code, name: userBranch.name }
+        : null);
+    return locked?.code.trim()
+      ? [
+          {
+            value: locked.code,
+            label: formatBranchFilterLabel({
+              id: locked.id,
+              code: locked.code,
+              name: locked.name ?? "",
+            }),
+            keywords: [locked.code, locked.name ?? ""],
+          },
+        ]
+      : [];
+  }, [branches, canSelectAnyBranch, currentUserQuery.data?.branch, values.branch]);
   const selectBranchCode =
     findBranchByCodeOrId(branches, values.branch)?.code || values.branch.code;
 
-  const previousRoutes = useMemo(() => previousRoutesQuery.data?.items ?? [], [previousRoutesQuery.data?.items]);
+  const previousRoutes = useMemo(() => {
+    const selected = branchCode.trim();
+    if (!selected) return [];
+    return (previousRoutesQuery.data?.items ?? []).filter((record) =>
+      sameBranchCode(record.branch?.code ?? "", selected),
+    );
+  }, [branchCode, previousRoutesQuery.data?.items]);
   const previousRouteOptions = useMemo(
     () =>
       [...previousRoutes]
@@ -326,6 +364,7 @@ export function ActiveRouteSection({
   }
 
   function handleBranchChange(nextBranchCode: string) {
+    if (!canSelectAnyBranch) return;
     const normalized = nextBranchCode.trim().toLowerCase();
     const branch = branches.find((entry) => entry.code.trim().toLowerCase() === normalized);
     const nextIsDelivery = isDeliveryBranchCode(branch?.code ?? nextBranchCode);
@@ -374,8 +413,10 @@ export function ActiveRouteSection({
     setPreviousRouteId(routeId);
     setValues((current) => ({
       ...activeRouteToFormValues(record),
+      // Keep the branch the user already selected; options are branch-scoped.
       date: current.date,
-      routeType: routeTypeForBranchCode(record.branch?.code),
+      branch: current.branch,
+      routeType: routeTypeForBranchCode(current.branch.code),
     }));
     setFormError(null);
   }
@@ -554,6 +595,7 @@ export function ActiveRouteSection({
         previousRouteOptions={previousRouteOptions}
         previousRouteId={previousRouteId}
         branchCode={selectBranchCode}
+        branchSelectDisabled={!canSelectAnyBranch}
         branchesLoading={branchesQuery.isLoading}
         vehiclesLoading={vehiclesQuery.isLoading}
         routesLoading={routesQuery.isLoading}

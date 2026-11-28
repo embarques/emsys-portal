@@ -108,6 +108,7 @@ export function ActiveRoutesDirectoryWorkspace({
     branchCode,
     selectValue,
     setBranchCode,
+    canSelectAnyBranch,
     isReady: isBranchFilterReady,
     branchOptions,
     branchesLoading,
@@ -421,23 +422,25 @@ export function ActiveRoutesDirectoryWorkspace({
                     placeholder={t(`routes.${copyPrefix}.searchPlaceholder`)}
                   />
                 </div>
-                <SearchableSelect
-                  id="daily-routes-branch-filter"
-                  aria-label={t("routes.table.branchFilter")}
-                  value={selectValue}
-                  onValueChange={(nextBranchCode) => {
-                    setBranchCode(nextBranchCode);
-                    setActiveRoutePage(1);
-                  }}
-                  options={branchOptions}
-                  loading={branchesLoading}
-                  loadingMessage={t("common.loading")}
-                  placeholder={t("routes.table.branchFilter")}
-                  searchPlaceholder={t("routes.table.branchFilterSearch")}
-                  truncateSelection={false}
-                  fitToOptions
-                  className="max-w-full shrink-0"
-                />
+                {canSelectAnyBranch ? (
+                  <SearchableSelect
+                    id="daily-routes-branch-filter"
+                    aria-label={t("routes.table.branchFilter")}
+                    value={selectValue}
+                    onValueChange={(nextBranchCode) => {
+                      setBranchCode(nextBranchCode);
+                      setActiveRoutePage(1);
+                    }}
+                    options={branchOptions}
+                    loading={branchesLoading}
+                    loadingMessage={t("common.loading")}
+                    placeholder={t("routes.table.branchFilter")}
+                    searchPlaceholder={t("routes.table.branchFilterSearch")}
+                    truncateSelection={false}
+                    fitToOptions
+                    className="max-w-full shrink-0"
+                  />
+                ) : null}
               </div>
             }
             filterPanel={
@@ -517,7 +520,6 @@ export function ActiveRoutesDirectoryWorkspace({
             onToggleSelectAll={toggleActiveRouteSelectAll}
             onToggleSelect={toggleActiveRouteSelect}
             onRowClick={setViewActiveRoute}
-            onRowDoubleClick={openEditActiveRoute}
             activeRowId={viewActiveRoute?.id}
             emptyState={
               <>

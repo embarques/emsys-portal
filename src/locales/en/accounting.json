@@ -11,7 +11,7 @@
     "selectedTotalsCount": "{{count}} selected transactions",
     "selectedCount": "Selected:",
     "clearSelected": "Mark cleared",
-    "sameMethod": "Select up to 200 transactions with the same payment method. Different cash or bank accounts may be included in the same batch.",
+    "sameMethod": "You are only able to batch clear transactions using the same payment method.",
     "empty": "No pending transactions to be cleared across closeouts.",
     "emptyFiltered": "No pending clearance transactions match your search.",
     "blocked": {
@@ -644,8 +644,13 @@
       "closeDay": "Close day",
       "reopenDay": "Reopen day",
       "addTransaction": "New transaction",
+      "addTransactionTodayHint": "New transactions are always recorded in today’s closeout.",
       "editTransaction": "Edit transaction",
       "deleteTransaction": "Delete transaction"
+    },
+    "lockedCloseout": {
+      "title": "This closeout is locked for new transactions",
+      "description": "You can review past closeouts, but new transactions always go to today’s daily closeout."
     },
     "print": {
       "title": "Print daily income report",
@@ -675,6 +680,7 @@
     "status": {
       "open": "Active",
       "closed": "Inactive",
+      "viewOnly": "View only",
       "closeoutNumber": "Closeout #{{id}}"
     },
     "summary": {
@@ -2021,7 +2027,7 @@
     "totalCount": "Transactions:",
     "clearSelection": "Clear selection",
     "reconcileSelected": "Reconcile selected",
-    "sameMethod": "Select up to 200 transactions with the same payment method. Different cash or bank accounts may be included in the same batch.",
+    "sameMethod": "You are only able to batch reconcile transactions using the same payment method.",
     "empty": "No pending transactions to reconcile across closeouts.",
     "emptyFiltered": "No pending reconciliation transactions match your search.",
     "blocked": {
@@ -2136,7 +2142,7 @@
         "placeholder": "Description"
       }
     },
-    "batchComplete": "All selected transactions are confirmed.",
+    "batchComplete": "All selected transactions are reconciled.",
     "batchUnconfirmed": "Some results are unconfirmed. Retry the original batch to retrieve its result; no omitted transaction is labeled as failed.",
     "confirmed": "Confirmed",
     "unconfirmed": "Not confirmed",

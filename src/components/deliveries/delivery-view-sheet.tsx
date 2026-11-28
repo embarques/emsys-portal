@@ -120,10 +120,6 @@ export function DeliveryViewSheet({
           icon={PackageCheck}
           eyebrow={t("deliveries.entity")}
           title={t("deliveries.view.title")}
-          description={t("deliveries.view.description", {
-            barcode: row.number || dash,
-            invoice: row.invoiceNumber || dash,
-          })}
         />
 
         <RecordViewSheetBody>

@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { keepPreviousData, useMutation, useQueryClient } from "@tanstack/react-query";
+import { usePickerBranchScope } from "@/lib/branches/hooks/use-picker-branch-scope";
 import { useWorkspaceQuery } from "@/lib/query/use-workspace-query";
 
 import {
@@ -38,9 +39,11 @@ export function useRoutes(params: RouteListParams, options: { enabled?: boolean 
 
 export function useRouteSearch(
   search: RouteSearchFilter | undefined,
-  options: { enabled?: boolean; limit?: number } = {},
+  options: { enabled?: boolean; limit?: number; branchCode?: string } = {},
 ) {
+  const scope = usePickerBranchScope();
   const { enabled = true, limit = 40 } = options;
+  const branchCode = scope.resolveBranchCode(options.branchCode);
 
   return useWorkspaceQuery({
     queryKey: queryKeys.routes.search(search, limit),
@@ -49,8 +52,13 @@ export function useRouteSearch(
         ...DEFAULT_ROUTE_LIST_PARAMS,
         limit,
         search,
+        ...(branchCode ? { branchCode } : {}),
       }),
-    enabled: enabled && Boolean(search?.value.trim()),
+    enabled:
+      enabled &&
+      scope.ready &&
+      Boolean(search?.value.trim()) &&
+      (scope.canSelectAnyBranch || Boolean(branchCode)),
     placeholderData: keepPreviousData,
   });
 }
@@ -59,7 +67,8 @@ export function useRoutePicker(
   limit = 200,
   options: { enabled?: boolean; branchCode?: string } = {},
 ) {
-  const branchCode = options.branchCode?.trim();
+  const scope = usePickerBranchScope();
+  const branchCode = scope.resolveBranchCode(options.branchCode);
   const listParams = {
     ...DEFAULT_ROUTE_LIST_PARAMS,
     limit,
@@ -69,7 +78,10 @@ export function useRoutePicker(
   return useWorkspaceQuery({
     queryKey: queryKeys.routes.list(listParams),
     queryFn: () => fetchRoutes(listParams),
-    enabled: options.enabled ?? true,
+    enabled:
+      (options.enabled ?? true) &&
+      scope.ready &&
+      (scope.canSelectAnyBranch || Boolean(branchCode)),
     staleTime: 60_000,
   });
 }

@@ -1030,10 +1030,18 @@ function findBarcodeOnInvoice(
   for (const lineItem of invoice.lineItems) {
     for (const barcode of lineItem.barcodes ?? []) {
       if (barcode.number.trim().toUpperCase() === needle) {
+        // Pieces often inherit the invoice furgon when the embed omits container.
+        const containerId = barcode.containerId?.trim() || invoice.containerId?.trim() || undefined;
+        const containerName =
+          barcode.containerName?.trim() || invoice.containerName?.trim() || undefined;
         return {
           invoiceId: invoice.invoiceId,
           invoiceNumber: invoice.invoiceNumber,
-          barcode,
+          barcode: {
+            ...barcode,
+            containerId,
+            containerName,
+          },
         };
       }
     }
@@ -1682,15 +1690,15 @@ function buildInvoiceWritePayload(
     payload.receiver = buildInvoiceCustomerWriteRef(values.receiver, CUSTOMER_TYPE_RECEIVER);
   }
 
-  if (options.isUpdate) {
-    const pickupId = values.pickupId.trim();
-    if (pickupId) {
-      const id = Number(pickupId);
-      if (!/^\d+$/.test(pickupId) || !Number.isInteger(id) || id <= 0 || id > 0xffffffff) {
-        throw new Error("Pickup ID must be a positive integer within the API's supported range.");
-      }
-      payload.pickup = { id };
+  const pickupId = values.pickupId.trim();
+  if (pickupId) {
+    const id = Number(pickupId);
+    if (!/^\d+$/.test(pickupId) || !Number.isInteger(id) || id <= 0 || id > 0xffffffff) {
+      throw new Error("Pickup ID must be a positive integer within the API's supported range.");
     }
+    payload.pickup = { id };
+  }
+  if (options.isUpdate) {
     payload.isVoid = false;
   }
 

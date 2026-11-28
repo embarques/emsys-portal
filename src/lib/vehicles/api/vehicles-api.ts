@@ -30,30 +30,44 @@ import {
 } from "@/lib/vehicles/types";
 
 function hasVehicleListFilters(params: VehicleListParams): boolean {
-  return hasResourceListFilters({
-    search: params.search,
-    filterRows: params.filterRows,
-    tableFilterFields: VEHICLE_TABLE_FILTER_FIELDS,
-  });
+  return (
+    Boolean(params.branchCode?.trim()) ||
+    hasResourceListFilters({
+      search: params.search,
+      filterRows: params.filterRows,
+      tableFilterFields: VEHICLE_TABLE_FILTER_FIELDS,
+    })
+  );
 }
 
 const VEHICLE_NUMERIC_FIELDS: ReadonlySet<string> = new Set(["year", "branch.id"]);
 const VEHICLE_BOOLEAN_FIELDS: ReadonlySet<string> = new Set(["active"]);
 
 function buildVehicleSearchBody(params: VehicleListParams) {
+  const branchCode = params.branchCode?.trim();
   return buildStripeStyleSearchBody({
     sort: params.sort ?? DEFAULT_VEHICLE_LIST_PARAMS.sort,
-    filterGroups: buildResourceSearchFilterGroups({
-      search: params.search,
-      barOrSearchFields: VEHICLE_BAR_OR_SEARCH_FIELDS,
-      filterRows: params.filterRows,
-      tableFilterFields: VEHICLE_TABLE_FILTER_FIELDS,
-      expandNode: (node) =>
-        coerceTypedFilterNode(node, {
-          numericFields: VEHICLE_NUMERIC_FIELDS,
-          booleanFields: VEHICLE_BOOLEAN_FIELDS,
-        }),
-    }),
+    filterGroups: [
+      ...(branchCode
+        ? [
+            {
+              operator: "and" as const,
+              filters: [{ field: "branch.code", operator: "eq" as const, value: branchCode }],
+            },
+          ]
+        : []),
+      ...buildResourceSearchFilterGroups({
+        search: params.search,
+        barOrSearchFields: VEHICLE_BAR_OR_SEARCH_FIELDS,
+        filterRows: params.filterRows,
+        tableFilterFields: VEHICLE_TABLE_FILTER_FIELDS,
+        expandNode: (node) =>
+          coerceTypedFilterNode(node, {
+            numericFields: VEHICLE_NUMERIC_FIELDS,
+            booleanFields: VEHICLE_BOOLEAN_FIELDS,
+          }),
+      }),
+    ],
   });
 }
 

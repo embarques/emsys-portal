@@ -3,13 +3,18 @@ import {JournalTransactionsTable} from "@/components/accounting/journal-transact
 
 
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, ChevronUp, Plus, Printer } from "lucide-react";
+import { CalendarDays, ChevronUp, Lock, Plus, Printer } from "lucide-react";
 
 import { TransactionCloseoutSetup } from "@/components/accounting/transaction-closeout-setup";
 import { useStartTransaction } from "@/lib/accounting/daily-income/use-start-transaction";
 import { AddTransactionWizard } from "@/components/accounting/add-transaction-wizard";
+import { SelectTransactionTypeDialog } from "@/components/accounting/select-transaction-type-dialog";
 import { DailyIncomePrintDialog, type DailyIncomePrintSelection } from "@/components/accounting/daily-income-print-dialog";
 import { DailyIncomeTransactionViewSheet } from "@/components/accounting/daily-income-transaction-view-sheet";
+import {
+  transactionEntryCategoryLabel,
+  type TransactionEntryCategory,
+} from "@/lib/accounting/daily-income/transaction-type-config";
 import { useFeedback } from "@/components/app-shell/feedback-provider";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { StatCards, type StatCardItem } from "@/components/app-shell/stat-cards-carousel";
@@ -19,6 +24,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CloseoutDateNavigation } from "@/components/accounting/closeout-date-navigation";
 import { CloseoutRolloverDialog } from "@/components/accounting/closeout-rollover-dialog";
+import {
+  clampCloseoutViewDate,
+  isViewingCurrentCloseoutDate,
+} from "@/lib/accounting/daily-income/closeout-view-date";
 import { useCurrentUser } from "@/lib/users/hooks/use-users";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { Label } from "@/components/ui/label";
@@ -55,7 +64,12 @@ import { normalizeApiError } from "@/lib/api/axios";
 import { formatFormMutationError } from "@/lib/errors";
 import { useWorkspaceTabs } from "@/lib/layout/hooks/use-workspace-tabs";
 import { useBranchPicker } from "@/lib/branches/hooks/use-branches";
-import { useEmployees } from "@/lib/employees/hooks/use-employees";
+import { useCanSelectAnyBranch } from "@/lib/branches/hooks/use-can-select-any-branch";
+import {
+  resolveUserBranchCode,
+  sameBranchCode,
+} from "@/lib/branches/user-branch";
+import { useEmployeePicker } from "@/lib/employees/hooks/use-employees";
 import { useInvoices } from "@/lib/invoices/hooks/use-invoices";
 import { useDailyRoutePicker } from "@/lib/pickup-delivery-routes/hooks/use-pickup-delivery-routes";
 import { useTranslation } from "@/lib/i18n";
@@ -248,6 +262,7 @@ function DailyIncomeMobileSummary({
 export function DailyIncomeWorkspace() {
   const currentUser = useCurrentUser();
   const { hasPermission } = useAuth();
+  const { canSelectAnyBranch, permissionsReady } = useCanSelectAnyBranch();
   const { t, locale } = useTranslation();
   const feedback = useFeedback();
   const { openFormTab, isDesktopTabs } = useWorkspaceTabs();
@@ -257,6 +272,9 @@ export function DailyIncomeWorkspace() {
   const [statementDialog, setStatementDialog] = useState(false);
   const [printDialog, setPrintDialog] = useState(false);
   const [transactionDialog, setTransactionDialog] = useState(false);
+  const [typeDialogOpen, setTypeDialogOpen] = useState(false);
+  const [pendingAddStatement, setPendingAddStatement] = useState<DailyIncomeStatement | null>(null);
+  const [pendingEntryType, setPendingEntryType] = useState<TransactionEntryCategory | null>(null);
   const [editingJournal, setEditingJournal] = useState<DailyIncomeJournal | null>(null);
   const [viewJournal, setViewJournal] = useState<DailyIncomeJournal | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -264,7 +282,7 @@ export function DailyIncomeWorkspace() {
 
   const branchesQuery = useBranchPicker(200);
   const branches = useMemo(() => branchesQuery.data?.items ?? [], [branchesQuery.data?.items]);
-  const userBranchCode = branches.find((branch) => branch.id === currentUser.data?.branch.id)?.code;
+  const userBranchCode = resolveUserBranchCode(currentUser.data?.branch, branches);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedDate = params.get("date")?.slice(0, 10);
@@ -274,12 +292,60 @@ export function DailyIncomeWorkspace() {
     if (params.get("create") === "1") setOpenCreateOnLoad(true);
   }, []);
   useEffect(() => {
+    if (!permissionsReady) return;
+
+    if (!canSelectAnyBranch) {
+      if (userBranchCode && branchCode !== userBranchCode) setBranchCode(userBranchCode);
+      return;
+    }
+
     if (branchCode || (!requestedBranchId && currentUser.isLoading)) return;
     const requestedBranch = branches.find((branch) => branch.id === requestedBranchId);
     const nextBranchCode = requestedBranch?.code ?? userBranchCode ?? branches[0]?.code;
     if (nextBranchCode) setBranchCode(nextBranchCode);
-  }, [branchCode, branches, requestedBranchId, userBranchCode, currentUser.isLoading]);
-  const selectedBranch = branches.find((branch) => branch.code === branchCode);
+  }, [
+    branchCode,
+    branches,
+    canSelectAnyBranch,
+    permissionsReady,
+    requestedBranchId,
+    userBranchCode,
+    currentUser.isLoading,
+  ]);
+  const selectedBranch = branches.find((branch) => sameBranchCode(branch.code, branchCode));
+  const branchOptions = useMemo(() => {
+    if (!canSelectAnyBranch) {
+      const match =
+        branches.find((branch) => sameBranchCode(branch.code, userBranchCode)) ??
+        (userBranchCode
+          ? {
+              id: currentUser.data?.branch?.id ?? 0,
+              code: userBranchCode,
+              name: currentUser.data?.branch?.name ?? userBranchCode,
+            }
+          : null);
+      return match
+        ? [
+            {
+              value: match.code,
+              label: `${match.code} — ${match.name}`,
+              keywords: [match.code, match.name ?? ""],
+            },
+          ]
+        : [];
+    }
+
+    return branches.map((branch) => ({
+      value: branch.code,
+      label: `${branch.code} — ${branch.name}`,
+      keywords: [branch.code, branch.name],
+    }));
+  }, [branches, canSelectAnyBranch, currentUser.data?.branch?.id, currentUser.data?.branch?.name, userBranchCode]);
+
+  function handleBranchChange(next: string) {
+    if (!canSelectAnyBranch) return;
+    setBranchCode(next);
+  }
   const calendar = useCloseoutCalendar(selectedBranch?.id ?? 0);
   const serverToday = calendar.data?.today ?? "";
   const currentStatementQuery = useCurrentIncomeStatement(selectedBranch?.id ?? 0);
@@ -291,6 +357,11 @@ export function DailyIncomeWorkspace() {
   const statement = statementQuery.data ?? null;
   const statementTimezone = statement?.timezone ?? calendar.data?.serverTimezone;
   useEffect(() => {
+    if (!serverToday || !selectedDate) return;
+    const clamped = clampCloseoutViewDate(selectedDate, serverToday);
+    if (clamped !== selectedDate) setDate(clamped === serverToday ? "" : clamped);
+  }, [selectedDate, serverToday]);
+  useEffect(() => {
     if (!openCreateOnLoad) return;
     if (statementQuery.isLoading) return;
     if (!branchCode) return;
@@ -299,12 +370,17 @@ export function DailyIncomeWorkspace() {
   }, [branchCode, openCreateOnLoad, statement, statementQuery.isLoading]);
   const summaryTotalsQuery = useIncomeStatementSummaryTotals(statement?.id ?? 0);
 
-  const employeesQuery = useEmployees({ page: 1, limit: 200, sort: "name:asc" });
+  const employeesQuery = useEmployeePicker(200, {
+    active: true,
+    branchCode: branchCode.trim() || undefined,
+  });
   const employees = useMemo(
     () => (employeesQuery.data?.items ?? []).filter((employee) => employee.active),
     [employeesQuery.data?.items],
   );
-  const dailyRoutesQuery = useDailyRoutePicker(200);
+  const dailyRoutesQuery = useDailyRoutePicker(200, {
+    branchCode: branchCode.trim() || undefined,
+  });
   const dailyRoutes = dailyRoutesQuery.data?.items ?? [];
   // Payment entry can search any invoice (paid or unpaid); the form blocks paid-off invoices.
   const invoicesQuery = useInvoices({
@@ -478,16 +554,28 @@ export function DailyIncomeWorkspace() {
 
   function openAddTransactionForm(nextStatement: DailyIncomeStatement) {
     setDate("");
+    setPendingAddStatement(nextStatement);
+    setPendingEntryType(null);
+    setTypeDialogOpen(true);
+  }
+
+  function openAddTransactionForType(type: TransactionEntryCategory) {
+    const nextStatement = pendingAddStatement ?? transactionStatement;
+    if (!nextStatement) return;
+    setPendingAddStatement(null);
+    const label = transactionEntryCategoryLabel(type, t);
     if (isDesktopTabs) {
       openFormTab({
         feature: "daily-income-transactions",
         baseHref: "/accounting/daily-income",
         mode: "add",
         entityId: String(nextStatement.id),
-        label: t("accounting.dailyIncome.actions.addTransaction"),
+        transactionEntryType: type,
+        label,
       });
       return;
     }
+    setPendingEntryType(type);
     setEditingJournal(null);
     setFormError(null);
     setTransactionDialog(true);
@@ -510,8 +598,21 @@ export function DailyIncomeWorkspace() {
     setTransactionDialog(true);
   }
 
+  const viewingToday = isViewingCurrentCloseoutDate(selectedDate, serverToday);
+  const selectViewDate = (next: string) => {
+    if (!next || (serverToday && next === serverToday)) {
+      setDate("");
+      return;
+    }
+    setDate(clampCloseoutViewDate(next, serverToday));
+  };
   const addTransactionButton = (className?: string) => (
-    <Button className={className} onClick={() => void startTransaction.start()} disabled={!startTransaction.canStart || startTransaction.isPending}>
+    <Button
+      className={className}
+      onClick={() => void startTransaction.start()}
+      disabled={!startTransaction.canStart || startTransaction.isPending}
+      title={t("accounting.dailyIncome.actions.addTransactionTodayHint")}
+    >
       <Plus className="size-4" />{t("accounting.dailyIncome.actions.addTransaction")}
     </Button>
   );
@@ -520,7 +621,6 @@ export function DailyIncomeWorkspace() {
     !calendar.data?.current &&
     hasPermission("canCreateIncomeStatement", "income_statement") &&
     selectedBranch?.id === currentUser.data?.branch?.id;
-  const viewingToday = !selectedDate || !serverToday || selectedDate === serverToday;
   const emptyCloseoutDescription = t(
     canCreateCloseout
       ? viewingToday
@@ -528,10 +628,23 @@ export function DailyIncomeWorkspace() {
         : "accounting.dailyIncome.emptyCloseout.descriptionOtherDate"
       : "accounting.dailyIncome.emptyCloseout.descriptionUnavailable",
   );
+  const lockedCloseoutBanner = !viewingToday ? (
+    <div
+      role="status"
+      className="mb-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100"
+    >
+      <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <div className="min-w-0 space-y-1">
+        <p className="font-medium">{t("accounting.dailyIncome.lockedCloseout.title")}</p>
+        <p className="text-amber-900/80 dark:text-amber-100/80">{t("accounting.dailyIncome.lockedCloseout.description")}</p>
+      </div>
+    </div>
+  ) : null;
 
   return <div className="overflow-x-hidden">
     {startTransaction.error && !startTransaction.setupOpen && <p role="alert" className="mb-4 text-sm text-destructive">{startTransaction.error}</p>}
     {startTransaction.setupOpen && <TransactionCloseoutSetup pending={startTransaction.isPending} error={startTransaction.error} onSubmit={(values) => void startTransaction.start(values)} onCancel={startTransaction.cancel} />}
+    {lockedCloseoutBanner}
     <div className="space-y-5 md:hidden">
       <div className="space-y-4">
         <div className="flex items-start justify-between gap-4">
@@ -547,17 +660,21 @@ export function DailyIncomeWorkspace() {
             <Badge
               className={cn(
                 "mt-1 rounded-full px-3 py-1 text-xs font-semibold",
-                statement?.status === "OPEN"
-                  ? "border-transparent bg-emerald-100 text-emerald-700"
-                  : statement
-                    ? "border-transparent bg-slate-100 text-slate-700"
-                    : "border-transparent bg-amber-100 text-amber-700",
+                !viewingToday && statement
+                  ? "border-transparent bg-amber-100 text-amber-800"
+                  : statement?.status === "OPEN"
+                    ? "border-transparent bg-emerald-100 text-emerald-700"
+                    : statement
+                      ? "border-transparent bg-slate-100 text-slate-700"
+                      : "border-transparent bg-amber-100 text-amber-700",
               )}
             >
               {statement
-                ? statement.status === "OPEN"
-                  ? t("accounting.dailyIncome.status.open")
-                  : t("accounting.dailyIncome.status.closed")
+                ? !viewingToday
+                  ? t("accounting.dailyIncome.status.viewOnly")
+                  : statement.status === "OPEN"
+                    ? t("accounting.dailyIncome.status.open")
+                    : t("accounting.dailyIncome.status.closed")
                 : t("accounting.dailyIncome.filters.noCloseout")}
             </Badge>
             {statement ? (
@@ -586,15 +703,9 @@ export function DailyIncomeWorkspace() {
               id="daily-branch-mobile"
               className="min-h-12 rounded-xl border-border bg-card text-base"
               value={branchCode}
-              onValueChange={(next) => {
-                setBranchCode(next);
-
-              }}
-              options={branches.map((branch) => ({
-                value: branch.code,
-                label: `${branch.code} — ${branch.name}`,
-                keywords: [branch.code, branch.name],
-              }))}
+              onValueChange={handleBranchChange}
+              options={branchOptions}
+              disabled={!canSelectAnyBranch}
               placeholder={t("accounting.dailyIncome.filters.selectBranch")}
               searchPlaceholder={t("accounting.dailyIncome.filters.searchBranches")}
               mobileSheet
@@ -602,7 +713,7 @@ export function DailyIncomeWorkspace() {
           </div>
           <div className="space-y-2">
             <Label htmlFor="daily-date-mobile">{t("accounting.dailyIncome.filters.date")}</Label>
-            <CloseoutDateNavigation id="daily-date-mobile" date={date} today={serverToday || date} onChange={(next) => { setDate(next);  }} />
+            <CloseoutDateNavigation id="daily-date-mobile" date={date} today={serverToday || date} onChange={selectViewDate} />
           </div>
         </div>
       </div>
@@ -647,7 +758,7 @@ export function DailyIncomeWorkspace() {
       <CardContent className="flex flex-wrap items-center gap-x-6 gap-y-3 py-3">
         <div className="flex w-fit items-center gap-2">
           <Label htmlFor="daily-date" className="sr-only">{t("accounting.dailyIncome.filters.date")}</Label>
-          <CloseoutDateNavigation id="daily-date" date={date} today={serverToday || date} onChange={(next) => { setDate(next);  }} />
+          <CloseoutDateNavigation id="daily-date" date={date} today={serverToday || date} onChange={selectViewDate} />
         </div>
         <div className="flex w-fit items-center gap-2">
           {statement ? (
@@ -655,13 +766,21 @@ export function DailyIncomeWorkspace() {
               <Badge
                 className={cn(
                   "gap-1.5 rounded-full font-medium",
-                  statement.status === "OPEN"
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300"
-                    : "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300",
+                  !viewingToday
+                    ? "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300"
+                    : statement.status === "OPEN"
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300"
+                      : "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300",
                 )}
               >
-                <span className={cn("size-1.5 rounded-full", statement.status === "OPEN" ? "bg-emerald-500" : "bg-slate-400")} aria-hidden />
-                {t(statement.status === "OPEN" ? "accounting.dailyIncome.status.open" : "accounting.dailyIncome.status.closed")}
+                <span className={cn("size-1.5 rounded-full", !viewingToday ? "bg-amber-500" : statement.status === "OPEN" ? "bg-emerald-500" : "bg-slate-400")} aria-hidden />
+                {t(
+                  !viewingToday
+                    ? "accounting.dailyIncome.status.viewOnly"
+                    : statement.status === "OPEN"
+                      ? "accounting.dailyIncome.status.open"
+                      : "accounting.dailyIncome.status.closed",
+                )}
               </Badge>
               <span className="text-sm text-muted-foreground" title={statementTimezone ? timezoneDisplayName(statementTimezone, locale, "long") || statementTimezone : undefined}>
                 {[
@@ -684,15 +803,9 @@ export function DailyIncomeWorkspace() {
             className="w-auto"
             truncateSelection={false}
             value={branchCode}
-            onValueChange={(next) => {
-              setBranchCode(next);
-
-            }}
-            options={branches.map((branch) => ({
-              value: branch.code,
-              label: `${branch.code} — ${branch.name}`,
-              keywords: [branch.code, branch.name],
-            }))}
+            onValueChange={handleBranchChange}
+            options={branchOptions}
+            disabled={!canSelectAnyBranch}
             placeholder={t("accounting.dailyIncome.filters.selectBranch")}
             searchPlaceholder={t("accounting.dailyIncome.filters.searchBranches")}
           />
@@ -771,7 +884,15 @@ export function DailyIncomeWorkspace() {
       onConfirm={handlePrintReport}
     />
     <JournalCorrectionDialog workflow={editWorkflow} />
-    <Dialog open={transactionDialog} onOpenChange={(open) => { if (editWorkflow.isPending) return; setTransactionDialog(open); if (!open) { setEditingJournal(null); setFormError(null); } }}><DialogContent className="flex h-[100dvh] max-h-[100dvh] w-screen max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 max-md:[&>button.absolute]:hidden sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-lg">{editingJournal && editInitialValues ? <AddTransactionWizard open={transactionDialog} mode="edit" appearance="phone" initialValues={editInitialValues} paymentClearanceStatus={journalForForm?.clearanceStatus} employees={employees} dailyRoutes={dailyRoutes} statementDate={transactionStatement?.date ?? date} statementBranchId={transactionStatement?.branch?.id ?? selectedBranch?.id} accounts={accountsQuery.data?.items ?? []} bankAccounts={bankAccountsQuery.data?.items ?? []} invoices={invoicesQuery.data?.items ?? []} paymentMethods={paymentMethodsQuery.data ?? []} lookupLoading={lookupLoading} lookupError={lookupError} onRetryLookups={retryLookups} isSubmitting={createJournal.isPending || editWorkflow.isPending} error={formError} onSubmit={saveJournal} onCancel={() => setTransactionDialog(false)} /> : <AddTransactionWizard open={transactionDialog} mode="add" appearance="phone" employees={employees} dailyRoutes={dailyRoutes} statementDate={transactionStatement?.date ?? date} statementBranchId={transactionStatement?.branch?.id ?? selectedBranch?.id} accounts={accountsQuery.data?.items ?? []} bankAccounts={bankAccountsQuery.data?.items ?? []} invoices={invoicesQuery.data?.items ?? []} paymentMethods={paymentMethodsQuery.data ?? []} lookupLoading={lookupLoading} lookupError={lookupError} onRetryLookups={retryLookups} isSubmitting={createJournal.isPending || editWorkflow.isPending} error={formError} onSubmit={saveJournal} onCancel={() => setTransactionDialog(false)} />}</DialogContent></Dialog>
+    <SelectTransactionTypeDialog
+      open={typeDialogOpen}
+      onOpenChange={(open) => {
+        setTypeDialogOpen(open);
+        if (!open) setPendingAddStatement(null);
+      }}
+      onSelect={openAddTransactionForType}
+    />
+    <Dialog open={transactionDialog} onOpenChange={(open) => { if (editWorkflow.isPending) return; setTransactionDialog(open); if (!open) { setEditingJournal(null); setPendingEntryType(null); setFormError(null); } }}><DialogContent className="flex h-[100dvh] max-h-[100dvh] w-screen max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 max-md:[&>button.absolute]:hidden sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-lg">{editingJournal && editInitialValues ? <AddTransactionWizard open={transactionDialog} mode="edit" appearance="phone" initialValues={editInitialValues} paymentClearanceStatus={journalForForm?.clearanceStatus} employees={employees} dailyRoutes={dailyRoutes} statementDate={transactionStatement?.date ?? date} statementBranchId={transactionStatement?.branch?.id ?? selectedBranch?.id} accounts={accountsQuery.data?.items ?? []} bankAccounts={bankAccountsQuery.data?.items ?? []} invoices={invoicesQuery.data?.items ?? []} paymentMethods={paymentMethodsQuery.data ?? []} lookupLoading={lookupLoading} lookupError={lookupError} onRetryLookups={retryLookups} isSubmitting={createJournal.isPending || editWorkflow.isPending} error={formError} onSubmit={saveJournal} onCancel={() => setTransactionDialog(false)} /> : <AddTransactionWizard open={transactionDialog} mode="add" appearance="phone" initialEntryType={pendingEntryType ?? undefined} employees={employees} dailyRoutes={dailyRoutes} statementDate={transactionStatement?.date ?? date} statementBranchId={transactionStatement?.branch?.id ?? selectedBranch?.id} accounts={accountsQuery.data?.items ?? []} bankAccounts={bankAccountsQuery.data?.items ?? []} invoices={invoicesQuery.data?.items ?? []} paymentMethods={paymentMethodsQuery.data ?? []} lookupLoading={lookupLoading} lookupError={lookupError} onRetryLookups={retryLookups} isSubmitting={createJournal.isPending || editWorkflow.isPending} error={formError} onSubmit={saveJournal} onCancel={() => setTransactionDialog(false)} />}</DialogContent></Dialog>
     <DailyIncomeTransactionViewSheet
       journal={viewJournal}
       currency={displayCurrency}

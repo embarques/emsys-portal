@@ -140,6 +140,7 @@
     "workflow": {
       "contactTitle": "Customer information",
       "typeChangeHint": "Changing the customer type clears the addresses entered here.",
+      "typeLockedHint": "Customer type cannot be changed after the customer is created.",
       "addressEmptyTitle": "No address added yet",
       "addressEmptyHint": "You can save this customer without an address. Add one now if you have the pickup or delivery details."
     },

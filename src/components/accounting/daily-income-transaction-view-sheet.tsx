@@ -121,20 +121,18 @@ export function DailyIncomeTransactionViewSheet({
           icon={typeOption.icon}
           eyebrow={t("accounting.dailyIncome.transactionNoun")}
           title={title}
-          description={
-            <span className={cn("font-semibold tabular-nums", transactionAmountClassName(resolved))}>
-              {formatDailyIncomeMoney(resolved.amount, displayCurrency)}
-            </span>
-          }
-          meta={
-            <Badge variant="outline" className={cn("font-medium", transactionTypeBadgeClass(resolved.transactionType))}>
-              {typeLabel}
-            </Badge>
-          }
         />
 
         <RecordViewSheetBody>
           <RecordViewSheetSection icon={typeOption.icon} title={typeOption.sectionTitle}>
+            <RecordViewSheetDetailRow
+              label={t("accounting.dailyIncome.columns.type")}
+              value={
+                <Badge variant="outline" className={cn("font-medium", transactionTypeBadgeClass(resolved.transactionType))}>
+                  {typeLabel}
+                </Badge>
+              }
+            />
             <RecordViewSheetDetailRow
               label={t("accounting.dailyIncome.columns.date")}
               value={resolved.date ? formatAccountingDate(resolved.date) : undefined}

@@ -82,20 +82,21 @@ function CustomerPhonesSheet({ customer, open, onOpenChange }: CustomerPhonesShe
           <RecordViewSheetHeader
             icon={PhoneIcon}
             eyebrow={t("phones.sheetTitle")}
-            title={
-              <span className="flex flex-wrap items-center gap-2">
-                <span>{resolvedCustomer?.name ?? customer.name}</span>
-                {phones.length > 0 ? (
-                  <Badge variant="secondary" className="text-xs font-normal">
-                    {countLabel}
-                  </Badge>
-                ) : null}
-              </span>
-            }
+            title={resolvedCustomer?.name ?? customer.name}
           />
 
           <RecordViewSheetBody>
-            <RecordViewSheetSection title={t("customers.view.phones")} icon={PhoneIcon}>
+            <RecordViewSheetSection
+              title={t("customers.view.phones")}
+              icon={PhoneIcon}
+              headerAction={
+                phones.length > 0 ? (
+                  <Badge variant="secondary" className="text-xs font-normal">
+                    {countLabel}
+                  </Badge>
+                ) : null
+              }
+            >
               {detailQuery.isFetching && phones.length === 0 ? (
                 <div className="flex items-center gap-2 px-4 py-6 text-sm text-muted-foreground">
                   <Loader2 className="size-4 animate-spin" />

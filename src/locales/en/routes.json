@@ -34,7 +34,7 @@
     "editTabLabel": "Edit {{name}}",
     "loading": "Loading daily route…",
     "notFound": "This daily route could not be found.",
-    "description": "Set today’s working route in two steps: choose branch, date, and an optional configuration, then confirm vehicle, crew, and roles. RD branches also need a container and exchange rate.",
+    "description": "Set today’s working route: choose branch, date, and an optional configuration, then confirm vehicle, crew, and roles. RD branches also need a container and exchange rate.",
     "searchPlaceholder": "Search daily routes…",
     "searchNoun": "daily routes",
     "empty": "No daily routes yet.",
@@ -45,21 +45,9 @@
       "activeRoute": "daily route",
       "activeRoutes": "daily routes"
     },
-    "wizard": {
-      "navAriaLabel": "Daily route steps",
-      "progress": "{{current}} of {{total}}",
-      "goToStep": "Go to {{label}}",
-      "continueToStep": "Continue to {{step}}",
-      "steps": {
-        "dateAndConfiguration": "Date and configuration",
-        "vehicleAndRoles": "Vehicle and roles"
-      },
-      "hints": {
-        "dateAndConfiguration": "Choose the branch and date, then optionally load a previous daily route or route crew. Selecting a configuration continues to vehicle and roles.",
-        "vehicleAndRoles": "Confirm or update the vehicle and assign driver, supervisor, and helper roles."
-      }
-    },
     "form": {
+      "heading": "Daily route setup",
+      "intro": "Choose the branch and date, optionally load a previous configuration or route crew, then set the vehicle and assign driver, supervisor, and helper roles.",
       "save": "Save daily route",
       "saved": "Daily route saved.",
       "editHint": "Update the date, branch, vehicle, route crew, and crew roles, then save.",
@@ -72,7 +60,7 @@
       "previousRoute": "Previous daily route",
       "assignment": "Assignment",
       "design": {
-        "loadFrom": "Optional: copy a previous daily route or load a route crew. You can skip this and assign vehicle and roles manually on the next step.",
+        "loadFrom": "Optional: copy a previous daily route or load a route crew. You can skip this and assign vehicle and roles manually below.",
         "assignment": "Choose the branch first to see its vehicles and crews, then set the date and the vehicle that will operate.",
         "date": "Choose the day this vehicle and crew will operate.",
         "branch": "Choose the branch first to see the available vehicles and crews.",

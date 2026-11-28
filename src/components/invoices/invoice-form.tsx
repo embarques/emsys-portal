@@ -69,14 +69,13 @@ import { buildTransactionAssigneeOptions, resolveDailyRouteSupervisor } from "@/
 import { useInvoicePaymentLocations } from "@/lib/invoices/hooks/use-invoice-payment-locations";
 import {
   useCreateEmployee,
+  useEmployeePicker,
   useEmployeeSearch,
-  useEmployees,
   useEnsureEmployeeDetail,
 } from "@/lib/employees/hooks/use-employees";
 import { useApplyCreatedOnTabReturn } from "@/lib/layout/hooks/use-apply-created-on-tab-return";
 import {
   createEmptyEmployeeForm,
-  DEFAULT_EMPLOYEE_LIST_PARAMS,
   type Employee,
   type EmployeeFormValues,
 } from "@/lib/employees/types";
@@ -140,8 +139,7 @@ type InvoiceFormProps = {
   /** Preselect the newest container when the form opens without one (new invoices only). */
   defaultToLatestContainer?: boolean;
   /**
-   * `canCreateAssignedInvoice` flow: details are read-only and parties come only
-   * from the appointment (choose among its receivers; no customer add/edit).
+   * Assigned invoice details and sender are fixed by the appointment.
    */
   assignedMode?: boolean;
 };
@@ -216,8 +214,8 @@ function PartyFieldActions({
   onEdit,
 }: {
   hasSelection: boolean;
-  onAdd: () => void;
-  onEdit: () => void;
+  onAdd?: () => void;
+  onEdit?: () => void;
 }) {
   return (
     <FieldEntityActions
@@ -254,6 +252,9 @@ export function InvoiceForm({
   const { hasPermission } = useAuth();
   const responsibility = useResponsibilityAccess("INVOICE");
   const responsibilityReadOnly = responsibilityLocked || isEditing && !responsibility.canAssign;
+  const canViewCustomers = hasPermission(PERMISSIONS.clientsView.name, PERMISSIONS.clientsView.resourceType);
+  const canCreateCustomers = hasPermission(PERMISSIONS.clientsCreate.name, PERMISSIONS.clientsCreate.resourceType);
+  const canEditReceiver = !assignedMode && hasPermission(PERMISSIONS.clientsUpdate.name, PERMISSIONS.clientsUpdate.resourceType);
   const canUseManualNumber = hasPermission(PERMISSIONS.invoicesManualNumber.name, PERMISSIONS.invoicesManualNumber.resourceType);
   const googleMapsConfigured = useIsGoogleMapsConfigured();
   const isPhoneWizard = appearance === "phoneWizard";
@@ -320,11 +321,10 @@ export function InvoiceForm({
     return { ...draftValues, ...invoiceSelfResponsibility() };
   }, [draftValues, isEditing, responsibilityLocked, responsibility.ready, responsibility.canAssign, pickupRoutes]);
   const paymentLocations = useInvoicePaymentLocations(showPaymentLocation);
-  const employeesQuery = useEmployees({
-    ...DEFAULT_EMPLOYEE_LIST_PARAMS,
-    limit: 200,
+  const employeesQuery = useEmployeePicker(200, {
     active: true,
-  }, { enabled: responsibility.canAssign });
+    enabled: responsibility.canAssign,
+  });
   const debouncedPickupEmployeeQuery = useDebouncedValue(pickupEmployeeQuery, 300).trim();
   const pickupEmployeeSearch = useEmployeeSearch(
     debouncedPickupEmployeeQuery
@@ -692,9 +692,9 @@ export function InvoiceForm({
       );
     }, 0);
 
-    if (onlyReceiver) void loadLiveReceiver(next, onlyReceiver.id);
+    if (canViewCustomers && onlyReceiver) void loadLiveReceiver(next, onlyReceiver.id);
 
-    if (!senderId) return;
+    if (!senderId || !canViewCustomers) return;
 
     try {
       // Pickup parties are a create-time address snapshot and can omit a later
@@ -714,7 +714,6 @@ export function InvoiceForm({
     if (!receiver) return;
     commitValues((current) => ({ ...current, receiverId: receiver.id, receiver }));
     setFormError(null);
-    void loadLiveReceiver(values.pickupId, receiver.id);
   }
 
   function updateSender(_senderId: string, sender: Customer) {
@@ -1184,6 +1183,86 @@ export function InvoiceForm({
     isPhoneWizard ? "border-b border-border/70 px-1 pb-4" : "min-w-0 rounded-lg border border-border bg-muted/20 p-4",
   );
 
+  const receiverField = canViewCustomers ? (
+    <div className={partyBoxClassName}>
+      <div className="flex items-center justify-between gap-2">
+        {isWizard ? (
+          <Label htmlFor="receiverId" className="text-sm font-medium">
+            {t("invoices.form.fields.receiver")}
+          </Label>
+        ) : (
+          <Label htmlFor="receiverId">{t("invoices.form.fields.receiver")}</Label>
+        )}
+        <PartyFieldActions
+          hasSelection={Boolean(values.receiver)}
+          onAdd={canCreateCustomers ? () => openAddCustomer("receiver") : undefined}
+          onEdit={canEditReceiver ? () => openEditCustomer("receiver") : undefined}
+        />
+      </div>
+      <CustomerPartySelect
+        id="receiverId"
+        partyType="receiver"
+        value={values.receiverId}
+        selectedCustomer={values.receiver}
+        onValueChange={updateReceiver}
+        onAddAddress={canEditReceiver ? (customer) => void openAddAddress("receiver", customer) : undefined}
+        suggestedCustomers={pickupReceivers}
+        suggestionsLabel={t("invoices.form.placeholders.pickupReceiverSuggestions")}
+        onAddCustomer={canCreateCustomers ? () => openAddCustomer("receiver") : undefined}
+        addCustomerLabel={t("invoices.form.partyActions.addReceiver")}
+        placeholder={t(
+          pickupReceivers.length > 1
+            ? "invoices.form.placeholders.selectPickupReceiver"
+            : "invoices.form.placeholders.noReceiver",
+        )}
+        pickerTitle={t("invoices.form.placeholders.selectReceiver")}
+        searchPlaceholder={t("invoices.form.placeholders.selectReceiver")}
+        showAddressLabels={false}
+        triggerClassName={isWizard ? wizardSelectClassNameFor(values.receiverId) : undefined}
+      />
+      {values.receiver ? (
+        <>
+          <CustomerContactSummary customer={values.receiver} />
+          {canEditReceiver ? (
+            <UnverifiedAddressNotice
+              customer={values.receiver}
+              onUpdateAddress={() =>
+                values.receiver
+                  ? openEditCustomer("receiver", primaryAddressContentIndex(values.receiver))
+                  : undefined
+              }
+            />
+          ) : null}
+        </>
+      ) : null}
+    </div>
+  ) : (
+    <div className={partyBoxClassName}>
+      <p className="text-sm font-medium">{t("invoices.form.fields.receiver")}</p>
+      {pickupReceivers.length > 1 ? (
+        <div className="space-y-1">
+          <Label htmlFor="pickupReceiverId" className="text-xs font-medium text-muted-foreground">
+            {t("invoices.form.fields.pickupReceiver")}
+          </Label>
+          <SearchableSelect
+            id="pickupReceiverId"
+            value={pickupReceiverValue}
+            onValueChange={updatePickupReceiver}
+            placeholder={t("invoices.form.placeholders.selectPickupReceiver")}
+            searchPlaceholder={t("invoices.form.placeholders.searchPickupReceivers")}
+            {...(isWizard ? wizardSelectFieldProps(pickupReceiverValue) : {})}
+            options={pickupReceiverOptions}
+          />
+        </div>
+      ) : null}
+      {values.receiver ? (
+        <CustomerContactSummary customer={values.receiver} />
+      ) : pickupReceivers.length <= 1 ? (
+        <p className="text-sm text-muted-foreground">{t("invoices.form.placeholders.noReceiver")}</p>
+      ) : null}
+    </div>
+  );
+
   const assignedPartiesFields = (
     <div className={cn("grid min-w-0", isPhoneWizard ? "gap-4" : "gap-4 @2xl:grid-cols-2")}>
       <div className={isPhoneWizard ? undefined : "@2xl:col-span-2"}>
@@ -1199,30 +1278,7 @@ export function InvoiceForm({
         <p className="text-sm font-medium">{t("invoices.form.fields.sender")}</p>
         {values.sender ? <CustomerContactSummary customer={values.sender} /> : <p className="text-sm text-muted-foreground">{dash}</p>}
       </div>
-      <div className={partyBoxClassName}>
-        <p className="text-sm font-medium">{t("invoices.form.fields.receiver")}</p>
-        {pickupReceivers.length > 1 ? (
-          <div className="space-y-1">
-            <Label htmlFor="pickupReceiverId" className="text-xs font-medium text-muted-foreground">
-              {t("invoices.form.fields.pickupReceiver")}
-            </Label>
-            <SearchableSelect
-              id="pickupReceiverId"
-              value={pickupReceiverValue}
-              onValueChange={updatePickupReceiver}
-              placeholder={t("invoices.form.placeholders.selectPickupReceiver")}
-              searchPlaceholder={t("invoices.form.placeholders.searchPickupReceivers")}
-              {...(isWizard ? wizardSelectFieldProps(pickupReceiverValue) : {})}
-              options={pickupReceiverOptions}
-            />
-          </div>
-        ) : null}
-        {values.receiver ? (
-          <CustomerContactSummary customer={values.receiver} />
-        ) : pickupReceivers.length <= 1 ? (
-          <p className="text-sm text-muted-foreground">{t("invoices.form.placeholders.noReceiver")}</p>
-        ) : null}
-      </div>
+      {receiverField}
     </div>
   );
 
@@ -1282,61 +1338,7 @@ export function InvoiceForm({
         ) : null}
       </div>
 
-      <div
-        className={cn(
-          "space-y-2",
-          isPhoneWizard ? "border-b border-border/70 px-1 pb-4" : "min-w-0 rounded-lg border border-border bg-muted/20 p-4",
-        )}
-      >
-        <div className="flex items-center justify-between gap-2">
-          {isWizard ? (
-            <Label htmlFor="receiverId" className="text-sm font-medium">
-              {t("invoices.form.fields.receiver")}
-            </Label>
-          ) : (
-            <Label htmlFor="receiverId">{t("invoices.form.fields.receiver")}</Label>
-          )}
-          <PartyFieldActions
-            hasSelection={Boolean(values.receiver)}
-            onAdd={() => openAddCustomer("receiver")}
-            onEdit={() => openEditCustomer("receiver")}
-          />
-        </div>
-        <CustomerPartySelect
-          id="receiverId"
-          partyType="receiver"
-          value={values.receiverId}
-          selectedCustomer={values.receiver}
-          onValueChange={updateReceiver}
-          onAddAddress={(customer) => void openAddAddress("receiver", customer)}
-          suggestedCustomers={pickupReceivers}
-          suggestionsLabel={t("invoices.form.placeholders.pickupReceiverSuggestions")}
-          onAddCustomer={() => openAddCustomer("receiver")}
-          addCustomerLabel={t("invoices.form.partyActions.addReceiver")}
-          placeholder={t(
-            pickupReceivers.length > 1
-              ? "invoices.form.placeholders.selectPickupReceiver"
-              : "invoices.form.placeholders.noReceiver",
-          )}
-          pickerTitle={t("invoices.form.placeholders.selectReceiver")}
-          searchPlaceholder={t("invoices.form.placeholders.selectReceiver")}
-          showAddressLabels={false}
-          triggerClassName={isWizard ? wizardSelectClassNameFor(values.receiverId) : undefined}
-        />
-        {values.receiver ? (
-          <>
-            <CustomerContactSummary customer={values.receiver} />
-            <UnverifiedAddressNotice
-              customer={values.receiver}
-              onUpdateAddress={() =>
-                values.receiver
-                  ? openEditCustomer("receiver", primaryAddressContentIndex(values.receiver))
-                  : undefined
-              }
-            />
-          </>
-        ) : null}
-      </div>
+      {receiverField}
     </div>
   );
 

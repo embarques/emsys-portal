@@ -58,24 +58,6 @@ export function BranchViewSheet({
           icon={Building2}
           eyebrow={t("branches.entity")}
           title={branch.name.trim() || dash}
-          meta={
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm text-muted-foreground">
-                {branch.code.trim() ||
-                  t("branches.view.branchFallback", { id: formatBranchId(branch.id) })}
-              </span>
-              {branch.type ? (
-                <Badge variant="outline" className={getBranchTypeBadgeClass(branch.type)}>
-                  {branch.type}
-                </Badge>
-              ) : null}
-              {branch.settings.labelPrefix ? (
-                <Badge variant="outline">
-                  {t("branches.view.prefixLabel", { prefix: branch.settings.labelPrefix })}
-                </Badge>
-              ) : null}
-            </div>
-          }
         />
 
         <RecordViewSheetBody>
@@ -84,7 +66,29 @@ export function BranchViewSheet({
               label={t("branches.view.fields.branchId")}
               value={formatBranchId(branch.id)}
             />
-            <RecordViewSheetDetailRow label={t("branches.view.fields.type")} value={branch.type || dash} />
+            <RecordViewSheetDetailRow
+              label={t("branches.columns.code")}
+              value={
+                branch.code.trim() ||
+                t("branches.view.branchFallback", { id: formatBranchId(branch.id) })
+              }
+            />
+            <RecordViewSheetDetailRow
+              label={t("branches.view.fields.type")}
+              value={
+                branch.type ? (
+                  <Badge variant="outline" className={getBranchTypeBadgeClass(branch.type)}>
+                    {branch.type}
+                  </Badge>
+                ) : (
+                  dash
+                )
+              }
+            />
+            <RecordViewSheetDetailRow
+              label={t("branches.columns.settings.labelPrefix")}
+              value={branch.settings.labelPrefix || dash}
+            />
             <RecordViewSheetDetailRow label={t("branches.view.fields.logo")} value={branch.logo || dash} />
             <RecordViewSheetDetailRow
               label={t("branches.view.fields.disclaimer")}

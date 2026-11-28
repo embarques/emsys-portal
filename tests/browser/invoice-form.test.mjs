@@ -29,6 +29,7 @@ before(async () => {
       "@/lib/items/hooks/use-items$": hooks,
       "@/lib/pickup-delivery-routes/hooks/use-pickup-delivery-routes$": hooks,
       "@/lib/inventory/hooks/use-inventory$": path.resolve("tests/browser/fixtures/inventory-hooks.ts"),
+      "@/lib/store/hooks$": path.resolve("tests/browser/fixtures/documents-auth.ts"),
       "@/lib/auth/hooks/use-auth$": path.resolve("tests/browser/fixtures/documents-auth.ts"),
       "@/lib/users/hooks/use-users$": path.resolve("tests/browser/fixtures/closeout-hooks.ts"),
       "@/lib/i18n$": path.resolve("tests/browser/fixtures/i18n.ts"),
@@ -55,16 +56,17 @@ after(async () => {
   if (directory) await rm(directory, { recursive: true, force: true });
 });
 
-async function fixture({ manualNumber = true, step = 1 } = {}) {
+async function fixture({ manualNumber = true, step = 1, assigned = false } = {}) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   page.on("pageerror", (error) => console.error(error));
   page.setDefaultTimeout(5000);
   await page.setContent('<div id="root"></div>');
   await page.evaluate((step) => { document.documentElement.dataset.step = String(step); }, step);
+  await page.evaluate((assigned) => { document.documentElement.dataset.assigned = String(assigned); }, assigned);
   if (!manualNumber) await page.evaluate(() => { window.readOnly = true; });
   await page.addStyleTag({ content: ".hidden {display:none}" });
   await page.addScriptTag({ content: script });
-  await page.locator(step === 3 ? '[id$="-description"]' : step === 2 ? "#pickupId" : "#routeId").first().waitFor();
+  await page.locator(step === 3 ? '[id$="-description"]' : step === 2 ? (assigned ? "#receiverId, #pickupReceiverId" : "#pickupId") : "#routeId").first().waitFor();
   return page;
 }
 
@@ -119,6 +121,30 @@ test("the receiver picker offers pickup receivers, a search of all receivers and
     assert.equal(opened.length, 1);
     assert.equal(opened[0].mode, "add");
     assert.equal(opened[0].feature, "customers");
+  } finally { await page.close(); }
+});
+
+test("assigned invoice receiver selection supports saved receivers and directory search", async () => {
+  const page = await fixture({ step: 2, assigned: true });
+  try {
+    await page.locator("#receiverId").click();
+    await page.getByRole("option", { name: /Jose Receiver/ }).getByText("Jose Receiver", { exact: true }).click();
+    assert.equal(await page.locator("#receiverId").inputValue(), "Jose Receiver");
+    await page.locator("#receiverId").fill("Elena");
+    await page.getByRole("option", { name: /Elena Receiver/ }).getByText("Elena Receiver", { exact: true }).click();
+    await page.waitForFunction(() => document.getElementById("selected-receiver")?.textContent === "receiver-elena");
+    assert.equal(await page.locator("#pickupId, #senderId").count(), 0);
+  } finally { await page.close(); }
+});
+
+test("assigned invoice receiver choices stay on the appointment without directory access", async () => {
+  const page = await fixture({ step: 2, assigned: true, manualNumber: false });
+  try {
+    await page.locator("#pickupReceiverId").click();
+    await page.getByRole("option", { name: /Jose Receiver/ }).click();
+    await page.waitForFunction(() => document.getElementById("selected-receiver")?.textContent === "receiver-jose");
+    assert.equal(await page.locator("#receiverId").count(), 0);
+    assert.equal(await page.getByRole("button", { name: "invoices.form.partyActions.addReceiver" }).count(), 0);
   } finally { await page.close(); }
 });
 

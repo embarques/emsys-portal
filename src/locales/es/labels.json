@@ -23,6 +23,20 @@
     "selectValidStatus": "Seleccione un estado válido.",
     "selectValidContainer": "Seleccione un contenedor válido."
   },
+  "apiErrors": {
+    "notFound": "No se encontró el código de barras.",
+    "idRequired": "El ID del código de barras es obligatorio.",
+    "statusInvalid": "Seleccione un estado del catálogo de estados de códigos de barras de la empresa.",
+    "deliveryWorkflow": "Use la asignación de entrega para CONDUCE o la acción Entregar para ENTREGADO.",
+    "defaultLabelStatusRequired": "Configure un estado de etiqueta predeterminado válido en la configuración de la sucursal antes de generar etiquetas.",
+    "routeWorkflowStatusMissing": "Falta el estado de flujo de entrega requerido en el catálogo de la empresa.",
+    "sharedTripMoveRequired": "Use la asignación de ruta diaria para mover piezas entre viajes compartidos.",
+    "deliveryAssignmentInvalid": "La entrega debe pertenecer al contenedor del código de barras.",
+    "logisticsConflict": "La logística del código de barras cambió al mismo tiempo; vuelva a cargar e intente de nuevo.",
+    "deliveredRouteLocked": "Un código de barras entregado debe conservar su ruta diaria y su estado entregado.",
+    "dailyRoutePast": "No se puede asignar una ruta diaria con fecha anterior a hoy.",
+    "dailyRouteInvalid": "Se requiere una ruta diaria válida con fecha."
+  },
   "title": "Escáner de códigos de barras",
   "pages": {
     "barcodesDescription": "Consulte los códigos de barras de mercancía creados con las facturas (artículos + etiquetas).",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronsUpDown, ChevronUp } from "lucide-react";
 
 import { ScrollableTable } from "@/components/app-shell/scrollable-table";
@@ -94,7 +94,6 @@ type DataTableProps<T> = {
   /** Optional extra classes for a data row (e.g. warning / status tint). */
   getRowClassName?: (row: T) => string | undefined;
   onRowClick?: (row: T) => void;
-  onRowDoubleClick?: (row: T) => void;
   /** Highlights the row whose key matches (e.g. when a view sheet is open). */
   activeRowId?: string;
   /** Optional edit/delete controls rendered beside the row checkbox. */
@@ -135,7 +134,6 @@ function DataTableContent<T>({
   rowLabel,
   getRowClassName,
   onRowClick,
-  onRowDoubleClick,
   activeRowId,
   renderSelectCellActions,
   page,
@@ -181,8 +179,9 @@ function DataTableContent<T>({
   const [userWrappedColumnIds, setUserWrappedColumnIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  const pendingRowClickRef = useRef<number | null>(null);
   const rowPointerRef = useRef<RowPointerState | null>(null);
+  /** Delays row-click so a double-click can select cell text without opening the row. */
+  const pendingRowClickRef = useRef<number | null>(null);
   const tableRef = useRef<HTMLTableElement>(null);
   const [viewportWidth, setViewportWidth] = useState<number | null>(null);
   const [measuredSelectColumnWidth, setMeasuredSelectColumnWidth] = useState<number | null>(null);
@@ -209,48 +208,45 @@ function DataTableContent<T>({
     });
   }
 
-  const delaySingleClick = Boolean(onRowClick && onRowDoubleClick);
-
-  function triggerRowClick(row: T) {
-    if (!onRowClick) return;
-
-    if (!delaySingleClick) {
-      onRowClick(row);
-      return;
-    }
-
-    if (pendingRowClickRef.current != null) {
-      window.clearTimeout(pendingRowClickRef.current);
-    }
-
-    pendingRowClickRef.current = window.setTimeout(() => {
-      pendingRowClickRef.current = null;
-      onRowClick(row);
-    }, 250);
+  function clearPendingRowClick() {
+    if (pendingRowClickRef.current == null) return;
+    window.clearTimeout(pendingRowClickRef.current);
+    pendingRowClickRef.current = null;
   }
 
   function handleRowClick(event: React.MouseEvent<HTMLTableRowElement>, row: T) {
+    if (!onRowClick) return;
+
     if (shouldIgnoreRowClick(rowPointerRef.current, event.clientX, event.clientY, event.target)) {
       rowPointerRef.current = null;
       return;
     }
 
     rowPointerRef.current = null;
-    triggerRowClick(row);
+    clearPendingRowClick();
+    pendingRowClickRef.current = window.setTimeout(() => {
+      pendingRowClickRef.current = null;
+      onRowClick(row);
+    }, 250);
   }
 
   function handleRowMouseDown(event: React.MouseEvent<HTMLTableRowElement>) {
     rowPointerRef.current = createRowPointerState(event.clientX, event.clientY);
   }
 
-  function handleRowDoubleClick(row: T) {
-    if (pendingRowClickRef.current != null) {
-      window.clearTimeout(pendingRowClickRef.current);
-      pendingRowClickRef.current = null;
-    }
-
-    onRowDoubleClick?.(row);
+  function handleRowDoubleClick() {
+    // Native double-click selects text; do not open view/edit.
+    clearPendingRowClick();
   }
+
+  useEffect(() => {
+    return () => {
+      if (pendingRowClickRef.current != null) {
+        window.clearTimeout(pendingRowClickRef.current);
+        pendingRowClickRef.current = null;
+      }
+    };
+  }, []);
 
   function autoFitColumnWidth(columnId: string, columnIndex: number) {
     const column = visibleColumns.find((entry) => entry.id === columnId);
@@ -664,7 +660,7 @@ function DataTableContent<T>({
                 <tr
                   key={id}
                   className={cn(
-                    (onRowClick || onRowDoubleClick) && "cursor-pointer",
+                    onRowClick && "cursor-pointer",
                     "border-b transition-colors last:border-0 hover:bg-muted/25",
                     isCompact && "even:bg-muted/25 last:border-b-0",
                     (selected || active) && "bg-primary/[0.06]",
@@ -672,7 +668,7 @@ function DataTableContent<T>({
                   )}
                   onMouseDown={handleRowMouseDown}
                   onClick={(event) => handleRowClick(event, row)}
-                  onDoubleClick={() => handleRowDoubleClick(row)}
+                  onDoubleClick={onRowClick ? handleRowDoubleClick : undefined}
                 >
                   {selectable ? (
                     <td

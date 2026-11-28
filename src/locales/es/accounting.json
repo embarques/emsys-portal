@@ -11,7 +11,7 @@
     "selectedTotalsCount": "{{count}} transacciones seleccionadas",
     "selectedCount": "Seleccionadas:",
     "clearSelected": "Marcar como liquidado",
-    "sameMethod": "Seleccione hasta 200 transacciones con el mismo método de pago. Puede incluir distintas cuentas de efectivo o banco en el mismo lote.",
+    "sameMethod": "Solo puede liquidar en lote transacciones que usen el mismo método de pago.",
     "empty": "No hay transacciones pendientes de liquidar en los cierres.",
     "emptyFiltered": "Ninguna transacción pendiente de liquidación coincide con su búsqueda.",
     "blocked": {
@@ -644,8 +644,13 @@
       "closeDay": "Cerrar día",
       "reopenDay": "Reabrir día",
       "addTransaction": "Nueva transacción",
+      "addTransactionTodayHint": "Las nuevas transacciones siempre se registran en el cuadre de hoy.",
       "editTransaction": "Editar transacción",
       "deleteTransaction": "Eliminar transacción"
+    },
+    "lockedCloseout": {
+      "title": "Este cierre está bloqueado para nuevas transacciones",
+      "description": "Puede revisar cierres anteriores, pero las nuevas transacciones siempre van al cuadre diario de hoy."
     },
     "print": {
       "title": "Imprimir reporte de ingresos diarios",
@@ -675,6 +680,7 @@
     "status": {
       "open": "Activo",
       "closed": "Inactivo",
+      "viewOnly": "Solo lectura",
       "closeoutNumber": "Cierre #{{id}}"
     },
     "summary": {
@@ -2021,7 +2027,7 @@
     "totalCount": "Transacciones:",
     "clearSelection": "Quitar selección",
     "reconcileSelected": "Conciliar selección",
-    "sameMethod": "Seleccione hasta 200 transacciones con el mismo método de pago. Puede incluir distintas cuentas de efectivo o banco en el mismo lote.",
+    "sameMethod": "Solo puede conciliar en lote transacciones que usen el mismo método de pago.",
     "empty": "No hay transacciones pendientes de conciliar en los cierres.",
     "emptyFiltered": "Ninguna transacción pendiente de conciliación coincide con su búsqueda.",
     "blocked": {
@@ -2136,7 +2142,7 @@
         "placeholder": "Descripción"
       }
     },
-    "batchComplete": "Todas las transacciones seleccionadas están confirmadas.",
+    "batchComplete": "Todas las transacciones seleccionadas están conciliadas.",
     "batchUnconfirmed": "Hay resultados sin confirmar. Reintenta el lote original para recuperar el resultado. Una transacción omitida no se considera fallida.",
     "confirmed": "Confirmada",
     "unconfirmed": "Sin confirmar",

@@ -115,7 +115,6 @@ export function InvoicePoliciesWorkspace() {
           rowLabel={(item) => item.title}
           emptyMessage={t("invoicePolicies.empty")}
           retryLabel={t("invoicePolicies.retry")}
-          onRowDoubleClick={canUpdate ? (item) => state.edit(item) : undefined}
           renderSelectCellActions={(item) => (
             <DirectoryTableRowActions
               row={item}

@@ -4,7 +4,7 @@ import { Controller, useFormContext, useWatch } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SearchableSelect, type SearchableSelectOption } from '@/components/ui/searchable-select';
-import { useEmployees } from '@/lib/employees/hooks/use-employees';
+import { useEmployeePicker } from '@/lib/employees/hooks/use-employees';
 import { useTranslation } from '@/lib/i18n';
 import { useVehiclePicker } from '@/lib/vehicles/hooks/use-vehicles';
 import { useWorkflowAccess, useWorkflowErrorMessage, useWorkflowList } from '../hooks/use-workflow';
@@ -64,7 +64,7 @@ function useListLookup(resourceKey: string, keep: (row: WorkflowRecord) => boole
 }
 
 function useEmployeeLookup(): Lookup {
-  const query = useEmployees({ page: 1, limit: 200, sort: 'name:asc' });
+  const query = useEmployeePicker(200);
   const options = useMemo(
     () => (query.data?.items ?? []).filter(employee => employee.active).map(employee => ({ value: String(employee.id), label: employee.name })),
     [query.data?.items],

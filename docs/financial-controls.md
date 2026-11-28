@@ -243,7 +243,7 @@ claimed speed improvement. No production data or deployment was changed.
 ## Loan principal forgiveness (API #382 review)
 
 Principal reduction means forgiveness/loss, never returned funds. The dedicated
-`POST /loans/{id}/decreases` command requires journal-create permission, a matching
+`POST /loans/{id}/decreases` command requires `canDecreaseLoan` (temporary journal-create fallback until `seed-loan-permissions`), a matching
 active actor/loan branch and employee, a current open closeout, and positive
 cent-precision amount no greater than the positive outstanding balance. It debits
 LOAN PRINCIPAL REDUCTIONS and credits the loan receivable. Paid amount and

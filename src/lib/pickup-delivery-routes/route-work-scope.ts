@@ -23,9 +23,19 @@ export function isExactDailyRouteId(value: string): boolean {
   return /^[a-f\d]{24}$/i.test(value.trim());
 }
 
+export type ResolveRouteWorkScopeOptions = {
+  /**
+   * When true (Route Deliveries), broad-view users see no rows until a
+   * supervisor or daily route is chosen — never fall back to `me` / full tenant.
+   * Assigned-only users still resolve to `me` via `canViewOthers === false`.
+   */
+  requireExplicitScope?: boolean;
+};
+
 export function resolveRouteWorkScope(
   canViewOthers: boolean,
   scope: RouteWorkScopeState,
+  options: ResolveRouteWorkScopeOptions = {},
 ): ResolvedRouteWorkScope {
   if (!canViewOthers) {
     return {
@@ -54,6 +64,15 @@ export function resolveRouteWorkScope(
       scopedRouteId: value,
       scopeKey: `dailyRoute:${value}`,
       hasScopeFilter: true,
+    };
+  }
+
+  if (options.requireExplicitScope) {
+    return {
+      routeEmployee: null,
+      scopedRouteId: null,
+      scopeKey: "none",
+      hasScopeFilter: false,
     };
   }
 

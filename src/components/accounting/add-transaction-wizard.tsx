@@ -57,6 +57,8 @@ type SharedProps = {
   onEntryActiveChange?: (active: boolean) => void;
   /** Notify hosts of the active journal type. */
   onSelectedTypeChange?: (type: JournalTransactionType | null) => void;
+  /** Notify hosts when the add-entry category changes (including loan / inventory shortcuts). */
+  onSelectedEntryTypeChange?: (type: TransactionEntryCategory | null) => void;
   open: boolean;
   presentation?: "dialog" | "tab";
   appearance?: "default" | "phone";
@@ -80,6 +82,8 @@ type SharedProps = {
 type AddModeProps = SharedProps & {
   mode: "add";
   initialValues?: never;
+  /** Pre-selected from the daily-transactions type popup; skips the in-wizard type step on open. */
+  initialEntryType?: TransactionEntryCategory;
 };
 
 type EditModeProps = SharedProps & {
@@ -132,7 +136,20 @@ export function AddTransactionWizard(props: Props) {
   const appearance = props.appearance ?? "default";
   const isPhone = appearance === "phone";
   const isEdit = props.mode === "edit";
-  const [showTypePicker, setShowTypePicker] = useState(!isEdit);
+  const initialEntryType = !isEdit ? props.initialEntryType : undefined;
+  const isSpecialEntryType = (
+    type: TransactionEntryCategory,
+  ): type is "INVENTORY-PAYMENT" | "LOAN-ISSUE" | "LOAN-INCREASE" | "LOAN-DECREASE" | "LOAN-PAYMENT" =>
+    type === "INVENTORY-PAYMENT" ||
+    type === "LOAN-ISSUE" ||
+    type === "LOAN-INCREASE" ||
+    type === "LOAN-DECREASE" ||
+    type === "LOAN-PAYMENT";
+  const initialSpecialType =
+    initialEntryType && isSpecialEntryType(initialEntryType) ? initialEntryType : null;
+  const initialJournalType: JournalTransactionType | null =
+    initialEntryType && !isSpecialEntryType(initialEntryType) ? initialEntryType : null;
+  const [showTypePicker, setShowTypePicker] = useState(!isEdit && !initialEntryType);
   const [typePickerKey, setTypePickerKey] = useState(0);
   const [activeStep, setActiveStep] = useState<TransactionFormStep>("assignment");
   const [batchStartStep, setBatchStartStep] = useState<TransactionFormStep | null>(null);
@@ -140,12 +157,14 @@ export function AddTransactionWizard(props: Props) {
   batchStartStepRef.current = batchStartStep;
   const [specialType, setSpecialType] = useState<
     "INVENTORY-PAYMENT" | "LOAN-ISSUE" | "LOAN-INCREASE" | "LOAN-DECREASE" | "LOAN-PAYMENT" | null
-  >(null);
+  >(initialSpecialType);
   const [selectedType, setSelectedType] = useState<JournalTransactionType | null>(
-    isEdit ? props.initialValues.transactionType : null,
+    isEdit ? props.initialValues.transactionType : initialJournalType,
   );
   const [detailValues, setDetailValues] = useState<DailyIncomeJournalValues>(
-    isEdit ? props.initialValues : emptyTransaction("INITIAL-PAYMENT", props.paymentMethods),
+    isEdit
+      ? props.initialValues
+      : emptyTransaction(initialJournalType ?? "INITIAL-PAYMENT", props.paymentMethods),
   );
   const currentValuesRef = useRef<DailyIncomeJournalValues | null>(null);
   const [liveAmount, setLiveAmount] = useState(() => Number(detailValues.amount) || 0);
@@ -168,7 +187,7 @@ export function AddTransactionWizard(props: Props) {
     ...steps.map((step) => t(getTransactionStepLabelKey(step, selectedType))),
   ];
   const isReview = isEdit || activeStep === "review";
-  const { onEntryActiveChange, onSelectedTypeChange, open } = props;
+  const { onEntryActiveChange, onSelectedTypeChange, onSelectedEntryTypeChange, open } = props;
   const editInitialValues = isEdit ? props.initialValues : null;
   const originalAdjustmentType = editInitialValues?.transactionType;
   const originalAdjustmentInvoiceId = editInitialValues?.invoiceId;
@@ -194,6 +213,10 @@ export function AddTransactionWizard(props: Props) {
   useEffect(() => {
     onSelectedTypeChange?.(open && !showTypePicker && !specialType ? selectedType : null);
   }, [selectedType, onSelectedTypeChange, open, showTypePicker, specialType]);
+  useEffect(() => {
+    const entry = open && !showTypePicker ? (specialType ?? selectedType) : null;
+    onSelectedEntryTypeChange?.(entry);
+  }, [onSelectedEntryTypeChange, open, selectedType, showTypePicker, specialType]);
   const title = isEdit
     ? t("accounting.dailyIncome.wizard.editTitle")
     : t("accounting.dailyIncome.wizard.addTitle");
@@ -209,23 +232,29 @@ export function AddTransactionWizard(props: Props) {
       return;
     }
 
-    setShowTypePicker(true);
     setTypePickerKey((key) => key + 1);
     setActiveStep("assignment");
     setBatchStartStep(null);
     setStepError(null);
+    setFormSessionKey(0);
+    setLoanSessionKey(0);
+    setFocusSecondFieldSignal(0);
+    setSkipAutofocusAfterSave(false);
+
+    if (initialEntryType) {
+      applyEntryType(initialEntryType, { resetDraft: true });
+      return;
+    }
+
+    setShowTypePicker(true);
     setSpecialType(null);
     setSelectedType(null);
     const nextValues = emptyTransaction("INITIAL-PAYMENT", props.paymentMethods);
     setDetailValues(nextValues);
     setLiveAmount(Number(nextValues.amount) || 0);
-    setFormSessionKey(0);
-    setLoanSessionKey(0);
-    setFocusSecondFieldSignal(0);
-    setSkipAutofocusAfterSave(false);
     // Reset only on opening or changing the edited entry; lookup refetches must preserve the draft.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, isEdit, editInitialValues]);
+  }, [open, isEdit, editInitialValues, initialEntryType]);
 
   useEffect(() => {
     if (!props.open || isEdit) return;
@@ -269,8 +298,7 @@ export function AddTransactionWizard(props: Props) {
     }
   }
 
-  function handleTypeChange(type: TransactionEntryCategory) {
-    if (isSubmitting) return;
+  function applyEntryType(type: TransactionEntryCategory, options?: { resetDraft?: boolean }) {
     setSkipAutofocusAfterSave(false);
     if (
       type === "LOAN-ISSUE" ||
@@ -289,13 +317,20 @@ export function AddTransactionWizard(props: Props) {
       if (type === "LOAN-DECREASE") loanEntry.openDecrease?.();
       if (type === "LOAN-PAYMENT") loanEntry.openPayment?.();
       setSpecialType(type);
+      setSelectedType(null);
+      if (options?.resetDraft) {
+        const nextValues = emptyTransaction("INITIAL-PAYMENT", props.paymentMethods);
+        setDetailValues(nextValues);
+        setLiveAmount(Number(nextValues.amount) || 0);
+      }
       setShowTypePicker(false);
       return;
     }
     setSpecialType(null);
-    if (type !== selectedType) {
-      // Capture the current form before changing its key and mounting another form.
-      const nextValues = clearTypeSpecificFields(currentValuesRef.current ?? detailValues, type, props.paymentMethods);
+    if (options?.resetDraft || type !== selectedType) {
+      const nextValues = options?.resetDraft
+        ? emptyTransaction(type, props.paymentMethods)
+        : clearTypeSpecificFields(currentValuesRef.current ?? detailValues, type, props.paymentMethods);
       setDetailValues(nextValues);
       setLiveAmount(Number(nextValues.amount) || 0);
       setSelectedType(type);
@@ -305,6 +340,11 @@ export function AddTransactionWizard(props: Props) {
     }
     setStepError(null);
     setShowTypePicker(false);
+  }
+
+  function handleTypeChange(type: TransactionEntryCategory) {
+    if (isSubmitting) return;
+    applyEntryType(type);
   }
 
   function chooseType() {

@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { formatFormMutationError } from "@/lib/errors";
-import { useEmployees } from "@/lib/employees/hooks/use-employees";
+import { useEmployeePicker } from "@/lib/employees/hooks/use-employees";
 import { useTranslation } from "@/lib/i18n";
 import { useCreateInventoryItem, useHolderStock } from "@/lib/inventory/hooks/use-inventory";
 import { buildInventoryDispatchPayload } from "@/lib/inventory/schemas/inventory.schema";
@@ -55,7 +55,7 @@ export function InventoryDispatchForm({
   const [entityError, setEntityError] = useState<string | null>(null);
   const [createdItems, setCreatedItems] = useState<InventoryItem[]>([]);
   const handleEnterNavigation = useFormEnterNavigation();
-  const employeesQuery = useEmployees({ page: 1, limit: 200, sort: "name:asc" });
+  const employeesQuery = useEmployeePicker(200);
   const sourceStock = useHolderStock(values.fromHolderId || undefined);
   const createItem = useCreateInventoryItem();
   const validation = buildInventoryDispatchPayload(values);

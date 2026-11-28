@@ -663,7 +663,6 @@ export function CustomersWorkspace() {
             onToggleSelectAll={toggleSelectAll}
             onToggleSelect={toggleSelect}
             onRowClick={openViewCustomer}
-            onRowDoubleClick={canUpdateCustomers ? openEditForm : undefined}
             activeRowId={viewCustomer?.id}
             emptyState={
               <>
