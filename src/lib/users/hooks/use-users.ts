@@ -1,6 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQueryClient } from "@tanstack/react-query";
+import { usePickerBranchScope } from "@/lib/branches/hooks/use-picker-branch-scope";
 import { useWorkspaceQuery } from "@/lib/query/use-workspace-query";
 
 import {
@@ -62,15 +63,38 @@ function buildUserSearchParams(
   };
 }
 
+function useScopedUserSearchOptions(options: UserSearchOptions = {}) {
+  const scope = usePickerBranchScope();
+  const branch =
+    options.branch !== undefined
+      ? options.branch
+      : (scope.resolveBranchId() ?? "all");
+  const scopedOptions: UserSearchOptions = {
+    ...options,
+    branch: branch === "all" && !scope.canSelectAnyBranch ? scope.branchId : branch,
+  };
+  const branchId =
+    typeof scopedOptions.branch === "number" && scopedOptions.branch > 0
+      ? scopedOptions.branch
+      : undefined;
+  const enabled =
+    (options.enabled ?? true) &&
+    scope.ready &&
+    (scope.canSelectAnyBranch || Boolean(branchId));
+
+  return { scope, scopedOptions, branchId, enabled };
+}
+
 export function useUserSearch(
   search: UserSearchFilter | undefined,
   options: UserSearchOptions = {},
 ) {
-  const { enabled = true, limit = 40 } = options;
+  const { scopedOptions, enabled } = useScopedUserSearchOptions(options);
+  const { limit = 40 } = scopedOptions;
 
   return useWorkspaceQuery({
-    queryKey: queryKeys.users.search(search, limit, options),
-    queryFn: () => fetchUsers(buildUserSearchParams(search, options)),
+    queryKey: queryKeys.users.search(search, limit, scopedOptions),
+    queryFn: () => fetchUsers(buildUserSearchParams(search, scopedOptions)),
     enabled: enabled && Boolean(search?.value.trim()),
   });
 }
@@ -81,15 +105,39 @@ export function useUserAutocomplete(
   operator: UserSearchOperator = "startsWith",
   options: UserSearchOptions = {},
 ) {
-  const { enabled = true } = options;
+  const { scopedOptions, enabled } = useScopedUserSearchOptions(options);
   const search = createUserSearchFilter(query, field, operator);
   const hasQuery = Boolean(query.trim());
 
   return useWorkspaceQuery({
-    queryKey: queryKeys.users.autocomplete(query, field, operator, options),
-    queryFn: () => fetchUsers(buildUserSearchParams(hasQuery ? search : undefined, options)),
+    queryKey: queryKeys.users.autocomplete(query, field, operator, scopedOptions),
+    queryFn: () => fetchUsers(buildUserSearchParams(hasQuery ? search : undefined, scopedOptions)),
     enabled,
   });
+}
+
+/** Branch-scoped user dropdown list (active by default). */
+export function useUserPicker(
+  limit = 200,
+  options: { enabled?: boolean; branchId?: number; active?: boolean | "all" } = {},
+) {
+  const scope = usePickerBranchScope();
+  const branchId = scope.resolveBranchId(options.branchId);
+
+  return useUsers(
+    {
+      ...DEFAULT_USER_LIST_PARAMS,
+      limit,
+      active: options.active ?? true,
+      ...(branchId ? { branch: branchId } : {}),
+    },
+    {
+      enabled:
+        (options.enabled ?? true) &&
+        scope.ready &&
+        (scope.canSelectAnyBranch || Boolean(branchId)),
+    },
+  );
 }
 
 export function useUsers(params: UserListParams, options: { enabled?: boolean } = {}) {

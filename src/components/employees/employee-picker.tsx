@@ -4,8 +4,7 @@ import { useMemo, useState } from "react";
 
 import { SearchableSelect, type SearchableSelectOption } from "@/components/ui/searchable-select";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { useEmployeeSearch, useEmployees } from "@/lib/employees/hooks/use-employees";
-import { DEFAULT_EMPLOYEE_LIST_PARAMS } from "@/lib/employees/types";
+import { useEmployeePicker, useEmployeeSearch } from "@/lib/employees/hooks/use-employees";
 import { useTranslation } from "@/lib/i18n";
 
 type EmployeePickerProps = {
@@ -17,6 +16,8 @@ type EmployeePickerProps = {
   placeholder: string;
   searchPlaceholder?: string;
   emptyMessage?: string;
+  /** Explicit branch override; otherwise picker scope uses the user's branch. */
+  branchCode?: string;
   /** Stack above nested surfaces (e.g. directory filter panel uses z-[110]). */
   contentClassName?: string;
 };
@@ -30,6 +31,7 @@ export function EmployeePicker({
   placeholder,
   searchPlaceholder,
   emptyMessage,
+  branchCode,
   contentClassName,
 }: EmployeePickerProps) {
   const { t } = useTranslation();
@@ -37,9 +39,10 @@ export function EmployeePicker({
   const debouncedQuery = useDebouncedValue(query, 300).trim();
   const [picked, setPicked] = useState<SearchableSelectOption | null>(null);
 
-  const list = useEmployees({ ...DEFAULT_EMPLOYEE_LIST_PARAMS, limit: 200, active: true });
+  const list = useEmployeePicker(200, { branchCode, active: true });
   const search = useEmployeeSearch(
     debouncedQuery ? { field: "name", operator: "contains", value: debouncedQuery } : undefined,
+    { branchCode },
   );
 
   const options = useMemo(() => {

@@ -28,20 +28,26 @@ export function useLoanEntry() {
   const increase = useIncreaseLoan();
   const decrease = useDecreaseLoan();
   const payment = useRecordLoanPayment();
-  // Add transaction uses these existing accounting grants; dedicated loan grants
-  // are not defined in the current frontend permission contract.
-  const permitted = Boolean(companyId && hasPermission("canCreateJournal", "journal") && hasPermission("canViewIncomeStatement", "income_statement"));
-  const increasePermitted = permitted && isLoanIncreaseEnabled();
-  const decreasePermitted = permitted && hasPermission("canViewJournal", "journal");
+  // Dedicated loan grants; journal/income aliases remain until seed-loan-permissions.
+  const canCreate = Boolean(companyId && hasPermission("canCreateLoan", "loan"));
+  const canPay = Boolean(companyId && hasPermission("canPayLoan", "loan"));
+  const canIncrease = Boolean(companyId && hasPermission("canIncreaseLoan", "loan") && isLoanIncreaseEnabled());
+  const canDecrease = Boolean(companyId && hasPermission("canDecreaseLoan", "loan"));
   const kind =
-    permitted && selection?.scope === scope && (selection.kind !== "increase" || increasePermitted) && (selection.kind !== "decrease" || decreasePermitted)
+    selection?.scope === scope &&
+    ((selection.kind === "issue" && canCreate) ||
+      (selection.kind === "payment" && canPay) ||
+      (selection.kind === "increase" && canIncrease) ||
+      (selection.kind === "decrease" && canDecrease))
       ? selection.kind
       : null;
   const pending = create.isPending || increase.isPending || decrease.isPending || payment.isPending;
   const close = () => { if (!pending) setSelection(null); };
 
   async function submit<T>(expected: LoanEntryKind, mutate: (values: T) => Promise<unknown>, values: T, successKey: string) {
-    if (!permitted || kind !== expected || activeScope.current !== scope || store.getState().auth.companyId !== companyId) throw new Error(t("common.errors.forbidden"));
+    if (!kind || kind !== expected || activeScope.current !== scope || store.getState().auth.companyId !== companyId) {
+      throw new Error(t("common.errors.forbidden"));
+    }
     if (pending) return;
     try {
       await mutate(values);
@@ -57,9 +63,9 @@ export function useLoanEntry() {
     submitIncrease: (values: LoanIncreaseValues) => submit("increase", increase.mutateAsync, values, "accounting.loans.toasts.increased"),
     submitDecrease: (values: LoanDecreaseValues) => submit("decrease", decrease.mutateAsync, values, "accounting.loans.toasts.decreased"),
     submitPayment: (values: LoanPaymentValues) => submit("payment", payment.mutateAsync, values, "accounting.loans.toasts.paymentRecorded"),
-    openCreate: permitted ? () => setSelection({ scope, kind: "issue" }) : undefined,
-    openIncrease: increasePermitted ? () => setSelection({ scope, kind: "increase" }) : undefined,
-    openDecrease: decreasePermitted ? () => setSelection({ scope, kind: "decrease" }) : undefined,
-    openPayment: permitted ? () => setSelection({ scope, kind: "payment" }) : undefined,
+    openCreate: canCreate ? () => setSelection({ scope, kind: "issue" }) : undefined,
+    openIncrease: canIncrease ? () => setSelection({ scope, kind: "increase" }) : undefined,
+    openDecrease: canDecrease ? () => setSelection({ scope, kind: "decrease" }) : undefined,
+    openPayment: canPay ? () => setSelection({ scope, kind: "payment" }) : undefined,
   };
 }

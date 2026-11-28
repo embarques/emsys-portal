@@ -14,10 +14,11 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useAuth } from "@/lib/auth/hooks/use-auth";
+import { PERMISSIONS } from "@/lib/auth/permissions";
 import { useTranslation } from "@/lib/i18n";
 import type { useCreateAppointmentInvoice } from "@/lib/orders/hooks/use-create-appointment-invoice";
 import { getUniqueOrderReceivers } from "@/lib/orders/types";
@@ -31,6 +32,8 @@ type AppointmentInvoiceDialogsProps = {
 
 export function AppointmentInvoiceDialogs({ state }: AppointmentInvoiceDialogsProps) {
   const { t } = useTranslation();
+  const { hasPermission } = useAuth();
+  const canViewCustomers = hasPermission(PERMISSIONS.clientsView.name, PERMISSIONS.clientsView.resourceType);
   const receivers = getUniqueOrderReceivers(state.receiverChoiceOrder);
 
   return (
@@ -66,6 +69,11 @@ export function AppointmentInvoiceDialogs({ state }: AppointmentInvoiceDialogsPr
             <Button variant="outline" onClick={state.cancelReceiverChoice}>
               {t("common.actions.cancel")}
             </Button>
+            {canViewCustomers ? (
+              <Button type="button" onClick={() => state.chooseReceiver()}>
+                {t("orders.dialogs.chooseAnotherInvoiceReceiver")}
+              </Button>
+            ) : null}
           </CompactActionDialogFooter>
         </CompactActionDialogContent>
       </Dialog>

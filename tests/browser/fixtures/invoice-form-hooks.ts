@@ -18,6 +18,7 @@ const branches = { items: [{ id: 1, code: "NY", name: "New York", type: "office"
 export function useBranchPicker() { return { data: branches, isLoading: false }; }
 
 export function useEmployees() { return { data: { items: employees }, isFetching: false }; }
+export const useEmployeePicker = useEmployees;
 export function useEmployeeSearch() { return { data: { items: employees }, isFetching: false }; }
 export const useCreateEmployee = mutation;
 export function useEnsureEmployeeDetail() {

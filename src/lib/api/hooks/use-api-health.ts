@@ -8,10 +8,11 @@ import { queryKeys } from "@/lib/query/query-keys";
 
 const HEALTH_POLL_INTERVAL_MS = 5 * 60 * 1000;
 
-export function useApiHealth() {
+export function useApiHealth(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: queryKeys.api.health(),
     queryFn: fetchApiHealth,
+    enabled: options?.enabled ?? true,
     refetchInterval: HEALTH_POLL_INTERVAL_MS,
     refetchOnWindowFocus: true,
     retry: false,

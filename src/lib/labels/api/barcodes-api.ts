@@ -246,9 +246,16 @@ export function normalizeBarcode(raw: unknown): Barcode | null {
           prevStatus: prevStatus || undefined,
         }
       : null,
-    container: containerName
-      ? { id: readNumericId(item.container?.id), name: containerName }
-      : null,
+    // Keep id-only container refs so Prev container can resolve via the picker.
+    // Leave name empty when the API omits it so callers can resolve the label by id.
+    container: (() => {
+      const containerId = readNumericId(item.container?.id);
+      if (!containerName && (containerId == null || containerId <= 0)) return null;
+      return {
+        id: containerId ?? undefined,
+        name: containerName,
+      };
+    })(),
     route: normalizeBarcodeRoute(item.route),
     delivery: normalizeBarcodeDelivery(item.delivery),
     tripNumber: tripNumber && tripNumber > 0 ? tripNumber : undefined,
@@ -427,7 +434,12 @@ export async function updateInvoiceBarcode(
   assertMutationSuccess(response, translateCurrent("labels.errors.updateFailed"));
   const updated = normalizeBarcode(response.data);
   if (!updated) throw new Error(translateCurrent("labels.errors.updateFailed"));
-  return updated;
+  // Some responses omit nested container/status; keep the requested snapshot for change logs.
+  return {
+    ...updated,
+    status: updated.status ?? payload.status ?? null,
+    container: updated.container ?? payload.container ?? null,
+  };
 }
 
 export async function updateBarcodes(updates: BarcodeUpdate[]): Promise<Barcode[]> {
@@ -601,14 +613,20 @@ async function retrieveExistingBarcode(
   });
 
   if (identity) {
+    const snapshotContainerId = readNumericId(snapshot.containerId);
+    const snapshotContainerName = snapshot.containerName?.trim() || "";
     const embeddedBarcode: Barcode = {
       id: packageSequence ?? 0,
       barcodeId: identity,
       number: snapshot.number,
       status: snapshot.statusName ? { id: snapshot.statusId, name: snapshot.statusName } : null,
-      container: snapshot.containerName
-        ? { id: readNumericId(snapshot.containerId), name: snapshot.containerName }
-        : null,
+      container:
+        snapshotContainerName || (snapshotContainerId != null && snapshotContainerId > 0)
+          ? {
+              id: snapshotContainerId ?? undefined,
+              name: snapshotContainerName,
+            }
+          : null,
       route: null,
       delivery:
         snapshot.deliveryName?.trim()

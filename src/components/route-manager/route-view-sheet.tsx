@@ -54,7 +54,6 @@ export function RouteViewSheet({
           icon={ClipboardList}
           eyebrow={t("routes.viewSheet.sections.route")}
           title={formatRouteName(assignment)}
-          description={<span className="font-mono text-xs">{assignment.routeId}</span>}
         />
 
         <RecordViewSheetBody>

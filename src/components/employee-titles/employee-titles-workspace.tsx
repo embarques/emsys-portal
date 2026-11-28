@@ -118,7 +118,6 @@ export function EmployeeTitlesWorkspace() {
           emptyMessage={t("employeeTitles.empty")}
           retryLabel={t("employeeTitles.retry")}
           onRowClick={setViewTitle}
-          onRowDoubleClick={canUpdate ? openEdit : undefined}
           activeRowId={viewTitle ? titleRowId(viewTitle) : undefined}
         />
         <CatalogTablePagination state={table} />

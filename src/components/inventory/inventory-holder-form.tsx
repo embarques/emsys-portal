@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { selectFormFieldTextOnFocus, useFormEnterNavigation } from "@/hooks/use-form-enter-navigation";
-import { useEmployees } from "@/lib/employees/hooks/use-employees";
+import { useEmployeePicker } from "@/lib/employees/hooks/use-employees";
 import { useTranslation } from "@/lib/i18n";
 import { getHolderTypeLabel } from "@/lib/inventory/display";
 import { useRouteCrews } from "@/lib/inventory/hooks/use-inventory";
@@ -50,7 +50,7 @@ function EntitySelect({ options, loading, value, onSelect }: EntityPickerProps &
 }
 
 function EmployeeEntityPicker(props: EntityPickerProps) {
-  const query = useEmployees({ page: 1, limit: 200, sort: "name:asc" });
+  const query = useEmployeePicker(200);
   const options = useMemo(
     () =>
       (query.data?.items ?? [])

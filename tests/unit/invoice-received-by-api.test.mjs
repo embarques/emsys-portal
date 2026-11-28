@@ -99,6 +99,27 @@ for (const pickupId of ["abc", "0", "-1", "1.5", "4294967296"]) {
  });
 }
 
+test("creating an invoice sends the pickup and independently selected receiver", async () => {
+  let payload;
+  const stop = new Error("Captured request");
+  const api = loadFeature("src/lib/invoices/api/invoices-api.ts", {
+    post: async (_, body) => { payload = body; throw stop; },
+  });
+  const types = loadFeature("src/lib/invoices/types.ts", {});
+  const { createEmptyCustomerForm } = loadFeature("src/lib/customers/types.ts", {});
+  const values = {
+    ...types.createEmptyInvoiceForm(), pickupId: "42", autoGenerateNumber: true,
+    sender: { ...createEmptyCustomerForm(), id: "sender", name: "Sender" },
+    receiver: { ...createEmptyCustomerForm(), id: "other", name: "Other receiver" },
+    lineItems: [{ ...types.createEmptyInvoiceLineItem(), itemName: "Box", quantity: "1", unitPrice: "80" }],
+  };
+  await assert.rejects(api.createInvoice(values, {
+    branch: { id: 1, name: "NY", code: "NY" }, container: { id: 1, name: "Fixture" },
+  }), error => error === stop);
+  assert.deepEqual(payload.pickup, { id: 42 });
+  assert.equal(payload.receiver.id, "other");
+});
+
 for (const generatedInvoiceNumber of [undefined, "INV-26-001423"]) {
  test(`automatic invoice ${generatedInvoiceNumber ? "completes its assigned pending number" : "requests server allocation"}`, async () => {
   let payload;

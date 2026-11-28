@@ -232,6 +232,7 @@ export function buildEmployeeListParams(input: {
   query: string;
   rows: TableFilterRowState[];
   sort?: ApiListSortInput;
+  branchCode?: string;
 }): EmployeeListParams {
   const params: EmployeeListParams = {
     ...DEFAULT_EMPLOYEE_LIST_PARAMS,
@@ -248,6 +249,11 @@ export function buildEmployeeListParams(input: {
   const completeRows = input.rows.filter((row) => isCompleteFilterRow(row));
   if (completeRows.length > 0) {
     params.filterRows = completeRows;
+  }
+
+  const branchCode = input.branchCode?.trim();
+  if (branchCode) {
+    params.branch = branchCode;
   }
 
   return params;

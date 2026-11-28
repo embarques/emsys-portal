@@ -50,6 +50,7 @@ import {
   TableDirectoryToolbar,
   TableFilterPanel,
 } from "@/components/app-shell/table-directory-toolbar";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useTranslation } from "@/lib/i18n";
 import { formatFormMutationError } from "@/lib/errors";
 import { countCompleteFilterRows } from "@/lib/table/filter-builder";
@@ -64,6 +65,7 @@ import { normalizeApiError } from "@/lib/api/axios";
 import { reportBulkSettled } from "@/lib/api/report-bulk-settled";
 import { formatAuditDateTime } from "@/lib/audit/display";
 import { useBranchPicker } from "@/lib/branches/hooks/use-branches";
+import { useDirectoryBranchFilter } from "@/lib/branches/hooks/use-directory-branch-filter";
 import {
   vehicleComplianceToday,
   vehicleHasComplianceDue,
@@ -109,6 +111,15 @@ export function VehiclesWorkspace() {
   const vehicleFilterFields = useVehicleFilterFields();
   const branchesQuery = useBranchPicker(200);
   const branches = useMemo(() => branchesQuery.data?.items ?? [], [branchesQuery.data?.items]);
+  const {
+    branchCode,
+    selectValue,
+    setBranchCode,
+    canSelectAnyBranch,
+    isReady: isBranchFilterReady,
+    branchOptions,
+    branchesLoading,
+  } = useDirectoryBranchFilter();
   const { notifyAdded, notifyUpdated, notifyDeleted, notifySuccess, notifyError } = useFeedback();
   const [filters, setFilters] = useState<VehicleFilterState>(defaultFilters);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -132,16 +143,23 @@ export function VehiclesWorkspace() {
         query: debouncedQuery,
         rows: filters.rows,
         sort,
+        branchCode,
       }),
-    [debouncedQuery, filters.rows, page, pageLimit, sort],
+    [branchCode, debouncedQuery, filters.rows, page, pageLimit, sort],
   );
 
-  const { data, isLoading, isError, error, isFetching } = useVehicles(listParams);
+  const { data, isLoading, isError, error, isFetching } = useVehicles(listParams, {
+    enabled: isBranchFilterReady,
+  });
   const createVehicleMutation = useCreateVehicle();
   const updateVehicleMutation = useUpdateVehicle();
   const deleteVehiclesMutation = useDeleteVehicles();
 
-  const vehicles = useResolvedPaginatedItems(data?.items, data?.total, isFetching);
+  const vehicles = useResolvedPaginatedItems(
+    data?.items,
+    data?.total,
+    isFetching || !isBranchFilterReady,
+  );
   const totalVehicles = data?.total ?? 0;
   rememberTotal(totalVehicles);
   const totalPages = Math.max(1, Math.ceil(totalVehicles / pageLimit));
@@ -151,11 +169,15 @@ export function VehiclesWorkspace() {
     createVehicleMutation.isPending || updateVehicleMutation.isPending || deleteVehiclesMutation.isPending;
 
   useTableSelectionReset(
-    buildTableSelectionResetKey(debouncedQuery, filters.rows),
+    buildTableSelectionResetKey(debouncedQuery, filters.rows, branchCode),
     setSelectedIds,
   );
 
-  const branchKpis = useVehicleKpis();
+  const hasBranchScope = Boolean(branchCode.trim());
+  const branchKpis = useVehicleKpis({
+    enabled: isBranchFilterReady,
+    branchCode: hasBranchScope ? branchCode : undefined,
+  });
   const branchCounts = computeVehicleKpis(branchKpis.items);
   const complianceToday = vehicleComplianceToday();
 
@@ -398,8 +420,8 @@ export function VehiclesWorkspace() {
       pageSize: pageLimit,
       total: totalVehicles,
       noun: t("vehicles.noun"),
-      isFiltered: hasActiveFilters,
-      isLoading: isFetching,
+      isFiltered: hasActiveFilters || hasBranchScope,
+      isLoading: isFetching || !isBranchFilterReady,
     },
     t,
   );
@@ -435,17 +457,40 @@ export function VehiclesWorkspace() {
             activeFilterCount={activeFilterCount}
             columnLayout={columnVisibility}
             search={
-              <TableSearchInput
-                value={filters.query}
-                onChange={(query) => {
-                  setFilters((current) => ({ ...current, query }));
-                  setPage(1);
-                }}
-                placeholder={t("vehicles.search.placeholder")}
-              />
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <TableSearchInput
+                    value={filters.query}
+                    onChange={(query) => {
+                      setFilters((current) => ({ ...current, query }));
+                      setPage(1);
+                    }}
+                    placeholder={t("vehicles.search.placeholder")}
+                  />
+                </div>
+                {canSelectAnyBranch ? (
+                  <SearchableSelect
+                    id="vehicles-branch-filter"
+                    aria-label={t("routes.table.branchFilter")}
+                    value={selectValue}
+                    onValueChange={(nextBranchCode) => {
+                      setBranchCode(nextBranchCode);
+                      setPage(1);
+                    }}
+                    options={branchOptions}
+                    loading={branchesLoading}
+                    loadingMessage={t("common.loading")}
+                    placeholder={t("routes.table.branchFilter")}
+                    searchPlaceholder={t("routes.table.branchFilterSearch")}
+                    truncateSelection={false}
+                    fitToOptions
+                    className="max-w-full shrink-0"
+                  />
+                ) : null}
+              </div>
             }
             filterPanel={
-              <TableFilterPanel isLoading={isFetching || isSearchPending}
+              <TableFilterPanel isLoading={isFetching || isSearchPending || !isBranchFilterReady}
                 resultSummary={listSummary}
                 presets={{
                   storageKey: "vehicles",
@@ -498,7 +543,7 @@ export function VehiclesWorkspace() {
             columns={columnVisibility.columns}
             rows={vehicles}
             page={currentPage}
-            isPageDataPending={isFetching || isSearchPending}
+            isPageDataPending={isFetching || isSearchPending || !isBranchFilterReady}
             rowKey={(vehicle) => vehicle.id}
             rowLabel={(vehicle) => vehicle.name}
             getRowClassName={(vehicle) =>
@@ -516,7 +561,6 @@ export function VehiclesWorkspace() {
             onToggleSelectAll={toggleSelectAll}
             onToggleSelect={toggleSelect}
             onRowClick={setViewVehicle}
-            onRowDoubleClick={openEditForm}
             activeRowId={viewVehicle?.id}
             emptyState={
               <>

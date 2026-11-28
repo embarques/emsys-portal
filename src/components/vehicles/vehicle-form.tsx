@@ -12,6 +12,8 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { SwitchField } from "@/components/ui/switch-field";
 import { formatBranchFilterLabel } from "@/lib/branches/display";
 import { useBranchPicker } from "@/lib/branches/hooks/use-branches";
+import { useCanSelectAnyBranch } from "@/lib/branches/hooks/use-can-select-any-branch";
+import { findBranchByCodeOrId, resolveUserBranchRef } from "@/lib/branches/user-branch";
 import { useTranslation } from "@/lib/i18n";
 import { useCurrentUser } from "@/lib/users/hooks/use-users";
 import {
@@ -40,11 +42,13 @@ export function VehicleForm({
   onCancel,
 }: VehicleFormProps) {
   const { t } = useTranslation();
+  const { canSelectAnyBranch } = useCanSelectAnyBranch();
   const [values, setValues] = useState<VehicleFormValues>(initialValues ?? createEmptyVehicleForm());
   const handleEnterNavigation = useFormEnterNavigation();
   const branchesQuery = useBranchPicker(200);
   const branches = useMemo(() => branchesQuery.data?.items ?? [], [branchesQuery.data?.items]);
   const currentUserQuery = useCurrentUser();
+  const userBranchRef = resolveUserBranchRef(currentUserQuery.data?.branch, branches);
 
   const fuelTypeOptions = useMemo(
     () =>
@@ -61,37 +65,63 @@ export function VehicleForm({
 
   // Default new vehicles to the logged-in user's branch. Resolve `{ id, name }`
   // against the branch directory to get the `{ id, code }` vehicle ref.
+  // Without branch list/CRUD permissions, create stays on the user's branch;
+  // edit keeps the record branch.
   useEffect(() => {
     if (isEditing) return;
+
+    if (!canSelectAnyBranch && userBranchRef) {
+      setValues((current) => {
+        if (current.branch.id === userBranchRef.id && current.branch.code === userBranchRef.code) {
+          return current;
+        }
+        return {
+          ...current,
+          branch: { id: userBranchRef.id, code: userBranchRef.code },
+        };
+      });
+      return;
+    }
+
     if (values.branch.id > 0) return;
 
-    const userBranch = currentUserQuery.data?.branch;
-    const resolved = (() => {
-      if (userBranch && userBranch.id > 0) {
-        const match = branches.find((entry) => entry.id === userBranch.id);
-        const code = match?.code || "";
-        return { id: userBranch.id, code };
-      }
-      const defaultBranch = branches[0];
-      return defaultBranch ? { id: defaultBranch.id, code: defaultBranch.code } : null;
-    })();
-
+    const resolved = userBranchRef
+      ? { id: userBranchRef.id, code: userBranchRef.code }
+      : branches[0]
+        ? { id: branches[0].id, code: branches[0].code }
+        : null;
     if (!resolved) return;
     setValues((current) =>
       current.branch.id > 0 ? current : { ...current, branch: resolved },
     );
-  }, [branches, currentUserQuery.data?.branch, isEditing, values.branch.id]);
+  }, [branches, canSelectAnyBranch, isEditing, userBranchRef, values.branch.id]);
 
   function updateField<K extends keyof VehicleFormValues>(key: K, value: VehicleFormValues[K]) {
     setValues((current) => ({ ...current, [key]: value }));
   }
 
   const branchOptions = useMemo(() => {
-    const options = branches.map((branch) => ({
-      value: String(branch.id),
-      label: formatBranchFilterLabel(branch),
-      keywords: [branch.code, branch.name],
-    }));
+    const scopedBranches = canSelectAnyBranch
+      ? branches
+      : userBranchRef
+        ? [
+            findBranchByCodeOrId(branches, userBranchRef) ?? {
+              id: userBranchRef.id,
+              code: userBranchRef.code,
+              name: userBranchRef.name,
+            },
+          ]
+        : [];
+
+    const options = scopedBranches.map((branch) => {
+      const name = branch.name?.trim() ?? "";
+      const code = branch.code.trim();
+      return {
+        value: String(branch.id),
+        label: formatBranchFilterLabel({ id: branch.id, code, name }),
+        keywords: [code, name].filter(Boolean),
+      };
+    });
 
     // Keep the current branch selectable even if it's outside the loaded page.
     if (
@@ -101,14 +131,15 @@ export function VehicleForm({
       options.unshift({
         value: String(values.branch.id),
         label: values.branch.code || t("vehicles.form.branchFallback", { id: values.branch.id }),
-        keywords: [values.branch.code],
+        keywords: [values.branch.code].filter(Boolean),
       });
     }
 
     return options;
-  }, [branches, t, values.branch.id, values.branch.code]);
+  }, [branches, canSelectAnyBranch, t, userBranchRef, values.branch.id, values.branch.code]);
 
   function handleBranchChange(nextValue: string) {
+    if (!canSelectAnyBranch) return;
     const branchId = Number(nextValue) || 0;
     const branch = branches.find((entry) => entry.id === branchId);
     updateField("branch", { id: branchId, code: branch?.code ?? values.branch.code });
@@ -234,6 +265,7 @@ export function VehicleForm({
                   searchPlaceholder={t("vehicles.form.placeholders.branchSearch")}
                   loading={branchesQuery.isLoading}
                   options={branchOptions}
+                  disabled={!canSelectAnyBranch}
                 />
               </div>
             </FormSection>

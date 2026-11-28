@@ -113,8 +113,11 @@ export const queryKeys = {
     all: ["employees"] as const,
     lists: () => [...queryKeys.employees.all, "list"] as const,
     list: (params: EmployeeListParams) => [...queryKeys.employees.lists(), params] as const,
-    search: (search: EmployeeSearchFilter | undefined, limit: number) =>
-      [...queryKeys.employees.all, "search", search, limit] as const,
+    search: (
+      search: EmployeeSearchFilter | undefined,
+      limit: number,
+      options: { branch?: string } = {},
+    ) => [...queryKeys.employees.all, "search", search, limit, options] as const,
     stats: (scope: "all" | "active" | "inactive" | `branch:${string}`) =>
       [...queryKeys.employees.all, "stats", scope] as const,
     detail: (employeeId: string) => [...queryKeys.employees.all, "detail", employeeId] as const,
@@ -123,8 +126,11 @@ export const queryKeys = {
     all: ["vehicles"] as const,
     lists: () => [...queryKeys.vehicles.all, "list"] as const,
     list: (params: VehicleListParams) => [...queryKeys.vehicles.lists(), params] as const,
-    search: (search: VehicleSearchFilter | undefined, limit: number) =>
-      [...queryKeys.vehicles.all, "search", search, limit] as const,
+    search: (
+      search: VehicleSearchFilter | undefined,
+      limit: number,
+      options: { branchCode?: string } = {},
+    ) => [...queryKeys.vehicles.all, "search", search, limit, options] as const,
     stats: (scope: "all" | "kpis" | `branch:${string}`) =>
       [...queryKeys.vehicles.all, "stats", scope] as const,
     detail: (vehicleId: string) => [...queryKeys.vehicles.all, "detail", vehicleId] as const,

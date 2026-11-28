@@ -15,7 +15,7 @@ export const fieldEntityActionClassName = cn(
 );
 
 type FieldEntityActionsProps = {
-  onAdd: () => void;
+  onAdd?: () => void;
   /** When set with hasSelection, shows Pencil + Edit. */
   onEdit?: () => void;
   hasSelection?: boolean;
@@ -50,17 +50,19 @@ export function FieldEntityActions({
 
   return (
     <div className={cn("flex items-center gap-1", className)}>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className={fieldEntityActionClassName}
-        onClick={onAdd}
-        disabled={disabled}
-      >
-        {AddIcon ? <AddIcon className="size-3.5" /> : null}
-        {addText}
-      </Button>
+      {onAdd ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className={fieldEntityActionClassName}
+          onClick={onAdd}
+          disabled={disabled}
+        >
+          {AddIcon ? <AddIcon className="size-3.5" /> : null}
+          {addText}
+        </Button>
+      ) : null}
       {hasSelection && onEdit ? (
         <Button
           type="button"

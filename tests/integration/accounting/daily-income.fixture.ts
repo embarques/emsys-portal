@@ -460,15 +460,21 @@ export async function openAddTransactionWizard(
   await expect(main.getByRole("button", { name: "Add transaction" })).toBeEnabled({ timeout: 15_000 });
   await main.getByRole("button", { name: "Add transaction" }).click();
 
-  const wizard = await resolveTransactionWizardSurface(page);
-  await expect(page.getByRole("heading", { name: "Add transaction" })).toBeVisible();
+  // Step 1 lives on the daily transactions page as a type popup; the form tab/dialog opens after.
+  const typeDialog = page.getByRole("dialog").filter({
+    has: page.getByRole("heading", { name: "Choose a transaction type" }),
+  });
+  await expect(typeDialog).toBeVisible({ timeout: 15_000 });
   const chooserPath =
     (spec?.slug ? TRANSACTION_TYPE_CHOOSER_PATH[spec.slug] : undefined) ??
     Object.values(TRANSACTION_TYPE_CHOOSER_PATH).find((path) => path.at(-1) === transactionLabel) ??
     [transactionLabel];
   for (const name of chooserPath) {
-    await wizard.getByRole("button", { name, exact: true }).click();
+    await typeDialog.getByRole("button", { name, exact: true }).click();
   }
+
+  const wizard = await resolveTransactionWizardSurface(page);
+  await expect(page.getByRole("heading", { name: "Add transaction" })).toBeVisible();
   if (spec?.needsRegisterInvoice) {
     await wizard.locator("#journal-invoice").click();
     await page.getByRole("option", { name: "Create new invoice", exact: true }).click();

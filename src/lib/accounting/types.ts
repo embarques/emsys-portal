@@ -3,8 +3,8 @@ import { createRecordId } from "@/lib/customers/types";
 import { areFormValuesEquivalent } from "@/lib/forms/are-form-values-equivalent";
 import {
   createInvoicePayment,
-  computeInvoiceSubtotal,
   getInvoicePrimaryReceiverName,
+  getInvoiceTotal,
   type Invoice,
   type InvoicePaymentMethod,
 } from "@/lib/invoices/types";
@@ -249,7 +249,7 @@ export function findInvoiceByNumber(invoices: Invoice[], invoiceNumber: string):
 }
 
 export function getInvoiceTotalForAccounting(invoice: Invoice): number {
-  return Math.round((computeInvoiceSubtotal(invoice.lineItems) - invoice.discount) * 100) / 100;
+  return Math.round((getInvoiceTotal(invoice) - invoice.discount) * 100) / 100;
 }
 
 export function getNewInvoicePaymentBalance(entry: AccountingEntry): number {

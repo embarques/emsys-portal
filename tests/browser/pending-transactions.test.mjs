@@ -80,7 +80,7 @@ test("cross-page selection uses one method, summarizes and retries with a stable
     await page.getByRole("button", { name: "Reconcile selected", exact: true }).click();
     await page.getByText("Temporary reconciliation failure").waitFor();
     await page.getByRole("button", { name: "Reconcile selected", exact: true }).click();
-    await page.getByText("All selected transactions are confirmed.", {exact: true}).waitFor();
+    await page.getByText("All selected transactions are reconciled.", {exact: true}).waitFor();
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     const calls = await page.evaluate(() => window.calls.filter(call => call.url.endsWith("/reconcile")));
     assert.equal(calls.length, 2);

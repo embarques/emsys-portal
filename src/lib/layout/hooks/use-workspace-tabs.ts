@@ -120,6 +120,8 @@ export function useWorkspaceTabs() {
       mode: WorkspaceTabForm["mode"];
       entityId?: string;
       label: string;
+      /** Daily-income add: entry category so each type can open its own tab. */
+      transactionEntryType?: string;
       /** Preset/locked customer type when opening the customers add form for a party. */
       customerType?: number;
       customerFormIntent?: "address" | "phone";
@@ -176,6 +178,7 @@ export function useWorkspaceTabs() {
         params.customerType,
         params.closeOnSave,
         params.invoicePrefill,
+        params.transactionEntryType,
       );
       if (existing) {
         if (
@@ -231,6 +234,9 @@ export function useWorkspaceTabs() {
               ? { focusAddressIndex: params.focusAddressIndex }
               : {}),
             ...(params.customerType != null ? { customerType: params.customerType } : {}),
+            ...(params.transactionEntryType
+              ? { transactionEntryType: params.transactionEntryType }
+              : {}),
             ...(params.initialWizardStep != null
               ? { initialWizardStep: params.initialWizardStep }
               : {}),

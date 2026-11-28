@@ -50,3 +50,13 @@ test("only a structured closeout 409 opens rollover recovery",()=>{
  assert.equal(isCloseoutRequired(error(409,{message:"Duplicate payment warning"})),false);
  assert.equal(isCloseoutRequired(error(500,{data:{code:"CLOSEOUT_REQUIRED"}})),false);
 });
+
+test("closeout date browsing clamps future days and treats today as the writable period",()=>{
+  const {clampCloseoutViewDate,isViewingCurrentCloseoutDate}=loadFeature("src/lib/accounting/daily-income/closeout-view-date.ts",{});
+  assert.equal(clampCloseoutViewDate("2030-01-01","2026-11-28"),"2026-11-28");
+  assert.equal(clampCloseoutViewDate("2026-11-27","2026-11-28"),"2026-11-27");
+  assert.equal(clampCloseoutViewDate("2026-11-28","2026-11-28"),"2026-11-28");
+  assert.equal(isViewingCurrentCloseoutDate("","2026-11-28"),true);
+  assert.equal(isViewingCurrentCloseoutDate("2026-11-28","2026-11-28"),true);
+  assert.equal(isViewingCurrentCloseoutDate("2026-11-27","2026-11-28"),false);
+});

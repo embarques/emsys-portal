@@ -3,8 +3,10 @@
 import {
   Banknote,
   CreditCard,
+  FileSpreadsheet,
   FileText,
   Plus,
+  Printer,
   ReceiptText,
 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -19,6 +21,10 @@ import {
 } from "@/components/app-shell/table-directory-toolbar";
 import { TablePaginationControls } from "@/components/app-shell/table-pagination-controls";
 import { TableSearchInput } from "@/components/app-shell/table-search-input";
+import {
+  TableSelectionActionsMenu,
+  TableSelectionActionItem,
+} from "@/components/app-shell/table-selection-actions-menu";
 import { TableSelectionToolbar } from "@/components/app-shell/table-selection-toolbar";
 import { useColumnVisibility } from "@/components/app-shell/use-column-visibility";
 import { useFeedback } from "@/components/app-shell/feedback-provider";
@@ -26,7 +32,10 @@ import {
   DirectoryInsightsFlip,
   DirectoryInsightsToggle,
 } from "@/components/app-shell/directory-insights-flip";
-import type { LoanRecordAction } from "@/components/accounting/loan-record-actions";
+import {
+  LoanRecordActions,
+  type LoanRecordAction,
+} from "@/components/accounting/loan-record-actions";
 import { TableTagText } from "@/components/app-shell/table-tag-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,7 +58,7 @@ import { useLoanEntry } from "@/lib/accounting/loans/use-loan-entry";
 import { useChartAccounts } from "@/lib/accounting/chart-accounts/hooks/use-chart-accounts";
 import { createApiListTextSearch } from "@/lib/api/search-query";
 import { normalizeApiError } from "@/lib/api/axios";
-import { useEmployees } from "@/lib/employees/hooks/use-employees";
+import { useEmployeePicker } from "@/lib/employees/hooks/use-employees";
 import { useGenerateLoanReport } from "@/lib/reports/hooks/use-reports";
 import {
   buildSelectedLoansReportRequest,
@@ -67,6 +76,10 @@ import { useLocalizedFilterFields } from "@/lib/table/hooks/use-localized-filter
 import { buildTableSelectionResetKey, useTableSelectionReset } from "@/lib/table/directory-table-state";
 import { formatPaginatedListSummary } from "@/lib/table/list-summary";
 import { useTablePageSize } from "@/lib/table/hooks/use-table-page-size";
+import {
+  tableSelectionActionMenuStyles,
+  tableSelectionActionStyles,
+} from "@/lib/table/selection-action-styles";
 import { useTableSort } from "@/lib/table/use-table-sort";
 import type { DataTableColumn } from "@/lib/table/types";
 import type { TableFilterRowState } from "@/lib/table/filter-builder";
@@ -196,7 +209,7 @@ export function LoansWorkspace() {
   );
   const loansQuery = useLoans(listParams);
   const loanTransactionsQuery = useLoanTransactions(viewLoan?.id ?? null, Boolean(viewLoan));
-  const employeesQuery = useEmployees({ page: 1, limit: 200, sort: "name:asc", active: true });
+  const employeesQuery = useEmployeePicker(200, { active: true });
   const accountsQuery = useChartAccounts({ page: 1, limit: 500, sort: "displayName:asc" });
   const generateLoanReportMutation = useGenerateLoanReport();
   const loans = useMemo(() => loansQuery.data?.items ?? [], [loansQuery.data?.items]);
@@ -207,6 +220,37 @@ export function LoansWorkspace() {
   const pageRowIds = useMemo(() => loans.map((loan) => loan.id), [loans]);
   const allPageSelected = pageRowIds.length > 0 && pageRowIds.every((id) => selectedIds.includes(id));
   useTableSelectionReset(buildTableSelectionResetKey(debouncedQuery, filters.rows, sort), setSelectedIds);
+  const selectedLoans = useMemo(
+    () =>
+      selectedIds
+        .map((id) => loans.find((loan) => loan.id === id))
+        .filter((loan): loan is Loan => Boolean(loan)),
+    [loans, selectedIds],
+  );
+  const selectedLoan = selectedIds.length === 1 ? selectedLoans[0] : undefined;
+  const selectionResolved = selectedLoans.length === selectedIds.length && selectedIds.length > 0;
+  const selectionSameEmployee =
+    selectionResolved &&
+    selectedLoans.every((loan) => loan.employee.id === selectedLoans[0]?.employee.id);
+  const canPaySelected =
+    Boolean(selectedLoan && loanEntry.openPayment && selectedLoan.status === "ACTIVE");
+  const canIncreaseSelected =
+    Boolean(selectedLoan && loanEntry.openIncrease && selectedLoan.status === "ACTIVE");
+  const canDecreaseSelected = Boolean(
+    selectedLoan &&
+      loanEntry.openDecrease &&
+      selectedLoan.status === "ACTIVE" &&
+      selectedLoan.balance > 0,
+  );
+  const showIncreaseTodoSelected = Boolean(
+    selectedLoan &&
+      selectedLoan.status === "ACTIVE" &&
+      (loanEntry.openPayment || loanEntry.openDecrease) &&
+      !loanEntry.openIncrease,
+  );
+  const showLoanRecordActions =
+    canPaySelected || canIncreaseSelected || canDecreaseSelected || showIncreaseTodoSelected;
+  const isPrintingSelection = generateLoanReportMutation.isPending;
   const paymentTransactions = useMemo(
     () =>
       (loanTransactionsQuery.data ?? [])
@@ -372,10 +416,19 @@ export function LoansWorkspace() {
     }
   }
 
-  async function handlePrintLoan(loan: Loan) {
+  async function handlePrintLoans(loansToPrint: Loan[]) {
+    if (loansToPrint.length === 0) {
+      notifyError(t("accounting.loans.payments.selectLoanToPrint"));
+      return;
+    }
+    const employeeId = loansToPrint[0]?.employee.id;
+    if (!employeeId || loansToPrint.some((loan) => loan.employee.id !== employeeId)) {
+      notifyError(t("accounting.loans.payments.selectSameEmployeeToPrint"));
+      return;
+    }
     try {
       const report = await generateLoanReportMutation.mutateAsync(
-        buildSelectedLoansReportRequest([loan], "pdf"),
+        buildSelectedLoansReportRequest(loansToPrint, "pdf"),
       );
       openLoanReportUrl(report.url);
       notifySuccess(t("accounting.loans.payments.printSuccess"));
@@ -384,16 +437,65 @@ export function LoansWorkspace() {
     }
   }
 
-  async function handleExportExcelLoan(loan: Loan) {
+  async function handleExportExcelLoans(loansToExport: Loan[]) {
+    if (loansToExport.length === 0) {
+      notifyError(t("accounting.loans.payments.selectLoansToExport"));
+      return;
+    }
     try {
       const report = await generateLoanReportMutation.mutateAsync(
-        buildSelectedLoansReportRequest([loan], "excel"),
+        buildSelectedLoansReportRequest(loansToExport, "excel"),
       );
       await downloadLoanExcelReport(report);
       notifySuccess(t("accounting.loans.payments.excelSuccess"));
     } catch (error) {
       notifyError(normalizeApiError(error).message || t("accounting.loans.payments.excelError"));
     }
+  }
+
+  function renderLoanSelectionActions() {
+    const showActionsMenu = selectionResolved || showLoanRecordActions;
+    return (
+      <>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className={cn("whitespace-nowrap", tableSelectionActionStyles.print)}
+          disabled={!selectionSameEmployee || isPrintingSelection}
+          onClick={() => void handlePrintLoans(selectedLoans)}
+        >
+          <Printer className="size-4" />
+          {isPrintingSelection
+            ? t("accounting.loans.payments.printPreparing")
+            : t("accounting.loans.payments.print")}
+        </Button>
+        <TableSelectionActionsMenu hidden={!showActionsMenu} disabled={isPrintingSelection}>
+          {selectionResolved ? (
+            <TableSelectionActionItem
+              disabled={isPrintingSelection}
+              onSelect={() => void handleExportExcelLoans(selectedLoans)}
+              className={tableSelectionActionMenuStyles.export}
+            >
+              <FileSpreadsheet className="size-4" />
+              {isPrintingSelection
+                ? t("accounting.loans.payments.excelPreparing")
+                : t("accounting.loans.payments.excel")}
+            </TableSelectionActionItem>
+          ) : null}
+          {selectedLoan && showLoanRecordActions ? (
+            <LoanRecordActions
+              variant="menu"
+              canPay={canPaySelected}
+              canIncrease={canIncreaseSelected}
+              canDecrease={canDecreaseSelected}
+              showIncreaseTodo={showIncreaseTodoSelected}
+              onAction={(action) => openLoanAction(selectedLoan, action)}
+            />
+          ) : null}
+        </TableSelectionActionsMenu>
+      </>
+    );
   }
 
   function toggleSelectAll(checked: boolean) {
@@ -493,6 +595,7 @@ export function LoansWorkspace() {
             onSelectedIdsChange={setSelectedIds}
             canEdit={false}
             canDelete={false}
+            actions={renderLoanSelectionActions()}
           />
 
           {loansQuery.isError ? (
@@ -690,8 +793,8 @@ export function LoansWorkspace() {
           Boolean(loanEntry.openPayment || loanEntry.openDecrease) && !loanEntry.openIncrease
         }
         isPrinting={generateLoanReportMutation.isPending}
-        onPrint={handlePrintLoan}
-        onExportExcel={handleExportExcelLoan}
+        onPrint={(loan) => void handlePrintLoans([loan])}
+        onExportExcel={(loan) => void handleExportExcelLoans([loan])}
         onAction={openLoanAction}
       />
 

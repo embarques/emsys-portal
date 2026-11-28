@@ -49,7 +49,7 @@ export function useCreateAppointmentInvoice(appointmentsHref = "/appointments") 
     openInvoice(order, receivers[0]?.id);
   }
 
-  function chooseReceiver(receiverId: string) {
+  function chooseReceiver(receiverId?: string) {
     const order = receiverChoiceOrder;
     if (!order) return;
     setReceiverChoiceOrder(null);

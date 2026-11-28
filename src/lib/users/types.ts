@@ -116,6 +116,7 @@ export function buildUserListParams(input: {
   query: string;
   rows: TableFilterRowState[];
   sort?: ApiListSortInput;
+  branchId?: number;
 }): UserListParams {
   const params: UserListParams = {
     ...DEFAULT_USER_LIST_PARAMS,
@@ -127,6 +128,9 @@ export function buildUserListParams(input: {
   if (search) params.search = search;
   const completeRows = input.rows.filter((row) => isCompleteFilterRow(row));
   if (completeRows.length) params.filterRows = completeRows;
+  if (input.branchId && input.branchId > 0) {
+    params.branch = input.branchId;
+  }
   return params;
 }
 

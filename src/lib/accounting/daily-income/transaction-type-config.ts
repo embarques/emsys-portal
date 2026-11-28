@@ -218,6 +218,11 @@ export function getTransactionTypeOption(type: JournalTransactionType, t: Transl
   return toTransactionTypeOption(meta, t);
 }
 
+/** Label for an add-transaction entry category (journal types and loan/inventory shortcuts). */
+export function transactionEntryCategoryLabel(type: TransactionEntryCategory, t: TranslateFn): string {
+  return t(`accounting.dailyIncome.wizard.typeSelector.options.${type}`);
+}
+
 /** First editable field after shared defaults when continuing entry for the same type. */
 export function getTransactionFormSecondFieldId(type: JournalTransactionType): string {
   switch (type) {

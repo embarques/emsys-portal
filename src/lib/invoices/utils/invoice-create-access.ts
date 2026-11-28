@@ -5,7 +5,7 @@ export type InvoiceCreateAccess = {
   /** Full invoice wizard (Invoices → Add invoice, quick action, appointments). */
   canCreate: boolean;
   canCreateFromAppointment: boolean;
-  /** Assigned-work flow: appointment-only, details auto-filled, parties locked. */
+  /** Assigned-work flow: appointment-only, details auto-filled, sender fixed. */
   isAssignedOnly: boolean;
   /** Form tabs may live under `/invoices`; otherwise they stay under `/appointments`. */
   canOpenInvoices: boolean;

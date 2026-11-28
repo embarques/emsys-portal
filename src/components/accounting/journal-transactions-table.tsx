@@ -3,7 +3,7 @@
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 
 import {useEffect, useMemo, useState, type ReactNode} from "react";
-import {CheckCircle2, Info, Printer} from "lucide-react";
+import {AlertTriangle, CheckCircle2, Info, Printer} from "lucide-react";
 import {DataTable} from "@/components/app-shell/data-table";
 import {useApiTableColumns} from "@/components/app-shell/use-api-table-columns";
 import {TableDirectoryToolbar} from "@/components/app-shell/table-directory-toolbar";
@@ -273,7 +273,15 @@ function JournalTable({incomeStatementId = 0, pending = false, clearance = false
         ) : null}
       </>}
     />
-    {canProcess ? <p className="border-b px-6 py-3 text-sm text-muted-foreground">{text("sameMethod")}</p> : null}
+    {canProcess ? (
+      <div
+        role="status"
+        className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-6 py-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100"
+      >
+        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+        <p>{text("sameMethod")}</p>
+      </div>
+    ) : null}
     {rowsQuery.isError ? <p role="alert" className="border-b px-6 py-3 text-sm text-destructive">{normalizeApiError(rowsQuery.error).message}</p> : <DataTable
       columns={layout.columns} columnLayout={layout} rows={rows} rowKey={row => row.id} rowLabel={row => row.refNumber || row.id}
       page={page} isPageDataPending={rowsQuery.isFetching || query.trim() !== debouncedQuery.trim()} selectable selectedIds={ids}

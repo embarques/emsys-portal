@@ -376,6 +376,7 @@
     "zipCode": "Código postal"
   },
   "dialogs": {
+    "chooseAnotherInvoiceReceiver": "Elegir otro destinatario",
     "chooseInvoiceReceiverTitle": "Elegir destinatario",
     "chooseInvoiceReceiverDescription": "Esta cita tiene {{count}} destinatarios. Elija el destinatario de esta factura.",
     "assignRouteTitle": "Asignar ruta",

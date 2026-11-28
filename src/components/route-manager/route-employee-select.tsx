@@ -7,8 +7,7 @@ import { Button } from "@/components/ui/button";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useTranslation } from "@/lib/i18n";
-import { useEmployeeSearch, useEmployees } from "@/lib/employees/hooks/use-employees";
-import { DEFAULT_EMPLOYEE_LIST_PARAMS } from "@/lib/employees/types";
+import { useEmployeePicker, useEmployeeSearch } from "@/lib/employees/hooks/use-employees";
 import { DEFAULT_ROUTE_CREW_ROLE, type RouteEmployeeRef } from "@/lib/route-manager/types";
 
 type RouteEmployeeSelectProps = {
@@ -43,16 +42,15 @@ export function RouteEmployeeSelect({
   const selectedIds = useMemo(() => new Set(value.map((employee) => employee.id)), [value]);
   const normalizedBranchCode = branchCode?.trim() ?? "";
 
-  const employeesQuery = useEmployees({
-    ...DEFAULT_EMPLOYEE_LIST_PARAMS,
-    limit: 200,
+  const employeesQuery = useEmployeePicker(200, {
     active: true,
-    ...(normalizedBranchCode ? { branch: normalizedBranchCode } : {}),
+    branchCode: normalizedBranchCode || undefined,
   });
   const employeeSearch = useEmployeeSearch(
     debouncedEmployeeQuery
       ? { field: "name", operator: "contains", value: debouncedEmployeeQuery }
       : undefined,
+    { branchCode: normalizedBranchCode || undefined },
   );
 
   const availableEmployees = useMemo(() => {

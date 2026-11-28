@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "rea
 import { useForm, type FieldErrors } from "react-hook-form";
 import { useResponsibilityAccess } from "@/lib/accounting/daily-income/use-responsibility-access";
 import { canSelectResponsibleRoute, selfResponsibility } from "@/lib/accounting/daily-income/responsibility";
-import { useEmployees } from "@/lib/employees/hooks/use-employees";
+import { useEmployeePicker } from "@/lib/employees/hooks/use-employees";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 import { buildInvoiceResponsibilityInput } from "@/lib/invoices/responsibility";
@@ -119,8 +119,11 @@ export function InvoicePaymentTransactionForm({
   const responsibilityAction = useResponsibilityRequiredRecoveryAction(submitError);
   const responsibility = useResponsibilityAccess("INITIAL-PAYMENT");
   const { hasPermission } = useAuth();
-  const employeesQuery = useEmployees({ page: 1, limit: 200, active: true, sort: "name:asc" }, {
-    enabled: responsibility.canAssign && hasPermission(PERMISSIONS.employeesView.name, PERMISSIONS.employeesView.resourceType),
+  const employeesQuery = useEmployeePicker(200, {
+    active: true,
+    enabled:
+      responsibility.canAssign &&
+      hasPermission(PERMISSIONS.employeesView.name, PERMISSIONS.employeesView.resourceType),
   });
   const paymentMethodsQuery = useAccountingPaymentMethods(true);
   const bankAccountsQuery = useChartAccounts({ page: 1, limit: 500, type: "BANK" }, true);

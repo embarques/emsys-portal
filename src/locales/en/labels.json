@@ -23,6 +23,20 @@
     "selectValidStatus": "Select a valid status.",
     "selectValidContainer": "Select a valid container."
   },
+  "apiErrors": {
+    "notFound": "Barcode not found.",
+    "idRequired": "Barcode id is required.",
+    "statusInvalid": "Select a status from the company barcode status catalog.",
+    "deliveryWorkflow": "Use delivery assignment for CONDUCE or the Deliver action for ENTREGADO.",
+    "defaultLabelStatusRequired": "Configure a valid default label status in the branch settings before generating labels.",
+    "routeWorkflowStatusMissing": "The required delivery workflow status is missing from the company catalog.",
+    "sharedTripMoveRequired": "Use daily route assignment to move pieces between shared trips.",
+    "deliveryAssignmentInvalid": "Delivery must belong to the barcode container.",
+    "logisticsConflict": "Barcode logistics changed concurrently; reload and try again.",
+    "deliveredRouteLocked": "A delivered barcode must retain its daily route and delivered status.",
+    "dailyRoutePast": "Cannot assign a daily route dated before today.",
+    "dailyRouteInvalid": "A valid dated daily route is required."
+  },
   "title": "Barcode Scanner",
     "pages": {
     "barcodesDescription": "Browse merchandise barcodes created with invoices (line items + labels).",

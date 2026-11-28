@@ -2,6 +2,7 @@ import { DEFAULT_CREATED_BY } from "@/lib/audit/constants";
 import { createRecordId } from "@/lib/customers/types";
 import type { TranslateFn } from "@/lib/feedback/messages";
 import { formatUserErrorMessage } from "@/lib/errors/format-user-error";
+import { mapBarcodeLogisticsErrorMessage } from "@/lib/labels/barcode-api-error";
 import { assertBarcodeRouteChangeAllowed } from "@/lib/labels/route-assignment-policy";
 import { fetchRouteDateGuard } from "@/lib/pickup-delivery-routes/api/route-business-date-api";
 import { translateCurrent } from "@/lib/i18n/translate-current";
@@ -24,6 +25,11 @@ import {
   type BarcodeStatusOption,
   type LabelUpdateResult,
 } from "@/lib/labels/types";
+
+function formatScanResultError(error: unknown, t?: TranslateFn): string {
+  const translate = t ?? translateCurrent;
+  return mapBarcodeLogisticsErrorMessage(formatUserErrorMessage(error, translate), translate);
+}
 
 function formatResultDate(iso: string): string {
   return new Intl.DateTimeFormat("en-US", {
@@ -125,6 +131,9 @@ function formatPreviousRouteLabel(
 function barcodeFromInvoiceEmbed(barcode: InvoiceLineItemBarcode): Barcode {
   const routeId = barcode.routeId?.trim() || "";
   const routeName = barcode.routeName?.trim() || "";
+  const containerId = Number(barcode.containerId);
+  const containerName = barcode.containerName?.trim() || "";
+  const hasContainerId = Number.isFinite(containerId) && containerId > 0;
 
   return {
     id: barcode.packageSequence ?? 0,
@@ -133,12 +142,15 @@ function barcodeFromInvoiceEmbed(barcode: InvoiceLineItemBarcode): Barcode {
     status: barcode.statusName
       ? { id: barcode.statusId, name: barcode.statusName }
       : null,
-    container: barcode.containerName
-      ? {
-          id: Number(barcode.containerId) || undefined,
-          name: barcode.containerName,
-        }
-      : null,
+    // Id-only embeds still need a ref so Prev container can resolve via the picker.
+    // Keep name empty when missing so formatContainerLabel uses resolveContainerLabel.
+    container:
+      containerName || hasContainerId
+        ? {
+            id: hasContainerId ? containerId : undefined,
+            name: containerName,
+          }
+        : null,
     // Name-only embeds are display-only (empty id) so we do not write a fake route id.
     route: routeId
       ? { id: routeId, name: routeName || routeId }
@@ -256,7 +268,7 @@ export async function applyBarcodeScanUpdate(
   } catch (error) {
     return failureResult(
       barcodeInput.trim() || "—",
-      formatUserErrorMessage(error, t ?? translateCurrent),
+      formatScanResultError(error, t),
       timestamp,
       performedBy,
     );
@@ -402,7 +414,7 @@ async function performBarcodeScanUpdate(
       : await updateBarcode(existing.id, patch, existing);
   } catch (error) {
     return {
-      ...failureResult(barcode, formatUserErrorMessage(error, t ?? translateCurrent), timestamp, performedBy),
+      ...failureResult(barcode, formatScanResultError(error, t), timestamp, performedBy),
       invoiceNumber: embedded?.invoiceNumber ?? existing.invoiceNumber,
       container: previousContainer,
       previousStatus,
@@ -432,7 +444,9 @@ async function performBarcodeScanUpdate(
 
   if (options.changeContainer) {
     result.previousContainer = previousContainer;
-    result.newContainer = formatContainerLabel(updated.container, options.resolveContainerLabel);
+    const fromUpdated = formatContainerLabel(updated.container, options.resolveContainerLabel);
+    const fromPayload = formatContainerLabel(payload.container ?? null, options.resolveContainerLabel);
+    result.newContainer = fromUpdated !== "—" ? fromUpdated : fromPayload;
     result.container = result.newContainer;
   }
 

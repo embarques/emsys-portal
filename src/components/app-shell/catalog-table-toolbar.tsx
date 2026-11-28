@@ -83,7 +83,6 @@ type CatalogDataTableProps<T> = {
   emptyMessage: string;
   retryLabel?: string;
   onRowClick?: (row: T) => void;
-  onRowDoubleClick?: (row: T) => void;
   activeRowId?: string;
   renderSelectCellActions?: (row: T) => ReactNode;
   minWidth?: number;
@@ -99,7 +98,6 @@ export function CatalogDataTable<T>({
   emptyMessage,
   retryLabel,
   onRowClick,
-  onRowDoubleClick,
   activeRowId,
   renderSelectCellActions,
   minWidth = 720,
@@ -144,7 +142,6 @@ export function CatalogDataTable<T>({
       onToggleSelectAll={state.selection.toggleAll}
       onToggleSelect={state.selection.toggle}
       onRowClick={onRowClick}
-      onRowDoubleClick={onRowDoubleClick}
       activeRowId={activeRowId}
       renderSelectCellActions={renderSelectCellActions}
       emptyState={

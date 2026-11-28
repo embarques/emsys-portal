@@ -48,16 +48,6 @@ export function UserViewSheet({ user, open, onOpenChange, onEdit, onDelete }: Pr
           icon={KeyRound}
           eyebrow={t("users.entity")}
           title={user.name}
-          meta={
-            <>
-              <Badge className={getUserRoleBadgeClass(user.role.name)}>
-                {getUserRoleLabel(user.role.name)}
-              </Badge>
-              <Badge className={getUserActiveBadgeClass(user.active)}>
-                {userLabels.active(user.active)}
-              </Badge>
-            </>
-          }
         />
         <RecordViewSheetBody>
           <RecordViewSheetSection title={t("users.view.sections.profile")} icon={KeyRound}>
@@ -65,11 +55,22 @@ export function UserViewSheet({ user, open, onOpenChange, onEdit, onDelete }: Pr
             <RecordViewSheetDetailRow label={t("users.view.email")} value={user.email} />
             <RecordViewSheetDetailRow
               label={t("users.view.status")}
-              value={userLabels.active(user.active)}
+              value={
+                <Badge className={getUserActiveBadgeClass(user.active)}>
+                  {userLabels.active(user.active)}
+                </Badge>
+              }
             />
           </RecordViewSheetSection>
           <RecordViewSheetSection title={t("users.view.sections.access")} icon={ShieldCheck}>
-            <RecordViewSheetDetailRow label={t("users.view.role")} value={user.role.name || dash} />
+            <RecordViewSheetDetailRow
+              label={t("users.view.role")}
+              value={
+                <Badge className={getUserRoleBadgeClass(user.role.name)}>
+                  {getUserRoleLabel(user.role.name)}
+                </Badge>
+              }
+            />
             <RecordViewSheetDetailRow
               label={t("users.view.branch")}
               value={

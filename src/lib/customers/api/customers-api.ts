@@ -153,7 +153,8 @@ type ApiCustomer = {
 /** POST/PUT /customers — see .reference/emsys-api/docs/swagger.json and live Customer schema (`phones[]`, `addresses[]`). */
 type ApiCustomerWritePayload = {
   name: string;
-  customerType: number;
+  /** Required on create; omitted on update (immutable after create). */
+  customerType?: number;
   phone1: string;
   phone2?: string;
   phones?: RecordPhoneWritePayload[];
@@ -655,12 +656,19 @@ function buildCustomerWritePayload(
 
   const payload: ApiCustomerWritePayload = {
     name,
-    customerType: portalCustomerTypeToApiWriteValue(normalizeCustomerType(values.customerType)),
     phone1,
     phones,
     active: true,
     branch: buildApiBranchDto(values.branch),
   };
+
+  // Customer type is set on create only. Updates must not resubmit it — the API
+  // rejects sender/receiver switches after the record exists.
+  if (!options.customerId) {
+    payload.customerType = portalCustomerTypeToApiWriteValue(
+      normalizeCustomerType(values.customerType),
+    );
+  }
 
   if (phone2) {
     payload.phone2 = phone2;

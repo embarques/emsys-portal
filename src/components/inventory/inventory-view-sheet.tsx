@@ -84,11 +84,11 @@ export function InventoryViewSheet({
           icon={Tag}
           eyebrow={t("inventory.entity")}
           title={item.name}
-          description={item.sku || undefined}
         />
 
         <RecordViewSheetBody>
           <RecordViewSheetSection title={t("inventory.view.details")} icon={Tag}>
+            <RecordViewSheetDetailRow label={t("inventory.columns.sku")} value={item.sku || dash} />
             <RecordViewSheetDetailRow label={t("inventory.columns.status")} value={<InventoryActiveBadge isActive={item.isActive} />} />
             <RecordViewSheetDetailRow label={t("inventory.columns.category")} value={item.category || dash} />
             <RecordViewSheetDetailRow label={t("inventory.form.fields.unit")} value={item.unitOfMeasure || dash} />

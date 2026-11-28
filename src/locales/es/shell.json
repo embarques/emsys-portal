@@ -154,6 +154,11 @@
   "api": {
     "unavailable": "API no disponible."
   },
+  "network": {
+    "offline": "Sin conexión.",
+    "offlineDetail": "Vuelva a conectarse para seguir trabajando en el portal."
+  },
+
   "statCards": {
     "summaryCards": "Tarjetas de resumen",
     "position": "{{current}} de {{total}}",

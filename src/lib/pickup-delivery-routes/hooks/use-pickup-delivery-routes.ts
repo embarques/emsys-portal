@@ -1,6 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQueryClient } from "@tanstack/react-query";
+import { usePickerBranchScope } from "@/lib/branches/hooks/use-picker-branch-scope";
 import { fetchRouteDateGuard } from "@/lib/pickup-delivery-routes/api/route-business-date-api";
 import { useAssignmentToday } from "@/lib/pickup-delivery-routes/hooks/use-assignment-today";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
@@ -45,14 +46,17 @@ function useRoutePickerScope() {
 export function useActiveRoutePicker(
   routeType: RouteType,
   limit = 200,
-  options: { enabled?: boolean; assignable?: boolean } = {},
+  options: { enabled?: boolean; assignable?: boolean; branchCode?: string } = {},
 ) {
   const { scope, ready } = useRoutePickerScope();
+  const branchScope = usePickerBranchScope();
   const today = useAssignmentToday(Boolean(options.assignable && (options.enabled ?? true)));
+  const branchCode = branchScope.resolveBranchCode(options.branchCode);
   const listParams = {
     ...DEFAULT_ACTIVE_ROUTE_LIST_PARAMS,
     limit,
     routeType,
+    ...(branchCode ? { branchCode } : {}),
     ...(options.assignable ? { minDate: today } : {}),
   };
   const keys = getScheduledRouteQueryKeys(routeType);
@@ -60,7 +64,12 @@ export function useActiveRoutePicker(
   return useWorkspaceQuery({
     queryKey: [...keys.list(listParams), scope],
     queryFn: () => fetchActiveRoutes(listParams),
-    enabled: ready && (options.enabled ?? true) && (!options.assignable || Boolean(today)),
+    enabled:
+      ready &&
+      branchScope.ready &&
+      (options.enabled ?? true) &&
+      (branchScope.canSelectAnyBranch || Boolean(branchCode)) &&
+      (!options.assignable || Boolean(today)),
     staleTime: 60_000,
   });
 }
@@ -70,8 +79,13 @@ export function useDailyRoutePicker(
   options: { enabled?: boolean; branchCode?: string; branchId?: number; routeType?: RouteType; date?: string; assignable?: boolean } = {},
 ) {
   const { scope, ready } = useRoutePickerScope();
-  const today = useAssignmentToday(Boolean(options.assignable && (options.enabled ?? true)), options.branchId);
-  const branchCode = options.branchCode?.trim() || undefined;
+  const branchScope = usePickerBranchScope();
+  const branchCode = branchScope.resolveBranchCode(options.branchCode);
+  const branchId = branchScope.resolveBranchId(options.branchId);
+  const today = useAssignmentToday(
+    Boolean(options.assignable && (options.enabled ?? true)),
+    branchId,
+  );
   const date = options.date?.trim().slice(0, 10) || undefined;
   const listParams = {
     ...DEFAULT_ACTIVE_ROUTE_LIST_PARAMS,
@@ -85,7 +99,12 @@ export function useDailyRoutePicker(
   return useWorkspaceQuery({
     queryKey: [...queryKeys.dailyRouteSchedules.list(listParams), scope],
     queryFn: () => fetchActiveRoutes(listParams),
-    enabled: ready && (options.enabled ?? true) && (!options.assignable || Boolean(today)),
+    enabled:
+      ready &&
+      branchScope.ready &&
+      (options.enabled ?? true) &&
+      (branchScope.canSelectAnyBranch || Boolean(branchCode)) &&
+      (!options.assignable || Boolean(today)),
     staleTime: 60_000,
   });
 }

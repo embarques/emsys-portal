@@ -154,6 +154,11 @@
   "api": {
     "unavailable": "API unavailable."
   },
+  "network": {
+    "offline": "You're offline.",
+    "offlineDetail": "Reconnect to keep working in the portal."
+  },
+
   "statCards": {
     "summaryCards": "Summary cards",
     "position": "{{current}} of {{total}}",

@@ -11,7 +11,9 @@ import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useTranslation } from "@/lib/i18n";
 import { createEmptyRouteForm, type RouteFormValues } from "@/lib/route-manager/types";
+import { formatBranchFilterLabel } from "@/lib/branches/display";
 import { useBranchPicker } from "@/lib/branches/hooks/use-branches";
+import { useCanSelectAnyBranch } from "@/lib/branches/hooks/use-can-select-any-branch";
 import {
   buildFormBranchOptions,
   findBranchByCodeOrId,
@@ -43,6 +45,7 @@ export function RouteForm({
   onCancel,
 }: RouteFormProps) {
   const { t } = useTranslation();
+  const { canSelectAnyBranch } = useCanSelectAnyBranch();
   const [values, setValues] = useState<RouteFormValues>(
     initialValues ?? createEmptyRouteForm(),
   );
@@ -111,6 +114,7 @@ export function RouteForm({
   }
 
   function handleBranchChange(nextBranchCode: string) {
+    if (!canSelectAnyBranch) return;
     const normalized = nextBranchCode.trim().toLowerCase();
     const branch = branches.find((entry) => entry.code.trim().toLowerCase() === normalized);
     setValues((current) => ({
@@ -130,10 +134,31 @@ export function RouteForm({
     updateField("employees", employees);
   }
 
-  const branchOptions = useMemo(
-    () => buildFormBranchOptions(branches, values.branch.code.trim() ? values.branch : null),
-    [branches, values.branch],
-  );
+  const branchOptions = useMemo(() => {
+    if (canSelectAnyBranch) {
+      return buildFormBranchOptions(branches, values.branch.code.trim() ? values.branch : null);
+    }
+
+    const userBranch = resolveUserBranchRef(currentUserQuery.data?.branch, branches);
+    const locked =
+      (values.branch.code.trim() ? values.branch : null) ??
+      (userBranch
+        ? { id: userBranch.id, code: userBranch.code, name: userBranch.name }
+        : null);
+    return locked?.code.trim()
+      ? [
+          {
+            value: locked.code,
+            label: formatBranchFilterLabel({
+              id: locked.id,
+              code: locked.code,
+              name: locked.name ?? "",
+            }),
+            keywords: [locked.code, locked.name ?? ""],
+          },
+        ]
+      : [];
+  }, [branches, canSelectAnyBranch, currentUserQuery.data?.branch, values.branch]);
   const selectBranchCode =
     findBranchByCodeOrId(branches, values.branch)?.code || values.branch.code;
 
@@ -194,6 +219,7 @@ export function RouteForm({
               loading={branchesQuery.isLoading}
               required
               options={branchOptions}
+              disabled={!canSelectAnyBranch}
             />
           </FormSection>
 

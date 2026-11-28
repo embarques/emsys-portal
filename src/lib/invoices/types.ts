@@ -384,11 +384,20 @@ export function mapPaymentLocationToPaidRegion(location: InvoicePaymentLocation)
   return code;
 }
 
+/**
+ * Posted invoice total (`cost`), including surcharges applied via Daily Income.
+ * Prefer the API field over a line-item sum so adjustments stay visible after
+ * journals update `cost`. Fall back to line items only when `cost` is absent
+ * (draft/local shapes before the server has posted totals).
+ */
 export function getInvoiceTotal(invoice: Pick<Invoice, "cost"> & Partial<Pick<Invoice, "lineItems">>): number {
+  if (invoice.cost != null && Number.isFinite(Number(invoice.cost))) {
+    return Math.round(Number(invoice.cost) * 100) / 100;
+  }
   if (invoice.lineItems && invoice.lineItems.length > 0) {
     return computeInvoiceSubtotal(invoice.lineItems);
   }
-  return Number(invoice.cost ?? 0);
+  return 0;
 }
 
 function readApiMoney(value: unknown): number | undefined {

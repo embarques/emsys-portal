@@ -51,6 +51,7 @@ export function DeliveriesWorkspace() {
   return (
     <RouteWorklist
       canViewOthers={access.canList && access.viewScope === "all"}
+      requireExplicitScope
       routeType="delivery"
       key={`${access.companyId}:${access.actorId}:${access.viewScope}:${access.canDeliver}:${access.canPrint}`}
     >
@@ -92,10 +93,12 @@ function RouteDeliveriesTable({
   const [deliverRow, setDeliverRow] = useState<AssignedDeliveryBarcode | null>(null);
   const [viewKey, setViewKey] = useState<string | null>(null);
   const [viewOpen, setViewOpen] = useState(false);
+  // Broad-view users must pick supervisor / daily route before listing; assigned-only keeps `me`.
+  const scopeReady = hasScopeFilter || routeEmployee === "me";
   const table = useCatalogTable({
     fields: ASSIGNED_DELIVERY_TABLE_FILTER_FIELDS,
     keepPrevious: false,
-    enabled: access.canList,
+    enabled: access.canList && scopeReady,
     keyPrefix: "deliveries.filters.fields",
     defaultSort: DEFAULT_ASSIGNED_DELIVERY_SORT,
     getRowId: rowKey,
@@ -110,6 +113,9 @@ function RouteDeliveriesTable({
   });
   const { sort } = table;
   const { selectedIds, selectedRows } = table.selection;
+  const emptyMessage = !scopeReady
+    ? t("deliveries.selectScopeEmpty")
+    : t("deliveries.empty");
 
   const columns = useMemo<DataTableColumn<AssignedDeliveryBarcode>[]>(
     () => [
@@ -254,7 +260,7 @@ function RouteDeliveriesTable({
                 </li>
               ) : !table.items.length ? (
                 <li className="px-6 py-12 text-center text-sm text-muted-foreground">
-                  {table.hasActiveFilters ? t("common.table.noMatches") : t("deliveries.empty")}
+                  {table.hasActiveFilters ? t("common.table.noMatches") : emptyMessage}
                 </li>
               ) : (
                 table.items.map((row, index) => {
@@ -327,7 +333,7 @@ function RouteDeliveriesTable({
                 columnLayout={columnLayout}
                 rowKey={rowKey}
                 rowLabel={(row) => row.number || rowKey(row)}
-                emptyMessage={t("deliveries.empty")}
+                emptyMessage={emptyMessage}
                 retryLabel={t("deliveries.retry")}
                 minWidth={1400}
                 onRowClick={openRow}
@@ -336,7 +342,9 @@ function RouteDeliveriesTable({
             </div>
           </>
         )}
-        {access.canList && !table.isLoading && !table.isError ? <CatalogTablePagination state={table} /> : null}
+        {access.canList && scopeReady && !table.isLoading && !table.isError ? (
+          <CatalogTablePagination state={table} />
+        ) : null}
       </Card>
 
       <DeliveryViewSheet

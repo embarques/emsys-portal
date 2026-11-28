@@ -22,6 +22,8 @@ type RouteWorkScopeFilterProps = {
   routeType: RouteType;
   value: RouteWorkScopeState;
   onChange: (next: RouteWorkScopeState) => void;
+  /** When true, copy explains the list stays empty until a scope is chosen. */
+  requireExplicitScope?: boolean;
 };
 
 /**
@@ -29,7 +31,12 @@ type RouteWorkScopeFilterProps = {
  * below advanced filters. "Supervisor" is the responsible-party label; the
  * picker always lists employees.
  */
-export function RouteWorkScopeFilter({ routeType, value, onChange }: RouteWorkScopeFilterProps) {
+export function RouteWorkScopeFilter({
+  routeType,
+  value,
+  onChange,
+  requireExplicitScope = false,
+}: RouteWorkScopeFilterProps) {
   const { t } = useTranslation();
   const routesQuery = useActiveRoutePicker(routeType, 200, { enabled: value.mode === "dailyRoute" });
   const routeOptions = useMemo(
@@ -82,7 +89,13 @@ export function RouteWorkScopeFilter({ routeType, value, onChange }: RouteWorkSc
             );
           })}
         </div>
-        <p className="text-xs text-muted-foreground">{t("orders.routeWorkScope.hint")}</p>
+        <p className="text-xs text-muted-foreground">
+          {t(
+            requireExplicitScope
+              ? "deliveries.routeWorkScope.hint"
+              : "orders.routeWorkScope.hint",
+          )}
+        </p>
       </div>
 
       {value.mode === "supervisor" ? (

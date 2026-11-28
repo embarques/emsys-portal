@@ -11,12 +11,16 @@ import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { SwitchField } from "@/components/ui/switch-field";
 import { useFormEnterNavigation } from "@/hooks/use-form-enter-navigation";
+import { formatBranchFilterLabel } from "@/lib/branches/display";
 import { useBranchPicker } from "@/lib/branches/hooks/use-branches";
+import { useCanSelectAnyBranch } from "@/lib/branches/hooks/use-can-select-any-branch";
+import { resolveUserBranchRef } from "@/lib/branches/user-branch";
 import { normalizeApiError } from "@/lib/api/axios";
 import { useTranslation } from "@/lib/i18n";
 import { useRoles } from "@/lib/roles/hooks/use-roles";
 import { DEFAULT_ROLE_LIST_PARAMS } from "@/lib/roles/types";
 import { createUserFormSchema } from "@/lib/users/schemas/user.schema";
+import { useCurrentUser } from "@/lib/users/hooks/use-users";
 import { createEmptyUserForm, type UserFormValues } from "@/lib/users/types";
 import { cn } from "@/lib/utils";
 
@@ -40,6 +44,8 @@ export function UserForm({
   onCancel,
 }: Props) {
   const { t } = useTranslation();
+  const { canSelectAnyBranch } = useCanSelectAnyBranch();
+  const currentUserQuery = useCurrentUser();
   const branchesQuery = useBranchPicker(200);
   const rolesQuery = useRoles({ ...DEFAULT_ROLE_LIST_PARAMS, limit: 200 });
 
@@ -74,6 +80,7 @@ export function UserForm({
   });
   const handleEnterNavigation = useFormEnterNavigation();
   const restrictLoginHours = useWatch({ control, name: "restrictLoginHours" });
+  const selectedBranch = useWatch({ control, name: "branch" });
   const selectedRole = useWatch({ control, name: "role" });
   const password = useWatch({ control, name: "password" });
   const confirmPassword = useWatch({ control, name: "confirmPassword" });
@@ -85,6 +92,7 @@ export function UserForm({
   useEffect(() => reset(initialValues ?? createEmptyUserForm()), [initialValues, reset]);
 
   const branches = useMemo(() => branchesQuery.data?.items ?? [], [branchesQuery.data?.items]);
+  const userBranchRef = resolveUserBranchRef(currentUserQuery.data?.branch, branches);
   const roles = useMemo(
     () => (rolesQuery.data?.items ?? []).filter((role) => role.active),
     [rolesQuery.data?.items],
@@ -99,6 +107,28 @@ export function UserForm({
   }, [branches, getValues, setValue]);
 
   useEffect(() => {
+    if (isEditing) return;
+
+    if (!canSelectAnyBranch && userBranchRef) {
+      setValue(
+        "branch",
+        { id: userBranchRef.id, name: userBranchRef.name },
+        { shouldDirty: false, shouldValidate: true },
+      );
+      return;
+    }
+
+    const current = getValues("branch");
+    if (current.id > 0) return;
+    if (!userBranchRef) return;
+    setValue(
+      "branch",
+      { id: userBranchRef.id, name: userBranchRef.name },
+      { shouldDirty: false, shouldValidate: true },
+    );
+  }, [canSelectAnyBranch, getValues, isEditing, setValue, userBranchRef]);
+
+  useEffect(() => {
     if (isEditing || selectedRole.id > 0) return;
     const defaultRole = roles.find((role) => role.name.trim().toLowerCase() === "user");
     if (!defaultRole) return;
@@ -111,6 +141,31 @@ export function UserForm({
       { shouldDirty: false, shouldValidate: true },
     );
   }, [isEditing, roles, selectedRole.id, setValue]);
+
+  const branchSelectOptions = useMemo(() => {
+    if (canSelectAnyBranch) {
+      return branches.map((branch) => ({
+        value: String(branch.id),
+        label: formatBranchFilterLabel(branch),
+      }));
+    }
+
+    const locked =
+      (selectedBranch.id > 0
+        ? branches.find((branch) => branch.id === selectedBranch.id) ?? {
+            id: selectedBranch.id,
+            code: "",
+            name: selectedBranch.name,
+          }
+        : null) ??
+      (userBranchRef
+        ? { id: userBranchRef.id, code: userBranchRef.code, name: userBranchRef.name }
+        : null);
+
+    return locked
+      ? [{ value: String(locked.id), label: formatBranchFilterLabel(locked) }]
+      : [];
+  }, [branches, canSelectAnyBranch, selectedBranch.id, selectedBranch.name, userBranchRef]);
 
   const selectorsLoading = branchesQuery.isLoading || rolesQuery.isLoading;
   const selectorError = branchesQuery.error ?? rolesQuery.error;
@@ -225,7 +280,11 @@ export function UserForm({
                   <SearchableSelect
                     id="branch"
                     value={field.value.id ? String(field.value.id) : ""}
-                    disabled={branchesQuery.isLoading || branches.length === 0}
+                    disabled={
+                      branchesQuery.isLoading ||
+                      branchSelectOptions.length === 0 ||
+                      !canSelectAnyBranch
+                    }
                     placeholder={
                       branchesQuery.isLoading
                         ? t("users.form.placeholders.branchLoading")
@@ -233,13 +292,14 @@ export function UserForm({
                     }
                     searchPlaceholder={t("users.form.placeholders.branchSearch")}
                     onValueChange={(value) => {
+                      if (!canSelectAnyBranch) return;
                       const branch = branches.find((item) => item.id === Number(value));
                       field.onChange({
                         id: branch?.id ?? 0,
                         name: branch?.name ?? "",
                       });
                     }}
-                    options={branches.map((branch) => ({ value: String(branch.id), label: branch.name }))}
+                    options={branchSelectOptions}
                     mobileSheet
                   />
                 </Field>

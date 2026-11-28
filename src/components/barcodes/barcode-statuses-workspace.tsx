@@ -132,7 +132,6 @@ export function BarcodeStatusesWorkspace() {
           rowLabel={(status) => status.name}
           emptyMessage={t("barcodeStatuses.empty")}
           onRowClick={setViewStatus}
-          onRowDoubleClick={handleEdit}
           activeRowId={viewStatus ? statusRowId(viewStatus) : undefined}
         />
         <CatalogTablePagination state={table} />

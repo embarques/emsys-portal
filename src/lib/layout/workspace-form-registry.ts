@@ -31,6 +31,8 @@ export type WorkspaceFormHostProps = {
   mode: WorkspaceTabForm["mode"];
   /** Target record id when editing. */
   entityId?: string;
+  /** Daily-income add: pre-selected transaction entry category from the type popup. */
+  transactionEntryType?: string;
   /** Preset/locked customer type when the form was opened with one (customers add). */
   customerType?: number;
   customerFormIntent?: "address" | "phone";

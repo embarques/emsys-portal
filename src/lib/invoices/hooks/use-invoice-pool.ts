@@ -8,7 +8,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { useAppSelector } from "@/lib/store/hooks";
 import { useWorkspaceQuery } from "@/lib/query/use-workspace-query";
-import { fetchUsers } from "@/lib/users/api/users-api";
 import { isAxiosError } from "axios";
 import { normalizeApiError } from "@/lib/api/axios";
 import { fetchInvoicePool, manageInvoicePool } from "@/lib/invoices/api/invoice-pool-api";
@@ -17,7 +16,9 @@ import { invoicePoolFormSchema, type InvoicePoolForm, type InvoicePoolAction, ty
 import { INVOICE_POOL_FILTER_FIELDS } from "@/lib/invoices/invoice-pool-filters";
 import { isCompleteFilterRow, type TableFilterRowState } from "@/lib/table/filter-builder";
 import type { PaginatedResult } from "@/lib/api/types";
+import { queryKeys } from "@/lib/query/query-keys";
 import type { User } from "@/lib/users/types";
+import { useUserAutocomplete } from "@/lib/users/hooks/use-users";
 
 function isDefinitiveFailure(error: unknown) {
   return isAxiosError(error) && ([400,403,422].includes(error.response?.status ?? 0) || error.response?.status === 409 && !normalizeApiError(error).message.toLowerCase().includes("still being resolved"));
@@ -58,12 +59,16 @@ export function useInvoicePool() {
   const queryKey = ["invoice-pool", companyId, actor, appliedFilterQuery, numberQuery, page, sort];
   const query = useWorkspaceQuery({ queryKey, enabled: ready && canView && !searchPending,
     queryFn: ({ signal }) => fetchInvoicePool(page, sort, signal, numberQuery, appliedRows), retry: false });
-  const users = useWorkspaceQuery({ queryKey: ["invoice-pool-users",companyId,actor,search],
-    enabled:ready && canView && canViewUsers,
-    queryFn:()=>fetchUsers({page:1,limit:40,active:true,search:search ? {field:"name",operator:"contains",value:search}:undefined}) });
-  const filterUsers = useWorkspaceQuery({ queryKey: ["invoice-pool-users",companyId,actor,filterSearch],
-    enabled:ready && canView && canViewUsers,
-    queryFn:()=>fetchUsers({page:1,limit:40,active:true,search:filterSearch ? {field:"name",operator:"contains",value:filterSearch}:undefined}) });
+  const users = useUserAutocomplete(search, "name", "contains", {
+    enabled: ready && canView && canViewUsers,
+    limit: 40,
+    active: true,
+  });
+  const filterUsers = useUserAutocomplete(filterSearch, "name", "contains", {
+    enabled: ready && canView && canViewUsers,
+    limit: 40,
+    active: true,
+  });
   const mutation = useMutation({
     mutationFn: async (action: Omit<InvoicePoolAction, "requestId">) => {
       // Preserve the exact request across uncertain responses and page reloads.
@@ -95,7 +100,7 @@ export function useInvoicePool() {
       { onSuccess: () => onSettledForRetry?.(), onError: error => { if (!isDefinitiveFailure(error)) onSettledForRetry?.(); } });
   };
   const selectedUserIds = new Set(filterRows.filter(row => row.field === "allocation.userId").map(row => row.value));
-  const cachedSelectedUsers = queryClient.getQueriesData<PaginatedResult<User>>({ queryKey: ["invoice-pool-users", companyId, actor] })
+  const cachedSelectedUsers = queryClient.getQueriesData<PaginatedResult<User>>({ queryKey: queryKeys.users.all })
     .flatMap(([, data]) => (data?.items ?? []).filter(user => selectedUserIds.has(String(user.id))));
   const filterUserOptions = canViewUsers ? Array.from(new Map([...cachedSelectedUsers, ...(filterUsers.data?.items ?? [])]
     .map(user => [String(user.id), { value: String(user.id), label: user.name || user.email }])).values()) : [];

@@ -22,13 +22,17 @@ import {
   useCurrentIncomeStatement,
 } from "@/lib/accounting/daily-income/hooks";
 import { journalToFormValues, areDailyIncomeJournalValuesEquivalent, journalCreatedToastMessage, transactionTypeLabel } from "@/lib/accounting/daily-income/journal-form";
+import {
+  transactionEntryCategoryLabel,
+  type TransactionEntryCategory,
+} from "@/lib/accounting/daily-income/transaction-type-config";
 import { JournalCorrectionDialog } from "./journal-correction-dialog";
 import { useJournalEdit } from "@/lib/accounting/daily-income/use-journal-edit";
 import { journalEditOperation, journalEditBlockReason } from "@/lib/accounting/daily-income/journal-editability";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 import type { DailyIncomeJournalValues } from "@/lib/accounting/daily-income/types";
-import { useEmployees } from "@/lib/employees/hooks/use-employees";
+import { useEmployeePicker } from "@/lib/employees/hooks/use-employees";
 import { useInvoices } from "@/lib/invoices/hooks/use-invoices";
 import { useDailyRoutePicker } from "@/lib/pickup-delivery-routes/hooks/use-pickup-delivery-routes";
 import {
@@ -42,7 +46,7 @@ export function DailyIncomeTransactionFormWorkspace(props: WorkspaceFormHostProp
   return <DailyIncomeTransactionEntry {...props} />;
 }
 
-function DailyIncomeTransactionEntry({ tabId, mode, entityId }: WorkspaceFormHostProps) {
+function DailyIncomeTransactionEntry({ tabId, mode, entityId, transactionEntryType }: WorkspaceFormHostProps) {
   const { t } = useTranslation();
   const { toErrorMessage } = useUserError();
   const isEditing = mode === "edit";
@@ -65,12 +69,15 @@ function DailyIncomeTransactionEntry({ tabId, mode, entityId }: WorkspaceFormHos
   const currentStatementQuery = useCurrentIncomeStatement(statementQuery.data?.branch?.id ?? 0);
   const sessionTransactions = useSessionDailyIncomeTransactions(currentStatementQuery.data?.id ?? statementId, transactionSessionId);
 
-  const employeesQuery = useEmployees({ page: 1, limit: 200, sort: "name:asc" });
+  const employeesQuery = useEmployeePicker(200, { active: true });
   const employees = useMemo(
     () => (employeesQuery.data?.items ?? []).filter((employee) => employee.active),
     [employeesQuery.data?.items],
   );
-  const dailyRoutesQuery = useDailyRoutePicker(200);
+  const dailyRoutesQuery = useDailyRoutePicker(200, {
+    branchCode: statementQuery.data?.branch?.code,
+    branchId: statementQuery.data?.branch?.id,
+  });
   const dailyRoutes = dailyRoutesQuery.data?.items ?? [];
   // Payment entry can search any invoice (paid or unpaid); the form blocks paid-off invoices.
   const invoicesQuery = useInvoices({
@@ -97,6 +104,9 @@ function DailyIncomeTransactionEntry({ tabId, mode, entityId }: WorkspaceFormHos
     [editingJournal, isEditing],
   );
   const typeLabel = initialValues ? transactionTypeLabel(initialValues.transactionType, t) : null;
+  const initialEntryType = !isEditing && transactionEntryType
+    ? (transactionEntryType as TransactionEntryCategory)
+    : undefined;
   const isSubmitting = createJournal.isPending || editWorkflow.isPending;
 
   useEffect(() => {
@@ -104,6 +114,11 @@ function DailyIncomeTransactionEntry({ tabId, mode, entityId }: WorkspaceFormHos
       updateTabLabel(tabId, t("accounting.dailyIncome.tabs.editType", { type: typeLabel }));
     }
   }, [isEditing, tabId, t, typeLabel, updateTabLabel]);
+
+  useEffect(() => {
+    if (isEditing || !initialEntryType) return;
+    updateTabLabel(tabId, transactionEntryCategoryLabel(initialEntryType, t));
+  }, [initialEntryType, isEditing, tabId, t, updateTabLabel]);
 
   async function saveJournal(values: DailyIncomeJournalValues, options?: JournalWriteOptions): Promise<void> {
     if (!statement) return Promise.reject(new Error(t("accounting.dailyIncome.errors.noCloseoutLoaded")));
@@ -272,9 +287,13 @@ function DailyIncomeTransactionEntry({ tabId, mode, entityId }: WorkspaceFormHos
           presentation="tab"
           open
           mode="add"
+          initialEntryType={initialEntryType}
           summaryContainer={summaryContainer}
           summaryCurrency={statement.currency}
           onEntryActiveChange={setEntryActive}
+          onSelectedEntryTypeChange={(type) => {
+            if (type) updateTabLabel(tabId, transactionEntryCategoryLabel(type, t));
+          }}
           employees={employees}
           dailyRoutes={dailyRoutes}
           statementDate={statement.date}

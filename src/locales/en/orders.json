@@ -376,6 +376,7 @@
     "zipCode": "Zip code"
   },
   "dialogs": {
+    "chooseAnotherInvoiceReceiver": "Choose another receiver",
     "chooseInvoiceReceiverTitle": "Choose receiver",
     "chooseInvoiceReceiverDescription": "This appointment has {{count}} receivers. Choose the receiver for this invoice.",
     "assignRouteTitle": "Assign route",

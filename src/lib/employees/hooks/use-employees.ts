@@ -6,6 +6,7 @@ import {
   useQueries,
   useQueryClient,
 } from "@tanstack/react-query";
+import { usePickerBranchScope } from "@/lib/branches/hooks/use-picker-branch-scope";
 import { invalidateEmployeeLink } from "@/lib/employees/user-link";
 import { useAppSelector } from "@/lib/store/hooks";
 import { useCallback } from "react";
@@ -43,23 +44,60 @@ function isEmployeeListFiltered(params: EmployeeListParams): boolean {
   return hasListTextSearch(params.search) || hasRowFilters || hasChipFilters;
 }
 
+type EmployeePickerOptions = {
+  enabled?: boolean;
+  limit?: number;
+  /** Explicit branch code override. Otherwise defaults to the user's branch when scoped. */
+  branchCode?: string;
+  active?: boolean | "all";
+};
+
 export function useEmployeeSearch(
   search: EmployeeSearchFilter | undefined,
-  options: { enabled?: boolean; limit?: number } = {},
+  options: EmployeePickerOptions = {},
 ) {
+  const scope = usePickerBranchScope();
   const { enabled = true, limit = 40 } = options;
+  const branchCode = scope.resolveBranchCode(options.branchCode);
+  const listParams: EmployeeListParams = {
+    page: 1,
+    limit,
+    sort: DEFAULT_EMPLOYEE_LIST_PARAMS.sort,
+    search,
+    ...(branchCode ? { branch: branchCode } : {}),
+  };
 
   return useWorkspaceQuery({
-    queryKey: queryKeys.employees.search(search, limit),
-    queryFn: () =>
-      fetchEmployees({
-        page: 1,
-        limit,
-        sort: DEFAULT_EMPLOYEE_LIST_PARAMS.sort,
-        search,
-      }),
-    enabled: enabled && Boolean(search?.value.trim()),
+    queryKey: queryKeys.employees.search(search, limit, { branch: branchCode }),
+    queryFn: () => fetchEmployees(listParams),
+    enabled:
+      enabled &&
+      scope.ready &&
+      Boolean(search?.value.trim()) &&
+      (scope.canSelectAnyBranch || Boolean(branchCode)),
   });
+}
+
+/** Branch-scoped employee dropdown list (active by default). */
+export function useEmployeePicker(limit = 200, options: EmployeePickerOptions = {}) {
+  const scope = usePickerBranchScope();
+  const branchCode = scope.resolveBranchCode(options.branchCode);
+  const active = options.active ?? true;
+
+  return useEmployees(
+    {
+      ...DEFAULT_EMPLOYEE_LIST_PARAMS,
+      limit,
+      active,
+      ...(branchCode ? { branch: branchCode } : {}),
+    },
+    {
+      enabled:
+        (options.enabled ?? true) &&
+        scope.ready &&
+        (scope.canSelectAnyBranch || Boolean(branchCode)),
+    },
+  );
 }
 
 export function useEmployees(params: EmployeeListParams, options: { enabled?: boolean } = {}) {

@@ -41,19 +41,30 @@ export {
 export function RouteWorklist({
   canViewOthers,
   routeType,
+  requireExplicitScope = false,
   children,
 }: {
   canViewOthers: boolean;
   routeType: RouteType;
+  /**
+   * Route Deliveries: no default `me` list for broad-view users until Filters
+   * picks a supervisor or daily route.
+   */
+  requireExplicitScope?: boolean;
   children: (props: RouteWorklistChildProps) => ReactNode;
 }) {
   const [scope, setScope] = useState<RouteWorkScopeState>(EMPTY_SCOPE);
-  const resolved = resolveRouteWorkScope(canViewOthers, scope);
+  const resolved = resolveRouteWorkScope(canViewOthers, scope, { requireExplicitScope });
   // Keep the workspace mounted when scope changes so the filter panel does not
   // remount/re-open from leftover session handoff state. Selection resets via
   // query-key / selection-reset keyed on scopeKey in the child.
   const scopeFilter = canViewOthers ? (
-    <RouteWorkScopeFilter routeType={routeType} value={scope} onChange={setScope} />
+    <RouteWorkScopeFilter
+      routeType={routeType}
+      value={scope}
+      onChange={setScope}
+      requireExplicitScope={requireExplicitScope}
+    />
   ) : null;
 
   return children({

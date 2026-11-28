@@ -127,7 +127,6 @@ export function PredefinedRoutesWorkspace() {
           emptyMessage={t("predefinedRoutes.empty")}
           retryLabel={t("predefinedRoutes.retry")}
           onRowClick={setViewRoute}
-          onRowDoubleClick={canUpdate ? openEdit : undefined}
           activeRowId={viewRoute ? routeRowId(viewRoute) : undefined}
         />
         <CatalogTablePagination state={table} />

@@ -57,7 +57,6 @@ import {
   getContainerLabelForInvoice,
   getInvoicePaidStatusLabel,
   getInvoicePartyCoreAddress,
-  getInvoiceSubtotal,
   getPaymentLocationLabel,
   resolveInvoicePaidStatus,
 } from "@/lib/invoices/display";
@@ -234,17 +233,12 @@ export function InvoiceViewSheet({
     initialTab ?? "overview",
   );
   const allowRequestChange = hasPermission("canCreateChangeRequest", "change_request");
-  const totals = useMemo(() => {
-    if (!invoice) return null;
-    const subtotal = getInvoiceSubtotal(invoice);
-    return { subtotal };
-  }, [invoice]);
   const payment = useMemo(
     () => (invoice ? resolveInvoicePaymentSummary(invoice) : null),
     [invoice],
   );
 
-  if (!invoice || !totals || !payment) return null;
+  if (!invoice || !payment) return null;
 
   const paidStatus = resolveInvoicePaidStatus(invoice);
   const openTone = paidStatus === "open" ? "text-red-700 dark:text-red-300" : undefined;
@@ -316,11 +310,11 @@ export function InvoiceViewSheet({
               <div className="grid grid-cols-3 gap-2.5 p-4">
                 <InvoiceTotalCell
                   label={t("invoices.columns.total")}
-                  value={formatInvoiceMoney(totals.subtotal)}
+                  value={formatInvoiceMoney(payment.invoiceTotal)}
                 />
                 <InvoiceTotalCell
                   label={t("invoices.columns.discount")}
-                  value={formatInvoiceDeduction(invoice.discount)}
+                  value={formatInvoiceDeduction(payment.discount)}
                 />
                 <InvoiceTotalCell
                   label={t("invoices.view.payment.totalPaid")}

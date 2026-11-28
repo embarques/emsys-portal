@@ -17,6 +17,11 @@ export type WorkspaceTabForm = {
   mode: "add" | "edit" | "stage";
   /** Target record id when editing. */
   entityId?: string;
+  /**
+   * Daily-income add form: selected entry category so each type can keep its own tab
+   * (e.g. Payment vs Expense for the same closeout).
+   */
+  transactionEntryType?: string;
   /** Tab to re-activate after the form tab closes (the tab that opened it). */
   returnToTabId?: string | null;
   /**

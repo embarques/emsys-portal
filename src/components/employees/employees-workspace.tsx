@@ -68,7 +68,9 @@ import { reportBulkSettled } from "@/lib/api/report-bulk-settled";
 import { formatPrimaryPhonesDisplayOrDash } from "@/lib/phones/phones";
 import { formatAuditDate, formatAuditDateTime } from "@/lib/audit/display";
 import { formatBranchFilterLabel } from "@/lib/branches/display";
-import { useBranchPicker } from "@/lib/branches/hooks/use-branches";
+import { useDirectoryBranchFilter } from "@/lib/branches/hooks/use-directory-branch-filter";
+import { sameBranchCode } from "@/lib/branches/user-branch";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
   formatEmployeeDate,
   formatEmployeeId,
@@ -109,6 +111,16 @@ export function EmployeesWorkspace() {
   const { t } = useTranslation();
   const employeeLabels = useEmployeeLabels();
   const employeeFilterFields = useEmployeeFilterFields();
+  const {
+    branchCode,
+    selectValue,
+    setBranchCode,
+    canSelectAnyBranch,
+    isReady: isBranchFilterReady,
+    branchOptions,
+    branches,
+    branchesLoading,
+  } = useDirectoryBranchFilter();
   const { notifyAdded, notifyUpdated, notifyDeleted, notifySuccess, notifyError } = useFeedback();
   const [filters, setFilters] = useState<EmployeeFilterState>(defaultFilters);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -132,20 +144,24 @@ export function EmployeesWorkspace() {
         query: debouncedQuery,
         rows: filters.rows,
         sort,
+        branchCode,
       }),
-    [debouncedQuery, filters.rows, page, pageLimit, sort],
+    [branchCode, debouncedQuery, filters.rows, page, pageLimit, sort],
   );
 
-  const { data, isLoading, isError, error, isFetching } = useEmployees(listParams);
-  const { data: branchesData, isLoading: branchesLoading } = useBranchPicker(200, {
-    enabled: filtersOpen,
+  const { data, isLoading, isError, error, isFetching } = useEmployees(listParams, {
+    enabled: isBranchFilterReady,
   });
   const stats = useEmployeeStats();
   const createEmployeeMutation = useCreateEmployee();
   const updateEmployeeMutation = useUpdateEmployee();
   const deleteEmployeesMutation = useDeleteEmployees();
 
-  const employees = useResolvedPaginatedItems(data?.items, data?.total, isFetching);
+  const employees = useResolvedPaginatedItems(
+    data?.items,
+    data?.total,
+    isFetching || !isBranchFilterReady,
+  );
   const totalEmployees = data?.total ?? 0;
   rememberTotal(totalEmployees);
   const totalPages = Math.max(1, Math.ceil(totalEmployees / pageLimit));
@@ -158,7 +174,7 @@ export function EmployeesWorkspace() {
     deleteEmployeesMutation.isPending;
 
   useTableSelectionReset(
-    buildTableSelectionResetKey(debouncedQuery, filters.rows),
+    buildTableSelectionResetKey(debouncedQuery, filters.rows, branchCode),
     setSelectedIds,
   );
 
@@ -291,13 +307,15 @@ export function EmployeesWorkspace() {
   const insightMetrics = statCards;
 
   const branchFilterOptions = useMemo(() => {
-    const apiBranches = branchesData?.items ?? [];
+    const scoped = canSelectAnyBranch
+      ? branches
+      : branches.filter((branch) => sameBranchCode(branch.code, branchCode));
 
-    return apiBranches.map((branch) => ({
+    return scoped.map((branch) => ({
       value: branch.code,
       label: formatBranchFilterLabel(branch),
     }));
-  }, [branchesData?.items]);
+  }, [branchCode, branches, canSelectAnyBranch]);
 
   const dash = t("common.empty.dash");
 
@@ -464,6 +482,7 @@ export function EmployeesWorkspace() {
   const listErrorMessage = isError ? normalizeApiError(error).message : null;
   const activeFilterCount = countCompleteFilterRows(filters.rows, employeeFilterFields);
   const hasActiveFilters = Boolean(filters.query.trim()) || activeFilterCount > 0;
+  const hasBranchScope = Boolean(branchCode.trim());
   const listSummary = formatPaginatedListSummary(
     {
       itemCountOnPage: employees.length,
@@ -471,7 +490,7 @@ export function EmployeesWorkspace() {
       pageSize: pageLimit,
       total: totalEmployees,
       noun: t("employees.noun"),
-      isFiltered: hasActiveFilters,
+      isFiltered: hasActiveFilters || hasBranchScope,
       isLoading: isFetching,
     },
     t,
@@ -557,17 +576,40 @@ export function EmployeesWorkspace() {
             activeFilterCount={activeFilterCount}
             columnLayout={columnVisibility}
             search={
-              <TableSearchInput
-                value={filters.query}
-                onChange={(query) => {
-                  setFilters((current) => ({ ...current, query }));
-                  setPage(1);
-                }}
-                placeholder={t("employees.search.placeholder")}
-              />
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <TableSearchInput
+                    value={filters.query}
+                    onChange={(query) => {
+                      setFilters((current) => ({ ...current, query }));
+                      setPage(1);
+                    }}
+                    placeholder={t("employees.search.placeholder")}
+                  />
+                </div>
+                {canSelectAnyBranch ? (
+                  <SearchableSelect
+                    id="employees-branch-filter"
+                    aria-label={t("routes.table.branchFilter")}
+                    value={selectValue}
+                    onValueChange={(nextBranchCode) => {
+                      setBranchCode(nextBranchCode);
+                      setPage(1);
+                    }}
+                    options={branchOptions}
+                    loading={branchesLoading}
+                    loadingMessage={t("common.loading")}
+                    placeholder={t("routes.table.branchFilter")}
+                    searchPlaceholder={t("routes.table.branchFilterSearch")}
+                    truncateSelection={false}
+                    fitToOptions
+                    className="max-w-full shrink-0"
+                  />
+                ) : null}
+              </div>
             }
             filterPanel={
-              <TableFilterPanel isLoading={isFetching || isSearchPending}
+              <TableFilterPanel isLoading={isFetching || isSearchPending || !isBranchFilterReady}
                 resultSummary={listSummary}
                 presets={{
                   storageKey: "employees",
@@ -646,7 +688,6 @@ export function EmployeesWorkspace() {
             onToggleSelectAll={toggleSelectAll}
             onToggleSelect={toggleSelect}
             onRowClick={setViewEmployee}
-            onRowDoubleClick={openEditForm}
             activeRowId={viewEmployee ? String(viewEmployee.id) : undefined}
             emptyState={
               <>

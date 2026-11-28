@@ -315,6 +315,7 @@ export function formatInvoiceTableLineItemsSummary(
   return `${lineItemCount} ${itemLabel} · ${labelCount} ${labelLabel}`;
 }
 
+/** Posted invoice total for directory/view chrome. Prefer `getInvoiceTotal` at call sites. */
 export function getInvoiceSubtotal(invoice: Invoice): number {
   return getInvoiceTotal(invoice);
 }

@@ -90,7 +90,6 @@ import {
   getInvoicePaidStatusBadgeClass,
   getInvoicePaidStatusLabel,
   getInvoicePartyDisplayPhone,
-  getInvoiceSubtotal,
   getInvoiceTotalMoneyClass,
   getPaymentLocationLabel,
   resolveInvoicePaidStatus,
@@ -109,7 +108,7 @@ import { InvoicePrintSignaturesDialog } from "@/components/invoices/invoice-prin
 import { INVOICE_TABLE_FILTER_FIELDS } from "@/lib/invoices/filter-fields";
 import { useInvoiceFilterFields } from "@/lib/invoices/hooks/use-invoice-filter-fields";
 import { buildOrderCreatedByFilterOptions } from "@/lib/orders/display";
-import { useUsers } from "@/lib/users/hooks/use-users";
+import { useUserPicker } from "@/lib/users/hooks/use-users";
 import { countCompleteFilterRows } from "@/lib/table/filter-builder";
 import {
   buildTableSelectionResetKey,
@@ -125,6 +124,7 @@ import {
   DEFAULT_INVOICE_LIST_PARAMS,
   getInvoiceRecordId,
   getInvoicePrimaryReceiver,
+  getInvoiceTotal,
   type Invoice,
   type InvoiceFilterState,
 } from "@/lib/invoices/types";
@@ -488,10 +488,8 @@ export function InvoicesWorkspace() {
   const { data, isLoading, isError, error, isFetching, refetch } = useInvoices(listParams);
   const invoiceStats = useInvoiceStats();
   const newInvoiceStats = useNewInvoiceStats(DEFAULT_NEW_INVOICE_STAT_PERIOD);
-  const { data: usersData, isLoading: usersLoading } = useUsers({
-    page: 1,
-    limit: 100,
-    sort: "name:asc",
+  const { data: usersData, isLoading: usersLoading } = useUserPicker(100, {
+    active: "all",
   });
   const deleteInvoicesMutation = useDeleteInvoices();
   const [printInvoiceIds, setPrintInvoiceIds] = useState<string[]>([]);
@@ -1015,7 +1013,7 @@ export function InvoicesWorkspace() {
       truncateCell: false,
       defaultWidth: 120,
       renderCell: (invoice) => {
-        const amount = getInvoiceSubtotal(invoice);
+        const amount = getInvoiceTotal(invoice);
         return <span className={getInvoiceTotalMoneyClass()}>{formatInvoiceMoney(amount)}</span>;
       },
     },
@@ -1440,7 +1438,6 @@ export function InvoicesWorkspace() {
             onToggleSelectAll={toggleSelectAll}
             onToggleSelect={toggleSelect}
             onRowClick={openView}
-            onRowDoubleClick={canUpdateInvoices ? openEditForm : undefined}
             activeRowId={viewInvoiceId ?? undefined}
             emptyState={
               <p className="text-sm text-muted-foreground">

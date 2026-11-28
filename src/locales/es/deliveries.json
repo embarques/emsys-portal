@@ -9,6 +9,10 @@
   "description": "Entregue códigos de ruta e imprima sus facturas. Sus permisos determinan las entregas disponibles.",
   "searchPlaceholder": "Buscar código, factura, artículo, destinatario, provincia o contenedor…",
   "empty": "No tienes entregas pendientes.",
+  "selectScopeEmpty": "Seleccione un supervisor de ruta diaria o una ruta diaria en Filtros para ver los códigos de barras asignados.",
+  "routeWorkScope": {
+    "hint": "Elija un supervisor asignado (un empleado) o una ruta diaria asignada. La lista permanece vacía hasta que seleccione uno."
+  },
   "noAccess": "No tienes acceso para ver las entregas.",
   "retry": "Reintentar",
   "missingConduce": "El artículo de factura no tiene un Conduce asignado.",

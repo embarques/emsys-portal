@@ -9,6 +9,10 @@
   "description": "Deliver route barcodes and print their invoices. Your permissions determine which deliveries are available.",
   "searchPlaceholder": "Search barcode, invoice, item, receiver, province, or container…",
   "empty": "You have no pending deliveries.",
+  "selectScopeEmpty": "Select a daily route supervisor or daily route in Filters to view assigned barcodes.",
+  "routeWorkScope": {
+    "hint": "Choose an assigned supervisor (an employee) or an assigned daily route. The list stays empty until you select one."
+  },
   "noAccess": "You do not have access to view deliveries.",
   "retry": "Retry",
   "missingConduce": "The invoice item has no Conduce assigned.",

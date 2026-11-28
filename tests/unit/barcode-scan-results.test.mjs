@@ -88,6 +88,47 @@ test("bulk scan retains successful rows and continues after lookup and catalog w
   assert.match(rows[2].message, /Update rejected/);
 });
 
+test("container changes fill Prev container and New container on the change row", async () => {
+  const api = loadScanner({
+    findInvoiceBarcodeByNumber: async number => ({
+      invoiceId: "invoice",
+      invoiceNumber: "INV-1",
+      barcode: {
+        barcodeId: number,
+        number,
+        statusId: 1,
+        statusName: "ALM-NY",
+        // Id-only embed used to blank Prev container before resolveContainerLabel.
+        containerId: "10",
+      },
+    }),
+  }, {
+    ...noCatalog,
+    updateInvoiceBarcode: async (_id, _barcodeId, patch) => ({
+      id: 1,
+      number: patch.number,
+      status: { id: 1, name: "ALM-NY" },
+      // Response may omit container; scanner must still report the requested new value.
+      container: null,
+      route: null,
+      delivery: null,
+      updatedAt: "2099-01-01T12:00:00.000Z",
+    }),
+  });
+  const row = await api.applyBarcodeScanUpdate("LABEL-1", {
+    changeStatus: false,
+    changeContainer: true,
+    newContainerId: "20",
+    changeRoute: false,
+    statusOptions: options.statusOptions,
+    resolveContainerLabel: (id) => (id === "20" ? "NEW-CONT" : id === "10" ? "OLD-CONT" : id),
+  }, "Scanner user", translate);
+  assert.equal(row.success, true);
+  assert.equal(row.previousContainer, "OLD-CONT");
+  assert.equal(row.newContainer, "NEW-CONT");
+  assert.equal(row.container, "NEW-CONT");
+});
+
 test("scanner records rejected past-route and delivered-label assignments as failed rows", async () => {
   for (const delivered of [false, true]) {
     let writes = 0;

@@ -363,6 +363,7 @@ export function findFormTab(
   customerType?: number,
   closeOnSave?: boolean,
   invoicePrefill?: WorkspaceTabForm["invoicePrefill"],
+  transactionEntryType?: string,
 ): WorkspaceTab | undefined {
   return tabs.find(
     (tab) =>
@@ -370,6 +371,8 @@ export function findFormTab(
       tab.form.mode === mode &&
       // A preset party type is a distinct add form (sender vs receiver vs plain).
       tab.form.customerType === customerType &&
+      // Each daily-income entry type keeps its own add tab for the same closeout.
+      (tab.form.transactionEntryType ?? undefined) === (transactionEntryType ?? undefined) &&
       // A directory add tab stays open for the next entry; keep it separate.
       Boolean(tab.form.closeOnSave) === Boolean(closeOnSave) &&
       // Each appointment + receiver gets its own invoice add form.

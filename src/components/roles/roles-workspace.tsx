@@ -559,7 +559,6 @@ export function RolesWorkspace() {
             onToggleSelectAll={toggleSelectAll}
             onToggleSelect={toggleSelect}
             onRowClick={setViewRole}
-            onRowDoubleClick={openEditForm}
             activeRowId={viewRole?.roleId}
             emptyState={
               <>
