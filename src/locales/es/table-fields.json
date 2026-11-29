@@ -84,7 +84,8 @@
     "createdBy.id": "ID del creador",
     "createdBy.name": {
       "default": "Creado por",
-      "user": "Usuario"
+      "user": "Usuario",
+      "digitizedBy": "Digitalizado por"
     },
     "updatedBy.id": "ID del editor",
     "updatedBy.name": "Actualizado por",
@@ -263,7 +264,12 @@
     "loanAmountOwed": "Saldo de préstamo adeudado",
     "surcharge": "Recargo",
     "registration": "Registro",
-    "receivedBy.name": "Recibido por",
+    "supervisor.name": "Supervisor de recogida",
+    "dailyRoute.name": "Ruta diaria de recogida",
+    "receivedBy.name": {
+      "default": "Recibido por",
+      "legacyPickupReference": "Referencia de recogida heredada"
+    },
     "pickupEmployee.name": "Empleado de recogida",
     "officeBranch.name": "Sucursal de oficina",
     "pickupSource": "Origen de recogida",
@@ -292,6 +298,7 @@
     "enterId": "Ingrese el ID…",
     "enterName": "Ingrese el nombre…",
     "enterDescription": "Ingrese la descripción…",
+    "enterRouteName": "Ingrese el nombre de la ruta…",
     "enterPhone": "Ingrese el teléfono…",
     "enterCity": "Ingrese la ciudad…",
     "enterState": "Ingrese el estado…",

@@ -23,6 +23,7 @@ function render(canStart=true){
   useTableSelectionReset:()=>{},
   useDebouncedValue:(value)=>value,
   Button:({children,disabled})=>React.createElement("button",{disabled},children),
+  PageHeader:({actions})=>React.createElement("header",null,actions),
   Card:block,CardContent:block,CardHeader:block,CardTitle:block,Badge:block,Label:block,
  };
  const loaded={exports:{}};
@@ -35,7 +36,7 @@ function render(canStart=true){
 test("Add transaction remains available without a closeout",()=>{
  const html=render();
  const buttons=(html.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? []).filter((button)=>button.includes("accounting.dailyIncome.actions.addTransaction"));
- assert.equal(buttons.length,1);
+ assert.equal(buttons.length,2);
  for(const button of buttons)assert.doesNotMatch(button,/disabled/);
 });
 test("Add transaction respects permission gating without a closeout",()=>{

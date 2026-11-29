@@ -63,6 +63,12 @@ test("route pickers isolate company, actor and effective grants; rollover change
     "@tanstack/react-query": {},
     "@/lib/auth/hooks/use-auth": { useAuth: () => auth },
     "@/lib/auth/permissions": { permissionKey: p => `${p.resourceType}:${p.name}` },
+    "@/lib/branches/hooks/use-picker-branch-scope": { usePickerBranchScope: () => ({
+      ready: true,
+      canSelectAnyBranch: true,
+      resolveBranchCode: value => value,
+      resolveBranchId: value => value,
+    }) },
     "@/lib/pickup-delivery-routes/hooks/use-assignment-today": { useAssignmentToday: () => today },
     "@/lib/pickup-delivery-routes/api/route-business-date-api": {},
     "@/lib/query/use-workspace-query": { useWorkspaceQuery: options => options },
