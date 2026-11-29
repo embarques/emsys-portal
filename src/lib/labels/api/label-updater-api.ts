@@ -2,7 +2,7 @@ import { DEFAULT_CREATED_BY } from "@/lib/audit/constants";
 import { createRecordId } from "@/lib/customers/types";
 import type { TranslateFn } from "@/lib/feedback/messages";
 import { formatUserErrorMessage } from "@/lib/errors/format-user-error";
-import { mapBarcodeLogisticsErrorMessage } from "@/lib/labels/barcode-api-error";
+import { localizeBarcodeWriteError } from "@/lib/labels/barcode-api-error";
 import { assertBarcodeRouteChangeAllowed } from "@/lib/labels/route-assignment-policy";
 import { fetchRouteDateGuard } from "@/lib/pickup-delivery-routes/api/route-business-date-api";
 import { translateCurrent } from "@/lib/i18n/translate-current";
@@ -28,7 +28,7 @@ import {
 
 function formatScanResultError(error: unknown, t?: TranslateFn): string {
   const translate = t ?? translateCurrent;
-  return mapBarcodeLogisticsErrorMessage(formatUserErrorMessage(error, translate), translate);
+  return localizeBarcodeWriteError(error, translate) ?? formatUserErrorMessage(error, translate);
 }
 
 function formatResultDate(iso: string): string {

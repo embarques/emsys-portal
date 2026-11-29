@@ -46,3 +46,44 @@ test("maps barcode logistics codes and legacy English to i18n keys", () => {
   );
   assert.equal(mapBarcodeLogisticsErrorMessage("something else", t), "something else");
 });
+
+const codes = {
+  BARCODE_NOT_FOUND: "notFound",
+  BARCODE_ID_REQUIRED: "idRequired",
+  BARCODE_STATUS_INVALID: "statusInvalid",
+  BARCODE_DELIVERY_WORKFLOW: "deliveryWorkflow",
+  DEFAULT_LABEL_STATUS_REQUIRED: "defaultLabelStatusRequired",
+  ROUTE_WORKFLOW_STATUS_MISSING: "routeWorkflowStatusMissing",
+  SHARED_TRIP_MOVE_REQUIRED: "sharedTripMoveRequired",
+  DELIVERY_ASSIGNMENT_INVALID: "deliveryAssignmentInvalid",
+  BARCODE_LOGISTICS_CONFLICT: "logisticsConflict",
+  DELIVERED_ROUTE_LOCKED: "deliveredRouteLocked",
+  DAILY_ROUTE_PAST: "dailyRoutePast",
+  DAILY_ROUTE_INVALID: "dailyRouteInvalid",
+};
+
+for (const language of ["en", "es"]) {
+  test(`all twelve barcode write codes resolve in ${language} for HTTP and bulk errors`, () => {
+    const { localizeBarcodeWriteError, mapBarcodeLogisticsErrorMessage } = loadMapper();
+    const messages = require(`../../src/locales/${language}/labels.json`).apiErrors;
+    const t = key => messages[key.replace(/^labels\.apiErrors\./, "")] ?? key;
+    for (const [code, key] of Object.entries(codes)) {
+      assert.ok(messages[key]);
+      const data = { success: false, message: code, error: "Additional server detail" };
+      assert.equal(localizeBarcodeWriteError({ isAxiosError: true, response: { status: 409, data } }, t), messages[key]);
+      assert.equal(mapBarcodeLogisticsErrorMessage(`${code}. Suggested solution: Review the request.`, t), messages[key]);
+    }
+  });
+}
+
+test("unknown and transport errors retain their ordinary error handling", () => {
+  const { localizeBarcodeWriteError, mapBarcodeLogisticsErrorMessage } = loadMapper();
+  const unknown = "Other business error. Suggested solution: Retry later.";
+  assert.equal(mapBarcodeLogisticsErrorMessage(unknown), unknown);
+  assert.equal(mapBarcodeLogisticsErrorMessage("constructor"), "constructor");
+  for (const status of [401, 403, 412, 503]) {
+    assert.equal(localizeBarcodeWriteError({
+      isAxiosError: true, response: { status, data: { message: "BARCODE_NOT_FOUND" } },
+    }, key => `translated:${key}`), undefined);
+  }
+});

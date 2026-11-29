@@ -19,6 +19,7 @@ import {
   type BarcodeFormValues,
   areBarcodeFormValuesEquivalent,
 } from "@/lib/barcodes/types";
+import { localizeBarcodeWriteError } from "@/lib/labels/barcode-api-error";
 import { useTranslation } from "@/lib/i18n";
 import {
   useUpdateWorkspaceTabLabel,
@@ -72,7 +73,7 @@ export function BarcodeFormWorkspace({ tabId, mode, entityId }: WorkspaceFormHos
       notifyAdded(t("barcodes.entity"), next.number);
       setFormInstance((value) => value + 1);
     } catch (mutationError) {
-      setFormError(formatFormMutationError(mutationError, t));
+      setFormError(formatFormMutationError(mutationError, t, { formatConflict: (error) => localizeBarcodeWriteError(error, t) }));
     }
   }
 
