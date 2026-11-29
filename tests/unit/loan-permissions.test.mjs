@@ -44,6 +44,11 @@ test("loan permissions use dedicated grants with journal aliases", () => {
     "legacy journal view still lists loans before seed",
   );
   assert.equal(
+    permissionIsGranted(PERMISSIONS.loansList, new Set(["income:canviewincome"])),
+    false,
+    "income view alone does not satisfy the API journal fallback",
+  );
+  assert.equal(
     permissionIsGranted(PERMISSIONS.loansPay, new Set(["journal:cancreatejournal"])),
     true,
     "legacy journal create still pays loans before seed",
