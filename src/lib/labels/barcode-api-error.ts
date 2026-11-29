@@ -18,6 +18,9 @@ const BARCODE_API_ERROR_KEYS: Record<string, string> = {
   BARCODE_STATUS_INVALID: "labels.apiErrors.statusInvalid",
   "select a status from the company barcode status catalog": "labels.apiErrors.statusInvalid",
 
+  BARCODE_CONTAINER_INVALID: "labels.apiErrors.containerInvalid",
+  "select a container from the company container catalog": "labels.apiErrors.containerInvalid",
+
   BARCODE_DELIVERY_WORKFLOW: "labels.apiErrors.deliveryWorkflow",
   "use delivery assignment for CONDUCE or the Deliver action for ENTREGADO":
     "labels.apiErrors.deliveryWorkflow",

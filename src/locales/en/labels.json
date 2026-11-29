@@ -27,6 +27,7 @@
     "notFound": "Barcode not found.",
     "idRequired": "Barcode id is required.",
     "statusInvalid": "Select a status from the company barcode status catalog.",
+    "containerInvalid": "Select a container from the company container catalog.",
     "deliveryWorkflow": "Use delivery assignment for CONDUCE or the Deliver action for ENTREGADO.",
     "defaultLabelStatusRequired": "Configure a valid default label status in the branch settings before generating labels.",
     "routeWorkflowStatusMissing": "The required delivery workflow status is missing from the company catalog.",

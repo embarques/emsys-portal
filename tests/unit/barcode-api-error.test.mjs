@@ -51,6 +51,7 @@ const codes = {
   BARCODE_NOT_FOUND: "notFound",
   BARCODE_ID_REQUIRED: "idRequired",
   BARCODE_STATUS_INVALID: "statusInvalid",
+  BARCODE_CONTAINER_INVALID: "containerInvalid",
   BARCODE_DELIVERY_WORKFLOW: "deliveryWorkflow",
   DEFAULT_LABEL_STATUS_REQUIRED: "defaultLabelStatusRequired",
   ROUTE_WORKFLOW_STATUS_MISSING: "routeWorkflowStatusMissing",
@@ -63,7 +64,7 @@ const codes = {
 };
 
 for (const language of ["en", "es"]) {
-  test(`all twelve barcode write codes resolve in ${language} for HTTP and bulk errors`, () => {
+  test(`all barcode write codes resolve in ${language} for HTTP and bulk errors`, () => {
     const { localizeBarcodeWriteError, mapBarcodeLogisticsErrorMessage } = loadMapper();
     const messages = require(`../../src/locales/${language}/labels.json`).apiErrors;
     const t = key => messages[key.replace(/^labels\.apiErrors\./, "")] ?? key;
