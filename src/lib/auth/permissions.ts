@@ -38,6 +38,7 @@ export const PERMISSIONS = {
   invoicesDelete: { name: "canDeleteInvoice", resourceType: "invoice" },
   /** Create an invoice from an appointment with date, container and received-by auto-filled. */
   invoicesCreateAssigned: { name: "canCreateAssignedInvoice", resourceType: "invoice" },
+  dailyRouteOperate: { name: "canOperateDailyRoute", resourceType: "daily_route_work" },
   invoicesSyncLegacy: { name: "canSyncLegacyInvoices", resourceType: "invoice" },
   invoicesManualNumber: { name: "canDisableAutomaticInvoiceNumber", resourceType: "invoice_manual_number" },
   invoicesApplyDiscount: { name: "canApplyInvoiceDiscount", resourceType: "invoice_discount" },

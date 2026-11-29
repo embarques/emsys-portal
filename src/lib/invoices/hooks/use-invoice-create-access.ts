@@ -5,14 +5,19 @@ import { resolveInvoiceCreateAccess } from "@/lib/invoices/utils/invoice-create-
 
 /**
  * `canCreateInvoice` keeps the regular wizard. `canCreateAssignedInvoice`
- * alone gets the assigned flow: appointment-only, details auto-filled, sender fixed.
+ * alone gets the appointment-scoped flow with assignment details auto-filled.
  */
 export function useInvoiceCreateAccess() {
-  const { hasPermission, loading, roleLoading } = useAuth();
+  const { hasPermission, permissions, loading, roleLoading } = useAuth();
 
   return {
     /** False until permissions load — the two flows must not swap mid-form. */
     ready: !loading && !roleLoading,
-    ...resolveInvoiceCreateAccess((permission) => hasPermission(permission.name, permission.resourceType)),
+    ...resolveInvoiceCreateAccess(
+      (permission) => hasPermission(permission.name, permission.resourceType),
+      (permission) => permissions.some((granted) =>
+        granted.name.toLowerCase() === permission.name.toLowerCase() &&
+        granted.resourceType.toLowerCase() === permission.resourceType.toLowerCase()),
+    ),
   };
 }

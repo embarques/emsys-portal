@@ -31,8 +31,12 @@ export type TranslatedNavigationSection = {
 
 function canShowNavItem(
   permission: Permission | undefined,
+  anyPermissions: Permission[] | undefined,
   hasPermission: (name: string, resourceType: string) => boolean,
 ) {
+  if (anyPermissions?.length) {
+    return anyPermissions.some((candidate) => hasPermission(candidate.name, candidate.resourceType));
+  }
   if (!permission) return true;
   return hasPermission(permission.name, permission.resourceType);
 }
@@ -55,7 +59,7 @@ function translateNavItems(
       const visible =
         item.children?.length
           ? Boolean(children?.length)
-          : canShowNavItem(item.permission, hasPermission);
+          : canShowNavItem(item.permission, item.anyPermissions, hasPermission);
 
       if (!visible) return null;
 

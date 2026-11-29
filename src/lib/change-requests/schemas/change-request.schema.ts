@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const CHANGE_RESOURCES = ["pickup", "invoice", "journal", "labels", "inventory"] as const;
+export const CHANGE_RESOURCES = ["pickup", "invoice", "journal", "labels", "inventory", "customer"] as const;
 
 export const changeRequestFormSchema = z.object({
   resourceType: z.enum(CHANGE_RESOURCES),
@@ -11,7 +11,7 @@ export const changeRequestFormSchema = z.object({
   amount: z.string(),
 }).superRefine((values, context) => {
   if (values.action !== "UPDATE") return;
-  if (!values.text.trim()) {
+  if (values.resourceType !== "customer" && !values.text.trim()) {
     context.addIssue({ code: "custom", path: ["text"], message: "Required" });
   }
   if (values.resourceType === "journal" && values.amount.trim() &&

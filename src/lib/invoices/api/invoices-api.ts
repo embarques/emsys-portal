@@ -1341,6 +1341,8 @@ export type InvoiceWriteRouteRef = {
 };
 
 export type InvoiceWriteContext = {
+  /** Submit through the assigned-pickup endpoint using the reserved-number UUID. */
+  assigned?: boolean;
   customerSignature?: CustomerSignature;
   employee?: InvoiceWriteEmployeeRef;
   branch: InvoiceBranch;
@@ -1732,14 +1734,31 @@ export async function createInvoice(
   values: InvoiceFormValues,
   context: InvoiceWriteContext,
 ): Promise<Invoice> {
-  const response = await apiClient.post<ApiMutationEnvelope<unknown>>(
-    API_ENDPOINTS.INVOICES,
-    // The server selects the current accounting period; do not send a viewed period ID.
-    {
-      ...buildInvoiceWritePayload(values, context, { requireIncomeStatement: false }),
-      ...(context.customerSignature ? { customerSignature: customerSignatureSchema.parse(context.customerSignature) } : {}),
-    },
-  );
+  const payload = {
+    ...buildInvoiceWritePayload(values, context, { requireIncomeStatement: false }),
+    ...(context.customerSignature ? { customerSignature: customerSignatureSchema.parse(context.customerSignature) } : {}),
+  };
+  let endpoint: string = API_ENDPOINTS.INVOICES;
+  let body: unknown = payload;
+  if (context.assigned) {
+    const requestId = values.reservation?.deviceId?.trim();
+    if (!requestId) throw new Error("Reserve an assigned invoice number before saving.");
+    const {
+      container: _container,
+      receivedBy: _receivedBy,
+      employee: _employee,
+      supervisor: _supervisor,
+      dailyRouteId: _dailyRouteId,
+      route: _route,
+      routeCrew: _routeCrew,
+      pickupEmployee: _pickupEmployee,
+      officeBranch: _officeBranch,
+      ...assignedInvoice
+    } = payload;
+    endpoint = API_ENDPOINTS.INVOICES_CREATE_ASSIGNED;
+    body = { requestId, invoice: assignedInvoice };
+  }
+  const response = await apiClient.post<ApiMutationEnvelope<unknown>>(endpoint, body);
 
   assertMutationSuccess(response, "Unable to create invoice.");
 

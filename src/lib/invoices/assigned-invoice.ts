@@ -208,6 +208,7 @@ export function buildAssignedInvoiceWriteContext(
         };
 
   return {
+    assigned: true,
     employee: pickupAssignment.pickupEmployee,
     pickupAssignment,
     branch: context.branch,

@@ -43,7 +43,7 @@ test("submission requires matching resource, record, version and explicit action
   assert.equal(commands.canRequestChange(target, "pickup", "record-1", "VOID"), false);
 });
 
-test("all five resources produce scoped commands without mutating the original values", () => {
+test("all workflow resources produce scoped commands without mutating the original values", () => {
   const changes = { pickup: { purpose: "Updated" }, invoice: { receiver: { name: "Updated" } }, journal: { description: "Updated", amount: 12.5 }, labels: { description: "Updated" }, inventory: { notes: "Updated" } };
   for (const [resourceType, proposedChanges] of Object.entries(changes)) {
     const input = Object.freeze({ ...values, resourceType, amount: "12.50" });
@@ -54,6 +54,15 @@ test("all five resources produce scoped commands without mutating the original v
     assert.equal(command.resourceType, resourceType);
     assert.equal(input.text, "Updated");
   }
+});
+
+test("customer updates require an explicit full-form proposal", () => {
+  const input = { ...values, resourceType: "customer", text: "" };
+  const context = { ...target, resourceType: "customer" };
+  assert.throws(() => commands.buildChangeCommand(input, context, "customer-id"));
+  const proposal = { name: "Updated sender", email: "sender@example.test", addresses: [] };
+  const command = commands.buildChangeCommand(input, context, "customer-id", proposal);
+  assert.deepEqual(command.proposedChanges, proposal);
 });
 
 test("void requests exclude update fields and validation rejects whitespace reasons and invalid amounts", () => {

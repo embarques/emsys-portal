@@ -39,7 +39,8 @@ async function accessFor(permissions) {
   const response = await fetchUserPermissions();
   const keys = new Set(response.permissions.map(permissionKey));
   const granted = (permission) => permissionIsGranted(permission, keys);
-  return {PERMISSIONS, granted, access: resolveInvoiceCreateAccess(granted)};
+  const exact = (permission) => keys.has(permissionKey(permission));
+  return {PERMISSIONS, granted, access: resolveInvoiceCreateAccess(granted, exact)};
 }
 
 test("invoice permission names match the backend seed contract", async () => {
@@ -73,6 +74,16 @@ test("canCreateAssignedInvoice without canCreateInvoice gets the assigned flow",
     {name: "canCreateAssignedInvoice", resourceType: "invoice"},
   ]);
   assert.deepEqual(access, {canCreate: false, canCreateFromAppointment: true, isAssignedOnly: true, canOpenInvoices: true});
+});
+
+test("daily-route operators can open their scoped invoice workspace", async () => {
+  const {access, PERMISSIONS, granted} = await accessFor([
+    {name: "canCreateAssignedInvoice", resourceType: "invoice"},
+    {name: "canOperateDailyRoute", resourceType: "daily_route_work"},
+  ]);
+  assert.equal(granted(PERMISSIONS.dailyRouteOperate), true);
+  assert.equal(access.isAssignedOnly, true);
+  assert.equal(access.canOpenInvoices, true);
 });
 
 test("viewing invoices alone no longer allows creating them", async () => {

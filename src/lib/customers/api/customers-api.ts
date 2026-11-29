@@ -917,6 +917,25 @@ export async function updateCustomer(
   return fetchCustomerById(customerId);
 }
 
+/** Build the editable customer fields accepted by an approved change request. */
+export async function buildCustomerChangePayload(values: CustomerFormValues): Promise<Record<string, unknown>> {
+  const synced = normalizeCustomerFormValues(values);
+  validateCustomerFormValues(synced);
+  const branch = await resolveCustomerWriteBranch(synced.branch);
+  return {
+    name: synced.name.trim(),
+    phones: buildApiPhonesPayload(synced.phones),
+    email: synced.email.trim(),
+    active: true,
+    IDNumber: synced.IDNumber.trim(),
+    notes: synced.notes.trim(),
+    accountBalance: synced.accountBalance,
+    branch: buildApiBranchDto(branch),
+    addresses: buildCustomerAddressesWritePayload(synced, false),
+    receivers: synced.receivers,
+  };
+}
+
 export async function deleteCustomer(customerId: string, version?: string): Promise<void> {
   const response = await apiClient.delete<ApiMutationEnvelope<unknown>>(
     `${API_ENDPOINTS.CUSTOMERS}/${customerId}`,

@@ -495,7 +495,9 @@ export function InvoicesWorkspace() {
   const [printInvoiceIds, setPrintInvoiceIds] = useState<string[]>([]);
   const isPrinting = printInvoiceIds.length > 0;
   const canPrintInvoices = hasPermission(PERMISSIONS.invoicesPrint.name, PERMISSIONS.invoicesPrint.resourceType);
-  const canCreateInvoices = hasPermission(PERMISSIONS.invoicesCreate.name, PERMISSIONS.invoicesCreate.resourceType);
+  const canCreateInvoices =
+    hasPermission(PERMISSIONS.invoicesCreate.name, PERMISSIONS.invoicesCreate.resourceType) ||
+    hasPermission(PERMISSIONS.invoicesCreateAssigned.name, PERMISSIONS.invoicesCreateAssigned.resourceType);
   const canUpdateInvoices = hasPermission(PERMISSIONS.invoicesUpdate.name, PERMISSIONS.invoicesUpdate.resourceType);
   const canDeleteInvoices = hasPermission(PERMISSIONS.invoicesDelete.name, PERMISSIONS.invoicesDelete.resourceType);
   const { data: detailInvoice } = useInvoice(viewInvoiceId, Boolean(viewInvoiceId));

@@ -7,7 +7,7 @@ import { buildApiListQuery } from "@/lib/api/list-query";
 import { buildResourceSearchFilterGroups, buildStripeStyleSearchBody, createListTextSearch, hasResourceListFilters } from "@/lib/api/search-query";
 import { resolvePaginatedListTotal, type PaginatedResult } from "@/lib/api/types";
 import { CHANGE_REQUEST_BAR_OR_SEARCH_FIELDS, CHANGE_REQUEST_TABLE_FILTER_FIELDS } from "@/lib/change-requests/filter-fields";
-export type ChangeResource = "pickup" | "invoice" | "journal" | "labels" | "inventory";
+export type ChangeResource = "pickup" | "invoice" | "journal" | "labels" | "inventory" | "customer";
 export type ChangeRequest = {
     id: string;
     resourceType: ChangeResource;

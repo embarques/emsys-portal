@@ -8,5 +8,6 @@ export function changeAffectedPrefixes(resource: ChangeResource): readonly strin
     case "journal": return ["accounting", "invoices", "inventory"];
     case "labels": return ["barcodes", "invoices", "deliveries"];
     case "inventory": return ["inventory", "inventory-workflow", "accounting"];
+    case "customer": return ["customers", "orders", "invoices"];
   }
 }

@@ -2,7 +2,7 @@ import { PERMISSIONS } from "@/lib/auth/permissions";
 import type { Permission } from "@/lib/auth/types/permission";
 
 /** Maps portal routes to EMSYS API permissions (adapted from emsys-portal_v2). */
-export const PAGE_PERMISSIONS: Record<string, Permission> = {
+export const PAGE_PERMISSIONS: Record<string, Permission | Permission[]> = {
  "/change-requests":{name:"canViewChangeRequest",resourceType:"change_request"},
   "/": PERMISSIONS.dashboardView,
   "/customers": PERMISSIONS.clientsView,
@@ -10,7 +10,7 @@ export const PAGE_PERMISSIONS: Record<string, Permission> = {
   "/route-appointments": PERMISSIONS.routeAppointmentsView,
   "/route-appointments/map": PERMISSIONS.routeAppointmentsView,
   "/appointments/map": PERMISSIONS.pickupsView,
-  "/invoices": PERMISSIONS.invoicesView,
+  "/invoices": [PERMISSIONS.invoicesView, PERMISSIONS.dailyRouteOperate],
   "/barcodes": PERMISSIONS.packagesView,
   "/label-updater": PERMISSIONS.packagesView,
   "/inventory/workflow": PERMISSIONS.inventoryWorkflowRead,
@@ -54,6 +54,6 @@ export const PAGE_PERMISSIONS: Record<string, Permission> = {
   "/barcode-statuses": PERMISSIONS.barcodeStatusesView,
 };
 
-export function permissionForPath(pathname: string): Permission | null {
+export function permissionForPath(pathname: string): Permission | Permission[] | null {
   return PAGE_PERMISSIONS[pathname] ?? null;
 }

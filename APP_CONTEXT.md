@@ -67,7 +67,7 @@ confirmation retries the captured draft once. Unrelated conflicts and failed
 retries remain errors. The API excludes completed/voided appointments and limits
 the confirmation list to 25 address-matching records within its authorized scope.
 
-When creating an invoice from an appointment or selecting a pickup reference, the receiver picker suggests that appointment’s saved receivers. Staff with customer view can search the receiver directory, and staff with customer view and create can add a receiver and return to the invoice. The invoice saves the pickup reference and the selected receiver independently.
+When creating an invoice from an appointment or selecting a pickup reference, the appointment sender and saved receivers are suggested. Staff with customer view can search for another sender or receiver, and staff with customer create can add either party and return to the invoice. The invoice saves the pickup reference and selected parties independently; creation does not update customer profiles.
 
 Each appointment stores structured comments (`purpose`, `unit`, `quantity`, `description`). The printed pickup manifest (`POST /reports/pickups`) is rendered by the backend from those fields.
 
@@ -94,6 +94,17 @@ Our workers digitize the information from our physical invoices into the system 
 - Maintain historical records
 
 An invoice represents the merchandise collected as part of a client's shipment.
+
+**Appointment Supervisor workflow:** assigned-only invoice creation can start from
+an assigned appointment or from Invoices by selecting one. It consumes an invoice
+number allocated through **Invoices → Assign invoice numbers** to the signed-in
+user; number ownership does not establish appointment or invoice responsibility.
+The default appointment parties may be replaced or newly created when the user has
+ordinary customer view/create grants. The supervisor can list/read company customers,
+create customers directly, list appointments on daily routes where their linked
+employee is the designated supervisor, and list invoices whose daily route or direct
+merchandise responsibility belongs to that employee. Customer, appointment, and
+responsible-invoice edits are submitted through Change Requests rather than direct PUT.
 
 **Pickup supervisor** (`supervisor`) identifies the employee who took custody of the merchandise and prepared the original invoice. Office and warehouse pickups use a direct employee selection. **Daily pickup route** (`dailyRoute`) is optional. Selecting a route saves its supervisor on the invoice. **Digitized by** (`createdBy`) identifies the portal user who entered the invoice. Barcode delivery routes in RD and payment collectors have separate lifecycles.
 
@@ -843,10 +854,11 @@ audited permission. Administrator roles do not bypass lifecycle eligibility.
 
 “Street Team” refers to employees assigned to a dated daily route. Request actions
 must be authorized by the API for that record; frontend role names and route
-filters do not enforce ownership. The portal's prepared shared workflow now has
-entry points from the five resource detail views, validated target/version/action
-checks, stable retries, and no journal hard-delete client. Its editor currently
-covers limited fields and inventory dispatches only.
+filters do not enforce ownership. The portal's shared workflow has entry points
+from operational and customer detail views, validated target/version/action checks,
+stable retries, and no journal hard-delete client. Customer requests reuse the
+complete customer form; approval requires ordinary customer-update authority and
+rechecks the source version.
 
 Approval, assignment isolation, atomic corrections and audit invariants require
 server enforcement. Their remaining acceptance cases are in

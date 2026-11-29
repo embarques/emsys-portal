@@ -48,6 +48,8 @@ export type NavigationItem = {
   href?: string;
   icon: LucideIcon;
   permission?: Permission;
+  /** Show when at least one permission is granted. */
+  anyPermissions?: Permission[];
   children?: NavigationItem[];
 };
 
@@ -115,7 +117,7 @@ const invoicesItem: NavigationItem = {
   labelKey: "navigation.items.invoices",
   href: "/invoices",
   icon: PackageOpen,
-  permission: PERMISSIONS.invoicesView,
+  anyPermissions: [PERMISSIONS.invoicesView, PERMISSIONS.dailyRouteOperate],
 };
 
 /** Opened from Invoices; retained for workspace labels and colors. */
