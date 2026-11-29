@@ -16,6 +16,7 @@ function fixture() {
     if (name.endsWith("daily-income/hooks")) return {useAccountingQueryEnabled: () => true, useCurrentCloseoutTransactionCount: active => active ? 4 : 0};
     if (name.endsWith("orders/hooks/use-orders")) return {usePendingOrderCount: active => active ? 7 : 0};
     if (name.endsWith("complaints/hooks/use-complaints")) return {useUnresolvedComplaintCount: active => active ? 2 : 0};
+    if (name.endsWith("vehicles/hooks/use-vehicle-compliance-due")) return {useVehicleComplianceDue: ({enabled}) => ({items: enabled ? [{id: "vehicle-1"}] : []})};
     if (name.endsWith("reconciliation-api")) return {fetchOutstandingJournalCount: () => {throw new Error("Unexpected request");}};
     if (name.endsWith("query-keys")) return {queryKeys: {accounting: {all: ["accounting"]}}};
     if (name.endsWith("use-workspace-query")) return {useWorkspaceQuery: options => {

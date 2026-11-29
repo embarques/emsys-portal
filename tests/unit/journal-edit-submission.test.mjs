@@ -48,15 +48,20 @@ function fixture({ updateError, updateResponse, journalOverrides = {}, canUpdate
   };
   const mocks = {
     "./journal-correction-dialog": { JournalCorrectionDialog: () => null },
+    "@/components/accounting/open-employees-recovery-action": { canOpenEmployeesDirectory: () => false },
     "@/components/accounting/session-transactions-panel": { SessionTransactionsLayout: container },
     "@/components/accounting/add-transaction-wizard": { AddTransactionWizard: props => { wizard = props; return null; } },
     "@/components/forms/form-tab-shell": { FormTabShell: container },
     "@/components/app-shell/feedback-provider": { useFeedback: () => ({ notifySuccess: message => notices.push(message), notifyError: () => {} }) },
     "@/components/ui/button": { Button: container },
+    "@/lib/errors": {
+      formatFormMutationError: error => error?.message ?? String(error),
+      useUserError: () => ({ toErrorMessage: error => error?.message ?? String(error) }),
+    },
     "@/lib/accounting/daily-income/hooks": hooks,
     "@/lib/accounting/daily-income/journal-form": form,
     "@/lib/auth/hooks/use-auth": { useAuth: () => ({ hasPermission: () => canUpdate }) },
-    "@/lib/employees/hooks/use-employees": { useEmployees: () => query({ items: [] }) },
+    "@/lib/employees/hooks/use-employees": { useEmployeePicker: () => query({ items: [] }) },
     "@/lib/invoices/hooks/use-invoices": { useInvoices: () => query({ items: [] }) },
     "@/lib/pickup-delivery-routes/hooks/use-pickup-delivery-routes": { useDailyRoutePicker: () => query({ items: [] }) },
     "@/lib/layout/hooks/use-workspace-tabs": { useWorkspaceTabs: () => ({ closeFormTabAndReturn: id => closed.push(id) }), useUpdateWorkspaceTabLabel: () => () => {} },

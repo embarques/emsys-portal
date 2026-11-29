@@ -14,13 +14,21 @@ function loadFeature(relative) {
     if (cache.has(filename)) return cache.get(filename).exports;
     const loadedModule = { exports: {} };
     cache.set(filename, loadedModule);
+    if (filename.endsWith(".json")) {
+      loadedModule.exports = JSON.parse(fs.readFileSync(filename, "utf8"));
+      return loadedModule.exports;
+    }
     const source = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
     }).outputText;
     function localRequire(specifier) {
       if (specifier.startsWith("@/") || specifier.startsWith(".")) {
         const target = specifier.startsWith("@/") ? path.join(root, "src", specifier.slice(2)) : path.resolve(path.dirname(filename), specifier);
-        return load(fs.existsSync(`${target}.ts`) ? `${target}.ts` : path.join(target, "index.ts"));
+        const resolved = [target, `${target}.ts`, `${target}.tsx`, `${target}.json`, path.join(target, "index.ts")].find(
+          (candidate) => fs.existsSync(candidate) && fs.statSync(candidate).isFile(),
+        );
+        if (!resolved) throw new Error(`Cannot resolve ${specifier} from ${filename}`);
+        return load(resolved);
       }
       return require(specifier);
     }

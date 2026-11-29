@@ -197,7 +197,7 @@ test("daily route requires a driver and a supervisor; helpers hold only the help
     [{ id: 1, name: "A", role: "driver" }, { id: 2, name: "B", role: "helper" }],
     [{ id: 1, name: "A", role: "supervisor" }, { id: 2, name: "B", role: "helper" }],
   ]) {
-    await assert.rejects(save(employees), /driver and a supervisor/);
+    await assert.rejects(save(employees), /driver.*supervisor/);
   }
   assert.equal(captured.length, 0);
 

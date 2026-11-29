@@ -84,7 +84,8 @@
     "createdBy.id": "Creator ID",
     "createdBy.name": {
       "default": "Created by",
-      "user": "User"
+      "user": "User",
+      "digitizedBy": "Digitized by"
     },
     "updatedBy.id": "Editor ID",
     "updatedBy.name": "Updated by",
@@ -263,7 +264,12 @@
     "loanAmountOwed": "Loan balance owed",
     "surcharge": "Surcharge",
     "registration": "Registration",
-    "receivedBy.name": "Received by",
+    "supervisor.name": "Pickup supervisor",
+    "dailyRoute.name": "Daily pickup route",
+    "receivedBy.name": {
+      "default": "Received by",
+      "legacyPickupReference": "Legacy pickup reference"
+    },
     "pickupEmployee.name": "Pickup employee",
     "officeBranch.name": "Office branch",
     "pickupSource": "Pickup source",
@@ -292,6 +298,7 @@
     "enterId": "Enter ID…",
     "enterName": "Enter name…",
     "enterDescription": "Enter description…",
+    "enterRouteName": "Enter route name…",
     "enterPhone": "Enter phone…",
     "enterCity": "Enter city…",
     "enterState": "Enter state…",
