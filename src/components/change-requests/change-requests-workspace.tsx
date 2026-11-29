@@ -24,7 +24,11 @@ import {
   CompactActionDialogFooter,
   CompactActionDialogHeader,
 } from "@/components/forms/compact-action-dialog";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { CustomerForm } from "@/components/customers/customer-form";
+import { useCustomer } from "@/lib/customers/hooks/use-customers";
+import { buildCustomerChangePayload } from "@/lib/customers/api/customers-api";
+import { customerToFormValues, type CustomerFormValues } from "@/lib/customers/types";
 import { FilePenLine } from "lucide-react";
 
 export function ChangeRequestsWorkspace() {
@@ -45,6 +49,8 @@ function Workspace() {
   const review = useReviewChange();
   const [reviewing, setReviewing] = useState<ChangeRequest | null>(null);
   const [requestId, setRequestId] = useState(createRandomId);
+  const [customerEditorOpen, setCustomerEditorOpen] = useState(false);
+  const [customerProposal, setCustomerProposal] = useState<Record<string, unknown> | null>(null);
   const pendingCommand = useRef<NewChange | null>(null);
   const submitting = useRef(false);
   const reviewingPending = useRef(false);
@@ -62,20 +68,23 @@ function Workspace() {
   const lookupMatches = lookup?.resourceType === resource && lookup?.resourceId === id;
   const target = useChangeTarget(resource, id, lookupMatches);
   const context = lookupMatches && !target.isError && !target.isFetching ? target.data?.data : undefined;
+  const customerQuery = useCustomer(resource === "customer" && context ? id : null, resource === "customer" && Boolean(context));
   const canCreate = hasPermission("canCreateChangeRequest", "change_request");
   const canReview = hasPermission("canApproveChangeRequest", "change_request");
-  const canSubmit = canCreate && canRequestChange(context, resource, id, action);
+  const canSubmit = canCreate && canRequestChange(context, resource, id, action) &&
+    (resource !== "customer" || action !== "UPDATE" || Boolean(customerProposal));
 
   async function save(values: ChangeRequestFormValues) {
     if (!context || !canSubmit || submitting.current || submit.isPending) return;
     submitting.current = true;
     try {
       // Preserve the whole command, including the source version, after an ambiguous failure.
-      pendingCommand.current ??= buildChangeCommand(values, context, requestId);
+      pendingCommand.current ??= buildChangeCommand(values, context, requestId, customerProposal ?? undefined);
       await submit.mutateAsync(pendingCommand.current);
       pendingCommand.current = null;
       form.reset();
       setLookup(null);
+      setCustomerProposal(null);
       setRequestId(createRandomId());
     } catch {
       // The mutation error is rendered below; keep the user's input and exact retry command.
@@ -104,7 +113,7 @@ function Workspace() {
   if (!canCreate && !canReview && !hasPermission("canViewChangeRequest", "change_request")) {
     return <p>{t("common.errors.forbidden")}</p>;
   }
-  const field = resource === "pickup" ? "purpose" : resource === "inventory" ? "notes" : resource === "invoice" ? "receiverName" : "descriptionField";
+  const field = resource === "pickup" ? "purpose" : resource === "inventory" || resource === "customer" ? "notes" : resource === "invoice" ? "receiverName" : "descriptionField";
 
   return <div className="space-y-6">
     <PageHeader title={text("title")} description={text("description")} />
@@ -140,9 +149,19 @@ function Workspace() {
             </select>
           </div>
           {action === "UPDATE" ? <>
-            <div className="space-y-2"><Label htmlFor="change-text">{text(field)}</Label>
-              <Input id="change-text" {...form.register("text")} disabled={submit.isPending} />
-            </div>
+            {resource === "customer" ? (
+              <div className="space-y-2">
+                <Label>{text("customer")}</Label>
+                <Button type="button" variant="outline" disabled={customerQuery.isLoading || !customerQuery.data || submit.isPending} onClick={() => setCustomerEditorOpen(true)}>
+                  {customerProposal ? text("update") : text("edit")}
+                </Button>
+                {customerProposal ? <p className="text-sm text-muted-foreground" role="status">{text("verified")}</p> : null}
+              </div>
+            ) : (
+              <div className="space-y-2"><Label htmlFor="change-text">{text(field)}</Label>
+                <Input id="change-text" {...form.register("text")} disabled={submit.isPending} />
+              </div>
+            )}
             {resource === "journal" ? <div className="space-y-2"><Label htmlFor="change-amount">{text("amount")}</Label>
               <Input id="change-amount" type="number" min="0.01" step="0.01" {...form.register("amount")} disabled={submit.isPending} />
             </div> : null}
@@ -210,6 +229,27 @@ function Workspace() {
           </CompactActionDialogFooter>
         </form>
       </CompactActionDialogContent>
+    </Dialog>
+    <Dialog open={customerEditorOpen} onOpenChange={setCustomerEditorOpen}>
+      <DialogContent className="flex max-h-[90dvh] max-w-4xl flex-col overflow-hidden p-0">
+        <DialogHeader className="px-6 pt-6">
+          <DialogTitle>{text("customer")}</DialogTitle>
+        </DialogHeader>
+        {customerQuery.data ? (
+          <CustomerForm
+            initialValues={customerToFormValues(customerQuery.data)}
+            isEditing
+            submitLabel={text("update")}
+            onCancel={() => setCustomerEditorOpen(false)}
+            onSubmit={async (values: CustomerFormValues) => {
+              setCustomerProposal(await buildCustomerChangePayload(values));
+              pendingCommand.current = null;
+              setRequestId(createRandomId());
+              setCustomerEditorOpen(false);
+            }}
+          />
+        ) : null}
+      </DialogContent>
     </Dialog>
   </div>;
 }

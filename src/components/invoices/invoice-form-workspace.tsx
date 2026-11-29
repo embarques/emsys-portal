@@ -99,7 +99,7 @@ type InvoiceWizardShellProps = {
   isPrinting?: boolean;
   /** Rendered inside an auto-height dialog: cap the height instead of filling the viewport. */
   inDialog?: boolean;
-  /** `canCreateAssignedInvoice` flow: details read-only, appointment parties only. */
+  /** `canCreateAssignedInvoice` flow: assignment details read-only, appointment required. */
   assignedMode?: boolean;
 };
 
@@ -277,7 +277,7 @@ export function InvoiceCreateWizard({
   const appointmentQuery = useOrder(appointmentId, Boolean(appointmentId));
   const assignedContextQuery = useAssignedInvoiceContext(
     emptyValues.date,
-    createAccess.ready && isAssignedOnly && Boolean(appointmentId),
+    createAccess.ready && isAssignedOnly,
   );
   const assignedContext = assignedContextQuery.data ?? null;
   const [appointmentValues, setAppointmentValues] = useState<InvoiceFormValues | null>(null);
@@ -310,7 +310,10 @@ export function InvoiceCreateWizard({
   }, [appointmentQuery.data, appointmentReceiverId, appointmentValues, canViewCustomers, createAccess.ready, emptyValues, ensureCustomerDetail]);
 
   const initialValues = useMemo(() => {
-    if (!appointmentId) return emptyValues;
+    if (!appointmentId) {
+      if (!isAssignedOnly) return emptyValues;
+      return assignedContext ? applyAssignedInvoiceContext(emptyValues, assignedContext) : null;
+    }
     if (!appointmentValues) return null;
     if (!isAssignedOnly) return appointmentValues;
     return assignedContext ? applyAssignedInvoiceContext(appointmentValues, assignedContext) : null;
@@ -379,9 +382,7 @@ export function InvoiceCreateWizard({
   const blockedMessage =
     appointmentId && appointmentQuery.isError
       ? t("invoices.workspace.appointmentLoadError")
-      : createAccess.ready && isAssignedOnly && !appointmentId
-        ? t("invoices.assigned.errors.appointmentRequired")
-        : assignedContextError;
+      : assignedContextError;
   const showOpenEmployeesRecovery =
     isAssignedOnly &&
     assignedContextQuery.error instanceof AssignedInvoiceContextError &&

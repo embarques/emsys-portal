@@ -39,7 +39,9 @@ export function DashboardGuard({ children }: { children: React.ReactNode }) {
   const requiredPermission = permissionForPath(pathname);
   const canViewPage =
     !requiredPermission ||
-    hasPermission(requiredPermission.name, requiredPermission.resourceType);
+    (Array.isArray(requiredPermission)
+      ? requiredPermission.some((permission) => hasPermission(permission.name, permission.resourceType))
+      : hasPermission(requiredPermission.name, requiredPermission.resourceType));
 
   if (!canViewPage) {
     const handleLogout = async () => {

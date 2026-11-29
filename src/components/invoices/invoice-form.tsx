@@ -1148,8 +1148,6 @@ export function InvoiceForm({
 
   const dash = t("common.empty.dash");
   const assignedContainer = containers.find((container) => String(container.id) === values.containerId);
-  const assignedPickupOrder = findPickupOrder(values.pickupId);
-
   const assignedDetailsFields = (
     <div className="min-w-0 space-y-3">
       <p className="text-sm text-muted-foreground">{t("invoices.assigned.detailsHint")}</p>
@@ -1266,17 +1264,33 @@ export function InvoiceForm({
   const assignedPartiesFields = (
     <div className={cn("grid min-w-0", isPhoneWizard ? "gap-4" : "gap-4 @2xl:grid-cols-2")}>
       <div className={isPhoneWizard ? undefined : "@2xl:col-span-2"}>
-        <ReadOnlyField label={t("invoices.form.fields.pickupReference")}>
-          {assignedPickupOrder
-            ? orderToPickupSelectOption(assignedPickupOrder).label
-            : values.pickupId
-              ? `#${values.pickupId}`
-              : dash}
-        </ReadOnlyField>
+        {pickupReferenceField}
       </div>
       <div className={partyBoxClassName}>
-        <p className="text-sm font-medium">{t("invoices.form.fields.sender")}</p>
-        {values.sender ? <CustomerContactSummary customer={values.sender} /> : <p className="text-sm text-muted-foreground">{dash}</p>}
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="senderId" className="text-sm font-medium">
+            {t("invoices.form.fields.sender")} <span className="text-destructive">*</span>
+          </Label>
+          <PartyFieldActions
+            hasSelection={Boolean(values.sender)}
+            onAdd={canCreateCustomers ? () => openAddCustomer("sender") : undefined}
+          />
+        </div>
+        <CustomerPartySelect
+          id="senderId"
+          partyType="sender"
+          value={values.senderId}
+          selectedCustomer={values.sender}
+          onValueChange={updateSender}
+          onClear={clearSender}
+          onAddCustomer={canCreateCustomers ? () => openAddCustomer("sender") : undefined}
+          addCustomerLabel={t("invoices.form.partyActions.addSender")}
+          placeholder={t("invoices.form.placeholders.selectSender")}
+          required
+          showAddressLabels={false}
+          triggerClassName={isWizard ? wizardSelectClassNameFor(values.senderId) : undefined}
+        />
+        {values.sender ? <CustomerContactSummary customer={values.sender} /> : null}
       </div>
       {receiverField}
     </div>

@@ -13,7 +13,7 @@ export function canRequestChange(
     target.allowedActions?.[action === "UPDATE" ? "request_update" : "request_void"] === true);
 }
 
-export function buildChangeCommand(values: ChangeRequestFormValues, target: TargetContext, requestId: string): NewChange {
+export function buildChangeCommand(values: ChangeRequestFormValues, target: TargetContext, requestId: string, proposedChanges?: Record<string, unknown>): NewChange {
   const parsed = changeRequestFormSchema.parse(values);
   if (!canRequestChange(target, parsed.resourceType, parsed.resourceId, parsed.action)) {
     throw new Error("Verify access to this record again before submitting.");
@@ -27,6 +27,13 @@ export function buildChangeCommand(values: ChangeRequestFormValues, target: Targ
     reason: parsed.reason,
   };
   if (parsed.action === "VOID") return command;
+  if (parsed.resourceType === "customer") {
+    if (!proposedChanges || Object.keys(proposedChanges).length === 0) {
+      throw new Error("Enter the requested customer changes before submitting.");
+    }
+    command.proposedChanges = proposedChanges;
+    return command;
+  }
   const field = parsed.resourceType === "pickup" ? "purpose" : parsed.resourceType === "inventory" ? "notes" : "description";
   command.proposedChanges = parsed.resourceType === "invoice"
     ? { receiver: { name: parsed.text } }

@@ -125,7 +125,7 @@ type Props = {
   isPrinting?: boolean;
   cancelDraftRef?: React.RefObject<(() => void) | null>;
   onCancel: () => void;
-  /** `canCreateAssignedInvoice` flow: details read-only, appointment parties only. */
+  /** `canCreateAssignedInvoice` flow: assignment details read-only, appointment required. */
   assignedMode?: boolean;
 };
 

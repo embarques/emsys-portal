@@ -120,6 +120,39 @@ test("creating an invoice sends the pickup and independently selected receiver",
   assert.equal(payload.receiver.id, "other");
 });
 
+test("assigned creation consumes its reservation through the scoped endpoint", async () => {
+  let request;
+  const stop = new Error("Captured request");
+  const api = loadFeature("src/lib/invoices/api/invoices-api.ts", {
+    post: async (endpoint, body) => { request = { endpoint, body }; throw stop; },
+  });
+  const types = loadFeature("src/lib/invoices/types.ts", {});
+  const { createEmptyCustomerForm } = loadFeature("src/lib/customers/types.ts", {});
+  const deviceId = "d8d07fe9-604b-49f8-aedf-7f62808b1a26";
+  const values = {
+    ...types.createEmptyInvoiceForm(), pickupId: "42", autoGenerateNumber: true,
+    generatedInvoiceNumber: "POOL-42", invoiceNumber: "POOL-42",
+    reservation: { id: "507f1f77bcf86cd799439011", token: "proof", deviceId },
+    sender: { ...createEmptyCustomerForm(), id: "sender", name: "Sender" },
+    receiver: { ...createEmptyCustomerForm(), id: "receiver", name: "Receiver" },
+    lineItems: [{ ...types.createEmptyInvoiceLineItem(), itemName: "Box", quantity: "1", labels: "1", unitPrice: "80", total: "80" }],
+  };
+  await assert.rejects(api.createInvoice(values, {
+    assigned: true,
+    branch: { id: 1, name: "NY", code: "NY" },
+    container: { id: 1, name: "Fixture" },
+    pickupAssignment: { source: "route", dailyRoute: { id: "route-1", name: "Route" } },
+  }), error => error === stop);
+  assert.equal(request.endpoint, "/invoices/sync/create-assigned");
+  assert.equal(request.body.requestId, deviceId);
+  assert.equal(request.body.invoice.pickup.id, 42);
+  assert.equal(request.body.invoice.sender.id, "sender");
+  assert.equal(request.body.invoice.receiver.id, "receiver");
+  for (const field of ["container", "receivedBy", "dailyRouteId", "route", "pickupEmployee", "officeBranch"]) {
+    assert.equal(Object.hasOwn(request.body.invoice, field), false, field);
+  }
+});
+
 for (const generatedInvoiceNumber of [undefined, "INV-26-001423"]) {
  test(`automatic invoice ${generatedInvoiceNumber ? "completes its assigned pending number" : "requests server allocation"}`, async () => {
   let payload;
