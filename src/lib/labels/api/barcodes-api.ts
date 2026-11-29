@@ -6,6 +6,7 @@ import { captureApiTableFields, readApiUserUsername } from "@/lib/table/api-tabl
 import { API_ENDPOINTS } from "@/lib/api/endpoints";
 import { apiClient } from "@/lib/api/client";
 import { assertMutationSuccess } from "@/lib/api/mutation-response";
+import { mapBarcodeLogisticsErrorMessage } from "@/lib/labels/barcode-api-error";
 import { normalizeApiError } from "@/lib/api/api-error";
 import { runSettledWithConcurrency } from "@/lib/api/run-settled-with-concurrency";
 import {
@@ -460,7 +461,7 @@ export async function updateBarcodes(updates: BarcodeUpdate[]): Promise<Barcode[
     },
   });
   if (settled.failedIds.length && !settled.succeededIds.length) {
-    throw new Error(settled.firstErrorMessage ?? translateCurrent("labels.errors.bulkUpdateFailed"));
+    throw new Error(mapBarcodeLogisticsErrorMessage(settled.firstErrorMessage ?? translateCurrent("labels.errors.bulkUpdateFailed")));
   }
   return Array.from(results.values());
 }
@@ -1095,7 +1096,7 @@ export async function assignBarcodesToDailyRoute(
       translateCurrent("labels.errors.partialAssign", {
         assigned: assignedCount,
         total,
-        message: settled.firstErrorMessage ?? translateCurrent("labels.errors.assignRemainingFailed"),
+        message: mapBarcodeLogisticsErrorMessage(settled.firstErrorMessage ?? translateCurrent("labels.errors.assignRemainingFailed")),
       }),
     );
   }

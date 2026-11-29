@@ -153,3 +153,21 @@ test("scanner records rejected past-route and delivered-label assignments as fai
     assert.equal(writes, 0);
   }
 });
+
+test("the scanner displays the localized API failure for an invoice-owned barcode", async () => {
+  const api = loadScanner({ findInvoiceBarcodeByNumber: async number => embedded(number) }, {
+    ...noCatalog,
+    updateInvoiceBarcode: async () => {
+      throw { isAxiosError: true, response: { status: 409, data: {
+        success: false, message: "DELIVERED_ROUTE_LOCKED",
+        error: "DELIVERED_ROUTE_LOCKED. Suggested solution: Review the current record.",
+      } } };
+    },
+  });
+  const messages = require("../../src/locales/es/labels.json").apiErrors;
+  const row = await api.applyBarcodeScanUpdate("LABEL-1", options, "Scanner user",
+    key => messages[key.replace(/^labels\.apiErrors\./, "")] ?? key);
+  assert.equal(row.success, false);
+  assert.equal(row.message, messages.deliveredRouteLocked);
+  assert.equal(row.newStatus, undefined);
+});
