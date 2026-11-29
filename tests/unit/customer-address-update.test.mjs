@@ -34,9 +34,9 @@ function loadFeature(apiClient) {
   return relative => load(path.join(root, relative));
 }
 
-function fixture({ rejection } = {}) {
+function fixture({ rejection, customerType = 1, allowCreate = false } = {}) {
   const calls = [];
-  const raw = { id: customerId, version, name: "Existing client", active: true, customerType: 1,
+  const raw = { id: customerId, version, name: "Existing client", active: true, customerType,
     phones: [{ type: "mobile", number: "2025550198", isPrimary: true }], branch: { id: 1, name: "USA", code: "NY" },
     addresses: [{ address1: "1 Existing St", city: "Bronx", state: "NY", zipcode: "10451", country: "US", isPrimary: true }],
   };
@@ -53,7 +53,11 @@ function fixture({ rejection } = {}) {
       Object.assign(raw, body);
       return { success: true };
     },
-    post: async () => { throw new Error("An edit must never create a customer"); },
+    post: async (url, body) => {
+      assert.ok(allowCreate, "An edit must never create a customer");
+      calls.push({ method: "POST", url, body: structuredClone(body) });
+      return { success: true, data: { id: customerId } };
+    },
   });
   const api = load("src/lib/customers/api/customers-api.ts");
   const types = load("src/lib/customers/types.ts");
@@ -61,6 +65,23 @@ function fixture({ rejection } = {}) {
   return { api, types, originalValues, calls, raw };
 }
 const editAddress = original => ({ ...structuredClone(original), addresses: original.addresses.map(address => ({ ...address, city: "Brooklyn" })) });
+
+for (const [role, customerType] of [["sender", 1], ["receiver", 2]]) {
+  test(`the portal sends the ${role} type on create and omits it on profile edits`, async () => {
+    const f = fixture({ customerType, allowCreate: true });
+    const created = await f.api.createCustomer({ ...f.originalValues, id: undefined, version: undefined });
+    const writes = f.calls.filter(call => call.method === "POST");
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0].url, "/customers");
+    assert.equal(writes[0].body.customerType, customerType);
+    const updated = await f.api.updateCustomer(created.id, { ...f.originalValues, notes: "Updated notes" }, f.originalValues);
+    const edit = f.calls.find(call => call.method === "PUT");
+    assert.equal(edit.url, `/customers/${created.id}`);
+    assert.equal(Object.hasOwn(edit.body, "customerType"), false);
+    assert.equal(edit.body.notes, "Updated notes");
+    assert.equal(updated.customerType, customerType);
+  });
+}
 
 test("address-only edit updates the existing customer without resubmitting unchanged name or phones", async () => {
   const f = fixture();

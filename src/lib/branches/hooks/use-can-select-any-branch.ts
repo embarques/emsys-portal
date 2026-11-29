@@ -1,6 +1,6 @@
 "use client";
 
-import { PERMISSIONS } from "@/lib/auth/permissions";
+import { hasCrossBranchDirectoryAccess } from "@/lib/branches/branch-directory-access";
 import { useAuth } from "@/providers/auth-provider";
 
 /**
@@ -16,12 +16,7 @@ export function useCanSelectAnyBranch(): {
 
   const canSelectAnyBranch =
     permissionsReady &&
-    (hasPermission(PERMISSIONS.branchesList.name, PERMISSIONS.branchesList.resourceType) ||
-      // API historically seeded canViewBranch for branch directory access; keep it as an unlock.
-      hasPermission(PERMISSIONS.branchesView.name, PERMISSIONS.branchesView.resourceType) ||
-      hasPermission(PERMISSIONS.branchesCreate.name, PERMISSIONS.branchesCreate.resourceType) ||
-      hasPermission(PERMISSIONS.branchesUpdate.name, PERMISSIONS.branchesUpdate.resourceType) ||
-      hasPermission(PERMISSIONS.branchesDelete.name, PERMISSIONS.branchesDelete.resourceType));
+    hasCrossBranchDirectoryAccess(hasPermission);
 
   return { canSelectAnyBranch, permissionsReady };
 }
