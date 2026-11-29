@@ -27,6 +27,7 @@
     "notFound": "No se encontró el código de barras.",
     "idRequired": "El ID del código de barras es obligatorio.",
     "statusInvalid": "Seleccione un estado del catálogo de estados de códigos de barras de la empresa.",
+    "containerInvalid": "Seleccione un contenedor del catálogo de contenedores de la empresa.",
     "deliveryWorkflow": "Use la asignación de entrega para CONDUCE o la acción Entregar para ENTREGADO.",
     "defaultLabelStatusRequired": "Configure un estado de etiqueta predeterminado válido en la configuración de la sucursal antes de generar etiquetas.",
     "routeWorkflowStatusMissing": "Falta el estado de flujo de entrega requerido en el catálogo de la empresa.",

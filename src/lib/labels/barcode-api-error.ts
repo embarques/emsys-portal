@@ -1,3 +1,5 @@
+import axios from "axios";
+
 import type { TranslateFn } from "@/lib/feedback/messages";
 import { translateCurrent } from "@/lib/i18n/translate-current";
 
@@ -15,6 +17,9 @@ const BARCODE_API_ERROR_KEYS: Record<string, string> = {
 
   BARCODE_STATUS_INVALID: "labels.apiErrors.statusInvalid",
   "select a status from the company barcode status catalog": "labels.apiErrors.statusInvalid",
+
+  BARCODE_CONTAINER_INVALID: "labels.apiErrors.containerInvalid",
+  "select a container from the company container catalog": "labels.apiErrors.containerInvalid",
 
   BARCODE_DELIVERY_WORKFLOW: "labels.apiErrors.deliveryWorkflow",
   "use delivery assignment for CONDUCE or the Deliver action for ENTREGADO":
@@ -50,16 +55,34 @@ const BARCODE_API_ERROR_KEYS: Record<string, string> = {
   "valid dated daily route required": "labels.apiErrors.dailyRouteInvalid",
 };
 
+function lookupBarcodeError(message: string, t: TranslateFn): string | undefined {
+  // Shared API envelopes append recovery advice to the detail used by bulk operations.
+  const reason = message.split(" Suggested solution:", 1)[0].trim().replace(/\.$/, "");
+  const code = Object.hasOwn(BARCODE_API_ERROR_KEYS, reason) ? reason : reason.toUpperCase();
+  if (!Object.hasOwn(BARCODE_API_ERROR_KEYS, code)) return undefined;
+  const translationKey = BARCODE_API_ERROR_KEYS[code];
+  const translated = t(translationKey);
+  return translated === translationKey ? undefined : translated;
+}
+
 export function mapBarcodeLogisticsErrorMessage(
   message: string,
   t: TranslateFn = translateCurrent,
 ): string {
-  const trimmed = message.trim();
-  if (!trimmed) return trimmed;
+  return lookupBarcodeError(message, t) ?? message.trim();
+}
 
-  const key = BARCODE_API_ERROR_KEYS[trimmed] ?? BARCODE_API_ERROR_KEYS[trimmed.toUpperCase()];
-  if (!key) return trimmed;
-
-  const localized = t(key);
-  return localized === key ? trimmed : localized;
+/** Prefer the API's stable message even when its error detail contains recovery advice. */
+export function localizeBarcodeWriteError(error: unknown, t: TranslateFn): string | undefined {
+  if (!axios.isAxiosError(error)) {
+    return error instanceof Error ? lookupBarcodeError(error.message, t) : undefined;
+  }
+  const response = error.response;
+  if (!response || ![400, 404, 409].includes(response.status)) return undefined;
+  for (const message of [response.data?.message, response.data?.error]) {
+    if (typeof message !== "string") continue;
+    const localized = lookupBarcodeError(message, t);
+    if (localized) return localized;
+  }
+  return undefined;
 }
