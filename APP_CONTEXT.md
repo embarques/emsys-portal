@@ -560,6 +560,16 @@ Each clearable payment stores:
 
 The Chart of Accounts defines the different financial categories used throughout the accounting system.
 
+Greenfield / forward-only cutover: tenants start from the canonical **30-record
+seed** (system posting accounts + master hierarchy). **Legacy transactions and
+legacy charts stay in the legacy system** as an archive; EMSYS records only new
+postings after go-live. Legacy company charts are not migrated into EMSYS. The
+portal workspace is **tree-first** (ERPNext-inspired hierarchy browse with Add
+Child); a flat List view remains available for filters and pagination. See
+`docs/chart-account-roles.md` for Group/Ledger and Cash/Bank/Receivable role
+derivations.
+
+
 This includes:
 
 - Income accounts/groups

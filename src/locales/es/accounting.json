@@ -43,14 +43,43 @@
   },
   "chartOfAccounts": {
     "title": "Catálogo de cuentas",
-    "description": "Defina las categorías de ingresos, gastos, bancos y otras usadas para clasificar transacciones.",
+    "description": "Defina categorías de ingresos, gastos, bancos y otras para los nuevos asientos de EMSYS. El historial contable legado permanece en el sistema legado.",
     "noun": "cuentas",
     "entity": "Cuenta",
     "searchPlaceholder": "Buscar cuentas",
     "empty": "Ninguna cuenta coincide con su búsqueda.",
     "emptyNone": "Aún no hay cuentas.",
+    "emptyTree": "Aún no hay cuentas en la jerarquía.",
     "addAccount": "Nueva cuenta",
+    "addChild": "Agregar hija",
     "loading": "Cargando cuentas…",
+    "views": {
+      "tree": "Árbol",
+      "list": "Lista",
+      "label": "Vista"
+    },
+    "postingKind": {
+      "group": "Grupo",
+      "ledger": "Mayor"
+    },
+    "roles": {
+      "cash": "Efectivo",
+      "bank": "Banco",
+      "receivable": "Por cobrar",
+      "revenue": "Ingreso",
+      "contraRevenue": "Contra ingreso",
+      "expense": "Gasto",
+      "liability": "Pasivo",
+      "equity": "Patrimonio",
+      "loan": "Préstamo",
+      "asset": "Activo"
+    },
+    "tree": {
+      "expand": "Expandir",
+      "collapse": "Contraer"
+    },
+    "treeSummary": "Mostrando {{count}} cuentas en la jerarquía",
+    "treeSummaryFiltered": "Mostrando {{count}} cuentas coincidentes en la jerarquía",
     "columns": {
       "id": "#",
       "type": "Tipo",
@@ -88,10 +117,15 @@
       "editTitle": "Editar cuenta",
       "createDescription": "Agregue una nueva cuenta al catálogo contable.",
       "editDescription": "Actualice la cuenta del catálogo seleccionada.",
+      "sections": {
+        "account": "Cuenta"
+      },
       "fields": {
         "displayName": "Nombre de cuenta",
         "type": "Tipo de cuenta",
         "branch": "Sucursal",
+        "classification": "Clasificación",
+        "subType": "Subtipo",
         "parent": "Cuenta padre",
         "description": "Descripción",
         "code": "Código de cuenta (4 dígitos)"
@@ -100,6 +134,10 @@
         "type": "Seleccione el tipo de cuenta",
         "branch": "Todas las sucursales",
         "branchSearch": "Buscar sucursales…",
+        "classification": "Seleccione la clasificación",
+        "classificationSearch": "Buscar clasificaciones…",
+        "subType": "Seleccione el subtipo",
+        "subTypeSearch": "Buscar subtipos…",
         "parent": "No es subcuenta",
         "parentSearch": "Buscar cuentas…"
       },
@@ -110,7 +148,10 @@
       "hints": {
         "typeChange": "Cambiar el tipo puede afectar cómo se usa esta cuenta en los informes.",
         "bankParent": "Las cuentas bancarias van bajo la cuenta general Banco. Elige otro banco como cuenta principal para crear una subcuenta bancaria.",
-        "cashParent": "Para crear una cuenta de efectivo, elige Efectivo en caja (u otra cuenta de efectivo) como cuenta principal."
+        "cashParent": "Para crear una cuenta de efectivo, elige Efectivo en caja (u otra cuenta de efectivo) como cuenta principal.",
+        "parentFromTree": "La cuenta padre proviene de la cuenta que seleccionó en el árbol del catálogo.",
+        "typeFromTree": "El tipo de cuenta se define a partir de la cuenta padre en el árbol del catálogo.",
+        "nestedParentLocked": "Esta cuenta está anidada bajo una cuenta de efectivo o banco. Para cambiar el padre, créela de nuevo bajo otra cuenta en la jerarquía."
       },
       "validation": {
         "displayNameRequired": "El nombre de la cuenta es obligatorio."
@@ -120,6 +161,11 @@
     "delete": {
       "title": "¿Eliminar cuenta?",
       "description": "Esto elimina \"{{name}}\" del catálogo de cuentas."
+    },
+    "errors": {
+      "deleteProtected": "Las cuentas del sistema y del catálogo maestro no se pueden eliminar.",
+      "deleteHasChildren": "Elimine o reasigne las cuentas hijas antes de eliminar esta cuenta.",
+      "deleteInUse": "Esta cuenta se usa en asientos del diario y no se puede eliminar."
     },
     "toasts": {
       "created": "Cuenta creada.",

@@ -43,14 +43,43 @@
   },
   "chartOfAccounts": {
     "title": "Chart of Accounts",
-    "description": "Define income, expense, bank, and other categories used to classify financial transactions.",
+    "description": "Define income, expense, bank, and other categories for new EMSYS postings. Legacy accounting history stays in the legacy system.",
     "noun": "accounts",
     "entity": "Account",
     "searchPlaceholder": "Search accounts",
     "empty": "No accounts match your search.",
     "emptyNone": "No accounts yet.",
+    "emptyTree": "No accounts in the hierarchy yet.",
     "addAccount": "New account",
+    "addChild": "Add child",
     "loading": "Loading accounts…",
+    "views": {
+      "tree": "Tree",
+      "list": "List",
+      "label": "View"
+    },
+    "postingKind": {
+      "group": "Group",
+      "ledger": "Ledger"
+    },
+    "roles": {
+      "cash": "Cash",
+      "bank": "Bank",
+      "receivable": "Receivable",
+      "revenue": "Revenue",
+      "contraRevenue": "Contra revenue",
+      "expense": "Expense",
+      "liability": "Liability",
+      "equity": "Equity",
+      "loan": "Loan",
+      "asset": "Asset"
+    },
+    "tree": {
+      "expand": "Expand",
+      "collapse": "Collapse"
+    },
+    "treeSummary": "Showing {{count}} accounts in hierarchy",
+    "treeSummaryFiltered": "Showing {{count}} matching accounts in hierarchy",
     "columns": {
       "id": "#",
       "type": "Type",
@@ -88,10 +117,15 @@
       "editTitle": "Edit account",
       "createDescription": "Add a new account to the accounting catalog.",
       "editDescription": "Update the selected chart account.",
+      "sections": {
+        "account": "Account"
+      },
       "fields": {
         "displayName": "Account name",
         "type": "Account type",
         "branch": "Branch",
+        "classification": "Classification",
+        "subType": "Subtype",
         "parent": "Parent account",
         "description": "Description",
         "code": "Account code (4 digits)"
@@ -100,6 +134,10 @@
         "type": "Select account type",
         "branch": "All branches",
         "branchSearch": "Search branches…",
+        "classification": "Select classification",
+        "classificationSearch": "Search classifications…",
+        "subType": "Select subtype",
+        "subTypeSearch": "Search subtypes…",
         "parent": "Not a sub-account",
         "parentSearch": "Search accounts…"
       },
@@ -110,7 +148,10 @@
       "hints": {
         "typeChange": "Changing the type can affect how this account is used in reports.",
         "bankParent": "Bank accounts sit under the general Bank account. Choose another bank as the parent to create a sub-bank account.",
-        "cashParent": "To create a cash account, choose Cash on hand (or another cash account) as the parent."
+        "cashParent": "To create a cash account, choose Cash on hand (or another cash account) as the parent.",
+        "parentFromTree": "Parent comes from the account you selected in the chart tree.",
+        "typeFromTree": "Account type is set from the parent in the chart tree.",
+        "nestedParentLocked": "This account is nested under a cash or bank parent. Change the parent in the chart hierarchy by recreating under a different parent if needed."
       },
       "validation": {
         "displayNameRequired": "Account name is required."
@@ -120,6 +161,11 @@
     "delete": {
       "title": "Delete account?",
       "description": "This removes \"{{name}}\" from the chart of accounts."
+    },
+    "errors": {
+      "deleteProtected": "System and master chart accounts cannot be deleted.",
+      "deleteHasChildren": "Remove or reparent child accounts before deleting this account.",
+      "deleteInUse": "This account is used by journal transactions and cannot be deleted."
     },
     "toasts": {
       "created": "Account created.",
