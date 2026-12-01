@@ -31,58 +31,36 @@ async function fixture(width, hash = "") {
   page.setDefaultTimeout(5000);
   page.on("pageerror", (error) => { process.stderr.write(`${error.stack}\n`); });
   await page.goto(`about:blank#${hash}`); await page.setContent('<div id="root"></div>'); await page.addScriptTag({ content: script });
-  await page.locator("#collector").waitFor(); return page;
+  await page.getByLabel("Amount").waitFor(); return page;
 }
 
-test("initial collector defaults to invoice, then stays independent through refresh and navigation", async () => {
+test("initial payment exposes no separate collector and follows invoice responsibility", async () => {
   for (const width of [1200, 390]) {
     const page = await fixture(width);
     try {
-      await page.waitForFunction(() => document.getElementById("collector").textContent === "88");
-      await page.getByText("Choose collector", { exact: true }).click();
+      assert.equal(await page.getByText("Choose collector", { exact: true }).count(), 0);
       await page.getByLabel("Amount").fill("10");
       await page.getByText("Change invoice party", { exact: true }).click();
       await page.getByText("Refresh", { exact: true }).click();
-      assert.equal(await page.locator("#collector").textContent(), "99");
       await page.getByText("Toggle step", { exact: true }).click();
       await page.getByText("Toggle step", { exact: true }).click();
-      assert.equal(await page.locator("#collector").textContent(), "99");
       assert.equal(await page.getByLabel("Amount").inputValue(), "10");
       await page.getByText("Post", { exact: true }).click();
       await page.waitForFunction(() => document.getElementById("posted").textContent.length > 0);
       const values = JSON.parse(await page.locator("#posted").textContent());
-      assert.equal(values.employeeId, 99); assert.equal(values.invoiceResponsibility.employee.id, 77);
+      assert.equal(values.employeeId, 77); assert.equal(values.invoiceResponsibility.employee.id, 77);
       assert.equal(values.amount, 10); assert.equal(await page.locator("#error").textContent(), "");
     } finally { await page.close(); }
   }
 });
 
-test("without payment assignment authority, the initial collector defaults to linked self", async () => {
+test("payment assignment authority does not add a separate initial collector", async () => {
   const page = await fixture(1200, "self");
   try {
-    await page.waitForFunction(() => document.getElementById("collector").textContent === "self");
+    assert.equal(await page.getByText("Choose collector", { exact: true }).count(), 0);
     await page.getByLabel("Amount").fill("10"); await page.getByText("Post", { exact: true }).click();
     await page.waitForFunction(() => document.getElementById("posted").textContent.length > 0);
     const values = JSON.parse(await page.locator("#posted").textContent());
     assert.equal(values.employeeId, undefined); assert.equal(values.invoiceResponsibility.employee.id, 88);
   } finally { await page.close(); }
-});
-
-test("an untouched initial collector follows merchandise changes until explicitly overridden", async () => {
-  for (const width of [1200, 390]) {
-    const page = await fixture(width);
-    try {
-      await page.waitForFunction(() => document.getElementById("collector").textContent === "88");
-      await page.getByText("Change invoice party", { exact: true }).click();
-      await page.waitForFunction(() => document.getElementById("collector").textContent === "77");
-      await page.getByLabel("Amount").fill("10");
-      await page.getByText("Refresh", { exact: true }).click();
-      await page.getByText("Post", { exact: true }).click();
-      await page.waitForFunction(() => document.getElementById("posted").textContent.length > 0);
-      const values = JSON.parse(await page.locator("#posted").textContent());
-      assert.equal(values.employeeId, 77);
-      assert.equal(values.invoiceResponsibility.employee.id, 77);
-      assert.equal(values.amount, 10);
-    } finally { await page.close(); }
-  }
 });

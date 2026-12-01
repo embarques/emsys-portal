@@ -682,7 +682,9 @@ function journalPayload(statement: DailyIncomeStatement, values: DailyIncomeJour
         }
       : undefined;
 
-  const assignedToRoute = Boolean(values.routeId?.trim());
+  // A new invoice and its INITIAL-PAYMENT share one responsibility selection.
+  // Do not serialize a second top-level collector that could diverge from it.
+  const assignedToRoute = values.transactionType !== "INITIAL-PAYMENT" && Boolean(values.routeId?.trim());
   const dailyRouteRef = assignedToRoute
     ? {
         id: values.routeId,
@@ -692,7 +694,7 @@ function journalPayload(statement: DailyIncomeStatement, values: DailyIncomeJour
   // Inventory accountability is carried by the holders, not by the journal employee.
   // Route journals omit employee: the API attributeFinancialRoute call sets the
   // snapshotted supervisor. Sending a different supervisor id yields INVALID_DAILY_ROUTE.
-  const employeeRef = isInventory || assignedToRoute
+  const employeeRef = isInventory || assignedToRoute || values.transactionType === "INITIAL-PAYMENT"
     ? null
     : values.employeeId
       ? { id: values.employeeId, name: values.employeeName ?? "" }

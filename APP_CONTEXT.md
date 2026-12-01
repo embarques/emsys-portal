@@ -108,15 +108,17 @@ responsible-invoice edits are submitted through Change Requests rather than dire
 
 **Pickup supervisor** (`supervisor`) identifies the employee who took custody of the merchandise and prepared the original invoice. Office and warehouse pickups use a direct employee selection. **Daily pickup route** (`dailyRoute`) is optional. Selecting a route saves its supervisor on the invoice. **Digitized by** (`createdBy`) identifies the portal user who entered the invoice. Barcode delivery routes in RD and payment collectors have separate lifecycles.
 
-**Confirmed responsibility policy (2026-11-19):** invoice merchandise responsibility
-and every payment's collector are independent, including INITIAL-PAYMENT. Invoice
-`supervisor` is an employee entity snapshot; `dailyRoute` is optional. Selecting
-an invoice daily route extracts its supervisor for the invoice. Legacy invoice
-`driver` means this supervisor. `createdBy` is the user who digitized the invoice.
+**Confirmed responsibility policy (revised 2026-11-30):** invoice merchandise
+responsibility and the INITIAL-PAYMENT responsibility are one assignment and cannot
+be selected separately. Invoice `supervisor` is an employee entity snapshot;
+`dailyRoute` is optional. Selecting an invoice daily route extracts its supervisor
+for both records. Legacy invoice `driver` means this supervisor. `createdBy` is the
+user who digitized the invoice. Later payments retain transaction-level responsibility.
 
-Invoice assignment uses `canAssignInvoiceResponsibility`; initial and subsequent
-payment assignment use `canAssignPaymentResponsibility`. Without the corresponding
-grant, default to the digitizer's unique active linked employee. A route is
+Invoice creation assignment, including its initial payment, uses
+`canAssignInvoiceResponsibility`; subsequent payment assignment uses
+`canAssignPaymentResponsibility`. Without the corresponding grant, default to the
+digitizer's unique active linked employee. A route is
 eligible without reassignment authority only when self is its responsible
 supervisor; membership alone is insufficient. The API rejects missing or
 ambiguous employee links.

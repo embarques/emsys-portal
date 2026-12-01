@@ -463,7 +463,7 @@ export function InvoicePaymentTransactionForm({
               setValue(name, value, options);
             }}
             watch={watch}
-            showEmployee
+            showEmployee={false}
             allowDailyRoute
             showInvoiceNumber={false}
             showParties={false}
