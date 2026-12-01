@@ -6,6 +6,7 @@ import { Route, UserRound } from "lucide-react";
 import { EmployeePicker } from "@/components/employees/employee-picker";
 import { TableFilterSelect } from "@/components/app-shell/table-filter-select";
 import { useTranslation } from "@/lib/i18n";
+import { DELIVERY_BRANCH_CODE } from "@/lib/pickup-delivery-routes/directory-variant";
 import { buildActiveRouteAssignmentOptions } from "@/lib/pickup-delivery-routes/display";
 import { useActiveRoutePicker } from "@/lib/pickup-delivery-routes/hooks/use-pickup-delivery-routes";
 import type { RouteType } from "@/lib/pickup-delivery-routes/types";
@@ -38,7 +39,12 @@ export function RouteWorkScopeFilter({
   requireExplicitScope = false,
 }: RouteWorkScopeFilterProps) {
   const { t } = useTranslation();
-  const routesQuery = useActiveRoutePicker(routeType, 200, { enabled: value.mode === "dailyRoute" });
+  // Deliveries assignment writes RD vehicle-routes only; keep this picker on the
+  // same branch so scoped lists match barcodes that can actually be assigned.
+  const routesQuery = useActiveRoutePicker(routeType, 200, {
+    enabled: value.mode === "dailyRoute",
+    ...(routeType === "delivery" ? { branchCode: DELIVERY_BRANCH_CODE } : {}),
+  });
   const routeOptions = useMemo(
     () => buildActiveRouteAssignmentOptions(routesQuery.data?.items ?? [], t),
     [routesQuery.data?.items, t],

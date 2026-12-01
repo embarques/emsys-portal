@@ -113,9 +113,13 @@ function RouteDeliveriesTable({
   });
   const { sort } = table;
   const { selectedIds, selectedRows } = table.selection;
+  // Scope counts as an active filter so an empty scoped list does not look like
+  // “you have no pending deliveries” (unscoped empty).
   const emptyMessage = !scopeReady
     ? t("deliveries.selectScopeEmpty")
-    : t("deliveries.empty");
+    : hasScopeFilter || table.hasActiveFilters
+      ? t("deliveries.emptyScoped")
+      : t("deliveries.empty");
 
   const columns = useMemo<DataTableColumn<AssignedDeliveryBarcode>[]>(
     () => [
@@ -260,7 +264,7 @@ function RouteDeliveriesTable({
                 </li>
               ) : !table.items.length ? (
                 <li className="px-6 py-12 text-center text-sm text-muted-foreground">
-                  {table.hasActiveFilters ? t("common.table.noMatches") : emptyMessage}
+                  {emptyMessage}
                 </li>
               ) : (
                 table.items.map((row, index) => {
