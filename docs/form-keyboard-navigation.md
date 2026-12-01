@@ -10,6 +10,10 @@ new pages, dialogs, asynchronously loaded forms, and reactivated workspace tabs.
 Do not refocus on ordinary rerenders, typing, or validation updates, and preserve
 focus already established inside the form by its own workflow.
 
+On a transaction Review step, focus the first remaining editable field (for example
+reference or notes). If the step has no fields, focus Save so Enter submits. Enter
+on a step heading uses the same rule.
+
 - Use `useFormEnterNavigation` on forms. `FormKeyboardNavigation` provides a
   fallback for other forms, including dialogs rendered in portals.
 - Populated selects keep their value on Enter. Typing or using arrow keys allows

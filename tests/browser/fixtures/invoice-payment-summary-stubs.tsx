@@ -18,7 +18,19 @@ export const InvoicePackageTrackerSection = Empty;
 export const InvoicePaymentsSection = Empty;
 export const AddressActionRow = Empty;
 export const PhoneActionRow = Empty;
-// Menu items register into the real menu; stub both so the sheet mounts without Radix.
-export const TableSelectionActionsMenu = Empty;
-export const TableSelectionActionItem = Empty;
-export const TableSelectionActionSeparator = Empty;
+// Keep menu commands observable while avoiding Radix positioning in this fixture.
+export function TableSelectionActionsMenu({ children }: { children: React.ReactNode }) {
+  return <div aria-label="Actions menu">{children}</div>;
+}
+export function TableSelectionActionItem({
+  children,
+  disabled,
+  onSelect,
+}: {
+  children: React.ReactNode;
+  disabled?: boolean;
+  onSelect?: () => void;
+}) {
+  return <button type="button" disabled={disabled} onClick={onSelect}>{children}</button>;
+}
+export function TableSelectionActionSeparator() { return <hr />; }

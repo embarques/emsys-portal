@@ -128,6 +128,14 @@ export type InvoicePaymentMethod =
   | "ach"
   | "other";
 
+export type InvoicePaymentTransactionType =
+  | "INITIAL-PAYMENT"
+  | "PAYMENT"
+  | "DISCOUNT"
+  | "SURCHARGE";
+
+export type InvoicePaymentClearanceStatus = "NOT_REQUIRED" | "OUTSTANDING" | "CLEARED";
+
 export type InvoicePayment = {
   id: string;
   invoiceId: string;
@@ -137,6 +145,10 @@ export type InvoicePayment = {
   referenceNumber: string;
   createdAt: string;
   createdBy: string;
+  /** Journal type when this row comes from Daily Income. */
+  transactionType?: InvoicePaymentTransactionType;
+  /** Settlement status from the journal when available. */
+  clearanceStatus?: InvoicePaymentClearanceStatus;
 };
 
 export type InvoicePaymentInput = {

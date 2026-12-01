@@ -107,6 +107,28 @@
       }
     }
   },
+  "insights": {
+    "description": "Distribución entre facturas abiertas y saldadas, saldo pendiente y facturas nuevas del período seleccionado.",
+    "balanceMix": {
+      "title": "Facturas por saldo",
+      "description": "Facturas pendientes y saldadas como proporción de todas las facturas registradas. Seleccione un grupo para ver detalles.",
+      "chartLabel": "Facturas por estado de saldo",
+      "totalLabel": "Total de facturas",
+      "allInvoices": "Facturas registradas",
+      "ofTotal": "{{percent}}% de las facturas",
+      "sliceLabel": "{{label}}: {{count}} ({{percent}}% de las facturas)",
+      "typeColumn": "Estado",
+      "countColumn": "Cantidad",
+      "shareColumn": "Proporción de facturas",
+      "balanceColumn": "Saldo pendiente",
+      "balanceValue": "{{amount}} de saldo abierto",
+      "empty": "Aún no hay facturas.",
+      "cleared": {
+        "label": "Facturas saldadas",
+        "description": "Facturas sin saldo abierto"
+      }
+    }
+  },
   "staging": {
     "tableAction": "Administrar artículos de factura",
     "title": "Seleccionar artículos de factura para procesamiento"
@@ -181,7 +203,6 @@
       "descriptionOne": "Esto eliminará permanentemente la factura {{number}}. {{cannotBeUndone}}",
       "descriptionMany": "Esto eliminará permanentemente {{count}} facturas seleccionadas. {{cannotBeUndone}}",
       "blockedOne": "Esta factura tiene pagos u otros movimientos contables, por lo que no se puede eliminar. Anule la factura en su lugar.",
-      "blockedSelection_one": "{{count}} factura seleccionada tiene pagos u otros movimientos contables y no se puede eliminar. Anúlela en su lugar.",
       "blockedSelection_other": "{{count}} facturas seleccionadas tienen pagos u otros movimientos contables y no se pueden eliminar. Anúlelas en su lugar."
     }
   },
@@ -578,7 +599,8 @@
   },
   "view": {
     "tabs": "Vistas de factura",
-    "tracking": "Seguimiento",
+    "tracking": "Paquetes",
+    "details": "Detalles",
     "totals": "Totales",
     "system": "Sistema",
     "pickupAssignment": "Supervisor de recogida",
@@ -601,6 +623,9 @@
       "email": "Correo"
     },
     "payment": {
+      "cost": "Costo",
+      "surcharge": "Recargo",
+      "discount": "Descuento",
       "totalPaid": "Total pagado",
       "outstandingBalance": "Saldo pendiente",
       "clearanceBreakdown": "Pagos por compensar",
@@ -608,7 +633,7 @@
       "pendingPaymentCount_one": "{{count}} pago",
       "pendingPaymentCount_other": "{{count}} pagos",
       "balanceAfterClearance": "Saldo después de compensar",
-      "balanceToClear": "Saldo por compensar",
+      "balanceToClear": "Pagos pendientes de compensación",
       "pendingClearanceHint": "Estos pagos se recibieron del cliente pero aún no se han compensado. El saldo pendiente de arriba es el saldo contabilizado; bajará al saldo después de compensar cuando se compensen.",
       "clientUnpaid": "Sin pagar",
       "clientPartiallyPaid": "Pago parcial",
@@ -650,7 +675,9 @@
       "empty": "Aún no hay pagos registrados.",
       "fallbackDescription": {
         "initialPayment": "Pago inicial",
-        "payment": "Pago"
+        "payment": "Pago",
+        "discount": "Descuento",
+        "surcharge": "Recargo"
       },
       "methods": {
         "cash": "Efectivo",
@@ -666,6 +693,7 @@
         "description": "Descripción",
         "amount": "Monto",
         "method": "Método",
+        "clearedStatus": "Estado de compensación",
         "date": "Fecha",
         "referenceNumber": "Número de referencia interna",
         "checkNumber": "Número de cheque",

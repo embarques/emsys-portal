@@ -3,10 +3,10 @@
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Ban,
   Check,
-  CircleAlert,
   FilePenLine,
   FileText,
   Filter,
@@ -18,6 +18,7 @@ import {
   Send,
   Loader2,
   Tags,
+  Trash2,
   UserRound,
   Wallet,
 } from "lucide-react";
@@ -28,6 +29,12 @@ import {
   TableSelectionActionItem,
   TableSelectionActionSeparator,
 } from "@/components/app-shell/table-selection-actions-menu";
+import { InvoiceDirectoryInsights } from "@/components/invoices/invoice-directory-insights";
+import {
+  InvoiceFinancialActionItems,
+  type InvoiceFinancialActionType,
+} from "@/components/invoices/invoice-financial-action-items";
+import { TransactionCloseoutSetup } from "@/components/accounting/transaction-closeout-setup";
 import { InvoiceLineItemsCell } from "@/components/invoices/invoice-line-items-cell";
 import { InvoiceViewSheet } from "@/components/invoices/invoice-view-sheet";
 import { DataTable } from "@/components/app-shell/data-table";
@@ -63,10 +70,13 @@ import {
 import { changeRequestHref } from "@/lib/change-requests/utils/navigation";
 import { Card, CardHeader } from "@/components/ui/card";
 import {
+  CompactActionDialogContent,
+  CompactActionDialogFooter,
+  CompactActionDialogHeader,
+} from "@/components/forms/compact-action-dialog";
+import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -75,7 +85,6 @@ import { reportBulkSettled } from "@/lib/api/report-bulk-settled";
 import { formatAuditDateTime } from "@/lib/audit/display";
 import {
   computeInvoiceKpis,
-  formatInvoiceCount,
   formatInvoiceDate,
   formatInvoiceMoney,
   formatInvoiceItemCount,
@@ -101,14 +110,18 @@ import {
   useInvoiceJournals,
   useInvoiceStats,
   useInvoices,
-  useNewInvoiceStats,
 } from "@/lib/invoices/hooks/use-invoices";
-import { DEFAULT_NEW_INVOICE_STAT_PERIOD } from "@/lib/invoices/new-invoice-stats";
 import { InvoicePrintSignaturesDialog } from "@/components/invoices/invoice-print-signatures-dialog";
 import { INVOICE_TABLE_FILTER_FIELDS } from "@/lib/invoices/filter-fields";
 import { useInvoiceFilterFields } from "@/lib/invoices/hooks/use-invoice-filter-fields";
 import { buildOrderCreatedByFilterOptions } from "@/lib/orders/display";
-import { useUserPicker } from "@/lib/users/hooks/use-users";
+import { useCurrentUser, useUserPicker } from "@/lib/users/hooks/use-users";
+import { useBranchPicker } from "@/lib/branches/hooks/use-branches";
+import { useStartTransaction } from "@/lib/accounting/daily-income/use-start-transaction";
+import {
+  transactionEntryTabGroup,
+  transactionEntryTabLabel,
+} from "@/lib/accounting/daily-income/transaction-type-config";
 import { countCompleteFilterRows } from "@/lib/table/filter-builder";
 import {
   buildTableSelectionResetKey,
@@ -423,6 +436,45 @@ export function InvoicesWorkspace() {
   const [editWizardStep, setEditWizardStep] = useState<number | undefined>(undefined);
 
   const { openTab, openFormTab, isDesktopTabs } = useWorkspaceTabs();
+  const canCreateInvoiceTransactions = hasPermission(
+    PERMISSIONS.journalsCreate.name,
+    PERMISSIONS.journalsCreate.resourceType,
+  );
+  const currentUser = useCurrentUser();
+  const transactionBranches = useBranchPicker(200, { enabled: canCreateInvoiceTransactions });
+  const transactionBranch = useMemo(() => {
+    const userBranchId = currentUser.data?.branch?.id;
+    if (!userBranchId) return undefined;
+    const branch = transactionBranches.data?.items.find((item) => item.id === userBranchId);
+    return branch
+      ? { id: branch.id, code: branch.code, name: branch.name }
+      : undefined;
+  }, [currentUser.data?.branch?.id, transactionBranches.data?.items]);
+  const pendingInvoiceTransaction = useRef<{
+    invoice: Invoice;
+    type: InvoiceFinancialActionType;
+  } | null>(null);
+  const startInvoiceTransaction = useStartTransaction(transactionBranch, (statement) => {
+    const pending = pendingInvoiceTransaction.current;
+    if (!pending) return;
+    pendingInvoiceTransaction.current = null;
+    closeView();
+    openFormTab({
+      feature: "daily-income-transactions",
+      baseHref: "/accounting/daily-income",
+      mode: "add",
+      entityId: String(statement.id),
+      transactionEntryType: pending.type,
+      transactionTabGroup: transactionEntryTabGroup(pending.type),
+      transactionInvoiceId: pending.invoice.invoiceId,
+      label: transactionEntryTabLabel(pending.type, t),
+    });
+  });
+  useEffect(() => {
+    if (startInvoiceTransaction.error && !startInvoiceTransaction.setupOpen) {
+      notifyError(startInvoiceTransaction.error);
+    }
+  }, [notifyError, startInvoiceTransaction.error, startInvoiceTransaction.setupOpen]);
   const canViewBarcodes = hasPermission(
     PERMISSIONS.packagesView.name,
     PERMISSIONS.packagesView.resourceType,
@@ -435,6 +487,14 @@ export function InvoicesWorkspace() {
       undefined,
       { forceNew: true },
     );
+  }
+
+  function openInvoiceTransaction(
+    invoice: Invoice,
+    type: InvoiceFinancialActionType,
+  ) {
+    pendingInvoiceTransaction.current = { invoice, type };
+    void startInvoiceTransaction.start();
   }
 
   function openAddForm() {
@@ -487,7 +547,6 @@ export function InvoicesWorkspace() {
 
   const { data, isLoading, isError, error, isFetching, refetch } = useInvoices(listParams);
   const invoiceStats = useInvoiceStats();
-  const newInvoiceStats = useNewInvoiceStats(DEFAULT_NEW_INVOICE_STAT_PERIOD);
   const { data: usersData, isLoading: usersLoading } = useUserPicker(100, {
     active: "all",
   });
@@ -555,18 +614,18 @@ export function InvoicesWorkspace() {
     [invoices, selectedIds],
   );
   const selectedCount = selectedInvoices.length;
-  const deleteBlockedCount = selectedInvoices.filter((invoice) => invoice.hasAccountingEntries).length;
-  const deleteBlockedNote =
-    canDeleteInvoices && deleteBlockedCount > 0 ? (
-      <p className="text-xs text-muted-foreground">
-        {t(
-          deleteBlockedCount === 1
-            ? "invoices.workspace.delete.blockedSelection_one"
-            : "invoices.workspace.delete.blockedSelection_other",
-          { count: deleteBlockedCount },
-        )}
-      </p>
-    ) : null;
+  const deleteTargets = deleteTarget
+    ? Array.isArray(deleteTarget)
+      ? deleteTarget
+      : [deleteTarget]
+    : [];
+  const deleteBlockedCount = deleteTargets.filter((invoice) => invoice.hasAccountingEntries).length;
+  const deleteIsBlocked = deleteBlockedCount > 0;
+  const deleteBlockedMessage = deleteIsBlocked
+    ? deleteBlockedCount === 1
+      ? t("invoices.workspace.delete.blockedOne")
+      : t("invoices.workspace.delete.blockedSelection_other", { count: deleteBlockedCount })
+    : null;
   const mobileInvoiceGroups = useMemo(() => groupInvoicesByMonth(invoices), [invoices]);
 
   const userFilterOptions = useMemo(
@@ -616,8 +675,9 @@ export function InvoicesWorkspace() {
       selectedCount > 0 &&
       selectedInvoices.length === selectedCount;
     const showRequestChange = Boolean(allowRequestChange && singleSelected);
+    const showInvoiceTransactions = Boolean(canCreateInvoiceTransactions && singleSelected);
     const showActionsMenu =
-      showEditActions || showManageDocuments || showManageItems || showRequestChange;
+      showEditActions || showInvoiceTransactions || showManageDocuments || showManageItems || showRequestChange;
 
     return (
       <>
@@ -679,10 +739,18 @@ export function InvoicesWorkspace() {
                   {t("invoices.form.partyActions.editReceiver")}
                 </TableSelectionActionItem>
               ) : null}
-              {showManageDocuments || showManageItems || showRequestChange ? (
+              {showInvoiceTransactions || showManageDocuments || showManageItems || showRequestChange ? (
                 <TableSelectionActionSeparator />
               ) : null}
             </>
+          ) : null}
+          {showInvoiceTransactions && singleSelected ? (
+            <InvoiceFinancialActionItems
+              invoice={singleSelected}
+              disabled={!startInvoiceTransaction.canStart || startInvoiceTransaction.isPending}
+              trailingSeparator={showManageDocuments || showManageItems || showRequestChange}
+              onSelect={openInvoiceTransaction}
+            />
           ) : null}
           {showManageDocuments && singleSelected ? (
             <TableSelectionActionItem
@@ -770,93 +838,6 @@ export function InvoicesWorkspace() {
     () => invoices.find((invoice) => invoice.invoiceId === editInvoiceId) ?? null,
     [editInvoiceId, invoices],
   );
-
-  const stats = [
-    {
-      label: t("invoices.stats.total.label"),
-      value: isLoading ? "…" : formatInvoiceCount(totalInvoices),
-      description: t("invoices.stats.total.description"),
-      icon: FileText,
-      details: [
-        {
-          label: t("invoices.stats.total.details.currentPage"),
-          value: isLoading ? "…" : invoices.length.toString(),
-        },
-        {
-          label: t("invoices.stats.total.details.page"),
-          value: isLoading
-            ? "…"
-            : t("invoices.stats.total.details.pageValue", { current: currentPage, total: totalPages }),
-        },
-        { label: t("invoices.stats.total.details.pageSize"), value: pageLimit.toString() },
-      ],
-    },
-    {
-      label: t("invoices.stats.outstandingCount.label"),
-      value: invoiceStats.isLoading ? "…" : formatInvoiceCount(invoiceStats.outstanding),
-      description: t("invoices.stats.outstandingCount.description"),
-      icon: CircleAlert,
-      details: [
-        {
-          label: t("invoices.stats.outstandingCount.details.openInvoices"),
-          value: invoiceStats.isLoading ? "…" : formatInvoiceCount(invoiceStats.outstanding),
-        },
-        {
-          label: t("invoices.stats.outstandingCount.details.shareOfTotal"),
-          value:
-            invoiceStats.isLoading || isLoading || totalInvoices === 0
-              ? "…"
-              : `${Math.round((invoiceStats.outstanding / totalInvoices) * 100)}%`,
-        },
-        {
-          label: t("invoices.stats.outstandingCount.details.statuses"),
-          value: t("invoices.stats.outstandingCount.details.statusesValue"),
-        },
-      ],
-    },
-    {
-      label: t("invoices.stats.outstandingBalance.label"),
-      value: invoiceStats.isBalanceLoading
-        ? "…"
-        : formatInvoiceMoney(invoiceStats.outstandingBalance),
-      description: t("invoices.stats.outstandingBalance.description"),
-      icon: Receipt,
-      details: [
-        {
-          label: t("invoices.stats.outstandingBalance.details.openInvoices"),
-          value: invoiceStats.isLoading ? "…" : formatInvoiceCount(invoiceStats.outstanding),
-        },
-        {
-          label: t("invoices.stats.outstandingBalance.details.averageBalance"),
-          value:
-            invoiceStats.isBalanceLoading || invoiceStats.outstanding === 0
-              ? "…"
-              : formatInvoiceMoney(
-                  invoiceStats.outstandingBalance / invoiceStats.outstanding,
-                ),
-        },
-        {
-          label: t("invoices.stats.outstandingBalance.details.scope"),
-          value: t("invoices.stats.outstandingBalance.details.scopeValue"),
-        },
-      ],
-    },
-  ];
-
-  const insightMetrics = [
-    {
-      label: t("invoices.stats.new.label"),
-      value: newInvoiceStats.isLoading ? "…" : newInvoiceStats.total.toLocaleString(),
-      description: t("invoices.stats.new.periods.30d"),
-      icon: FileText,
-    },
-    ...stats.map(({ label, value, description, icon }) => ({
-      label,
-      value,
-      description,
-      icon,
-    })),
-  ];
 
   const tableColumns: DataTableColumn<Invoice>[] = useMemo(
     () => [
@@ -1247,8 +1228,7 @@ export function InvoicesWorkspace() {
             onDelete={() => setDeleteTarget(selectedInvoices)}
             canEdit={canUpdateInvoices}
             canDelete={canDeleteInvoices}
-            deleteDisabled={isDeleting || deleteBlockedCount > 0}
-            meta={deleteBlockedNote}
+            deleteDisabled={isDeleting}
             actions={renderInvoiceSelectionActions()}
           />
         ) : null}
@@ -1320,10 +1300,19 @@ export function InvoicesWorkspace() {
       <DirectoryInsightsFlip
         open={insightsOpen}
         onOpenChange={setInsightsOpen}
-        metrics={insightMetrics}
-        insightsExtra={<InvoiceHistogramCharts />}
-        title={t("invoices.title")}
         className="mt-6"
+        insights={
+          <InvoiceDirectoryInsights
+            total={totalInvoices}
+            outstandingCount={invoiceStats.outstanding}
+            outstandingBalance={invoiceStats.outstandingBalance}
+            isLoading={isLoading || invoiceStats.isLoading}
+            isBalanceLoading={invoiceStats.isBalanceLoading}
+            onBack={() => setInsightsOpen(false)}
+          >
+            <InvoiceHistogramCharts />
+          </InvoiceDirectoryInsights>
+        }
       >
       <Card className="gap-0">
         <CardHeader className="gap-3 border-b py-4 pb-3">
@@ -1396,8 +1385,7 @@ export function InvoicesWorkspace() {
           }
           canEdit={canUpdateInvoices}
           canDelete={canDeleteInvoices}
-          deleteDisabled={isDeleting || deleteBlockedCount > 0}
-          meta={deleteBlockedNote}
+          deleteDisabled={isDeleting}
           actions={renderInvoiceSelectionActions()}
         />
 
@@ -1480,7 +1468,6 @@ export function InvoicesWorkspace() {
         onDelete={(invoice) => openDeleteInvoice(invoice)}
         canEdit={canUpdateInvoices}
         canDelete={canDeleteInvoices}
-        deleteBlocked={Boolean(viewInvoice?.hasAccountingEntries)}
         onManageItems={(invoice) => openManageItemsFor([invoice])}
         manageItemsDisabled={!canViewBarcodes}
         onPrint={(invoice) => {
@@ -1489,7 +1476,22 @@ export function InvoicesWorkspace() {
         printDisabled={!canPrintInvoices}
         isPrinting={isPrinting}
         onAddComment={addInvoiceComment}
+        onRegisterTransaction={openInvoiceTransaction}
+        canRegisterTransactions={canCreateInvoiceTransactions}
+        transactionActionsDisabled={!startInvoiceTransaction.canStart || startInvoiceTransaction.isPending}
       />
+
+      {startInvoiceTransaction.setupOpen ? (
+        <TransactionCloseoutSetup
+          pending={startInvoiceTransaction.isPending}
+          error={startInvoiceTransaction.error}
+          onSubmit={(values) => void startInvoiceTransaction.start(values)}
+          onCancel={() => {
+            pendingInvoiceTransaction.current = null;
+            startInvoiceTransaction.cancel();
+          }}
+        />
+      ) : null}
 
       <Dialog
         open={addFormOpen}
@@ -1561,32 +1563,42 @@ export function InvoicesWorkspace() {
       </Dialog>
 
       <Dialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <DialogContent className="z-[60]">
-          <DialogHeader>
-            <DialogTitle>
-              {Array.isArray(deleteTarget) && deleteTarget.length > 1
+        <CompactActionDialogContent className="sm:max-w-lg">
+          <CompactActionDialogHeader
+            icon={deleteIsBlocked ? Ban : Trash2}
+            title={
+              deleteTargets.length > 1
                 ? t("invoices.workspace.delete.titleMany")
-                : t("invoices.workspace.delete.titleOne")}
-            </DialogTitle>
-            <DialogDescription>
-              {Array.isArray(deleteTarget)
-                ? t("invoices.workspace.delete.descriptionMany", {
-                    count: deleteTarget.length,
-                    cannotBeUndone: t("common.dialogs.cannotBeUndone"),
-                  })
-                : t("invoices.workspace.delete.descriptionOne", {
-                    number: deleteTarget?.invoiceNumber ?? "",
-                    cannotBeUndone: t("common.dialogs.cannotBeUndone"),
-                  })}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteTarget(null)} disabled={isDeleting}>
-              {t("common.actions.cancel")}
-            </Button>
-            <ConfirmDeleteButton isPending={isDeleting} onClick={confirmDelete} />
-          </DialogFooter>
-        </DialogContent>
+                : t("invoices.workspace.delete.titleOne")
+            }
+            description={
+              deleteIsBlocked
+                ? deleteBlockedMessage
+                : deleteTargets.length > 1
+                  ? t("invoices.workspace.delete.descriptionMany", {
+                      count: deleteTargets.length,
+                      cannotBeUndone: t("common.dialogs.cannotBeUndone"),
+                    })
+                  : t("invoices.workspace.delete.descriptionOne", {
+                      number: deleteTargets[0]?.invoiceNumber ?? "",
+                      cannotBeUndone: t("common.dialogs.cannotBeUndone"),
+                    })
+            }
+          />
+          {deleteIsBlocked ? (
+            <CompactActionDialogFooter
+              onCancel={() => setDeleteTarget(null)}
+              cancelLabel={t("common.actions.close")}
+            />
+          ) : (
+            <CompactActionDialogFooter>
+              <Button type="button" variant="outline" onClick={() => setDeleteTarget(null)} disabled={isDeleting}>
+                {t("common.actions.cancel")}
+              </Button>
+              <ConfirmDeleteButton isPending={isDeleting} onClick={confirmDelete} />
+            </CompactActionDialogFooter>
+          )}
+        </CompactActionDialogContent>
       </Dialog>
     </div>
   );

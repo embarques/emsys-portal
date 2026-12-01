@@ -2,9 +2,11 @@
 
 import { Loader2, Printer, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { TableTagText } from "@/components/app-shell/table-tag-text";
 import { useFeedback } from "@/components/app-shell/feedback-provider";
 import { useGenerateReport } from "@/lib/reports/hooks/use-reports";
 import { buildPaymentReceiptRequest } from "@/lib/accounting/daily-income/print-payment-receipt";
+import { getJournalClearanceStatusBadgeClass } from "@/lib/accounting/daily-income/journal-status-display";
 import { openIncomeReportUrl } from "@/lib/accounting/daily-income/print-income-report";
 import { normalizeApiError } from "@/lib/api/axios";
 
@@ -23,6 +25,9 @@ import {
   formatInvoiceCommentDateTime,
   formatInvoiceMoney,
 } from "@/lib/invoices/display";
+import {
+  canPrintInvoicePaymentReceipt,
+} from "@/lib/invoices/invoice-journals";
 import { type Invoice, type InvoicePaymentMethod } from "@/lib/invoices/types";
 import { useTranslation } from "@/lib/i18n";
 
@@ -51,10 +56,12 @@ export function InvoicePaymentsSection({ invoice }: InvoicePaymentsSectionProps)
   const { t } = useTranslation();
   const feedback = useFeedback();
   const printReceipt = useGenerateReport();
-  async function handlePrintReceipt(id: string) {
+  async function handlePrintReceipt(id: string, transactionType: "PAYMENT" | "INITIAL-PAYMENT") {
     if (printReceipt.isPending) return;
     try {
-      const receipt = await printReceipt.mutateAsync(buildPaymentReceiptRequest({ id, transactionType: "PAYMENT" }));
+      const receipt = await printReceipt.mutateAsync(
+        buildPaymentReceiptRequest({ id, transactionType }),
+      );
       openIncomeReportUrl(receipt.url);
     } catch (error) {
       feedback.notifyError(normalizeApiError(error).message);
@@ -95,6 +102,9 @@ export function InvoicePaymentsSection({ invoice }: InvoicePaymentsSectionProps)
                 {t("invoices.view.payments.fields.method")}
               </th>
               <th className={compactTableHeadClassName}>
+                {t("invoices.view.payments.fields.clearedStatus")}
+              </th>
+              <th className={compactTableHeadClassName}>
                 {t("invoices.view.payments.fields.date")}
               </th>
               <th className={compactTableHeadClassName}>{referenceLabel}</th>
@@ -112,14 +122,19 @@ export function InvoicePaymentsSection({ invoice }: InvoicePaymentsSectionProps)
               const date = paymentDateLabel(payment.createdAt) ?? "";
               const reference = payment.referenceNumber?.trim() ?? "";
               const createdBy = payment.createdBy?.trim() ?? "";
+              const canPrint = canPrintInvoicePaymentReceipt(payment);
+              const printableType =
+                payment.transactionType === "INITIAL-PAYMENT" || payment.transactionType === "PAYMENT"
+                  ? payment.transactionType
+                  : "PAYMENT";
               return (
                 <tr key={payment.id} className={compactTableRowClassName}>
                   <td className={cn(compactTableCellClassName, "w-8 px-1")}>
                     <Button type="button" variant="ghost" size="icon" className="h-7 w-7"
                       aria-label={t("accounting.dailyIncome.actions.printReceipt")}
                       title={t("accounting.dailyIncome.actions.printReceipt")}
-                      disabled={printReceipt.isPending || !/^[a-f0-9]{24}$/i.test(payment.id)}
-                      onClick={() => handlePrintReceipt(payment.id)}>
+                      disabled={printReceipt.isPending || !canPrint}
+                      onClick={() => handlePrintReceipt(payment.id, printableType)}>
                       {printReceipt.isPending && printReceipt.variables?.values?.[0] === payment.id
                         ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         : <Printer className="h-3.5 w-3.5" />}
@@ -133,6 +148,15 @@ export function InvoicePaymentsSection({ invoice }: InvoicePaymentsSectionProps)
                   </td>
                   <td className={compactTableCellClassName}>
                     {isFilled(method) ? method : empty}
+                  </td>
+                  <td className={compactTableCellClassName}>
+                    {payment.clearanceStatus ? (
+                      <TableTagText className={getJournalClearanceStatusBadgeClass(payment.clearanceStatus)}>
+                        {t(`accounting.journalClearance.${payment.clearanceStatus}`)}
+                      </TableTagText>
+                    ) : (
+                      empty
+                    )}
                   </td>
                   <td className={compactTableCellClassName}>
                     {isFilled(date) ? date : empty}

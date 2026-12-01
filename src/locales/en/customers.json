@@ -101,6 +101,22 @@
       }
     }
   },
+  "insights": {
+    "description": "Customer type mix and new customers for the selected timeframe.",
+    "typeMix": {
+      "title": "Customers by type",
+      "description": "Senders and receivers as a share of all customer records. Select a type for details.",
+      "chartLabel": "Customers by type",
+      "totalLabel": "Total customers",
+      "allCustomers": "All customer records",
+      "ofTotal": "{{percent}}% of customers",
+      "sliceLabel": "{{label}}: {{count}} ({{percent}}% of customers)",
+      "typeColumn": "Type",
+      "countColumn": "Count",
+      "shareColumn": "Share of customers",
+      "empty": "There are no customers yet."
+    }
+  },
   "columns": {
     "customerType": "Type",
     "name": "Customer",

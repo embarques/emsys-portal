@@ -3,13 +3,12 @@
 import { useMemo, useState } from "react";
 import {
   Plus,
-  Send,
-  UserCheck,
   Users,
 } from "lucide-react";
 
 import { CustomerMobileList } from "@/components/customers/customer-mobile-list";
 import { CustomerTableAddressCell } from "@/components/customers/customer-addresses-sheet";
+import { CustomerDirectoryInsights } from "@/components/customers/customer-directory-insights";
 import { CustomerTablePhoneCell } from "@/components/customers/customer-table-phone-cell";
 import { CustomerViewSheet } from "@/components/customers/customer-view-sheet";
 import { DataTable } from "@/components/app-shell/data-table";
@@ -62,11 +61,7 @@ import {
   useCustomerStats,
   useCustomers,
   useDeleteCustomers,
-  useNewCustomerStats,
 } from "@/lib/customers/hooks/use-customers";
-import {
-  DEFAULT_NEW_CUSTOMER_STAT_PERIOD,
-} from "@/lib/customers/new-customer-stats";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 import { useWorkspaceTabs } from "@/lib/layout/hooks/use-workspace-tabs";
@@ -162,7 +157,6 @@ export function CustomersWorkspace() {
     enabled: filtersOpen,
   });
   const stats = useCustomerStats();
-  const newCustomerStats = useNewCustomerStats(DEFAULT_NEW_CUSTOMER_STAT_PERIOD);
   const deleteCustomersMutation = useDeleteCustomers();
 
   const customers = useResolvedPaginatedItems(data?.items, data?.total, isFetching);
@@ -264,45 +258,6 @@ export function CustomersWorkspace() {
       checked ? [...current, customerId] : current.filter((entry) => entry !== customerId),
     );
   }
-
-  const statCards = [
-    {
-      label: t("customers.stats.total.label"),
-      value: stats.total,
-      description: t("customers.stats.total.description"),
-      icon: Users,
-    },
-    {
-      label: t("customers.stats.senders.label"),
-      value: stats.senders,
-      description: t("customers.stats.senders.description"),
-      icon: Send,
-    },
-    {
-      label: t("customers.stats.receivers.label"),
-      value: stats.receivers,
-      description: t("customers.stats.receivers.description"),
-      icon: UserCheck,
-    },
-  ];
-
-  const insightMetrics = useMemo(
-    () => [
-      {
-        label: t("customers.stats.new.label"),
-        value: newCustomerStats.isLoading ? "…" : newCustomerStats.total.toLocaleString(),
-        description: t(`customers.stats.new.periods.${DEFAULT_NEW_CUSTOMER_STAT_PERIOD}`),
-        icon: Users,
-      },
-      ...statCards.map((stat) => ({
-        label: stat.label,
-        value: stats.isLoading ? "…" : stat.value.toLocaleString(),
-        description: stat.description,
-        icon: stat.icon,
-      })),
-    ],
-    [newCustomerStats.isLoading, newCustomerStats.total, statCards, stats.isLoading, t],
-  );
 
   const branchFilterOptions = useMemo(() => {
     return (branchesData?.items ?? []).map((branch) => ({
@@ -558,10 +513,18 @@ export function CustomersWorkspace() {
       <DirectoryInsightsFlip
         open={insightsOpen}
         onOpenChange={setInsightsOpen}
-        metrics={insightMetrics}
-        insightsExtra={<ClientHistogramCharts />}
-        title={t("customers.title")}
         className="mt-6 hidden md:block"
+        insights={
+          <CustomerDirectoryInsights
+            total={stats.total}
+            senders={stats.senders}
+            receivers={stats.receivers}
+            isLoading={stats.isLoading}
+            onBack={() => setInsightsOpen(false)}
+          >
+            <ClientHistogramCharts />
+          </CustomerDirectoryInsights>
+        }
       >
       <Card className="gap-0">
         <CardHeader className="gap-3 border-b py-4 pb-3">

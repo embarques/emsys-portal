@@ -830,6 +830,7 @@
       "editType": "Editar {{type}}",
       "closeoutLabel": "{{date}} · Cierre #{{id}}",
       "groups": {
+        "invoice": "Factura",
         "income": "Registrar ingreso",
         "expenses": "Gastos",
         "transactions": "Transacciones",
@@ -883,8 +884,6 @@
       },
       "quickFlow": {
         "fullBalance": "Pagar saldo completo · {{amount}}",
-        "issueAssignment": "Empleado",
-        "assignment": "Empleado / préstamo",
         "details": "Monto y detalles",
         "review": "Revisar y guardar",
         "selectDispatch": "Seleccionar despacho",
@@ -917,59 +916,59 @@
           "SALES": "Fuera de una factura",
           "INVENTORY": "Recibido o despachado",
           "INVENTORY-PAYMENT": "Pago de un despacho",
-          "LOAN-DECREASE": "Disminuir préstamo",
-          "LOAN-PAYMENT": "Abono del empleado"
+          "LOAN-DECREASE": "Disminución de capital",
+          "LOAN-PAYMENT": "Pago de préstamo"
         },
         "options": {
           "INITIAL-PAYMENT": "Factura",
           "PAYMENT": "Pago de factura",
-          "DISCOUNT": "Descuento",
-          "SURCHARGE": "Recargo",
+          "DISCOUNT": "Descuento de factura",
+          "SURCHARGE": "Recargo de factura",
           "SALES": "Otro",
           "EXPENSE": "Gasto",
           "INVENTORY": "Movimiento de inventario",
           "INVENTORY-PAYMENT": "Pago de inventario",
-          "LOAN-ISSUE": "Préstamo a empleado",
-          "LOAN-INCREASE": "Monto adicional de préstamo",
-          "LOAN-DECREASE": "Disminuir préstamo",
+          "LOAN-ISSUE": "Nuevo préstamo",
+          "LOAN-INCREASE": "Aumento de capital",
+          "LOAN-DECREASE": "Disminución de capital",
           "LOAN-PAYMENT": "Pago de préstamo",
           "TRANSFER": "Transferir entre cuentas"
         },
         "groupHints": {
-          "income": "Factura u otro ingreso",
+          "income": "Pago de factura u otro ingreso",
           "expenses": "Gasto en efectivo o banco",
           "inventory": "Movimiento o pago",
           "inventoryMovement": "Recibido o despachado",
           "inventoryPayment": "Pago de un despacho",
-          "loans": "Emitir, ajustar o abonar",
+          "transactions": "Transferencia o inventario",
+          "loans": "Nuevo préstamo, pago o cambio de capital",
           "loanIssue": "Nuevo préstamo a empleado",
           "loanIncrease": "Prestar más sobre un préstamo existente",
           "loanDecrease": "Reducir el capital pendiente",
           "loanPayment": "Abono del empleado",
           "transfers": "Entre cuentas",
-          "invoice": "Pago, recargo o descuento",
           "invoicePayment": "Factura existente o nueva",
-          "invoiceSurcharge": "Factura existente",
-          "invoiceDiscount": "Factura existente",
+          "invoiceSurcharge": "Ajustar saldo de factura",
+          "invoiceDiscount": "Ajustar saldo de factura",
           "otherIncome": "No proviene de una factura"
         },
         "groups": {
           "income": "Ingreso",
-          "expenses": "Gasto",
+          "expenses": "Gastos",
           "inventory": "Inventario",
           "inventoryMovement": "Inventario",
           "inventoryPayment": "Pago de inventario",
-          "loans": "Préstamo",
-          "loanIssue": "Préstamo a empleado",
-          "loanIncrease": "Aumento de préstamo",
-          "loanDecrease": "Disminución de préstamo",
+          "transactions": "Transacción",
+          "loans": "Préstamos",
+          "loanIssue": "Nuevo préstamo",
+          "loanIncrease": "Aumento de capital",
+          "loanDecrease": "Disminución de capital",
           "loanPayment": "Pago de préstamo",
           "transfers": "Transferencia",
-          "invoice": "Factura",
-          "invoicePayment": "Pago",
-          "invoiceSurcharge": "Recargo",
-          "invoiceDiscount": "Descuento",
-          "otherIncome": "Otro"
+          "invoicePayment": "Pago de factura",
+          "invoiceSurcharge": "Recargo de factura",
+          "invoiceDiscount": "Descuento de factura",
+          "otherIncome": "Otro ingreso"
         }
       },
       "workflow": {
@@ -992,17 +991,15 @@
           "PAYMENT": "Pago"
         },
         "groupHints": {
-          "invoice": "Pago, recargo o descuento",
           "invoicePayment": "Factura existente o nueva",
-          "invoiceSurcharge": "Factura existente",
-          "invoiceDiscount": "Factura existente",
+          "invoiceSurcharge": "Ajustar saldo de factura",
+          "invoiceDiscount": "Ajustar saldo de factura",
           "otherIncome": "No proviene de una factura"
         },
         "groups": {
-          "invoice": "Factura",
           "invoicePayment": "Pago",
-          "invoiceSurcharge": "Recargo",
-          "invoiceDiscount": "Descuento",
+          "invoiceSurcharge": "Recargo de factura",
+          "invoiceDiscount": "Descuento de factura",
           "otherIncome": "Otro"
         }
       }
@@ -1015,7 +1012,7 @@
         "sectionTitle": "Información de la factura"
       },
       "payment": {
-        "label": "Registrar pago de ingreso",
+        "label": "Registrar pago de factura",
         "shortLabel": "Pago",
         "description": "Registrar un pago de una factura existente",
         "sectionTitle": "Información del pago"
@@ -1039,14 +1036,14 @@
         "sectionTitle": "Cambio de inventario"
       },
       "discount": {
-        "label": "Registrar descuento de ingreso",
-        "shortLabel": "Descuento",
+        "label": "Registrar descuento de factura",
+        "shortLabel": "Descuento de factura",
         "description": "Aplicar un descuento",
         "sectionTitle": "Información del descuento"
       },
       "surcharge": {
-        "label": "Registrar recargo de ingreso",
-        "shortLabel": "Recargo",
+        "label": "Registrar recargo de factura",
+        "shortLabel": "Recargo de factura",
         "description": "Aplicar un recargo",
         "sectionTitle": "Información del recargo"
       },
@@ -1074,12 +1071,12 @@
       },
       "loanIncrease": {
         "label": "Registrar aumento de préstamo",
-        "description": "Prestar más sobre un préstamo existente"
+        "description": "Registre un monto adicional sobre un préstamo existente"
       },
       "loanDecrease": {
         "label": "Registrar disminución de préstamo",
-        "description": "Reduzca el capital pendiente como una pérdida sin movimiento de dinero. Los pagos anteriores no cambian.",
-        "shortLabel": "Disminuir préstamo"
+        "description": "Registre una reducción de capital como pérdida sin movimiento de dinero. Los pagos anteriores no cambian.",
+        "shortLabel": "Disminución de capital"
       },
       "loanPayment": {
         "label": "Registrar pago de préstamo",
@@ -1432,15 +1429,28 @@
   },
   "loans": {
     "actions": {
-      "newLoan": "Nuevo préstamo",
-      "newLoanPayment": "Nuevo pago de préstamo",
-      "newLoanPaymentFor": "Nuevo pago de préstamo para {{name}}"
+      "newLoan": "Registrar préstamo",
+      "newLoanPayment": "Registrar pago de préstamo",
+      "newLoanPaymentFor": "Registrar pago de préstamo para {{name}}"
     },
     "recordActions": {
-      "payment": "Realizar pago de préstamo",
-      "increase": "Aumentar capital del préstamo",
-      "decrease": "Disminuir préstamo",
+      "payment": "Registrar pago",
+      "increase": "Registrar aumento",
+      "decrease": "Registrar disminución",
       "increaseTodo": "Aumentar el capital del préstamo aún no está habilitado en este entorno."
+    },
+    "summaryImpact": {
+      "title": "Impacto en el saldo",
+      "currentBalance": "Saldo actual",
+      "payment": "Pago",
+      "increase": "Aumento",
+      "decrease": "Disminución",
+      "newBalance": "Nuevo saldo",
+      "principal": "Monto del capital"
+    },
+    "balanceStrip": {
+      "current": "Saldo actual del préstamo",
+      "new": "Nuevo saldo del préstamo"
     },
     "quickLoan": {
       "hint": "Rellene rápidamente el préstamo con el más antiguo o el más reciente del empleado.",
@@ -1541,10 +1551,10 @@
       "searchBranches": "Buscar sucursales…"
     },
     "toasts": {
-      "created": "Préstamo creado.",
-      "createdFor": "Préstamo creado para {{name}}.",
-      "increased": "Monto adicional de préstamo registrado.",
-      "decreased": "Principal del préstamo disminuido.",
+      "created": "Préstamo registrado.",
+      "createdFor": "Préstamo registrado para {{name}}.",
+      "increased": "Aumento de préstamo registrado.",
+      "decreased": "Disminución de préstamo registrada.",
       "paymentRecorded": "Pago de préstamo registrado."
     },
     "errors": {
@@ -1597,27 +1607,17 @@
       "optional": "Opcional",
       "notes": "Descripción",
       "notesPlaceholder": "Notas del pago",
-      "submit": "Registrar pago",
+      "submit": "Registrar pago de préstamo",
       "loanOptionDescription": "Abierto {{opened}} · Saldo {{balance}}",
       "journalDebit": "Débito · Efectivo o banco de destino",
       "journalCredit": "Crédito · Cuenta por cobrar del préstamo",
       "sections": {
         "employee": "Empleado y préstamo",
-        "balances": "Saldo del préstamo",
         "payment": "Detalles del pago",
         "notes": "Referencia y notas",
         "journal": "Resumen del asiento contable"
       },
       "balances": {
-        "originalAmount": "Monto original del préstamo",
-        "paidSoFar": "Pagado hasta ahora",
-        "currentBalance": "Saldo actual",
-        "thisPayment": "Este pago",
-        "balanceAfter": "Saldo después del pago",
-        "selectEmployee": "Seleccione un empleado para ver sus préstamos activos.",
-        "selectLoan": "Seleccione un préstamo para ver su saldo.",
-        "loading": "Cargando préstamos activos…",
-        "loadError": "No se pudieron cargar los préstamos activos de este empleado.",
         "empty": "Este empleado no tiene préstamos activos.",
         "overpayment": "El pago excede el saldo actual por {{amount}}."
       }
@@ -1626,7 +1626,7 @@
       "sections": {
         "loan": "Empleado y préstamo",
         "balance": "Saldo del préstamo",
-        "amount": "Monto adicional",
+        "amount": "Monto del aumento",
         "notes": "Referencia y notas",
         "journal": "Resumen del asiento contable"
       },
@@ -1648,7 +1648,7 @@
       "sourceAccount": "Cuenta de efectivo o banco de origen",
       "selectSourceAccount": "Seleccione cuenta de efectivo o banco",
       "searchAssetAccounts": "Buscar cuentas de efectivo y banco",
-      "amount": "Monto adicional",
+      "amount": "Monto del aumento",
       "date": "Fecha",
       "reference": "Número de referencia",
       "optional": "Opcional",
@@ -1656,7 +1656,7 @@
       "notesPlaceholder": "Motivo del monto adicional",
       "journalDebit": "Débito · Cuenta por cobrar del préstamo",
       "journalCredit": "Crédito · Efectivo o banco de origen",
-      "submit": "Agregar al préstamo"
+      "submit": "Registrar aumento de préstamo"
     },
     "reductions": {
       "empty": "No hay reducciones de capital registradas.",
@@ -1666,7 +1666,7 @@
       "sections": {
         "loan": "Empleado y préstamo",
         "balance": "Saldo del préstamo",
-        "amount": "Monto a disminuir",
+        "amount": "Monto de la disminución",
         "notes": "Referencia y notas",
         "journal": "Resumen del asiento"
       },
@@ -1690,7 +1690,7 @@
       "sourceAccount": "Cuenta de efectivo o banco de destino",
       "selectSourceAccount": "Seleccionar cuenta de efectivo o banco",
       "searchAssetAccounts": "Buscar cuentas de efectivo y banco",
-      "amount": "Monto a disminuir",
+      "amount": "Monto de la disminución",
       "maxDecrease": "La disminución máxima es el saldo abierto ({{amount}}).",
       "date": "Fecha",
       "reference": "Número de referencia",
@@ -1699,7 +1699,7 @@
       "notesPlaceholder": "Motivo de la disminución del préstamo",
       "journalDebit": "Débito · Reducciones de capital de préstamos",
       "journalCredit": "Crédito · Cuenta por cobrar del préstamo",
-      "submit": "Disminuir préstamo",
+      "submit": "Registrar disminución de préstamo",
       "lossAccountLabel": "Cuenta de pérdida",
       "lossAccountName": "Reducciones de capital de préstamos",
       "noMoneyMovement": "La reducción se registra como una pérdida. Las cuentas de efectivo y banco no cambian."
@@ -1750,7 +1750,7 @@
       "closeOther": "Cerrar el otro cuadre abierto"
     },
     "createForm": {
-      "title": "Crear préstamo",
+      "title": "Registrar préstamo",
       "description": "Registre un préstamo de empleado, revise sus datos y contabilice el asiento.",
       "steps": {
         "employee": "Empleado",

@@ -277,8 +277,8 @@ export async function expectRegisterInvoiceSuccessToast(page: Page, invoiceNumbe
 
 /** After a successful save, the wizard stays open with employee and payment method retained. */
 export async function expectRegisterInvoiceWizardReadyForNextEntry(page: Page, wizard: Locator) {
-  // Batch continue returns to Payment discovery ("Register Income Payment"), not create-new.
-  await expect(page.getByRole("heading", { name: "Register Income Payment" })).toBeVisible();
+  // Batch continue returns to Payment discovery ("Register Invoice Payment"), not create-new.
+  await expect(page.getByRole("heading", { name: "Register Invoice Payment" })).toBeVisible();
   await expect(wizard.locator("#journal-employee")).not.toHaveValue("");
   await expect(wizard.locator("#journal-payment")).not.toHaveValue("");
   await expect(wizard.locator("#journal-invoice-number")).toHaveValue("");
@@ -352,15 +352,15 @@ export type DailyIncomeTransactionSpec = {
   needsPaymentMethod?: boolean;
 };
 
-/** Chooser path from the Add transaction type picker (flat one-click group names). */
+/** Chooser path from the Add transaction type picker (group / leaf button names). */
 const TRANSACTION_TYPE_CHOOSER_PATH: Record<string, string[]> = {
-  "register-invoice": ["Payment"],
-  "register-payment": ["Payment"],
-  "register-expense": ["Expense"],
-  "register-income": ["Other"],
-  "apply-discount": ["Discount"],
-  "apply-surcharge": ["Surcharge"],
-  "transfer-account": ["Transfer"],
+  "register-invoice": ["Income", "Invoice Payment"],
+  "register-payment": ["Income", "Invoice Payment"],
+  "register-expense": ["Expenses"],
+  "register-income": ["Income", "Other Income"],
+  "apply-discount": ["Invoice discount"],
+  "apply-surcharge": ["Invoice surcharge"],
+  "transfer-account": ["Transaction"],
 };
 
 /** One entry per journal transaction type — slug appears in test titles for independent runs. */
@@ -368,7 +368,7 @@ export const DAILY_INCOME_TRANSACTION_SPECS: DailyIncomeTransactionSpec[] = [
   {
     slug: "register-invoice",
     label: "Payment",
-    headerTitle: "Register Income Payment",
+    headerTitle: "Register Invoice Payment",
     sectionTitle: "Invoice information",
     needsRegisterInvoice: true,
     needsPaymentMethod: true,
@@ -376,7 +376,7 @@ export const DAILY_INCOME_TRANSACTION_SPECS: DailyIncomeTransactionSpec[] = [
   {
     slug: "register-payment",
     label: "Payment",
-    headerTitle: "Register Income Payment",
+    headerTitle: "Register Invoice Payment",
     sectionTitle: "Payment information",
     needsInvoice: true,
     needsPaymentMethod: true,
@@ -399,15 +399,15 @@ export const DAILY_INCOME_TRANSACTION_SPECS: DailyIncomeTransactionSpec[] = [
   },
   {
     slug: "apply-discount",
-    label: "Discount",
-    headerTitle: "Register Income Discount",
+    label: "Invoice discount",
+    headerTitle: "Register invoice discount",
     sectionTitle: "Discount information",
     needsInvoice: true,
   },
   {
     slug: "apply-surcharge",
-    label: "Surcharge",
-    headerTitle: "Register Income Surcharge",
+    label: "Invoice surcharge",
+    headerTitle: "Register invoice surcharge",
     sectionTitle: "Surcharge information",
     needsInvoice: true,
   },
@@ -486,7 +486,7 @@ export async function openAddTransactionWizard(
   const wizard = await resolveTransactionWizardSurface(page);
   const headerTitle =
     (spec?.slug ? DAILY_INCOME_TRANSACTION_SPECS.find((entry) => entry.slug === spec.slug)?.headerTitle : undefined) ??
-    "Register Income Payment";
+    "Register Invoice Payment";
   await expect(page.getByRole("heading", { name: headerTitle })).toBeVisible();
   if (spec?.needsRegisterInvoice) {
     await wizard.locator("#journal-invoice").click();

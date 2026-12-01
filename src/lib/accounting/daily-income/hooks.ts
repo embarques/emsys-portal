@@ -203,7 +203,7 @@ export function useSessionDailyIncomeTransactions(statementId: number, sessionId
 
 export function useCurrentIncomeStatement(branchId:number){const {companyId,hasPermission}=useAuth();const enabled=useAccountingQueryEnabled(branchId>0 && hasPermission("canViewIncomeStatement", "income_statement"));return useWorkspaceQuery({queryKey:[...queryKeys.accounting.all,"current-closeout",companyId,branchId],queryFn:({signal})=>fetchCurrentIncomeStatement(branchId,signal),enabled,refetchInterval:30000});}
 
-/** Journals on the user's branch current closeout (what Daily Income opens to). */
+/** Journals on the user's branch current writable closeout (Add transaction target). */
 export function useCurrentCloseoutTransactionCount(active = true) {
   const { companyId, hasPermission } = useAuth();
   const currentUser = useCurrentUser();

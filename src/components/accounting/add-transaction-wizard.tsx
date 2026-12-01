@@ -41,7 +41,11 @@ import { useDuplicatePaymentConfirmation } from "@/lib/accounting/daily-income/u
 import { isCloseoutRequired } from "@/lib/accounting/daily-income/closeout-required";
 import { findCashPaymentMethod, isCashPaymentMethod, isCheckPaymentMethod, withDefaultCashPaymentMethod, type AccountingLookup, type ChartAccount, type DailyIncomeJournal, type DailyIncomeJournalValues, type JournalTransactionType } from "@/lib/accounting/daily-income/types";
 import type { Employee } from "@/lib/employees/types";
-import type { Invoice } from "@/lib/invoices/types";
+import {
+  getInvoiceBalanceAmount,
+  getInvoiceTotal,
+  type Invoice,
+} from "@/lib/invoices/types";
 import { useTranslation } from "@/lib/i18n";
 import type { ActiveRoute } from "@/lib/pickup-delivery-routes/types";
 import { cn } from "@/lib/utils";
@@ -89,6 +93,8 @@ type AddModeProps = SharedProps & {
   initialValues?: never;
   /** Pre-selected from the daily-transactions type popup; skips the in-wizard type step on open. */
   initialEntryType?: TransactionEntryCategory;
+  /** Existing invoice supplied by an invoice-directory financial action. */
+  initialInvoice?: Invoice;
 };
 
 type EditModeProps = SharedProps & {
@@ -154,6 +160,21 @@ export function AddTransactionWizard(props: Props) {
     initialEntryType && isSpecialEntryType(initialEntryType) ? initialEntryType : null;
   const initialJournalType: JournalTransactionType | null =
     initialEntryType && !isSpecialEntryType(initialEntryType) ? initialEntryType : null;
+  const initialInvoice = !isEdit ? props.initialInvoice : undefined;
+  const createAddValues = useCallback((type: JournalTransactionType) => {
+    const values = emptyTransaction(type, props.paymentMethods);
+    if (!initialInvoice || !["PAYMENT", "DISCOUNT", "SURCHARGE"].includes(type)) {
+      return values;
+    }
+    return {
+      ...values,
+      invoiceId: initialInvoice.invoiceId,
+      invoiceNumber: initialInvoice.invoiceNumber,
+      invoiceCost: getInvoiceTotal(initialInvoice),
+      invoiceDiscount: initialInvoice.discount,
+      invoiceBalance: getInvoiceBalanceAmount(initialInvoice),
+    };
+  }, [initialInvoice, props.paymentMethods]);
   const [showTypePicker, setShowTypePicker] = useState(!isEdit && !initialEntryType);
   const [typePickerKey, setTypePickerKey] = useState(0);
   const [activeStep, setActiveStep] = useState<TransactionFormStep>("assignment");
@@ -169,7 +190,7 @@ export function AddTransactionWizard(props: Props) {
   const [detailValues, setDetailValues] = useState<DailyIncomeJournalValues>(
     isEdit
       ? props.initialValues
-      : emptyTransaction(initialJournalType ?? "INITIAL-PAYMENT", props.paymentMethods),
+      : createAddValues(initialJournalType ?? "INITIAL-PAYMENT"),
   );
   const currentValuesRef = useRef<DailyIncomeJournalValues | null>(null);
   const [liveAmount, setLiveAmount] = useState(() => Number(detailValues.amount) || 0);
@@ -186,9 +207,14 @@ export function AddTransactionWizard(props: Props) {
   const responsibilityAction = useResponsibilityRequiredRecoveryAction(footerError);
   const steps = getTransactionFormSteps(selectedType, liveAmount);
   const stepIndex = steps.indexOf(activeStep);
-  // Choosing the type is step 1 of the add workflow; the form's own steps follow it.
+  // Daily-transactions type popup already fixed the type; the tab/dialog should not reopen a picker.
+  const typeLockedFromHost = Boolean(initialEntryType);
+  // Choosing the type is step 1 unless the host already selected it on the daily transactions page.
+  const formStepOffset = typeLockedFromHost ? 1 : 2;
   const stepperLabels = [
-    !showTypePicker && selectedType ? t(`accounting.dailyIncome.wizard.typeSelector.options.${selectedType}`) : t("accounting.dailyIncome.wizard.steps.selectType"),
+    ...(typeLockedFromHost
+      ? []
+      : [!showTypePicker && selectedType ? t(`accounting.dailyIncome.wizard.typeSelector.options.${selectedType}`) : t("accounting.dailyIncome.wizard.steps.selectType")]),
     ...steps.map((step) => t(getTransactionStepLabelKey(step, selectedType))),
   ];
   const isReview = isEdit || activeStep === "review";
@@ -258,12 +284,12 @@ export function AddTransactionWizard(props: Props) {
     setShowTypePicker(true);
     setSpecialType(null);
     setSelectedType(null);
-    const nextValues = emptyTransaction("INITIAL-PAYMENT", props.paymentMethods);
+    const nextValues = createAddValues("INITIAL-PAYMENT");
     setDetailValues(nextValues);
     setLiveAmount(Number(nextValues.amount) || 0);
     // Reset only on opening or changing the edited entry; lookup refetches must preserve the draft.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, isEdit, editInitialValues, initialEntryType]);
+  }, [open, isEdit, editInitialValues, initialEntryType, initialInvoice?.invoiceId]);
 
   useEffect(() => {
     if (!props.open || isEdit) return;
@@ -328,7 +354,7 @@ export function AddTransactionWizard(props: Props) {
       setSpecialType(type);
       setSelectedType(null);
       if (options?.resetDraft) {
-        const nextValues = emptyTransaction("INITIAL-PAYMENT", props.paymentMethods);
+        const nextValues = createAddValues("INITIAL-PAYMENT");
         setDetailValues(nextValues);
         setLiveAmount(Number(nextValues.amount) || 0);
       }
@@ -338,7 +364,7 @@ export function AddTransactionWizard(props: Props) {
     setSpecialType(null);
     if (options?.resetDraft || type !== selectedType) {
       const nextValues = options?.resetDraft
-        ? emptyTransaction(type, props.paymentMethods)
+        ? createAddValues(type)
         : clearTypeSpecificFields(currentValuesRef.current ?? detailValues, type, props.paymentMethods);
       setDetailValues(nextValues);
       setLiveAmount(Number(nextValues.amount) || 0);
@@ -356,19 +382,41 @@ export function AddTransactionWizard(props: Props) {
     applyEntryType(type);
   }
 
+  function exitWorkflow() {
+    if (isSubmitting) return;
+    loanEntry.close();
+    props.onCancel();
+  }
+
   function chooseType() {
     if (isSubmitting) return;
+    // Type was chosen on the daily transactions page; never reopen a picker inside this tab/dialog.
+    if (typeLockedFromHost) {
+      exitWorkflow();
+      return;
+    }
     if (currentValuesRef.current && !specialType) setDetailValues(currentValuesRef.current);
     loanEntry.close();
     setSpecialType(null);
     setShowTypePicker(true);
   }
 
+  /** Back from the first form step: reopen in-wizard type picker, or close when type came from the page popup. */
+  function leaveTypeOrExit() {
+    if (typeLockedFromHost) {
+      exitWorkflow();
+      return;
+    }
+    chooseType();
+  }
+
   // Loans and inventory payments run their own steps; they continue this wizard's type step, stepper and footer.
   const specialTypeStep: GuidedTypeStep | null = specialType ? {
     label: t(`accounting.dailyIncome.wizard.typeSelector.options.${specialType}`),
-    onBack: chooseType,
-    onCancel: () => { loanEntry.close(); props.onCancel(); },
+    onBack: leaveTypeOrExit,
+    onCancel: exitWorkflow,
+    // Type was chosen on the daily transactions page; omit it from loan/inventory progress.
+    includeInStepper: !typeLockedFromHost,
     appearance,
   } : null;
 
@@ -401,10 +449,7 @@ export function AddTransactionWizard(props: Props) {
             else if (kind === "LOAN-DECREASE") loanEntry.openDecrease?.();
             else if (kind === "LOAN-PAYMENT") loanEntry.openPayment?.();
           }}
-          onDismiss={() => {
-            setSpecialType(null);
-            setShowTypePicker(true);
-          }}
+          onDismiss={leaveTypeOrExit}
         />
       ) : null}
       {selectedType && !specialType ? (
@@ -433,7 +478,7 @@ export function AddTransactionWizard(props: Props) {
               onStepChange={setActiveStep}
               onContinue={() => setActiveStep(steps[Math.min(stepIndex + 1, steps.length - 1)])}
               showSectionNavigation={false}
-              onChangeType={isEdit ? undefined : chooseType}
+              onChangeType={isEdit ? undefined : leaveTypeOrExit}
               changeTypeDisabled={isSubmitting}
               onStepBack={
                 isEdit
@@ -443,8 +488,8 @@ export function AddTransactionWizard(props: Props) {
                         setActiveStep(steps[stepIndex - 1]);
                         return;
                       }
-                      // Batch only preloads later steps; back can still reopen type selection.
-                      chooseType();
+                      // Host-selected type: close the tab/dialog. Otherwise reopen type selection.
+                      leaveTypeOrExit();
                     }
               }
               stepBackDisabled={isSubmitting}
@@ -514,26 +559,32 @@ export function AddTransactionWizard(props: Props) {
                   <TransactionWizardStepper step={1} labels={stepperLabels} disabled onSelectStep={() => undefined} appearance={appearance} />
                 ) : (
                   <TransactionWizardStepper
-                    step={stepIndex + 2}
+                    step={stepIndex + formStepOffset}
                     labels={stepperLabels}
                     disabled={isSubmitting}
-                    onSelectStep={(step) => (step === 1 ? chooseType() : setActiveStep(steps[step - 2]))}
+                    onSelectStep={(step) => {
+                      if (!typeLockedFromHost && step === 1) {
+                        leaveTypeOrExit();
+                        return;
+                      }
+                      setActiveStep(steps[step - formStepOffset]);
+                    }}
                     appearance={appearance}
                     batchPin={{
-                      // Type picker (1) and Review are not resume targets for batch continue.
+                      // Type picker (when present) and Review are not resume targets for batch continue.
                       pinnableSteps: steps.flatMap((formStep, index) =>
-                        formStep === "review" ? [] : [index + 2],
+                        formStep === "review" ? [] : [index + formStepOffset],
                       ),
                       pinnedStep:
                         batchStartStep && steps.includes(batchStartStep)
-                          ? steps.indexOf(batchStartStep) + 2
+                          ? steps.indexOf(batchStartStep) + formStepOffset
                           : null,
                       onPinnedStepChange: (stepNumber) => {
                         if (stepNumber == null) {
                           setBatchStartStep(null);
                           return;
                         }
-                        const formStep = steps[stepNumber - 2];
+                        const formStep = steps[stepNumber - formStepOffset];
                         setBatchStartStep(formStep && formStep !== "review" ? formStep : null);
                       },
                       disabled: isSubmitting,
@@ -549,7 +600,7 @@ export function AddTransactionWizard(props: Props) {
                 appearance={appearance}
                 formActive={!showTypePicker}
                 typePickerKey={typePickerKey}
-                onGroupChange={chooseType}
+                onGroupChange={leaveTypeOrExit}
                 isBusy={isSubmitting}
                 inventoryPaymentEnabled={inventoryPaymentEnabled}
                 loanIssueEnabled={Boolean(loanEntry.openCreate)}

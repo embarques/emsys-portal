@@ -26,6 +26,10 @@ import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { changeRequestHref } from "@/lib/change-requests/utils/navigation";
 
 import { InvoiceLineItemsSection } from "@/components/invoices/invoice-line-items-section";
+import {
+  InvoiceFinancialActionItems,
+  type InvoiceFinancialActionType,
+} from "@/components/invoices/invoice-financial-action-items";
 import { InvoiceDocumentsSection } from "@/components/invoices/invoice-documents-section";
 import { InvoiceActivitySection } from "@/components/invoices/invoice-activity-section";
 import { InvoiceBarcodeStatusSection } from "@/components/invoices/invoice-barcode-status-section";
@@ -61,6 +65,7 @@ import {
   resolveInvoicePaidStatus,
 } from "@/lib/invoices/display";
 import {
+  computeInvoiceSubtotal,
   resolveInvoicePaymentSummary,
   type Invoice,
 } from "@/lib/invoices/types";
@@ -84,14 +89,18 @@ type InvoiceViewSheetProps = {
   onDelete: (invoice: Invoice) => void;
   canEdit?: boolean;
   canDelete?: boolean;
-  /** The invoice has accounting entries, so the API refuses to delete it. */
-  deleteBlocked?: boolean;
   onManageItems: (invoice: Invoice) => void;
   manageItemsDisabled?: boolean;
   onPrint: (invoice: Invoice) => void;
   printDisabled?: boolean;
   isPrinting?: boolean;
   onAddComment: (invoiceId: string, description: string) => void;
+  onRegisterTransaction?: (
+    invoice: Invoice,
+    type: InvoiceFinancialActionType,
+  ) => void;
+  canRegisterTransactions?: boolean;
+  transactionActionsDisabled?: boolean;
 };
 
 function getOrderedPartyPhones(phones: Invoice["sender"]["phones"]) {
@@ -182,32 +191,23 @@ function formatInvoiceDeduction(amount: number): string {
   return `−${formatInvoiceMoney(Math.abs(amount))}`;
 }
 
-function InvoiceTotalCell({
-  label,
-  value,
-  tone = "default",
-}: {
-  label: string;
-  value: string;
-  tone?: "default" | "positive";
-}) {
-  return (
-    <div className="rounded-lg border border-border/60 bg-background px-3 py-2.5">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-        {label}
-      </p>
-      <p
-        className={cn(
-          "mt-1 text-base tabular-nums",
-          tone === "positive" &&
-            "font-semibold text-emerald-600 dark:text-emerald-400",
-          tone === "default" && "font-semibold text-foreground",
-        )}
-      >
-        {value}
-      </p>
-    </div>
-  );
+/** Accumulated Daily Income surcharges from the API table payload. */
+function getInvoiceSurcharge(invoice: Invoice): number {
+  const amount = Number(invoice.apiTableValues?.surcharge);
+  if (!Number.isFinite(amount) || amount <= 0) return 0;
+  return Math.round(amount * 100) / 100;
+}
+
+/** Line-items total when present; otherwise posted cost minus surcharge. */
+function getInvoiceCostLineTotal(
+  invoice: Invoice,
+  postedTotal: number,
+  surcharge: number,
+): number {
+  if (invoice.lineItems.length > 0) {
+    return computeInvoiceSubtotal(invoice.lineItems);
+  }
+  return Math.max(0, Math.round((postedTotal - surcharge) * 100) / 100);
 }
 
 export function InvoiceViewSheet({
@@ -219,13 +219,15 @@ export function InvoiceViewSheet({
   onDelete,
   canEdit = true,
   canDelete = true,
-  deleteBlocked = false,
   onManageItems,
   manageItemsDisabled = false,
   onPrint,
   printDisabled = false,
   isPrinting = false,
   onAddComment,
+  onRegisterTransaction,
+  canRegisterTransactions = false,
+  transactionActionsDisabled = false,
 }: InvoiceViewSheetProps) {
   const { t, locale } = useTranslation();
   const { hasPermission } = useAuth();
@@ -247,6 +249,8 @@ export function InvoiceViewSheet({
   const pickupReference = invoice.pickupId?.trim()
     ? `#${invoice.pickupId.trim()}`
     : empty;
+  const surcharge = getInvoiceSurcharge(invoice);
+  const costLineTotal = getInvoiceCostLineTotal(invoice, payment.invoiceTotal, surcharge);
 
   return (
     <RecordViewSheet open={open} onOpenChange={onOpenChange}>
@@ -293,6 +297,7 @@ export function InvoiceViewSheet({
             id="invoice-panel-tracking"
             aria-labelledby="invoice-tab-tracking"
           >
+            <InvoiceLineItemsSection lineItems={invoice.lineItems} />
             <InvoiceBarcodeStatusSection invoice={invoice} />
             <InvoicePackageTrackerSection invoice={invoice} />
             <InvoiceActivitySection invoice={invoice} />
@@ -304,27 +309,7 @@ export function InvoiceViewSheet({
             aria-labelledby="invoice-tab-overview"
           >
             <RecordViewSheetSection
-              title={t("invoices.view.totals")}
-              icon={Wallet}
-            >
-              <div className="grid grid-cols-3 gap-2.5 p-4">
-                <InvoiceTotalCell
-                  label={t("invoices.columns.total")}
-                  value={formatInvoiceMoney(payment.invoiceTotal)}
-                />
-                <InvoiceTotalCell
-                  label={t("invoices.columns.discount")}
-                  value={formatInvoiceDeduction(payment.discount)}
-                />
-                <InvoiceTotalCell
-                  label={t("invoices.view.payment.totalPaid")}
-                  value={formatInvoiceDeduction(payment.totalPaid)}
-                  tone={payment.totalPaid > 0 ? "positive" : "default"}
-                />
-              </div>
-            </RecordViewSheetSection>
-            <RecordViewSheetSection
-              title={t("invoices.form.sections.invoiceDetails")}
+              title={t("invoices.view.details")}
               icon={Receipt}
             >
               <RecordViewSheetDetailRow
@@ -335,34 +320,6 @@ export function InvoiceViewSheet({
                 label={t("invoices.form.fields.container")}
                 value={containerLabel}
               />
-              <RecordViewSheetDetailRow
-                label={t("invoices.view.fields.paymentStatus")}
-                labelClassName={openTone}
-                value={
-                  <Badge
-                    variant="outline"
-                    className={
-                      paidStatus === "closed"
-                        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                        : "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300"
-                    }
-                  >
-                    {getInvoicePaidStatusLabel(paidStatus, t)}
-                  </Badge>
-                }
-              />
-              <RecordViewSheetDetailRow
-                label={t("invoices.view.payment.outstandingBalance")}
-                labelClassName={openTone}
-                value={<span className={cn("font-semibold", openTone)}>{formatInvoiceMoney(payment.outstandingBalance)}</span>}
-              />
-              {payment.pendingClearance > 0 && (
-                <RecordViewSheetDetailRow
-                  label={t("invoices.view.payment.balanceToClear")}
-                  labelClassName="text-yellow-800 dark:text-yellow-300"
-                  value={<span className="font-semibold text-yellow-800 dark:text-yellow-300">{formatInvoiceMoney(payment.pendingClearance)}</span>}
-                />
-              )}
               <RecordViewSheetDetailRow
                 label={t("invoices.view.fields.paymentLocation")}
                 value={invoice.paymentBranchName || getPaymentLocationLabel(invoice.paymentLocation)}
@@ -380,6 +337,88 @@ export function InvoiceViewSheet({
                 value={invoice.supervisor?.name || invoice.pickupEmployeeName || empty}
               />
             </RecordViewSheetSection>
+            <RecordViewSheetSection
+              title={t("invoices.view.totals")}
+              icon={Wallet}
+            >
+              <RecordViewSheetDetailRow
+                label={t("invoices.view.fields.paymentStatus")}
+                value={
+                  <Badge
+                    variant="outline"
+                    className={
+                      paidStatus === "closed"
+                        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                        : "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300"
+                    }
+                  >
+                    {getInvoicePaidStatusLabel(paidStatus, t)}
+                  </Badge>
+                }
+                valueAlign="end"
+              />
+              <RecordViewSheetDetailRow
+                label={t("invoices.view.payment.cost")}
+                value={formatInvoiceMoney(costLineTotal)}
+                valueAlign="end"
+              />
+              {surcharge > 0 ? (
+                <RecordViewSheetDetailRow
+                  label={t("invoices.view.payment.surcharge")}
+                  value={
+                    <span className="font-semibold text-red-700 dark:text-red-300">
+                      {formatInvoiceMoney(surcharge)}
+                    </span>
+                  }
+                  valueAlign="end"
+                />
+              ) : null}
+              {payment.discount > 0 ? (
+                <RecordViewSheetDetailRow
+                  label={t("invoices.view.payment.discount")}
+                  value={
+                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                      {formatInvoiceDeduction(payment.discount)}
+                    </span>
+                  }
+                  valueAlign="end"
+                />
+              ) : null}
+              <RecordViewSheetDetailRow
+                label={t("invoices.view.payment.totalPaid")}
+                value={
+                  <span
+                    className={cn(
+                      payment.totalPaid > 0 &&
+                        "font-semibold text-emerald-600 dark:text-emerald-400",
+                    )}
+                  >
+                    {formatInvoiceDeduction(payment.totalPaid)}
+                  </span>
+                }
+                valueAlign="end"
+              />
+              <RecordViewSheetDetailRow
+                label={t("invoices.view.payment.outstandingBalance")}
+                value={
+                  <span className={cn("font-semibold", openTone)}>
+                    {formatInvoiceMoney(payment.outstandingBalance)}
+                  </span>
+                }
+                valueAlign="end"
+              />
+              {payment.pendingClearance > 0 ? (
+                <RecordViewSheetDetailRow
+                  label={t("invoices.view.payment.balanceToClear")}
+                  value={
+                    <span className="font-semibold text-yellow-800 dark:text-yellow-300">
+                      {formatInvoiceMoney(payment.pendingClearance)}
+                    </span>
+                  }
+                  valueAlign="end"
+                />
+              ) : null}
+            </RecordViewSheetSection>
 
             <PartySection
               title={t("invoices.form.fields.sender")}
@@ -393,8 +432,6 @@ export function InvoiceViewSheet({
                 icon={UserRound}
               />
             ) : null}
-
-            <InvoiceLineItemsSection lineItems={invoice.lineItems} />
 
             <InvoiceCommentsSection
               comments={invoice.comments}
@@ -474,6 +511,14 @@ export function InvoiceViewSheet({
                     <TableSelectionActionSeparator />
                   </>
                 ) : null}
+                {canRegisterTransactions && onRegisterTransaction ? (
+                  <InvoiceFinancialActionItems
+                    invoice={invoice}
+                    disabled={transactionActionsDisabled}
+                    trailingSeparator
+                    onSelect={onRegisterTransaction}
+                  />
+                ) : null}
                 <TableSelectionActionItem
                   onSelect={() => setActiveTab("documents")}
                   className={tableSelectionActionMenuStyles.documents}
@@ -502,14 +547,7 @@ export function InvoiceViewSheet({
           }
           onEdit={canEdit ? () => onEdit(invoice) : undefined}
           onDelete={canDelete ? () => onDelete(invoice) : undefined}
-          deleteDisabled={deleteBlocked}
-        >
-          {canDelete && deleteBlocked ? (
-            <p className="text-right text-xs text-muted-foreground">
-              {t("invoices.workspace.delete.blockedOne")}
-            </p>
-          ) : null}
-        </RecordViewSheetActions>
+        />
       </RecordViewSheetContent>
     </RecordViewSheet>
   );

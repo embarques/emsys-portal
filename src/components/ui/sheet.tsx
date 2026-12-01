@@ -34,7 +34,8 @@ const SheetOverlay = React.forwardRef<
   <SheetPrimitive.Overlay
     ref={ref}
     className={cn(
-      "z-50 bg-black/50 backdrop-blur-[1px] data-[state=open]:animate-in data-[state=closed]:animate-out",
+      // Match dialog scrim so floating layers separate clearly in dark mode.
+      "z-50 bg-black/55 backdrop-blur-[2px] dark:bg-black/75 dark:backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out",
       tabScoped ? "absolute inset-0" : "fixed inset-0",
       className,
     )}
@@ -99,7 +100,7 @@ const SheetContent = React.forwardRef<
           // Always viewport-fixed so side sheets (and their action footers)
           // pin to screen height. Overlay stays absolute when tab-scoped so
           // dimming remains inside the workspace tab only.
-          "fixed z-50 bg-background shadow-xl outline-none",
+          "fixed z-50 bg-popover text-popover-foreground shadow-2xl outline-none",
           sheetSideClasses[side],
           className,
         )}

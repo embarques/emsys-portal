@@ -33,6 +33,8 @@ export type WorkspaceFormHostProps = {
   entityId?: string;
   /** Daily-income add: pre-selected transaction entry category from the type popup. */
   transactionEntryType?: string;
+  /** Invoice preselected for an invoice payment/adjustment entry. */
+  transactionInvoiceId?: string;
   /** Preset/locked customer type when the form was opened with one (customers add). */
   customerType?: number;
   customerFormIntent?: "address" | "phone";

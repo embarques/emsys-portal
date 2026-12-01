@@ -144,17 +144,35 @@ export type CurrentTransactionSummarySection = {
   editable?: boolean;
 };
 
+export type CurrentTransactionBalanceImpact = {
+  current: string;
+  change: string;
+  next: string;
+  changeLabel: string;
+};
+
+export type CurrentTransactionFeaturedAmount = {
+  label: string;
+  value: string;
+};
+
 /** Compact unsaved-transaction summary shown in the session / loan side panel. */
 export function CurrentTransactionSummary({
   typeLabel,
   rows,
   sections,
+  balanceImpact,
+  featuredAmount,
   onEdit,
 }: {
   typeLabel: string;
   rows?: [string, ReactNode][];
   /** Grouped draft sections with optional edit jumps (loan workflows). */
   sections?: CurrentTransactionSummarySection[];
+  /** Current → change → new balance strip (loan payment / increase / decrease). */
+  balanceImpact?: CurrentTransactionBalanceImpact | null;
+  /** Single highlighted amount (new loan principal). */
+  featuredAmount?: CurrentTransactionFeaturedAmount | null;
   onEdit?: (step: number) => void;
 }) {
   const { t } = useTranslation();
@@ -205,6 +223,36 @@ export function CurrentTransactionSummary({
           ))}
         </dl>
       )}
+      {featuredAmount ? (
+        <div className="mt-4 border-t border-border/70 pt-4">
+          <dl className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-center">
+            <dt className="text-xs font-medium text-muted-foreground">{featuredAmount.label}</dt>
+            <dd className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-primary">{featuredAmount.value}</dd>
+          </dl>
+        </div>
+      ) : null}
+      {balanceImpact ? (
+        <div className="mt-4 space-y-2 border-t border-border/70 pt-4">
+          <h4 className="text-xs font-semibold text-foreground">{t("accounting.loans.summaryImpact.title")}</h4>
+          <dl
+            className="grid grid-cols-3 gap-2 rounded-xl border border-border bg-background/80 p-3"
+            aria-label={t("accounting.loans.summaryImpact.title")}
+          >
+            <div className="min-w-0 space-y-1">
+              <dt className="text-[11px] font-medium leading-4 text-muted-foreground">{t("accounting.loans.summaryImpact.currentBalance")}</dt>
+              <dd className="text-sm font-semibold tabular-nums text-orange-700 dark:text-orange-400">{balanceImpact.current}</dd>
+            </div>
+            <div className="min-w-0 space-y-1 text-center">
+              <dt className="text-[11px] font-medium leading-4 text-muted-foreground">{balanceImpact.changeLabel}</dt>
+              <dd className="text-sm font-semibold tabular-nums">{balanceImpact.change}</dd>
+            </div>
+            <div className="min-w-0 space-y-1 text-right">
+              <dt className="text-[11px] font-medium leading-4 text-muted-foreground">{t("accounting.loans.summaryImpact.newBalance")}</dt>
+              <dd className="text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">{balanceImpact.next}</dd>
+            </div>
+          </dl>
+        </div>
+      ) : null}
     </section>
   );
 }

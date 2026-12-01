@@ -830,6 +830,7 @@
       "editType": "Edit {{type}}",
       "closeoutLabel": "{{date}} · Closeout #{{id}}",
       "groups": {
+        "invoice": "Invoice",
         "income": "Register Income",
         "expenses": "Expenses",
         "transactions": "Transactions",
@@ -883,8 +884,6 @@
       },
       "quickFlow": {
         "fullBalance": "Pay full balance · {{amount}}",
-        "issueAssignment": "Employee",
-        "assignment": "Employee / loan",
         "details": "Amount & details",
         "review": "Review & save",
         "selectDispatch": "Select dispatch",
@@ -917,59 +916,59 @@
           "SALES": "Not from an invoice",
           "INVENTORY": "Received or dispatched",
           "INVENTORY-PAYMENT": "Pay for a dispatch",
-          "LOAN-DECREASE": "Decrease loan",
-          "LOAN-PAYMENT": "Employee repayment"
+          "LOAN-DECREASE": "Principal Decrease",
+          "LOAN-PAYMENT": "Loan Payment"
         },
         "options": {
           "INITIAL-PAYMENT": "Invoice",
           "PAYMENT": "Invoice payment",
-          "DISCOUNT": "Discount",
-          "SURCHARGE": "Surcharge",
+          "DISCOUNT": "Invoice discount",
+          "SURCHARGE": "Invoice surcharge",
           "SALES": "Other",
           "EXPENSE": "Expense",
           "INVENTORY": "Inventory movement",
           "INVENTORY-PAYMENT": "Inventory payment",
-          "LOAN-ISSUE": "Employee loan",
-          "LOAN-INCREASE": "Additional loan amount",
-          "LOAN-DECREASE": "Decrease loan",
-          "LOAN-PAYMENT": "Loan payment",
+          "LOAN-ISSUE": "New Loan",
+          "LOAN-INCREASE": "Principal Increase",
+          "LOAN-DECREASE": "Principal Decrease",
+          "LOAN-PAYMENT": "Loan Payment",
           "TRANSFER": "Transfer between accounts"
         },
         "groupHints": {
-          "income": "Invoice or other income",
+          "income": "Invoice payment or other income",
           "expenses": "Cash or bank expense",
           "inventory": "Movement or payment",
           "inventoryMovement": "Received or dispatched",
           "inventoryPayment": "Pay for a dispatch",
-          "loans": "Issue, adjust, or repay",
+          "transactions": "Transfer or inventory",
+          "loans": "New loan, payment, or principal change",
           "loanIssue": "New employee loan",
           "loanIncrease": "Lend more on an existing loan",
           "loanDecrease": "Reduce outstanding principal",
           "loanPayment": "Employee repayment",
           "transfers": "Between accounts",
-          "invoice": "Payment, surcharge, or discount",
           "invoicePayment": "Existing or new invoice",
-          "invoiceSurcharge": "Existing invoice",
-          "invoiceDiscount": "Existing invoice",
+          "invoiceSurcharge": "Adjust invoice balance",
+          "invoiceDiscount": "Adjust invoice balance",
           "otherIncome": "Not from an invoice"
         },
         "groups": {
           "income": "Income",
-          "expenses": "Expense",
+          "expenses": "Expenses",
           "inventory": "Inventory",
           "inventoryMovement": "Inventory",
           "inventoryPayment": "Inventory payment",
-          "loans": "Loan",
-          "loanIssue": "Employee loan",
-          "loanIncrease": "Loan increase",
-          "loanDecrease": "Loan decrease",
-          "loanPayment": "Loan payment",
+          "transactions": "Transaction",
+          "loans": "Loans",
+          "loanIssue": "New Loan",
+          "loanIncrease": "Principal Increase",
+          "loanDecrease": "Principal Decrease",
+          "loanPayment": "Loan Payment",
           "transfers": "Transfer",
-          "invoice": "Invoice",
-          "invoicePayment": "Payment",
-          "invoiceSurcharge": "Surcharge",
-          "invoiceDiscount": "Discount",
-          "otherIncome": "Other"
+          "invoicePayment": "Invoice Payment",
+          "invoiceSurcharge": "Invoice surcharge",
+          "invoiceDiscount": "Invoice discount",
+          "otherIncome": "Other Income"
         }
       },
       "workflow": {
@@ -992,17 +991,15 @@
           "PAYMENT": "Payment"
         },
         "groupHints": {
-          "invoice": "Payment, surcharge, or discount",
           "invoicePayment": "Existing or new invoice",
-          "invoiceSurcharge": "Existing invoice",
-          "invoiceDiscount": "Existing invoice",
+          "invoiceSurcharge": "Adjust invoice balance",
+          "invoiceDiscount": "Adjust invoice balance",
           "otherIncome": "Not from an invoice"
         },
         "groups": {
-          "invoice": "Invoice",
           "invoicePayment": "Payment",
-          "invoiceSurcharge": "Surcharge",
-          "invoiceDiscount": "Discount",
+          "invoiceSurcharge": "Invoice surcharge",
+          "invoiceDiscount": "Invoice discount",
           "otherIncome": "Other"
         }
       }
@@ -1015,7 +1012,7 @@
         "sectionTitle": "Invoice information"
       },
       "payment": {
-        "label": "Register Income Payment",
+        "label": "Register Invoice Payment",
         "shortLabel": "Payment",
         "description": "Record a payment for an existing invoice",
         "sectionTitle": "Payment information"
@@ -1039,14 +1036,14 @@
         "sectionTitle": "Inventory change"
       },
       "discount": {
-        "label": "Register Income Discount",
-        "shortLabel": "Discount",
+        "label": "Register invoice discount",
+        "shortLabel": "Invoice discount",
         "description": "Apply a discount",
         "sectionTitle": "Discount information"
       },
       "surcharge": {
-        "label": "Register Income Surcharge",
-        "shortLabel": "Surcharge",
+        "label": "Register invoice surcharge",
+        "shortLabel": "Invoice surcharge",
         "description": "Apply a surcharge",
         "sectionTitle": "Surcharge information"
       },
@@ -1057,9 +1054,9 @@
         "sectionTitle": "Transfer information"
       },
       "loan": {
-        "label": "Register Loan",
+        "label": "Register loan",
         "shortLabel": "Loan",
-        "description": "Record a loan transaction",
+        "description": "Register a loan transaction",
         "sectionTitle": "Loan information"
       },
       "inventoryPayment": {
@@ -1069,21 +1066,21 @@
         "sectionTitle": "Inventory payment"
       },
       "loanIssue": {
-        "label": "Register Loan",
-        "description": "Issue a new employee loan"
+        "label": "Register loan",
+        "description": "Register a new employee loan"
       },
       "loanIncrease": {
-        "label": "Register Loan Increase",
-        "description": "Lend more on an existing loan"
+        "label": "Register loan increase",
+        "description": "Register an additional amount on an existing loan"
       },
       "loanDecrease": {
-        "label": "Register Loan Decrease",
-        "description": "Reduce outstanding principal as a non-cash loss. Prior payments stay unchanged.",
-        "shortLabel": "Decrease loan"
+        "label": "Register loan decrease",
+        "description": "Register a principal reduction as a non-cash loss. Prior payments stay unchanged.",
+        "shortLabel": "Principal Decrease"
       },
       "loanPayment": {
-        "label": "Register Loan Payment",
-        "description": "Record a payment toward an employee’s loans"
+        "label": "Register loan payment",
+        "description": "Register a payment toward an employee’s loans"
       }
     },
     "form": {
@@ -1432,15 +1429,28 @@
   },
   "loans": {
     "actions": {
-      "newLoan": "New loan",
-      "newLoanPayment": "New loan payment",
-      "newLoanPaymentFor": "New loan payment for {{name}}"
+      "newLoan": "Register loan",
+      "newLoanPayment": "Register loan payment",
+      "newLoanPaymentFor": "Register loan payment for {{name}}"
     },
     "recordActions": {
-      "payment": "Make loan payment",
-      "increase": "Increase loan principal",
-      "decrease": "Decrease loan",
+      "payment": "Register payment",
+      "increase": "Register increase",
+      "decrease": "Register decrease",
       "increaseTodo": "Increasing loan principal is not enabled yet for this environment."
+    },
+    "summaryImpact": {
+      "title": "Balance impact",
+      "currentBalance": "Current balance",
+      "payment": "Payment",
+      "increase": "Increase",
+      "decrease": "Decrease",
+      "newBalance": "New balance",
+      "principal": "Principal amount"
+    },
+    "balanceStrip": {
+      "current": "Current loan balance",
+      "new": "New loan balance"
     },
     "quickLoan": {
       "hint": "Quickly fill the loan from this employee’s oldest or newest active loan.",
@@ -1541,11 +1551,11 @@
       "searchBranches": "Search branches…"
     },
     "toasts": {
-      "created": "Loan created.",
-      "createdFor": "Loan created for {{name}}.",
-      "increased": "Additional loan amount recorded.",
-      "decreased": "Loan principal decreased.",
-      "paymentRecorded": "Loan payment recorded."
+      "created": "Loan registered.",
+      "createdFor": "Loan registered for {{name}}.",
+      "increased": "Loan increase registered.",
+      "decreased": "Loan decrease registered.",
+      "paymentRecorded": "Loan payment registered."
     },
     "errors": {
       "openCloseoutRequired": "An open Daily Income closeout is required for this loan account's branch on the selected date. Open or create that closeout below, then try again.",
@@ -1577,8 +1587,8 @@
       "selectAccount": "Select account"
     },
     "paymentForm": {
-      "title": "Record loan payment",
-      "description": "Record a repayment that reduces the amount owed (raises paid, leaves principal unchanged).",
+      "title": "Register loan payment",
+      "description": "Register a repayment that reduces the amount owed (raises paid, leaves principal unchanged).",
       "employee": "Employee",
       "selectEmployee": "Select employee",
       "selectEmployeeFirst": "Select an employee first",
@@ -1597,27 +1607,17 @@
       "optional": "Optional",
       "notes": "Description",
       "notesPlaceholder": "Payment notes",
-      "submit": "Record payment",
+      "submit": "Register loan payment",
       "loanOptionDescription": "Opened {{opened}} · Balance {{balance}}",
       "journalDebit": "Debit · Destination cash or bank",
       "journalCredit": "Credit · Loan receivable",
       "sections": {
         "employee": "Employee and loan",
-        "balances": "Loan balance",
         "payment": "Payment details",
         "notes": "Reference and notes",
         "journal": "Journal entry summary"
       },
       "balances": {
-        "originalAmount": "Original loan amount",
-        "paidSoFar": "Paid so far",
-        "currentBalance": "Current balance",
-        "thisPayment": "This payment",
-        "balanceAfter": "Balance after payment",
-        "selectEmployee": "Select an employee to see their active loans.",
-        "selectLoan": "Select a loan to see its balance.",
-        "loading": "Loading active loans…",
-        "loadError": "Unable to load this employee's active loans.",
         "empty": "This employee has no active loans.",
         "overpayment": "The payment exceeds the current balance by {{amount}}."
       }
@@ -1626,7 +1626,7 @@
       "sections": {
         "loan": "Employee and loan",
         "balance": "Loan balance",
-        "amount": "Additional amount",
+        "amount": "Increase amount",
         "notes": "Reference and notes",
         "journal": "Journal entry summary"
       },
@@ -1648,7 +1648,7 @@
       "sourceAccount": "Source cash or bank account",
       "selectSourceAccount": "Select cash or bank account",
       "searchAssetAccounts": "Search cash and bank accounts",
-      "amount": "Additional amount",
+      "amount": "Increase amount",
       "date": "Date",
       "reference": "Reference number",
       "optional": "Optional",
@@ -1656,7 +1656,7 @@
       "notesPlaceholder": "Reason for the additional amount",
       "journalDebit": "Debit · Loan receivable",
       "journalCredit": "Credit · Source cash or bank",
-      "submit": "Add to loan"
+      "submit": "Register loan increase"
     },
     "reductions": {
       "empty": "No principal reductions recorded.",
@@ -1699,10 +1699,10 @@
       "notesPlaceholder": "Reason for decreasing the loan",
       "journalDebit": "Debit · Loan principal reductions",
       "journalCredit": "Credit · Loan receivable",
-      "submit": "Decrease loan",
+      "submit": "Register loan decrease",
       "lossAccountLabel": "Loss account",
       "lossAccountName": "Loan principal reductions",
-      "noMoneyMovement": "The reduction is recorded as a loss. Cash and bank accounts stay unchanged."
+      "noMoneyMovement": "The reduction is registered as a loss. Cash and bank accounts stay unchanged."
     },
     "payments": {
       "title": "Payments",
@@ -1750,8 +1750,8 @@
       "closeOther": "Close other open closeout"
     },
     "createForm": {
-      "title": "Create loan",
-      "description": "Record an employee loan, review its details, and post the journal entry.",
+      "title": "Register loan",
+      "description": "Register an employee loan, review its details, and post the journal entry.",
       "steps": {
         "employee": "Employee",
         "details": "Loan details",

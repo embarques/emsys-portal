@@ -41,7 +41,7 @@ test("principal forgiveness preserves money balances, validation and retry ident
    page.on("pageerror",error=>console.error(error.message));
    await openFixture(page);await page.evaluate(()=>{window.forgivenessFailure=true;window.visual=true;});
    await page.addScriptTag({content:script});
-   await page.getByText("The reduction is recorded as a loss. Cash and bank accounts stay unchanged.",{exact:true}).waitFor();
+   await page.getByText("The reduction is registered as a loss. Cash and bank accounts stay unchanged.",{exact:true}).waitFor();
    assert.equal(await page.locator("#loan-increase-source-account").count(),0);
    const amount=page.locator("#loan-increase-amount");
    assert.equal(await amount.getAttribute("max"),"80");
@@ -50,10 +50,10 @@ test("principal forgiveness preserves money balances, validation and retry ident
    await page.getByRole("alert").filter({hasText:"Decrease cannot exceed the open loan balance."}).waitFor();
    assert.equal(await page.evaluate(()=>window.forgivenessCalls.filter(c=>c.url.endsWith("/decreases")).length),0);
    await amount.fill("10");await page.locator("#loan-increase-description").fill("Approved forgiveness");
-   await page.getByRole("button",{name:"Decrease loan",exact:true}).click();
+   await page.getByRole("button",{name:"Register loan decrease",exact:true}).click();
    await page.getByText("Temporary forgiveness failure",{exact:true}).waitFor();
    assert.equal(await amount.inputValue(),"10");assert.equal(await page.locator("#loan-increase-description").inputValue(),"Approved forgiveness");
-   await page.getByRole("button",{name:"Decrease loan",exact:true}).click();
+   await page.getByRole("button",{name:"Register loan decrease",exact:true}).click();
    await page.getByRole("heading",{name:"Ana",exact:true}).waitFor();
    await page.getByRole("tab",{name:"Loan activity",exact:true}).click();
    await page.getByText("Approved forgiveness",{exact:true}).waitFor();

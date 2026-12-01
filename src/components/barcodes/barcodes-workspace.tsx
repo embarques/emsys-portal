@@ -6,6 +6,7 @@ import { usePrintBarcodes } from "@/lib/barcodes/hooks/use-print-barcodes";
 import { barcodeSelectionKey } from "@/lib/barcodes/print-barcodes";
 import { useInitialBarcodeFilters } from "@/lib/barcodes/hooks/use-initial-barcode-filters";
 import {
+  Ban,
   Container as ContainerIcon,
   FileText,
   PackageCheck,
@@ -1054,7 +1055,6 @@ export function BarcodesWorkspace() {
         }}
         canEdit={canUpdateInvoices}
         canDelete={canDeleteInvoices}
-        deleteBlocked={Boolean(viewInvoice?.hasAccountingEntries)}
         onManageItems={openManageItemsForInvoice}
         manageItemsDisabled={!canViewBarcodes}
         onPrint={(invoice) => {
@@ -1190,29 +1190,40 @@ export function BarcodesWorkspace() {
           if (!open) setDeleteInvoiceTarget(null);
         }}
       >
-        <CompactActionDialogContent>
+        <CompactActionDialogContent className="sm:max-w-lg">
           <CompactActionDialogHeader
-            icon={Trash2}
+            icon={deleteInvoiceTarget?.hasAccountingEntries ? Ban : Trash2}
             title={t("invoices.workspace.delete.titleOne")}
-            description={t("invoices.workspace.delete.descriptionOne", {
-              number: deleteInvoiceTarget?.invoiceNumber ?? "",
-              cannotBeUndone: t("common.dialogs.cannotBeUndone"),
-            })}
+            description={
+              deleteInvoiceTarget?.hasAccountingEntries
+                ? t("invoices.workspace.delete.blockedOne")
+                : t("invoices.workspace.delete.descriptionOne", {
+                    number: deleteInvoiceTarget?.invoiceNumber ?? "",
+                    cannotBeUndone: t("common.dialogs.cannotBeUndone"),
+                  })
+            }
           />
-          <CompactActionDialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setDeleteInvoiceTarget(null)}
-              disabled={isDeletingInvoice}
-            >
-              {t("common.actions.cancel")}
-            </Button>
-            <ConfirmDeleteButton
-              isPending={isDeletingInvoice}
-              onClick={() => void confirmDeleteInvoice()}
+          {deleteInvoiceTarget?.hasAccountingEntries ? (
+            <CompactActionDialogFooter
+              onCancel={() => setDeleteInvoiceTarget(null)}
+              cancelLabel={t("common.actions.close")}
             />
-          </CompactActionDialogFooter>
+          ) : (
+            <CompactActionDialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDeleteInvoiceTarget(null)}
+                disabled={isDeletingInvoice}
+              >
+                {t("common.actions.cancel")}
+              </Button>
+              <ConfirmDeleteButton
+                isPending={isDeletingInvoice}
+                onClick={() => void confirmDeleteInvoice()}
+              />
+            </CompactActionDialogFooter>
+          )}
         </CompactActionDialogContent>
       </Dialog>
 

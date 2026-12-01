@@ -214,7 +214,7 @@ const tabsSlice = createSlice({
       state,
       action: PayloadAction<{
         id: string;
-        form: Partial<Pick<WorkspaceTabForm, "initialWizardStep" | "focusBarcodeId" | "customerFormIntent" | "focusAddressIndex" | "formNonce" | "transactionEntryType">>;
+        form: Partial<Pick<WorkspaceTabForm, "initialWizardStep" | "focusBarcodeId" | "customerFormIntent" | "focusAddressIndex" | "formNonce" | "transactionEntryType" | "transactionInvoiceId">>;
       }>,
     ) {
       const tab = state.tabs.find((entry) => entry.id === action.payload.id);

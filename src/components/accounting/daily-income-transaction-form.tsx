@@ -38,7 +38,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { getInlineSelectOptions, QUICK_SELECT_OPTIONS_LIMIT, SearchableSelect } from "@/components/ui/searchable-select";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { focusWithoutOpeningCombobox, getNavigableFormFields, isDesktopFormNavigation, useFormEnterNavigation } from "@/hooks/use-form-enter-navigation";
+import { focusReviewStepEntry, focusWithoutOpeningCombobox, getNavigableFormFields, isDesktopFormNavigation, useFormEnterNavigation } from "@/hooks/use-form-enter-navigation";
 import { useScrollFocusedSectionToTop } from "@/hooks/use-scroll-focused-section-to-top";
 import { finalizeInventoryChangeJournal } from "@/lib/accounting/daily-income/inventory-change";
 import { formatAccountingMoney } from "@/lib/accounting/display";
@@ -343,11 +343,16 @@ export function DailyIncomeTransactionForm({
     if (!autoFocusOnMount && firstStep) return;
     const timer = window.setTimeout(() => {
       const form = formRef.current;
-      const field = activeStep === "review" || skipStepAutofocus
-        ? form?.querySelector<HTMLElement>("[data-step-heading]")
-        : form && getNavigableFormFields(form)[0];
+      if (!form) return;
+      // Review: first editable field (e.g. notes) or Save so Enter can finish the transaction.
+      if (activeStep === "review") {
+        focusReviewStepEntry(form, focusTransactionField);
+        return;
+      }
+      const field = skipStepAutofocus
+        ? form.querySelector<HTMLElement>("[data-step-heading]")
+        : getNavigableFormFields(form)[0];
       if (field) focusTransactionField(field);
-
     }, 0);
     return () => window.clearTimeout(timer);
   }, [activeStep, initialTransactionType, skipStepAutofocus, autoFocusOnMount]);

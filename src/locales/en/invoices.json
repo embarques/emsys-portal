@@ -107,6 +107,28 @@
       }
     }
   },
+  "insights": {
+    "description": "Open vs cleared invoice mix, outstanding balance, and new invoices for the selected timeframe.",
+    "balanceMix": {
+      "title": "Invoices by balance",
+      "description": "Outstanding and cleared invoices as a share of all invoices on record. Select a group for details.",
+      "chartLabel": "Invoices by balance status",
+      "totalLabel": "Total invoices",
+      "allInvoices": "Invoices on record",
+      "ofTotal": "{{percent}}% of invoices",
+      "sliceLabel": "{{label}}: {{count}} ({{percent}}% of invoices)",
+      "typeColumn": "Status",
+      "countColumn": "Count",
+      "shareColumn": "Share of invoices",
+      "balanceColumn": "Outstanding balance",
+      "balanceValue": "{{amount}} open balance",
+      "empty": "There are no invoices yet.",
+      "cleared": {
+        "label": "Cleared invoices",
+        "description": "Invoices with no open balance"
+      }
+    }
+  },
   "staging": {
     "tableAction": "Manage invoice items",
     "title": "Select invoice items for processing"
@@ -181,7 +203,6 @@
       "descriptionOne": "This will permanently remove invoice {{number}}. {{cannotBeUndone}}",
       "descriptionMany": "This will permanently remove {{count}} selected invoices. {{cannotBeUndone}}",
       "blockedOne": "This invoice has payments or other accounting entries, so it can't be deleted. Void the invoice instead.",
-      "blockedSelection_one": "{{count}} selected invoice has payments or other accounting entries and can't be deleted. Void it instead.",
       "blockedSelection_other": "{{count}} selected invoices have payments or other accounting entries and can't be deleted. Void them instead."
     }
   },
@@ -578,7 +599,8 @@
   },
   "view": {
     "tabs": "Invoice views",
-    "tracking": "Tracking",
+    "tracking": "Packages",
+    "details": "Details",
     "totals": "Totals",
     "system": "System",
     "pickupAssignment": "Pickup supervisor",
@@ -601,6 +623,9 @@
       "email": "Email"
     },
     "payment": {
+      "cost": "Cost",
+      "surcharge": "Surcharge",
+      "discount": "Discount",
       "totalPaid": "Total Paid",
       "outstandingBalance": "Outstanding Balance",
       "clearanceBreakdown": "Payments waiting to clear",
@@ -608,7 +633,7 @@
       "pendingPaymentCount_one": "{{count}} payment",
       "pendingPaymentCount_other": "{{count}} payments",
       "balanceAfterClearance": "Balance after clearing",
-      "balanceToClear": "Balance to be cleared",
+      "balanceToClear": "Payments pending clearance",
       "pendingClearanceHint": "These payments were received from the client but have not cleared yet. The outstanding balance above is the posted balance; it drops to the balance after clearing once they clear.",
       "clientUnpaid": "Unpaid",
       "clientPartiallyPaid": "Partially paid",
@@ -650,7 +675,9 @@
       "empty": "No payments recorded yet.",
       "fallbackDescription": {
         "initialPayment": "Initial payment",
-        "payment": "Payment"
+        "payment": "Payment",
+        "discount": "Discount",
+        "surcharge": "Surcharge"
       },
       "methods": {
         "cash": "Cash",
@@ -666,6 +693,7 @@
         "description": "Description",
         "amount": "Amount",
         "method": "Method",
+        "clearedStatus": "Cleared status",
         "date": "Date",
         "referenceNumber": "Internal reference number",
         "checkNumber": "Check number",

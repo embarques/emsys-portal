@@ -101,6 +101,22 @@
       }
     }
   },
+  "insights": {
+    "description": "Distribución por tipo de cliente y clientes nuevos del período seleccionado.",
+    "typeMix": {
+      "title": "Clientes por tipo",
+      "description": "Remitentes y destinatarios como proporción de todos los registros. Seleccione un tipo para ver detalles.",
+      "chartLabel": "Clientes por tipo",
+      "totalLabel": "Total de clientes",
+      "allCustomers": "Todos los registros de clientes",
+      "ofTotal": "{{percent}}% de los clientes",
+      "sliceLabel": "{{label}}: {{count}} ({{percent}}% de los clientes)",
+      "typeColumn": "Tipo",
+      "countColumn": "Cantidad",
+      "shareColumn": "Proporción de clientes",
+      "empty": "Aún no hay clientes."
+    }
+  },
   "columns": {
     "customerType": "Tipo",
     "name": "Cliente",

@@ -22,7 +22,7 @@
   },
   "clients": {
     "title": "Clients",
-    "insightsDescription": "New clients for the selected timeframe, plus directory totals.",
+    "insightsDescription": "New clients for the selected timeframe, plus sender and receiver mix.",
     "weekday": {
       "title": "By weekday created",
       "description": "New clients created on each weekday, across all records."
@@ -34,7 +34,7 @@
   },
   "invoices": {
     "title": "Invoices",
-    "insightsDescription": "New invoices for the selected timeframe, plus outstanding balance.",
+    "insightsDescription": "New invoices for the selected timeframe, plus open vs cleared mix and outstanding balance.",
     "weekday": {
       "title": "By weekday created",
       "description": "New invoices created on each weekday, across all records."

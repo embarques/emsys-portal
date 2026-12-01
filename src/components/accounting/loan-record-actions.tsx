@@ -20,7 +20,7 @@ type Props = {
   canIncrease?: boolean;
   canDecrease?: boolean;
   /**
-   * Show "Increase loan principal" even when the API / feature flag is not ready.
+   * Show "Principal Increase" even when the API / feature flag is not ready.
    * Click still calls `onAction("increase")` so the parent can toast a TODO.
    */
   showIncreaseTodo?: boolean;
