@@ -1,5 +1,9 @@
 import { BARCODE_API_TABLE_FIELDS } from "@/lib/barcodes/table-fields";
-import { assertBarcodeRouteChangeAllowed } from "@/lib/labels/route-assignment-policy";
+import {
+  assertBarcodeRouteChangeAllowed,
+  assertBarcodeStatusChangeAllowed,
+  assertRouteAssignmentStatusCompatible,
+} from "@/lib/labels/route-assignment-policy";
 import { fetchRouteDateGuard } from "@/lib/pickup-delivery-routes/api/route-business-date-api";
 import { translateCurrent } from "@/lib/i18n/translate-current";
 import { captureApiTableFields, readApiUserUsername } from "@/lib/table/api-table-fields";
@@ -303,9 +307,17 @@ export async function createBarcode(payload: BarcodeWritePayload): Promise<Barco
 }
 
 export async function updateBarcode(id: number, payload: BarcodeLogisticsPayload, existing?: Barcode): Promise<Barcode> {
-  if (payload.route !== undefined) {
-    const saved = existing ?? await fetchBarcodeById(id);
+  const saved = existing ?? ((payload.route !== undefined || payload.status) ? await fetchBarcodeById(id) : undefined);
+  if (saved && payload.route !== undefined) {
     assertBarcodeRouteChangeAllowed(saved.status, saved.route, payload.route);
+    const nextRouteId = payload.route?.id?.trim() ?? "";
+    const currentRouteId = saved.route?.id?.trim() ?? "";
+    if (nextRouteId && nextRouteId !== currentRouteId) {
+      assertRouteAssignmentStatusCompatible(payload.status ?? CONDUCE_BARCODE_STATUS);
+    }
+  }
+  if (saved && payload.status && payload.route === undefined) {
+    assertBarcodeStatusChangeAllowed(saved.status, payload.status, saved.route);
   }
   const response = await apiClient.put<ApiMutationEnvelope<unknown>>(
     `${API_ENDPOINTS.BARCODES}/${id}`,
@@ -426,7 +438,19 @@ export async function updateInvoiceBarcode(
   invoiceId: string,
   barcodeId: string | undefined,
   payload: BarcodeLogisticsPayload,
+  existing?: Barcode,
 ): Promise<Barcode> {
+  if (existing && payload.route !== undefined) {
+    assertBarcodeRouteChangeAllowed(existing.status, existing.route, payload.route);
+    const nextRouteId = payload.route?.id?.trim() ?? "";
+    const currentRouteId = existing.route?.id?.trim() ?? "";
+    if (nextRouteId && nextRouteId !== currentRouteId) {
+      assertRouteAssignmentStatusCompatible(payload.status ?? CONDUCE_BARCODE_STATUS);
+    }
+  }
+  if (existing && payload.status && payload.route === undefined) {
+    assertBarcodeStatusChangeAllowed(existing.status, payload.status, existing.route);
+  }
   const identity = barcodeId?.trim();
   const response = await apiClient.put<ApiMutationEnvelope<unknown>>(
     `${API_ENDPOINTS.EMBEDDED_BARCODES}/${encodeURIComponent(invoiceId)}`,

@@ -24,6 +24,12 @@ const BARCODE_API_ERROR_KEYS: Record<string, string> = {
   BARCODE_DELIVERY_WORKFLOW: "labels.apiErrors.deliveryWorkflow",
   "use delivery assignment for CONDUCE or the Deliver action for ENTREGADO":
     "labels.apiErrors.deliveryWorkflow",
+  "assign a daily route for CONDUCE or use the Deliver action for ENTREGADO":
+    "labels.apiErrors.deliveryWorkflow",
+
+  ASSIGNED_ROUTE_STATUS_LOCKED: "labels.apiErrors.assignedRouteStatusLocked",
+  "unassign the daily route before changing barcode status":
+    "labels.apiErrors.assignedRouteStatusLocked",
 
   DEFAULT_LABEL_STATUS_REQUIRED: "labels.apiErrors.defaultLabelStatusRequired",
   "configure a valid default label status in the branch settings before generating labels":

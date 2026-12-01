@@ -197,9 +197,11 @@ Lookups and updates should prefer **invoice-embedded** barcodes when the number 
 
 Barcode **route** is the **DR branch daily vehicle-route**, separate from invoice `receivedBy`. The barcode Route filter uses only **Equals** against `route.id`, with a dropdown of DR daily routes.
 
-Barcode **status** is a manual location flag in the logistics process (where the piece is now), not an automatic workflow stage. Workers assign it via the scanner or Barcodes table. Status options come from the tenant `barcode_statuses` collection via `GET /v1/barcodes/status-options` (labels:view). Typical values include `ALM-NY`, `DEV-NY`, `EN TRANSITO`, `ALM-RD`, `DEV-RD`, `CONDUCE`, `ENTREGADO`, `SUBASTADO`.
+Barcode **status** is a location flag in the logistics process (where the piece is now). Workers assign most statuses via the scanner or Barcodes table. Status options come from the tenant `barcode_statuses` collection via `GET /v1/barcodes/status-options` (labels:view). Typical values include `ALM-NY`, `DEV-NY`, `EN TRANSITO`, `ALM-RD`, `DEV-RD`, `CONDUCE`, `ENTREGADO`, `SUBASTADO`.
 
-**Default on create:** every newly created barcode / invoice line-item label should start as **`ALM-NY`**. The API should set this when status is omitted (including barcodes created with the invoice). The portal also sends `ALM-NY` when it must gap-fill a missing label so creates are never empty. Later location changes stay manual.
+**Route ↔ CONDUCE lock:** assigning a daily delivery route always sets status to **CONDUCE**. Choosing CONDUCE alone is not allowed — use **Assign route** instead. While a route remains assigned, free status edits are blocked; exit via **Deliver** (ENTREGADO) or return/unassign (clears the route and returns to DEV-RD). Route assignment cannot be paired with any non-CONDUCE status write.
+
+**Default on create:** every newly created barcode / invoice line-item label should start as **`ALM-NY`**. The API should set this when status is omitted (including barcodes created with the invoice). The portal also sends `ALM-NY` when it must gap-fill a missing label so creates are never empty. Later location changes stay manual except for the route/CONDUCE rules above.
 
 **Barcode statuses** (`/barcode-statuses`) opens from the **Barcode statuses** header action on both the Barcodes table and Barcode Scanner, subject to the existing labels view permission. It has no separate sidebar entry. Its list, create, update, and delete UI is wired for the forthcoming barcode-status catalog API.
 

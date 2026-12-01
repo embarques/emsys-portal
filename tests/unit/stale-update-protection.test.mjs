@@ -143,6 +143,19 @@ test("route eligibility uses local calendar dates and accepts today and future d
  assert.throws(() => labels.assertBarcodeRouteChangeAllowed({id: 7}, {id: "original"}, null), /cannot be reassigned or unassigned/);
  assert.doesNotThrow(() => labels.assertBarcodeRouteChangeAllowed({id: 7}, {id: "original"}, {id: "original"}));
  assert.doesNotThrow(() => labels.assertBarcodeRouteChangeAllowed({id: 3}, {id: "old-route"}, null));
+ assert.throws(
+  () => labels.assertBarcodeStatusChangeAllowed({id: 6, name: "CONDUCE"}, {id: 4, name: "ALM-RD"}, {id: "route-1"}),
+  /Unassign the daily route before changing barcode status/,
+ );
+ assert.throws(
+  () => labels.assertBarcodeStatusChangeAllowed({id: 4, name: "ALM-RD"}, {id: 6, name: "CONDUCE"}, null),
+  /CONDUCE requires a daily route/,
+ );
+ assert.throws(
+  () => labels.assertRouteAssignmentStatusCompatible({id: 4, name: "ALM-RD"}),
+  /always sets status to CONDUCE/,
+ );
+ assert.doesNotThrow(() => labels.assertRouteAssignmentStatusCompatible({id: 6, name: "CONDUCE"}));
 });
 
 test("invoice barcode route lock checks saved delivery status before applying any status patch", async () => {

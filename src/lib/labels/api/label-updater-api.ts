@@ -3,7 +3,12 @@ import { createRecordId } from "@/lib/customers/types";
 import type { TranslateFn } from "@/lib/feedback/messages";
 import { formatUserErrorMessage } from "@/lib/errors/format-user-error";
 import { localizeBarcodeWriteError } from "@/lib/labels/barcode-api-error";
-import { assertBarcodeRouteChangeAllowed } from "@/lib/labels/route-assignment-policy";
+import {
+  assertBarcodeRouteChangeAllowed,
+  assertBarcodeStatusChangeAllowed,
+  assertRouteAssignmentStatusCompatible,
+  isConduceBarcode,
+} from "@/lib/labels/route-assignment-policy";
 import { fetchRouteDateGuard } from "@/lib/pickup-delivery-routes/api/route-business-date-api";
 import { translateCurrent } from "@/lib/i18n/translate-current";
 import { fetchBarcodeStatusOptions } from "@/lib/barcodes/api/barcode-status-options-api";
@@ -19,6 +24,7 @@ import {
   type BarcodeWritePayload,
 } from "@/lib/labels/api/barcodes-api";
 import {
+  CONDUCE_BARCODE_STATUS,
   FALLBACK_BARCODE_STATUS_OPTIONS,
   type Barcode,
   type BarcodeScannerOptions,
@@ -243,6 +249,11 @@ function buildBarcodeWritePayload(
     const routeName = options.resolveRouteLabel?.(routeId) ?? routeId;
     if (payload.route?.id !== routeId) {
       payload.route = { id: routeId, name: routeName };
+      // Assigning a daily route always pairs with CONDUCE.
+      if (options.changeStatus && !isConduceBarcode(payload.status)) {
+        throw new Error(translateCurrent("labels.errors.routeRequiresConduce"));
+      }
+      payload.status = CONDUCE_BARCODE_STATUS;
       changed = true;
     }
   }
@@ -398,6 +409,14 @@ async function performBarcodeScanUpdate(
 
   let updated: Barcode;
   assertBarcodeRouteChangeAllowed(existing.status, existing.route, payload.route);
+  const routeChanging =
+    Boolean(options.changeRoute && payload.route?.id?.trim()) &&
+    payload.route?.id?.trim() !== existing.route?.id?.trim();
+  if (routeChanging) {
+    assertRouteAssignmentStatusCompatible(payload.status);
+  } else if (options.changeStatus) {
+    assertBarcodeStatusChangeAllowed(existing.status, payload.status, existing.route);
+  }
   if (payload.route && payload.route.id !== existing.route?.id) {
     const assertRouteDate = await fetchRouteDateGuard(options.newRouteBranchId);
     assertRouteDate(options.newRouteDate ?? "");
@@ -405,12 +424,12 @@ async function performBarcodeScanUpdate(
   try {
     const patch = {
       number: existing.number,
-      ...(options.changeStatus ? { status: payload.status } : {}),
+      ...(options.changeStatus || routeChanging ? { status: payload.status } : {}),
       ...(options.changeContainer ? { container: payload.container } : {}),
       ...(options.changeRoute ? { route: payload.route } : {}),
     };
     updated = embedded
-      ? await updateInvoiceBarcode(embedded.invoiceId, embedded.barcode.barcodeId, patch)
+      ? await updateInvoiceBarcode(embedded.invoiceId, embedded.barcode.barcodeId, patch, existing)
       : await updateBarcode(existing.id, patch, existing);
   } catch (error) {
     return {
@@ -437,9 +456,9 @@ async function performBarcodeScanUpdate(
     message: translate("labels.updater.success.labelUpdated"),
   };
 
-  if (options.changeStatus) {
+  if (options.changeStatus || routeChanging) {
     result.previousStatus = previousStatus;
-    result.newStatus = formatStatusLabel(updated.status, t);
+    result.newStatus = formatStatusLabel(updated.status ?? payload.status, t);
   }
 
   if (options.changeContainer) {
