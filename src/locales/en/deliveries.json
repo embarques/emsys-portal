@@ -4,11 +4,12 @@
     "reviewMismatch": "Delivery items do not match the selected invoice and delivery.",
     "completionMismatch": "Completion does not match the selected delivery."
   },
-  "title": "Route Deliveries",
+  "title": "Deliveries",
   "entity": "Delivery",
   "description": "Deliver route barcodes and print their invoices. Your permissions determine which deliveries are available.",
   "searchPlaceholder": "Search barcode, invoice, item, receiver, province, or container…",
   "empty": "You have no pending deliveries.",
+  "emptyScoped": "No pending deliveries match this supervisor or daily route.",
   "selectScopeEmpty": "Select a daily route supervisor or daily route in Filters to view assigned barcodes.",
   "routeWorkScope": {
     "hint": "Choose an assigned supervisor (an employee) or an assigned daily route. The list stays empty until you select one."
