@@ -18,10 +18,15 @@ export type WorkspaceTabForm = {
   /** Target record id when editing. */
   entityId?: string;
   /**
-   * Daily-income add form: selected entry category so each type can keep its own tab
-   * (e.g. Payment vs Expense for the same closeout).
+   * Daily-income add form: selected entry category that starts the workflow
+   * (e.g. PAYMENT, EXPENSE). Reused tabs update this and bump formNonce.
    */
   transactionEntryType?: string;
+  /**
+   * Daily-income add form: coarse tab bucket (income / expenses / transactions / loans).
+   * Only one add tab per group is kept open for a closeout.
+   */
+  transactionTabGroup?: string;
   /** Tab to re-activate after the form tab closes (the tab that opened it). */
   returnToTabId?: string | null;
   /**

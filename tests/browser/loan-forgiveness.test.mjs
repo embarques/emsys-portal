@@ -50,12 +50,14 @@ test("principal forgiveness preserves money balances, validation and retry ident
    await page.getByRole("alert").filter({hasText:"Decrease cannot exceed the open loan balance."}).waitFor();
    assert.equal(await page.evaluate(()=>window.forgivenessCalls.filter(c=>c.url.endsWith("/decreases")).length),0);
    await amount.fill("10");await page.locator("#loan-increase-description").fill("Approved forgiveness");
-   await page.getByRole("button",{name:"Forgive principal",exact:true}).click();
+   await page.getByRole("button",{name:"Decrease loan",exact:true}).click();
    await page.getByText("Temporary forgiveness failure",{exact:true}).waitFor();
    assert.equal(await amount.inputValue(),"10");assert.equal(await page.locator("#loan-increase-description").inputValue(),"Approved forgiveness");
-   await page.getByRole("button",{name:"Forgive principal",exact:true}).click();
-   await page.getByRole("heading",{name:"Principal reductions",exact:true}).waitFor();
-   await page.getByText("No money received",{exact:true}).waitFor();
+   await page.getByRole("button",{name:"Decrease loan",exact:true}).click();
+   await page.getByRole("heading",{name:"Ana",exact:true}).waitFor();
+   await page.getByRole("tab",{name:"Loan activity",exact:true}).click();
+   await page.getByText("Approved forgiveness",{exact:true}).waitFor();
+   await page.getByText("Loan decrease",{exact:true}).waitFor();
    const calls=await page.evaluate(()=>window.forgivenessCalls.filter(c=>c.url.endsWith("/decreases")));
    assert.equal(calls.length,2);assert.deepEqual(calls[0],calls[1]);
    assert.equal(calls[0].body.amount,10);assert.equal(calls[0].body.sourceAccount,undefined);assert.equal(calls[0].body.paymentMethod,undefined);

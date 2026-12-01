@@ -40,7 +40,7 @@ type Props = {
   children?: ReactNode;
   /**
    * When true, keep the type picker mounted but hidden and show `children` in the same shell.
-   * Preserves drill-down path so back returns to Income → Invoice (etc.), not the root.
+   * Preserves drill-down path so back returns to the prior level, not the root.
    */
   formActive?: boolean;
   /** Bump when the wizard reopens so the drill-down path resets for a new session. */
@@ -219,8 +219,11 @@ export function TransactionTypePicker({
     }
     return undefined;
   };
+  const spansFullGridRow = (item: { value?: TransactionEntryCategory; id?: string }) =>
+    item.value === "PAYMENT" || item.id === "invoicePayment";
+
   const optionTile = (option: TransactionEntryOption) => (
-    <li key={option.value}>
+    <li key={option.value} className={spansFullGridRow(option) ? "col-span-2" : undefined}>
       <PickerTile
         icon={option.icon}
         iconClassName={option.iconClassName}
@@ -237,7 +240,7 @@ export function TransactionTypePicker({
   const groupTile = (group: TransactionEntryGroup) => {
     const leaf = firstLeafOption(group);
     return (
-      <li key={group.id}>
+      <li key={group.id} className={spansFullGridRow(group) ? "col-span-2" : undefined}>
         <PickerTile
           icon={group.icon}
           iconClassName={leaf?.iconClassName ?? "text-foreground"}
@@ -254,7 +257,7 @@ export function TransactionTypePicker({
     );
   };
 
-  // Popup and wide layouts stay on a 2×2 tile grid; nested three-option levels wrap to 2+1.
+  // Popup and wide layouts use a 2-col tile grid; Payment spans the full row above Discount/Surcharge.
   const forceGrid = layout === "grid";
   const showHeading = Boolean(openGroup) || !hideRootPrompt;
 

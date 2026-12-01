@@ -27,6 +27,7 @@ export function SelectOptionButtons(props: SearchableSelectProps) {
     onSearchChange,
     advanceFocusOnSelect = true,
     clearable = true,
+    stretchInlineOptions = true,
   } = props;
   const descriptionId = useId();
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -101,10 +102,13 @@ export function SelectOptionButtons(props: SearchableSelectProps) {
             aria-describedby={descriptions.length ? `${descriptionId}-${index}` : undefined}
             tabIndex={index === focusIndex ? 0 : -1} disabled={disabled || option.disabled}
             onClick={() => select(index, true)} onKeyDown={(event) => handleKeyDown(event, index)}
-            className={cn("flex min-h-12 min-w-0 max-w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
-              props.stretchInlineOptions && "flex-1 basis-48",
+            className={cn(
+              "flex min-h-12 min-w-0 max-w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+              // Equal-width fill: 1 → full, 2 → 50/50, 3 → thirds; wrap at most 3 per row.
+              stretchInlineOptions && "flex-1 basis-[calc((100%-1rem)/3)]",
               checked ? "border-primary bg-primary/10 text-primary" : "border-input bg-card hover:bg-accent",
-              props["aria-invalid"] && "border-destructive")}>
+              props["aria-invalid"] && "border-destructive",
+            )}>
             <span aria-hidden="true" className={cn("flex size-4 shrink-0 items-center justify-center rounded-full border", checked ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/50")}>
               {checked ? <Check className="size-3" /> : null}
             </span>

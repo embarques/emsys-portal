@@ -58,7 +58,6 @@ import { useLoanEntry } from "@/lib/accounting/loans/use-loan-entry";
 import { useChartAccounts } from "@/lib/accounting/chart-accounts/hooks/use-chart-accounts";
 import { createApiListTextSearch } from "@/lib/api/search-query";
 import { normalizeApiError } from "@/lib/api/axios";
-import { useEmployeePicker } from "@/lib/employees/hooks/use-employees";
 import { useGenerateLoanReport } from "@/lib/reports/hooks/use-reports";
 import {
   buildSelectedLoansReportRequest,
@@ -71,6 +70,7 @@ import {
   type LoanWorkflowKind,
 } from "@/components/accounting/loan-workflow-dialog";
 import { useTranslation } from "@/lib/i18n";
+import { useCurrentUser } from "@/lib/users/hooks/use-users";
 import { countCompleteFilterRows } from "@/lib/table/filter-builder";
 import { useLocalizedFilterFields } from "@/lib/table/hooks/use-localized-filter-fields";
 import { buildTableSelectionResetKey, useTableSelectionReset } from "@/lib/table/directory-table-state";
@@ -189,6 +189,8 @@ export function LoansWorkspace() {
   const [paymentInitialLoan, setPaymentInitialLoan] = useState<Loan | null>(null);
   const [principalInitialLoan, setPrincipalInitialLoan] = useState<Loan | null>(null);
   const loanEntry = useLoanEntry();
+  const currentUser = useCurrentUser();
+  const userBranchId = currentUser.data?.branch?.id;
   const debouncedQuery = useDebouncedValue(filters.query);
   const { sort, onSortChange } = useTableSort(DEFAULT_LOAN_LIST_PARAMS.sort, () => setPage(1));
   const loanFilterFields = useLocalizedFilterFields(
@@ -209,7 +211,6 @@ export function LoansWorkspace() {
   );
   const loansQuery = useLoans(listParams);
   const loanTransactionsQuery = useLoanTransactions(viewLoan?.id ?? null, Boolean(viewLoan));
-  const employeesQuery = useEmployeePicker(200, { active: true });
   const accountsQuery = useChartAccounts({ page: 1, limit: 500, sort: "displayName:asc" });
   const generateLoanReportMutation = useGenerateLoanReport();
   const loans = useMemo(() => loansQuery.data?.items ?? [], [loansQuery.data?.items]);
@@ -228,22 +229,27 @@ export function LoansWorkspace() {
     [loans, selectedIds],
   );
   const selectedLoan = selectedIds.length === 1 ? selectedLoans[0] : undefined;
+  const selectedLoanInUserBranch = Boolean(
+    selectedLoan && userBranchId && selectedLoan.branch?.id === userBranchId,
+  );
   const selectionResolved = selectedLoans.length === selectedIds.length && selectedIds.length > 0;
   const selectionSameEmployee =
     selectionResolved &&
     selectedLoans.every((loan) => loan.employee.id === selectedLoans[0]?.employee.id);
   const canPaySelected =
-    Boolean(selectedLoan && loanEntry.openPayment && selectedLoan.status === "ACTIVE");
+    Boolean(selectedLoanInUserBranch && loanEntry.openPayment && selectedLoan?.status === "ACTIVE");
   const canIncreaseSelected =
-    Boolean(selectedLoan && loanEntry.openIncrease && selectedLoan.status === "ACTIVE");
+    Boolean(selectedLoanInUserBranch && loanEntry.openIncrease && selectedLoan?.status === "ACTIVE");
   const canDecreaseSelected = Boolean(
     selectedLoan &&
+      selectedLoanInUserBranch &&
       loanEntry.openDecrease &&
       selectedLoan.status === "ACTIVE" &&
       selectedLoan.balance > 0,
   );
   const showIncreaseTodoSelected = Boolean(
     selectedLoan &&
+      selectedLoanInUserBranch &&
       selectedLoan.status === "ACTIVE" &&
       (loanEntry.openPayment || loanEntry.openDecrease) &&
       !loanEntry.openIncrease,
@@ -265,8 +271,10 @@ export function LoansWorkspace() {
     : null;
   const activeFilterCount = countCompleteFilterRows(filters.rows, loanFilterFields);
   const hasActiveFilters = Boolean(filters.query.trim()) || activeFilterCount > 0;
-  const employees = employeesQuery.data?.items ?? [];
   const accounts = accountsQuery.data?.items ?? [];
+  const branchScopedAccounts = accounts.filter(
+    (account) => !account.branch?.id || account.branch.id === userBranchId,
+  );
   const loanAccountFilterOptions = accounts
     .filter((account) => account.type === "LOAN")
     .map((account) => ({
@@ -387,6 +395,7 @@ export function LoansWorkspace() {
   }
 
   function openLoanAction(loan: Loan, action: LoanRecordAction) {
+    if (!userBranchId || loan.branch?.id !== userBranchId) return;
     if (action === "payment") {
       if (!loanEntry.openPayment) return;
       setPaymentInitialLoan(loan);
@@ -396,7 +405,7 @@ export function LoansWorkspace() {
       return;
     }
     if (action === "increase") {
-      // TODO(backend): loan increase API / NEXT_PUBLIC_LOAN_INCREASE_ENABLED gate.
+      // Hidden until NEXT_PUBLIC_LOAN_INCREASE_ENABLED after remaining B12/F04 acceptance.
       if (!loanEntry.openIncrease) {
         notifyError(t("accounting.loans.recordActions.increaseTodo"));
         return;
@@ -786,9 +795,9 @@ export function LoansWorkspace() {
         payments={paymentTransactions}
         paymentsLoading={loanTransactionsQuery.isPending}
         paymentsError={paymentHistoryError}
-        canPay={Boolean(loanEntry.openPayment)}
-        canIncrease={Boolean(loanEntry.openIncrease)}
-        canDecrease={Boolean(loanEntry.openDecrease)}
+        canPay={Boolean(loanEntry.openPayment && viewLoan?.branch?.id === userBranchId)}
+        canIncrease={Boolean(loanEntry.openIncrease && viewLoan?.branch?.id === userBranchId)}
+        canDecrease={Boolean(loanEntry.openDecrease && viewLoan?.branch?.id === userBranchId)}
         showIncreaseTodo={
           Boolean(loanEntry.openPayment || loanEntry.openDecrease) && !loanEntry.openIncrease
         }
@@ -809,8 +818,7 @@ export function LoansWorkspace() {
               ? paymentInitialLoan
               : null
         }
-        employees={employees}
-        accounts={accounts}
+        accounts={branchScopedAccounts}
         onConsumedInitialLoan={clearWorkflowSeeds}
         onOpenChange={(open) => {
           setWorkflowOpen(open);

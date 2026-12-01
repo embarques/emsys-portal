@@ -120,8 +120,10 @@ export function useWorkspaceTabs() {
       mode: WorkspaceTabForm["mode"];
       entityId?: string;
       label: string;
-      /** Daily-income add: entry category so each type can open its own tab. */
+      /** Daily-income add: fine-grained entry category that starts the workflow. */
       transactionEntryType?: string;
+      /** Daily-income add: coarse tab bucket (one open tab per group). */
+      transactionTabGroup?: string;
       /** Preset/locked customer type when opening the customers add form for a party. */
       customerType?: number;
       customerFormIntent?: "address" | "phone";
@@ -179,9 +181,12 @@ export function useWorkspaceTabs() {
         params.closeOnSave,
         params.invoicePrefill,
         params.transactionEntryType,
+        params.transactionTabGroup,
       );
       if (existing) {
+        const restartWorkflow = params.transactionEntryType != null || params.transactionTabGroup != null;
         if (
+          restartWorkflow ||
           params.customerFormIntent != null ||
           params.focusAddressIndex != null ||
           params.initialWizardStep != null ||
@@ -205,10 +210,16 @@ export function useWorkspaceTabs() {
                 ...(params.focusBarcodeId != null
                   ? { focusBarcodeId: params.focusBarcodeId }
                   : { focusBarcodeId: undefined }),
+                ...(params.transactionEntryType != null
+                  ? { transactionEntryType: params.transactionEntryType }
+                  : {}),
                 formNonce: Date.now(),
               },
             }),
           );
+        }
+        if (params.label && existing.label !== params.label) {
+          dispatch(updateWorkspaceTabLabel({ id: existing.id, label: params.label }));
         }
         dispatch(setActiveWorkspaceTab(existing.id));
         navigateToTab(existing);
@@ -236,6 +247,9 @@ export function useWorkspaceTabs() {
             ...(params.customerType != null ? { customerType: params.customerType } : {}),
             ...(params.transactionEntryType
               ? { transactionEntryType: params.transactionEntryType }
+              : {}),
+            ...(params.transactionTabGroup
+              ? { transactionTabGroup: params.transactionTabGroup }
               : {}),
             ...(params.initialWizardStep != null
               ? { initialWizardStep: params.initialWizardStep }

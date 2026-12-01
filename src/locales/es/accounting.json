@@ -708,6 +708,11 @@
       "total": "Total",
       "show": "Mostrar transacciones",
       "hide": "Ocultar transacciones",
+      "showSummary": "Mostrar resumen",
+      "hideSummary": "Ocultar resumen",
+      "summaryTitle": "Resumen",
+      "summarySubtitle": "Las selecciones se actualizan mientras avanzas",
+      "summaryEmpty": "Tus selecciones aparecerán aquí.",
       "deposit": "Depósito",
       "title": "Mis transacciones",
       "subtitle": "Este cierre · {{count}} guardadas en esta sesión",
@@ -823,7 +828,13 @@
     },
     "tabs": {
       "editType": "Editar {{type}}",
-      "closeoutLabel": "{{date}} · Cierre #{{id}}"
+      "closeoutLabel": "{{date}} · Cierre #{{id}}",
+      "groups": {
+        "income": "Registrar ingreso",
+        "expenses": "Gastos",
+        "transactions": "Transacciones",
+        "loans": "Préstamos"
+      }
     },
     "loading": {
       "transaction": "Cargando transacción…",
@@ -852,10 +863,10 @@
         "review": "Verifica los importes, la asignación y los datos de pago. Edita cualquier sección y guarda la transacción.",
         "loanIssueAssignment": "Elige el empleado que recibirá este préstamo nuevo.",
         "loanIssueDetails": "Ingresa el principal y selecciona la cuenta por cobrar del préstamo y la cuenta de activo que lo financia.",
-        "loanIssueReview": "Verifica el empleado, el principal y las cuentas. Edita lo que necesites corregir y guarda.",
+        "loanIssueReview": "Revisa el empleado, el principal y las cuentas. Edita cualquier sección que necesite corrección y luego guarda.",
         "loanPaymentAssignment": "Elige el empleado y el préstamo activo al que aplicar este pago. Usa el más antiguo o el más reciente para rellenar el préstamo rápidamente.",
-        "loanPaymentDetails": "Ingresa el monto del pago y la cuenta que recibió los fondos.",
-        "loanPaymentReview": "Verifica el empleado, el préstamo, el monto del pago y las cuentas. Edita lo que necesites corregir y guarda.",
+        "loanPaymentDetails": "Ingresa el monto del pago y la cuenta que recibió los fondos. El empleado y el préstamo permanecen en el panel de resumen.",
+        "loanPaymentReview": "Verifica el monto del pago y las cuentas. El empleado y el préstamo se muestran en el panel de resumen. Edita lo que necesites corregir y guarda.",
         "loanIncreaseAssignment": "Elige el empleado y el préstamo activo al que agregarás el monto.",
         "loanIncreaseDetails": "Ingresa el monto adicional y la cuenta de activo de origen.",
         "loanIncreaseReview": "Verifica el empleado, el préstamo, el monto y las cuentas. Edita lo que necesites corregir y guarda.",
@@ -906,7 +917,7 @@
           "SALES": "Fuera de una factura",
           "INVENTORY": "Recibido o despachado",
           "INVENTORY-PAYMENT": "Pago de un despacho",
-          "LOAN-DECREASE": "Reducir principal",
+          "LOAN-DECREASE": "Disminuir préstamo",
           "LOAN-PAYMENT": "Abono del empleado"
         },
         "options": {
@@ -920,7 +931,7 @@
           "INVENTORY-PAYMENT": "Pago de inventario",
           "LOAN-ISSUE": "Préstamo a empleado",
           "LOAN-INCREASE": "Monto adicional de préstamo",
-          "LOAN-DECREASE": "Disminución de principal del préstamo",
+          "LOAN-DECREASE": "Disminuir préstamo",
           "LOAN-PAYMENT": "Pago de préstamo",
           "TRANSFER": "Transferir entre cuentas"
         },
@@ -928,7 +939,13 @@
           "income": "Factura u otro ingreso",
           "expenses": "Gasto en efectivo o banco",
           "inventory": "Movimiento o pago",
+          "inventoryMovement": "Recibido o despachado",
+          "inventoryPayment": "Pago de un despacho",
           "loans": "Emitir, ajustar o abonar",
+          "loanIssue": "Nuevo préstamo a empleado",
+          "loanIncrease": "Prestar más sobre un préstamo existente",
+          "loanDecrease": "Reducir el capital pendiente",
+          "loanPayment": "Abono del empleado",
           "transfers": "Entre cuentas",
           "invoice": "Pago, recargo o descuento",
           "invoicePayment": "Factura existente o nueva",
@@ -940,7 +957,13 @@
           "income": "Ingreso",
           "expenses": "Gasto",
           "inventory": "Inventario",
+          "inventoryMovement": "Inventario",
+          "inventoryPayment": "Pago de inventario",
           "loans": "Préstamo",
+          "loanIssue": "Préstamo a empleado",
+          "loanIncrease": "Aumento de préstamo",
+          "loanDecrease": "Disminución de préstamo",
+          "loanPayment": "Pago de préstamo",
           "transfers": "Transferencia",
           "invoice": "Factura",
           "invoicePayment": "Pago",
@@ -992,7 +1015,7 @@
         "sectionTitle": "Información de la factura"
       },
       "payment": {
-        "label": "Registrar pago de factura",
+        "label": "Registrar pago de ingreso",
         "shortLabel": "Pago",
         "description": "Registrar un pago de una factura existente",
         "sectionTitle": "Información del pago"
@@ -1010,25 +1033,25 @@
         "sectionTitle": "Información del ingreso"
       },
       "inventory": {
-        "label": "Registrar nuevo inventario",
+        "label": "Registrar inventario",
         "shortLabel": "Inventario",
         "description": "Registrar inventario recibido o despachado",
         "sectionTitle": "Cambio de inventario"
       },
       "discount": {
-        "label": "Aplicar descuento a factura",
+        "label": "Registrar descuento de ingreso",
         "shortLabel": "Descuento",
         "description": "Aplicar un descuento",
         "sectionTitle": "Información del descuento"
       },
       "surcharge": {
-        "label": "Aplicar recargo a factura",
+        "label": "Registrar recargo de ingreso",
         "shortLabel": "Recargo",
         "description": "Aplicar un recargo",
         "sectionTitle": "Información del recargo"
       },
       "transfer": {
-        "label": "Transferir cuenta",
+        "label": "Registrar transferencia",
         "shortLabel": "Transferencia",
         "description": "Transferir entre cuentas",
         "sectionTitle": "Información de la transferencia"
@@ -1046,17 +1069,17 @@
         "sectionTitle": "Pago de inventario"
       },
       "loanIssue": {
-        "label": "Registrar nuevo préstamo",
+        "label": "Registrar préstamo",
         "description": "Registrar un nuevo préstamo a un empleado"
       },
       "loanIncrease": {
-        "label": "Registrar monto adicional de préstamo",
+        "label": "Registrar aumento de préstamo",
         "description": "Prestar más sobre un préstamo existente"
       },
       "loanDecrease": {
-        "label": "Registrar disminución de principal del préstamo",
+        "label": "Registrar disminución de préstamo",
         "description": "Reduzca el capital pendiente como una pérdida sin movimiento de dinero. Los pagos anteriores no cambian.",
-        "shortLabel": "Capital condonado"
+        "shortLabel": "Disminuir préstamo"
       },
       "loanPayment": {
         "label": "Registrar pago de préstamo",
@@ -1415,8 +1438,8 @@
     "recordActions": {
       "payment": "Realizar pago de préstamo",
       "increase": "Aumentar capital del préstamo",
-      "decrease": "Disminuir capital del préstamo",
-      "increaseTodo": "Aumentar el capital del préstamo aún no está disponible. Esta acción funcionará cuando la API esté lista."
+      "decrease": "Disminuir préstamo",
+      "increaseTodo": "Aumentar el capital del préstamo aún no está habilitado en este entorno."
     },
     "quickLoan": {
       "hint": "Rellene rápidamente el préstamo con el más antiguo o el más reciente del empleado.",
@@ -1439,7 +1462,7 @@
       "ISSUE": "Préstamo otorgado",
       "INCREASE": "Monto adicional",
       "PAYMENT": "Pago",
-      "DECREASE": "Capital condonado"
+      "DECREASE": "Disminución de préstamo"
     },
     "stats": {
       "outstandingBalance": "Saldo pendiente",
@@ -1485,9 +1508,24 @@
       "paidAmount": "{{amount}} pagado"
     },
     "view": {
+      "tabs": "Secciones de la vista del préstamo",
+      "overview": "Resumen",
+      "activityTitle": "Actividad del préstamo ({{count}})",
+      "activityLoading": "Cargando actividad del préstamo…",
+      "activityEmpty": "No hay actividad registrada del préstamo.",
+      "activityFields": {
+        "dateTime": "Fecha/Hora",
+        "type": "Tipo",
+        "account": "Cuenta",
+        "amount": "Monto",
+        "reference": "Referencia",
+        "createdBy": "Creado por",
+        "description": "Descripción"
+      },
       "sections": {
         "loan": "Detalles del préstamo",
         "employee": "Empleado",
+        "activity": "Actividad del préstamo",
         "payments": "Pagos",
         "reductions": "Reducciones de capital",
         "audit": "Auditoría"
@@ -1495,6 +1533,11 @@
       "reference": "Número de referencia",
       "branch": "Sucursal",
       "morePayments": "{{count}} pago(s) más"
+    },
+    "employeeField": {
+      "branch": "Sucursal",
+      "selectBranch": "Seleccionar sucursal",
+      "searchBranches": "Buscar sucursales…"
     },
     "toasts": {
       "created": "Préstamo creado.",
@@ -1543,6 +1586,7 @@
       "selectLoan": "Seleccionar préstamo",
       "searchLoans": "Buscar préstamos",
       "loanHint": "Elija el empleado y el préstamo activo. El pago completo se aplica a ese préstamo.",
+      "loanLockedHint": "El empleado y el préstamo quedan fijos después de crear el préstamo y no se pueden cambiar aquí.",
       "receivedAccount": "Cuenta de efectivo o banco de destino",
       "selectReceivedAccount": "Seleccionar cuenta de efectivo o banco",
       "searchAssetAccounts": "Buscar cuentas de efectivo y banco",
@@ -1586,6 +1630,7 @@
         "journal": "Resumen del asiento contable"
       },
       "loanHint": "Seleccione el empleado y el préstamo activo. Esto aumenta el principal y el monto adeudado.",
+      "loanLockedHint": "El empleado y el préstamo quedan fijos después de crear el préstamo y no se pueden cambiar aquí.",
       "employee": "Empleado",
       "selectEmployee": "Seleccione un empleado",
       "searchEmployees": "Buscar empleados",
@@ -1624,7 +1669,8 @@
         "notes": "Referencia y notas",
         "journal": "Resumen del asiento"
       },
-      "loanHint": "Condone parte o la totalidad del saldo pendiente. No se recibe dinero y los pagos anteriores no cambian.",
+      "loanHint": "Disminuya parte o la totalidad del saldo pendiente. No se recibe dinero y los pagos anteriores no cambian.",
+      "loanLockedHint": "El empleado y el préstamo quedan fijos después de crear el préstamo y no se pueden cambiar aquí.",
       "employee": "Empleado",
       "selectEmployee": "Seleccionar empleado",
       "searchEmployees": "Buscar empleados",
@@ -1635,9 +1681,11 @@
       "noActiveLoans": "Este empleado no tiene préstamos activos.",
       "loanOptionDescription": "Apertura {{opened}} · Saldo {{balance}}",
       "originalAmount": "Principal actual",
-      "principalAfter": "Principal después",
+      "principalAfter": "Principal nuevo",
       "currentBalance": "Monto adeudado",
       "balanceAfter": "Monto adeudado después",
+      "principalEquationAria": "Principal actual menos monto a disminuir es igual al principal nuevo",
+      "balanceEquationAria": "Monto adeudado menos monto a disminuir es igual al monto adeudado después",
       "sourceAccount": "Cuenta de efectivo o banco de destino",
       "selectSourceAccount": "Seleccionar cuenta de efectivo o banco",
       "searchAssetAccounts": "Buscar cuentas de efectivo y banco",
@@ -1647,10 +1695,10 @@
       "reference": "Número de referencia",
       "optional": "Opcional",
       "notes": "Descripción",
-      "notesPlaceholder": "Motivo de la condonación del capital",
+      "notesPlaceholder": "Motivo de la disminución del préstamo",
       "journalDebit": "Débito · Reducciones de capital de préstamos",
       "journalCredit": "Crédito · Cuenta por cobrar del préstamo",
-      "submit": "Condonar capital",
+      "submit": "Disminuir préstamo",
       "lossAccountLabel": "Cuenta de pérdida",
       "lossAccountName": "Reducciones de capital de préstamos",
       "noMoneyMovement": "La reducción se registra como una pérdida. Las cuentas de efectivo y banco no cambian."
@@ -1713,11 +1761,9 @@
       "selectEmployee": "Seleccionar empleado",
       "searchEmployees": "Buscar empleados",
       "accounts": "Cuentas",
-      "accountsHint": "Debite la cuenta por cobrar del préstamo por el principal completo. Acredite solo la cuenta de efectivo o banco de donde salieron los fondos.",
+      "accountsHint": "Debite la cuenta por cobrar del préstamo y acredite la cuenta de efectivo o banco que lo financia.",
       "loanAccount": "Cuenta por cobrar del préstamo",
-      "loanAccountHint": "Cuentas por cobrar de este préstamo al empleado. Se actualiza por el principal completo, sin importar de qué efectivo o banco salió el dinero.",
       "sourceAccount": "Cuenta de efectivo o banco de origen",
-      "sourceAccountHint": "Caja o cuenta bancaria específica de donde salieron los fondos del préstamo. No es cuentas por cobrar.",
       "debitRole": "Débito",
       "creditRole": "Crédito",
       "selectLoanAccount": "Seleccionar cuenta por cobrar del préstamo",
@@ -1733,8 +1779,8 @@
       "notesDescription": "Descripción",
       "notesPlaceholder": "Motivo del préstamo o notas",
       "journalSummary": "Resumen del asiento contable",
-      "debit": "Débito · Cuenta por cobrar del préstamo",
-      "credit": "Crédito · Efectivo o banco de origen",
+      "debit": "Débito",
+      "credit": "Crédito",
       "closeoutRequired": "Se requiere un cierre activo de Ingresos diarios para la sucursal de la cuenta de préstamo seleccionada."
     },
     "filters": {

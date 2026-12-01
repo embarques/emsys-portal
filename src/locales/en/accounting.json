@@ -708,6 +708,11 @@
       "total": "Total",
       "show": "Show transactions",
       "hide": "Hide transactions",
+      "showSummary": "Show summary",
+      "hideSummary": "Hide summary",
+      "summaryTitle": "Summary",
+      "summarySubtitle": "Selections update as you go",
+      "summaryEmpty": "Your selections will appear here.",
       "deposit": "Deposit",
       "title": "My transactions",
       "subtitle": "This closeout · {{count}} saved this session",
@@ -823,7 +828,13 @@
     },
     "tabs": {
       "editType": "Edit {{type}}",
-      "closeoutLabel": "{{date}} · Closeout #{{id}}"
+      "closeoutLabel": "{{date}} · Closeout #{{id}}",
+      "groups": {
+        "income": "Register Income",
+        "expenses": "Expenses",
+        "transactions": "Transactions",
+        "loans": "Loans"
+      }
     },
     "loading": {
       "transaction": "Loading transaction…",
@@ -854,8 +865,8 @@
         "loanIssueDetails": "Enter the principal and select the loan receivable and the asset account that funds it.",
         "loanIssueReview": "Check the employee, principal and accounts. Edit any section that needs a correction, then save.",
         "loanPaymentAssignment": "Choose the employee and the active loan to apply this payment to. Use oldest or newest to fill the loan quickly.",
-        "loanPaymentDetails": "Enter the payment amount and the account that received the funds.",
-        "loanPaymentReview": "Check the employee, loan, payment amount and accounts. Edit any section that needs a correction, then save.",
+        "loanPaymentDetails": "Enter the payment amount and the account that received the funds. Employee and loan stay in the summary panel.",
+        "loanPaymentReview": "Check the payment amount and accounts. Employee and loan are shown in the summary panel. Edit any section that needs a correction, then save.",
         "loanIncreaseAssignment": "Choose the employee and the active loan to add to.",
         "loanIncreaseDetails": "Enter the additional amount and the source asset account.",
         "loanIncreaseReview": "Check the employee, loan, amount and accounts. Edit any section that needs a correction, then save.",
@@ -906,7 +917,7 @@
           "SALES": "Not from an invoice",
           "INVENTORY": "Received or dispatched",
           "INVENTORY-PAYMENT": "Pay for a dispatch",
-          "LOAN-DECREASE": "Reduce principal",
+          "LOAN-DECREASE": "Decrease loan",
           "LOAN-PAYMENT": "Employee repayment"
         },
         "options": {
@@ -920,7 +931,7 @@
           "INVENTORY-PAYMENT": "Inventory payment",
           "LOAN-ISSUE": "Employee loan",
           "LOAN-INCREASE": "Additional loan amount",
-          "LOAN-DECREASE": "Loan principal decrease",
+          "LOAN-DECREASE": "Decrease loan",
           "LOAN-PAYMENT": "Loan payment",
           "TRANSFER": "Transfer between accounts"
         },
@@ -928,7 +939,13 @@
           "income": "Invoice or other income",
           "expenses": "Cash or bank expense",
           "inventory": "Movement or payment",
+          "inventoryMovement": "Received or dispatched",
+          "inventoryPayment": "Pay for a dispatch",
           "loans": "Issue, adjust, or repay",
+          "loanIssue": "New employee loan",
+          "loanIncrease": "Lend more on an existing loan",
+          "loanDecrease": "Reduce outstanding principal",
+          "loanPayment": "Employee repayment",
           "transfers": "Between accounts",
           "invoice": "Payment, surcharge, or discount",
           "invoicePayment": "Existing or new invoice",
@@ -940,7 +957,13 @@
           "income": "Income",
           "expenses": "Expense",
           "inventory": "Inventory",
+          "inventoryMovement": "Inventory",
+          "inventoryPayment": "Inventory payment",
           "loans": "Loan",
+          "loanIssue": "Employee loan",
+          "loanIncrease": "Loan increase",
+          "loanDecrease": "Loan decrease",
+          "loanPayment": "Loan payment",
           "transfers": "Transfer",
           "invoice": "Invoice",
           "invoicePayment": "Payment",
@@ -992,13 +1015,13 @@
         "sectionTitle": "Invoice information"
       },
       "payment": {
-        "label": "Register invoice payment",
+        "label": "Register Income Payment",
         "shortLabel": "Payment",
         "description": "Record a payment for an existing invoice",
         "sectionTitle": "Payment information"
       },
       "expense": {
-        "label": "Register expense",
+        "label": "Register Expense",
         "shortLabel": "Expense",
         "description": "Record an expense",
         "sectionTitle": "Expense information"
@@ -1010,56 +1033,56 @@
         "sectionTitle": "Income information"
       },
       "inventory": {
-        "label": "Register new inventory",
+        "label": "Register Inventory",
         "shortLabel": "Inventory",
         "description": "Record inventory received or dispatched",
         "sectionTitle": "Inventory change"
       },
       "discount": {
-        "label": "Apply invoice discount",
+        "label": "Register Income Discount",
         "shortLabel": "Discount",
         "description": "Apply a discount",
         "sectionTitle": "Discount information"
       },
       "surcharge": {
-        "label": "Apply invoice surcharge",
+        "label": "Register Income Surcharge",
         "shortLabel": "Surcharge",
         "description": "Apply a surcharge",
         "sectionTitle": "Surcharge information"
       },
       "transfer": {
-        "label": "Transfer account",
+        "label": "Register Transfer",
         "shortLabel": "Transfer",
         "description": "Transfer between accounts",
         "sectionTitle": "Transfer information"
       },
       "loan": {
-        "label": "Register loan",
+        "label": "Register Loan",
         "shortLabel": "Loan",
         "description": "Record a loan transaction",
         "sectionTitle": "Loan information"
       },
       "inventoryPayment": {
-        "label": "Register inventory payment",
+        "label": "Register Inventory Payment",
         "shortLabel": "Inventory payment",
         "description": "Choose a dispatch to reconcile inventory and record its payments",
         "sectionTitle": "Inventory payment"
       },
       "loanIssue": {
-        "label": "Register new loan",
+        "label": "Register Loan",
         "description": "Issue a new employee loan"
       },
       "loanIncrease": {
-        "label": "Register additional loan amount",
+        "label": "Register Loan Increase",
         "description": "Lend more on an existing loan"
       },
       "loanDecrease": {
-        "label": "Register loan principal decrease",
+        "label": "Register Loan Decrease",
         "description": "Reduce outstanding principal as a non-cash loss. Prior payments stay unchanged.",
-        "shortLabel": "Principal forgiven"
+        "shortLabel": "Decrease loan"
       },
       "loanPayment": {
-        "label": "Register loan payment",
+        "label": "Register Loan Payment",
         "description": "Record a payment toward an employee’s loans"
       }
     },
@@ -1415,8 +1438,8 @@
     "recordActions": {
       "payment": "Make loan payment",
       "increase": "Increase loan principal",
-      "decrease": "Decrease loan principal",
-      "increaseTodo": "Increasing loan principal is not available yet. This action will work once the API is ready."
+      "decrease": "Decrease loan",
+      "increaseTodo": "Increasing loan principal is not enabled yet for this environment."
     },
     "quickLoan": {
       "hint": "Quickly fill the loan from this employee’s oldest or newest active loan.",
@@ -1439,7 +1462,7 @@
       "ISSUE": "Loan issued",
       "INCREASE": "Additional amount",
       "PAYMENT": "Payment",
-      "DECREASE": "Principal forgiven"
+      "DECREASE": "Loan decrease"
     },
     "stats": {
       "outstandingBalance": "Outstanding balance",
@@ -1485,9 +1508,24 @@
       "paidAmount": "{{amount}} paid"
     },
     "view": {
+      "tabs": "Loan view sections",
+      "overview": "Overview",
+      "activityTitle": "Loan activity ({{count}})",
+      "activityLoading": "Loading loan activity…",
+      "activityEmpty": "No loan activity recorded.",
+      "activityFields": {
+        "dateTime": "Date/Time",
+        "type": "Type",
+        "account": "Account",
+        "amount": "Amount",
+        "reference": "Reference",
+        "createdBy": "Created by",
+        "description": "Description"
+      },
       "sections": {
         "loan": "Loan details",
         "employee": "Employee",
+        "activity": "Loan activity",
         "payments": "Payments",
         "reductions": "Principal reductions",
         "audit": "Audit"
@@ -1495,6 +1533,11 @@
       "reference": "Reference number",
       "branch": "Branch",
       "morePayments": "{{count}} more payment(s)"
+    },
+    "employeeField": {
+      "branch": "Branch",
+      "selectBranch": "Select branch",
+      "searchBranches": "Search branches…"
     },
     "toasts": {
       "created": "Loan created.",
@@ -1543,6 +1586,7 @@
       "selectLoan": "Select loan",
       "searchLoans": "Search loans",
       "loanHint": "Choose the employee and the active loan. The full payment is applied to that loan.",
+      "loanLockedHint": "Employee and loan are fixed after the loan is created and cannot be changed here.",
       "receivedAccount": "Destination cash or bank account",
       "selectReceivedAccount": "Select cash or bank account",
       "searchAssetAccounts": "Search cash and bank accounts",
@@ -1586,6 +1630,7 @@
         "journal": "Journal entry summary"
       },
       "loanHint": "Choose the employee and the active loan. This raises principal and the amount owed.",
+      "loanLockedHint": "Employee and loan are fixed after the loan is created and cannot be changed here.",
       "employee": "Employee",
       "selectEmployee": "Select employee",
       "searchEmployees": "Search employees",
@@ -1624,7 +1669,8 @@
         "notes": "Reference and notes",
         "journal": "Journal entry summary"
       },
-      "loanHint": "Forgive part or all of the outstanding loan. No money is received; prior payments stay unchanged.",
+      "loanHint": "Decrease part or all of the outstanding loan. No money is received; prior payments stay unchanged.",
+      "loanLockedHint": "Employee and loan are fixed after the loan is created and cannot be changed here.",
       "employee": "Employee",
       "selectEmployee": "Select employee",
       "searchEmployees": "Search employees",
@@ -1635,9 +1681,11 @@
       "noActiveLoans": "This employee has no active loans.",
       "loanOptionDescription": "Opened {{opened}} · Balance {{balance}}",
       "originalAmount": "Current principal",
-      "principalAfter": "Principal after",
+      "principalAfter": "New principal",
       "currentBalance": "Amount owed",
       "balanceAfter": "Amount owed after",
+      "principalEquationAria": "Current principal minus decrease amount equals new principal",
+      "balanceEquationAria": "Amount owed minus decrease amount equals amount owed after",
       "sourceAccount": "Destination cash or bank account",
       "selectSourceAccount": "Select cash or bank account",
       "searchAssetAccounts": "Search cash and bank accounts",
@@ -1647,10 +1695,10 @@
       "reference": "Reference number",
       "optional": "Optional",
       "notes": "Description",
-      "notesPlaceholder": "Reason for forgiving the principal",
+      "notesPlaceholder": "Reason for decreasing the loan",
       "journalDebit": "Debit · Loan principal reductions",
       "journalCredit": "Credit · Loan receivable",
-      "submit": "Forgive principal",
+      "submit": "Decrease loan",
       "lossAccountLabel": "Loss account",
       "lossAccountName": "Loan principal reductions",
       "noMoneyMovement": "The reduction is recorded as a loss. Cash and bank accounts stay unchanged."
@@ -1713,11 +1761,9 @@
       "selectEmployee": "Select employee",
       "searchEmployees": "Search employees",
       "accounts": "Accounts",
-      "accountsHint": "Debit the loan receivable (accounts receivable for this loan) for the full principal. Credit only the cash or bank account the funds came from.",
+      "accountsHint": "Debit the loan receivable and credit the cash or bank account that funds it.",
       "loanAccount": "Loan receivable",
-      "loanAccountHint": "Accounts receivable for this employee loan. Updated by the full principal regardless of which cash or bank funded it.",
       "sourceAccount": "Source cash or bank account",
-      "sourceAccountHint": "Cash drawer or specific bank account where the loan funds came from. Not accounts receivable.",
       "debitRole": "Debit",
       "creditRole": "Credit",
       "selectLoanAccount": "Select loan receivable",
@@ -1733,8 +1779,8 @@
       "notesDescription": "Description",
       "notesPlaceholder": "Loan reason or notes",
       "journalSummary": "Journal entry summary",
-      "debit": "Debit · Loan receivable",
-      "credit": "Credit · Source cash or bank",
+      "debit": "Debit",
+      "credit": "Credit",
       "closeoutRequired": "An active Daily Income closeout is required for the selected loan account’s branch."
     },
     "filters": {

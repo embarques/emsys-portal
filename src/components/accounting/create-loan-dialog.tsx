@@ -30,12 +30,15 @@ import { formatLoanMoney } from "@/lib/accounting/loans/display";
 import type { LoanCreateValues } from "@/lib/accounting/loans/types";
 import type { ChartAccount } from "@/lib/accounting/chart-accounts/types";
 import { useTranslation } from "@/lib/i18n";
+import { useCurrentUser } from "@/lib/users/hooks/use-users";
 import { cn } from "@/lib/utils";
 
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  employees: Array<{ id: number; name: string }>;
+  employees?: Array<{ id: number; name: string }>;
+  /** Defaults the employee branch picker (statement / user branch). */
+  initialBranchCode?: string;
   loanAccounts: ChartAccount[];
   assetAccounts: ChartAccount[];
   onSubmit: (values: LoanCreateValues) => Promise<void>;
@@ -45,7 +48,7 @@ type Props = {
 export function CreateLoanDialog(props: Props) {
   const { t } = useTranslation();
   return <Dialog open={props.open} onOpenChange={open => { if (!props.pending) props.onOpenChange(open); }}>
-    <CompactActionDialogContent className={cn(compactActionDialogFormClassName, "sm:max-w-4xl")}>
+    <CompactActionDialogContent className={cn(compactActionDialogFormClassName, "sm:max-w-6xl")}>
       <CompactActionDialogHeader
         icon={Banknote}
         title={t("accounting.loans.createForm.title")}
@@ -56,17 +59,22 @@ export function CreateLoanDialog(props: Props) {
   </Dialog>;
 }
 
-export function CreateLoanForm({ employees, loanAccounts, assetAccounts, pending, onSubmit, onOpenChange, continuous = false, guided = false, summaryContainer, typeStep }: Props & { continuous?: boolean; guided?: boolean; summaryContainer?: HTMLElement | null; typeStep?: GuidedTypeStep }) {
+export function CreateLoanForm({ employees = [], initialBranchCode, loanAccounts, assetAccounts, pending, onSubmit, onOpenChange, continuous = false, guided = false, summaryContainer, typeStep }: Props & { continuous?: boolean; guided?: boolean; summaryContainer?: HTMLElement | null; typeStep?: GuidedTypeStep }) {
   const { t } = useTranslation();
+  const currentUser = useCurrentUser();
+  const userBranchId = currentUser.data?.branch?.id;
+  const scopedLoanAccounts = loanAccounts.filter(
+    (account) => Boolean(userBranchId) && account.branch?.id === userBranchId,
+  );
   const text = (key: string) => t(`accounting.loans.createForm.${key}`);
   const singlePage = continuous && !guided;
   const state = useCreateLoanForm(onSubmit, pending, singlePage);
-  const { form, step, busy, closeoutReady, setCloseoutReady } = state;
+  const { form, step, busy, closeoutReady, setCloseoutReady, closeoutBusy, setCloseoutBusy } = state;
   const { register, setValue, watch, formState: { errors } } = form;
   const values = watch();
-  const selectedAccount = loanAccounts.find(account => account.id === values.loanAccountId);
+  const selectedAccount = scopedLoanAccounts.find(account => account.id === values.loanAccountId);
   const inlineOptionsLimit = guided ? QUICK_SELECT_OPTIONS_LIMIT : undefined;
-  const loanAccountOptions = loanAccounts.map(account => ({ value: String(account.id), label: `${account.displayName ?? account.name}${account.branch?.name ? ` (${account.branch.name})` : ""}`, keywords: [account.name, account.displayName ?? "", account.branch?.name ?? ""] }));
+  const loanAccountOptions = scopedLoanAccounts.map(account => ({ value: String(account.id), label: `${account.displayName ?? account.name}${account.branch?.name ? ` (${account.branch.name})` : ""}`, keywords: [account.name, account.displayName ?? "", account.branch?.name ?? ""] }));
   const loanAccountInline = getInlineSelectOptions({ inlineOptionsLimit, options: loanAccountOptions, value: values.loanAccountId ? String(values.loanAccountId) : "", placeholder: text("selectLoanAccount") }) !== null;
   const sourceAccountOptions = assetAccounts.map(account => ({ value: String(account.id), label: account.displayName ?? account.name, keywords: [account.name, account.displayName ?? ""] }));
   const sourceAccountInline = getInlineSelectOptions({ inlineOptionsLimit, options: sourceAccountOptions, value: values.sourceAccountId ? String(values.sourceAccountId) : "", placeholder: text("selectSourceAccount") }) !== null;
@@ -84,9 +92,12 @@ export function CreateLoanForm({ employees, loanAccounts, assetAccounts, pending
       {text(role === "debit" ? "debitRole" : "creditRole")}
     </span>
   );
-  const review = (rows: Array<[string, string | undefined]>) => <dl className="grid gap-4 sm:grid-cols-2">
-    {rows.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 break-words whitespace-pre-wrap text-sm font-medium">{value || t("common.empty.dash")}</dd></div>)}
-  </dl>;
+  const reviewFact = (label: string, value: string | undefined) => (
+    <div className="min-w-0">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="mt-1 break-words whitespace-pre-wrap text-sm font-medium">{value || t("common.empty.dash")}</dd>
+    </div>
+  );
   return <form className="flex min-h-0 flex-1 flex-col" noValidate onKeyDown={handleEnterNavigation} onSubmit={event => { event.preventDefault(); void state.advance(); }}>
     {guided ? <LoanEntryStepNavigation kind="issue" step={step} onStepChange={state.setStep} busy={busy} typeStep={typeStep} />
       : !singlePage ? <div className="shrink-0 border-b px-5 py-4"><TransactionWizardStepper step={step} labels={stepLabels} disabled={busy} onSelectStep={state.setStep} /></div> : null}
@@ -100,6 +111,7 @@ export function CreateLoanForm({ employees, loanAccounts, assetAccounts, pending
               id="loan-employee"
               label={text("employee")}
               employees={employees}
+              initialBranchCode={initialBranchCode}
               value={values.employeeId || undefined}
               valueName={values.employeeName}
               error={errors.employeeId?.message}
@@ -129,11 +141,11 @@ export function CreateLoanForm({ employees, loanAccounts, assetAccounts, pending
                   </FieldLabelRow>
                   <SearchableSelect
                     inlineOptionsLimit={inlineOptionsLimit} clearable={false} id="loan-account" aria-label={text("loanAccount")} aria-invalid={Boolean(errors.loanAccountId)} value={values.loanAccountId ? String(values.loanAccountId) : ""}
-                    onValueChange={next => { const account = loanAccounts.find(item => item.id === Number(next)); if (account?.id !== values.loanAccountId) setCloseoutReady(false); setValue("loanAccountId", account?.id ?? 0, { shouldValidate: true }); setValue("loanAccountName", account?.displayName ?? account?.name ?? ""); setValue("loanAccountType", account?.type); }}
+                    onValueChange={next => { const account = scopedLoanAccounts.find(item => item.id === Number(next)); if (account?.id !== values.loanAccountId) setCloseoutReady(false); setValue("loanAccountId", account?.id ?? 0, { shouldValidate: true }); setValue("loanAccountName", account?.displayName ?? account?.name ?? ""); setValue("loanAccountType", account?.type); }}
                     options={loanAccountOptions}
                     placeholder={text("selectLoanAccount")} searchPlaceholder={text("searchLoanAccounts")} mobileSheet
                     className="min-h-12" />
-                  <FieldMessage error={errors.loanAccountId?.message} hint={text("loanAccountHint")} />
+                  <FieldMessage error={errors.loanAccountId?.message} />
                 </div>
               </div>
               <span aria-hidden="true" className="flex items-center justify-center py-0.5 text-muted-foreground sm:px-0.5">
@@ -157,60 +169,121 @@ export function CreateLoanForm({ employees, loanAccounts, assetAccounts, pending
                     options={sourceAccountOptions}
                     placeholder={text("selectSourceAccount")} searchPlaceholder={text("searchAssetAccounts")} mobileSheet
                     className="min-h-12" />
-                  <FieldMessage error={errors.sourceAccountId?.message} hint={text("sourceAccountHint")} />
+                  <FieldMessage error={errors.sourceAccountId?.message} />
                 </div>
               </div>
             </div>
           </FormSection>
           <FormSection variant="card" title={text("amountAndDate")}>
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">{requiredLabel("loan-principal", text("principal"))}<Input id="loan-principal" type="number" min="0.01" step="0.01" {...register("principalAmount", { setValueAs: value => value === "" ? undefined : Number(value) })} />{fieldError("principalAmount")}</div>
               <div className="space-y-2">{requiredLabel("loan-date", text("date"))}<DateInput id="loan-date" {...register("transactionDate")} />{fieldError("transactionDate")}</div>
+              <div className="space-y-2">{requiredLabel("loan-principal", text("principal"))}<Input id="loan-principal" type="number" min="0.01" step="0.01" {...register("principalAmount", { setValueAs: value => value === "" ? undefined : Number(value) })} />{fieldError("principalAmount")}</div>
             </div>
           </FormSection>
+        </div>
+        {step === 3 ? <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">{t("accounting.dailyIncome.wizard.workflow.reviewHint")}</p>
+          <FormSection
+            className={summaryContainer ? "xl:hidden" : undefined}
+            variant="card"
+            icon={Banknote}
+            title={text("steps.review")}
+            action={<Button type="button" variant="ghost" size="sm" onClick={() => state.setStep(2)}>{t("common.actions.edit")}</Button>}
+          >
+            <div className="space-y-6">
+              <dl className="grid gap-4 @md:grid-cols-3">
+                {reviewFact(text("employee"), values.employeeName)}
+                {reviewFact(text("date"), values.transactionDate)}
+                {reviewFact(text("principal"), formatLoanMoney(values.principalAmount))}
+              </dl>
+              <div className="grid gap-4 border-t pt-6 @md:grid-cols-2">
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground">{text("debitRole")}</p>
+                  <p className="text-sm font-medium">{values.loanAccountName || t("common.empty.dash")}</p>
+                  <p className="text-lg font-semibold tabular-nums">{formatLoanMoney(values.principalAmount)}</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground">{text("creditRole")}</p>
+                  <p className="text-sm font-medium">{values.sourceAccountName || t("common.empty.dash")}</p>
+                  <p className="text-lg font-semibold tabular-nums">{formatLoanMoney(values.principalAmount)}</p>
+                </div>
+              </div>
+            </div>
+          </FormSection>
+        </div> : null}
+        {singlePage || step === 3 ? (
           <FormSection variant="card" title={text("notes")}>
             <div className="space-y-4">
               <div className="space-y-2"><Label htmlFor="loan-reference">{text("reference")}</Label><Input id="loan-reference" placeholder={text("optional")} {...register("referenceNumber")} />{fieldError("referenceNumber")}</div>
               <div className="space-y-2"><Label htmlFor="loan-description">{text("notesDescription")}</Label><textarea id="loan-description" rows={3} className="flex min-h-24 w-full rounded-md border border-input bg-card px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50" placeholder={text("notesPlaceholder")} {...register("description")} />{fieldError("description")}</div>
             </div>
           </FormSection>
-        </div>
-        {step === 3 ? <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">{t("accounting.dailyIncome.wizard.workflow.reviewHint")}</p>
-          <FormSection variant="card" title={text("steps.employee")} action={<Button type="button" variant="ghost" size="sm" onClick={() => state.setStep(1)}>{t("common.actions.edit")}</Button>}>
-            {review([[text("employee"), values.employeeName]])}
-          </FormSection>
-          <FormSection variant="card" title={text("steps.details")} action={<Button type="button" variant="ghost" size="sm" onClick={() => state.setStep(2)}>{t("common.actions.edit")}</Button>}>
-            {review([[text("loanAccount"), values.loanAccountName], [text("sourceAccount"), values.sourceAccountName], [text("principal"), formatLoanMoney(values.principalAmount)], [text("date"), values.transactionDate], [text("reference"), values.referenceNumber], [text("notesDescription"), values.description]])}
-          </FormSection>
-          <FormSection variant="card" icon={Banknote} title={text("journalSummary")}>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1"><p className="text-xs text-muted-foreground">{text("debit")}</p><p className="text-sm font-medium">{values.loanAccountName}</p><p className="text-lg font-semibold tabular-nums">{formatLoanMoney(values.principalAmount)}</p></div>
-              <div className="space-y-1"><p className="text-xs text-muted-foreground">{text("credit")}</p><p className="text-sm font-medium">{values.sourceAccountName}</p><p className="text-lg font-semibold tabular-nums">{formatLoanMoney(values.principalAmount)}</p></div>
-            </div>
-          </FormSection>
-        </div> : null}
+        ) : null}
         {continuous ? (
-          <LoanCloseoutGate key={selectedAccount?.id ?? 0} branchId={selectedAccount?.branch?.id} date={values.transactionDate} onReadyChange={setCloseoutReady} />
+          <LoanCloseoutGate
+            key={selectedAccount?.id ?? 0}
+            branchId={selectedAccount?.branch?.id}
+            branchCode={selectedAccount?.branch?.code}
+            branchName={selectedAccount?.branch?.name}
+            date={values.transactionDate}
+            onReadyChange={setCloseoutReady}
+            onBusyChange={setCloseoutBusy}
+          />
         ) : (
           <div className={step > 1 ? "" : "hidden"}>
-            <LoanCloseoutPanel key={selectedAccount?.id ?? 0} branchId={selectedAccount?.branch?.id} branchCode={selectedAccount?.branch?.code} branchName={selectedAccount?.branch?.name} date={values.transactionDate} onReadyChange={setCloseoutReady} />
+            <LoanCloseoutPanel
+              key={selectedAccount?.id ?? 0}
+              branchId={selectedAccount?.branch?.id}
+              branchCode={selectedAccount?.branch?.code}
+              branchName={selectedAccount?.branch?.name}
+              date={values.transactionDate}
+              onReadyChange={setCloseoutReady}
+              onBusyChange={setCloseoutBusy}
+            />
           </div>
         )}
       </fieldset>
     </FormBody>
-    {summaryContainer ? createPortal(<CurrentTransactionSummary typeLabel={t("accounting.dailyIncome.wizard.typeSelector.options.LOAN-ISSUE")} rows={[
-      [text("employee"), values.employeeName || t("common.empty.dash")],
-      [text("debit"), <JournalSummaryLine key="debit" account={values.loanAccountName} amount={values.principalAmount} />],
-      [text("credit"), <JournalSummaryLine key="credit" account={values.sourceAccountName} amount={values.principalAmount} />],
-      [text("date"), values.transactionDate || t("common.empty.dash")],
-      ...(values.referenceNumber?.trim() ? [[text("reference"), values.referenceNumber] as [string, string]] : []),
-    ]} />, summaryContainer) : null}
+    {summaryContainer ? createPortal(
+      <CurrentTransactionSummary
+        typeLabel={t("accounting.dailyIncome.wizard.typeSelector.options.LOAN-ISSUE")}
+        onEdit={state.setStep}
+        sections={[
+          {
+            title: text("steps.employee"),
+            step: 1,
+            rows: [[text("employee"), values.employeeName || t("common.empty.dash")]],
+          },
+          {
+            title: text("steps.details"),
+            step: 2,
+            rows: [
+              [text("debitRole"), <JournalSummaryLine key="debit" account={values.loanAccountName} amount={values.principalAmount} />],
+              [text("creditRole"), <JournalSummaryLine key="credit" account={values.sourceAccountName} amount={values.principalAmount} />],
+              [text("principal"), formatLoanMoney(values.principalAmount)],
+              [text("date"), values.transactionDate || t("common.empty.dash")],
+            ],
+          },
+          ...(values.referenceNumber?.trim() || values.description?.trim() ? [{
+            title: text("notes"),
+            step: 3,
+            rows: [
+              ...(values.referenceNumber?.trim() ? [[text("reference"), values.referenceNumber] as [string, string]] : []),
+              ...(values.description?.trim() ? [[text("notesDescription"), values.description] as [string, string]] : []),
+            ],
+          }] : []),
+        ]}
+      />,
+      summaryContainer,
+    ) : null}
     {guided ? <LoanEntryStepFooter kind="issue" step={step} onStepChange={state.setStep} busy={busy} typeStep={typeStep}
       onCancel={() => onOpenChange(false)} submitLabel={text("title")} error={errors.root?.server?.message}
-      warning={step > 1 && !closeoutReady ? text("closeoutRequired") : null} submitDisabled={step > 1 && !closeoutReady} /> : (
+      warning={step > 1 && !closeoutReady ? (closeoutBusy ? t("accounting.loans.closeout.checking") : text("closeoutRequired")) : null}
+      submitDisabled={step > 1 && !closeoutReady} /> : (
     <div className="shrink-0 space-y-3 border-t bg-card px-5 py-4">
-      {errors.root?.server?.message ? <FormFooterNoticeMessage tone="error" message={errors.root.server.message} /> : (singlePage || step > 1) && !closeoutReady ? <FormFooterNoticeMessage tone="warning" message={text("closeoutRequired")} /> : null}
+      {errors.root?.server?.message ? <FormFooterNoticeMessage tone="error" message={errors.root.server.message} /> : (singlePage || step > 1) && !closeoutReady ? (
+        <FormFooterNoticeMessage tone="warning" message={closeoutBusy ? t("accounting.loans.closeout.checking") : text("closeoutRequired")} />
+      ) : null}
       <div className="flex items-center justify-between gap-3">
         <div>{!singlePage && step > 1 ? <Button type="button" variant="outline" disabled={busy} onClick={() => state.setStep(step - 1)}><ArrowLeft className="size-4" />{t("common.actions.previous")}</Button> : null}</div>
         <div className="flex items-center gap-2"><Button type="button" variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>{t("common.actions.cancel")}</Button><Button type="submit" disabled={busy || ((singlePage || step > 1) && !closeoutReady)}>

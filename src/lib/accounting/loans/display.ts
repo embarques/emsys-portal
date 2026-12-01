@@ -43,6 +43,7 @@ export function loanTransactionTypeLabel(type: LoanTransactionType, t: Translate
   switch (type) {
     case "ISSUE":
     case "INCREASE":
+    case "DECREASE":
     case "PAYMENT":
       return t(`accounting.loans.transactionTypes.${type}`);
     default:

@@ -1,6 +1,7 @@
 "use client";
 
-import { Banknote, FileSpreadsheet, Info, Printer, ReceiptText, User } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Activity, Banknote, FileSpreadsheet, Info, Printer } from "lucide-react";
 
 import {
   LoanRecordActions,
@@ -19,16 +20,27 @@ import {
   RecordViewSheetHeader,
   RecordViewSheetSection,
 } from "@/components/app-shell/record-view-sheet";
+import { RecordViewSheetTabs } from "@/components/app-shell/record-view-sheet-tabs";
 
 import { TableTagText } from "@/components/app-shell/table-tag-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  CompactTableScroll,
+  compactTableCellClassName,
+  compactTableCellWrapClassName,
+  compactTableClassName,
+  compactTableHeadClassName,
+  compactTableHeadRowClassName,
+  compactTableRowClassName,
+} from "@/components/ui/compact-table";
 import { formatAuditDateTime } from "@/lib/audit/display";
 import {
   formatLoanDate,
   formatLoanMoney,
   getLoanBalanceMoneyClass,
   loanStatusLabel,
+  loanTransactionTypeLabel,
 } from "@/lib/accounting/loans/display";
 import type { Loan, LoanTransaction } from "@/lib/accounting/loans/types";
 import { useTranslation } from "@/lib/i18n";
@@ -37,6 +49,8 @@ import {
   tableSelectionActionStyles,
 } from "@/lib/table/selection-action-styles";
 import { cn } from "@/lib/utils";
+
+const LOAN_ACTIVITY_TYPES = new Set(["PAYMENT", "DECREASE", "INCREASE"]);
 
 function loanStatusClassName(status: Loan["status"]) {
   switch (status) {
@@ -50,6 +64,34 @@ function loanStatusClassName(status: Loan["status"]) {
       return "border-transparent bg-muted text-muted-foreground";
   }
 }
+
+function loanActivitySortTime(entry: LoanTransaction): number {
+  const preferred = entry.createdAt?.trim() || entry.transactionDate?.trim() || "";
+  const parsed = preferred ? new Date(preferred).getTime() : Number.NaN;
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function loanActivityDateTimeLabel(entry: LoanTransaction, dash: string): string {
+  const createdAt = entry.createdAt?.trim();
+  if (createdAt) {
+    const formatted = formatAuditDateTime(createdAt);
+    if (formatted && formatted !== "—") return formatted;
+  }
+  return formatLoanDate(entry.transactionDate) || dash;
+}
+
+function loanActivityAccountLabel(entry: LoanTransaction, dash: string, lossAccountFallback: string): string {
+  if (entry.type === "DECREASE") {
+    return (
+      entry.adjustmentAccount?.displayName ??
+      entry.adjustmentAccount?.name ??
+      lossAccountFallback
+    );
+  }
+  return entry.assetAccount?.displayName ?? entry.assetAccount?.name ?? dash;
+}
+
+type LoanViewTab = "overview" | "activity";
 
 type Props = {
   loan: Loan | null;
@@ -86,12 +128,21 @@ export function LoanViewSheet({
   onAction,
 }: Props) {
   const { t } = useTranslation();
+  const [activeTab, setActiveTab] = useState<LoanViewTab>("overview");
+
+  const activityEntries = useMemo(
+    () =>
+      payments
+        .filter((entry) => LOAN_ACTIVITY_TYPES.has(entry.type))
+        .slice()
+        .sort((left, right) => loanActivitySortTime(right) - loanActivitySortTime(left)),
+    [payments],
+  );
 
   if (!loan) return null;
 
   const dash = t("common.empty.dash");
-  const paymentEntries = payments.filter((entry) => entry.type === "PAYMENT");
-  const reductions = payments.filter((entry) => entry.type === "DECREASE");
+  const lossAccountFallback = t("accounting.loans.decreaseForm.lossAccountName");
   const isActive = loan.status === "ACTIVE";
   const footerCanPay = Boolean(onAction) && canPay && isActive;
   const footerCanIncrease = Boolean(onAction) && canIncrease && isActive;
@@ -103,8 +154,16 @@ export function LoanViewSheet({
   const showFooter = Boolean(onPrint) || showSecondaryActionsMenu;
 
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
-      <RecordViewSheetContent>
+    <RecordViewSheet
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) setActiveTab("overview");
+        onOpenChange(nextOpen);
+      }}
+    >
+      <RecordViewSheetContent
+        className={activeTab === "activity" ? "sm:max-w-6xl" : undefined}
+      >
         <RecordViewSheetHeader
           compact
           icon={Banknote}
@@ -112,146 +171,194 @@ export function LoanViewSheet({
           title={loan.employee.name.trim() || dash}
         />
 
-        <RecordViewSheetBody>
-          <RecordViewSheetSection icon={Banknote} title={t("accounting.loans.view.sections.loan")}>
-            <RecordViewSheetDetailRow
-              label={t("accounting.loans.details.status")}
-              value={
-                <Badge className={cn("font-medium", loanStatusClassName(loan.status))}>
-                  {loanStatusLabel(loan.status, t)}
-                </Badge>
-              }
-            />
-            <RecordViewSheetDetailRow
-              label={t("accounting.loans.columns.description")}
-              value={loan.description || t("accounting.loans.fallbackDescription")}
-            />
-            <RecordViewSheetDetailRow
-              label={t("accounting.loans.details.balance")}
-              value={
-                <TableTagText className={getLoanBalanceMoneyClass(loan.balance)}>
-                  {formatLoanMoney(loan.balance)}
-                </TableTagText>
-              }
-            />
-            <RecordViewSheetDetailRow
-              label={t("accounting.loans.details.principal")}
-              value={formatLoanMoney(loan.principalAmount)}
-            />
-            <RecordViewSheetDetailRow
-              label={t("accounting.loans.details.paid")}
-              value={formatLoanMoney(loan.paidAmount)}
-            />
-            <RecordViewSheetDetailRow
-              label={t("accounting.loans.details.loanAccount")}
-              value={loan.loanAccount?.displayName ?? loan.loanAccount?.name ?? dash}
-            />
-            <RecordViewSheetDetailRow
-              label={t("accounting.loans.columns.opened")}
-              value={formatLoanDate(loan.openedAt) || dash}
-            />
-            <RecordViewSheetDetailRow
-              label={t("accounting.loans.details.lastActivity")}
-              value={formatLoanDate(loan.lastActivityAt) || dash}
-            />
-            <RecordViewSheetDetailRow
-              label={t("accounting.loans.view.reference")}
-              value={loan.referenceNumber || dash}
-            />
-            {loan.branch?.name ? (
-              <RecordViewSheetDetailRow
-                label={t("accounting.loans.view.branch")}
-                value={loan.branch.name}
-              />
-            ) : null}
-          </RecordViewSheetSection>
+        <RecordViewSheetTabs
+          idPrefix="loan"
+          aria-label={t("accounting.loans.view.tabs")}
+          value={activeTab}
+          onValueChange={setActiveTab}
+          tabs={[
+            { id: "overview" as const, label: t("accounting.loans.view.overview") },
+            { id: "activity" as const, label: t("accounting.loans.view.sections.activity") },
+          ]}
+        />
 
-          <RecordViewSheetSection icon={User} title={t("accounting.loans.view.sections.employee")}>
-            <RecordViewSheetDetailRow
-              label={t("accounting.loans.columns.employee")}
-              value={loan.employee.name || dash}
-            />
-          </RecordViewSheetSection>
-
-          <RecordViewSheetSection icon={ReceiptText} title={t("accounting.loans.view.sections.payments")}>
-            {paymentsError ? (
-              <p role="alert" className="px-4 py-3 text-sm text-destructive">{paymentsError}</p>
-            ) : paymentsLoading ? (
-              <p role="status" className="px-4 py-3 text-sm text-muted-foreground">
-                {t("accounting.loans.payments.loading")}
-              </p>
-            ) : paymentEntries.length === 0 ? (
-              <p className="px-4 py-3 text-sm text-muted-foreground">
-                {t("accounting.loans.payments.noneRecorded")}
-              </p>
-            ) : (
-              paymentEntries.map((payment) => (
-                <div
-                  key={payment.id}
-                  className="border-b border-border/80 px-4 py-2.5 last:border-b-0 even:bg-muted/25"
+        {activeTab === "activity" ? (
+          <RecordViewSheetBody
+            role="tabpanel"
+            id="loan-panel-activity"
+            aria-labelledby="loan-tab-activity"
+          >
+            <RecordViewSheetSection
+              icon={Activity}
+              title={t("accounting.loans.view.activityTitle", { count: activityEntries.length })}
+            >
+              {paymentsError ? (
+                <p role="alert" className="px-4 py-3 text-sm text-destructive">
+                  {paymentsError}
+                </p>
+              ) : paymentsLoading ? (
+                <p role="status" className="px-4 py-3 text-sm text-muted-foreground">
+                  {t("accounting.loans.view.activityLoading")}
+                </p>
+              ) : activityEntries.length === 0 ? (
+                <p className="p-4 text-sm text-muted-foreground">
+                  {t("accounting.loans.view.activityEmpty")}
+                </p>
+              ) : (
+                <CompactTableScroll
+                  aria-label={t("accounting.loans.view.activityTitle", {
+                    count: activityEntries.length,
+                  })}
                 >
-                  <div className="flex items-start justify-between gap-3 text-sm">
-                    <div className="min-w-0">
-                      <p className="font-medium">
-                        {formatLoanDate(payment.transactionDate) || dash}
-                      </p>
-                      <p className="truncate text-muted-foreground">
-                        {payment.assetAccount?.displayName ??
-                          payment.assetAccount?.name ??
-                          t("accounting.loans.transactionTypes.PAYMENT")}
-                      </p>
-                      {payment.referenceNumber ? (
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {t("accounting.loans.payments.refLabel")}: {payment.referenceNumber}
-                        </p>
-                      ) : null}
-                      {payment.description ? (
-                        <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-                          {payment.description}
-                        </p>
-                      ) : null}
-                    </div>
-                    <p className="shrink-0 font-semibold">{formatLoanMoney(payment.amount)}</p>
-                  </div>
-                </div>
-              ))
-            )}
-          </RecordViewSheetSection>
-
-          <RecordViewSheetSection icon={ReceiptText} title={t("accounting.loans.view.sections.reductions")}>
-            {paymentsError ? <p role="alert" className="px-4 py-3 text-sm text-destructive">{paymentsError}</p> : paymentsLoading ? <p role="status" className="px-4 py-3 text-sm text-muted-foreground">{t("accounting.loans.payments.loading")}</p> : reductions.length === 0 ? <p className="px-4 py-3 text-sm text-muted-foreground">{t("accounting.loans.reductions.empty")}</p> : reductions.map((entry) => (
-              <div key={entry.id} className="border-b border-border/80 px-4 py-2.5 last:border-b-0 even:bg-muted/25">
-                <div className="flex items-start justify-between gap-3 text-sm">
-                  <div className="min-w-0">
-                    <p className="font-medium">{formatLoanDate(entry.transactionDate) || dash}</p>
-                    <p className="text-muted-foreground">{entry.adjustmentAccount?.displayName ?? entry.adjustmentAccount?.name ?? t("accounting.loans.decreaseForm.lossAccountName")}</p>
-                    <p className="text-xs text-muted-foreground">{t("accounting.loans.reductions.noneReceived")}</p>
-                    {entry.referenceNumber ? <p className="mt-1 text-xs text-muted-foreground">{t("accounting.loans.payments.refLabel")}: {entry.referenceNumber}</p> : null}
-                    {entry.description ? <p className="mt-1 whitespace-pre-wrap break-words text-xs text-muted-foreground">{entry.description}</p> : null}
-                  </div>
-                  <p className="shrink-0 font-semibold">{formatLoanMoney(entry.amount)}</p>
-                </div>
-              </div>
-            ))}
-          </RecordViewSheetSection>
-
-          <RecordViewSheetSection icon={Info} title={t("accounting.loans.view.sections.audit")}>
-            <RecordViewSheetDetailRow
-              label={t("common.audit.dateCreated")}
-              value={loan.createdAt ? formatAuditDateTime(loan.createdAt) : dash}
-            />
-            <RecordViewSheetDetailRow
-              label={t("common.audit.createdBy")}
-              value={loan.createdBy || dash}
-            />
-            {loan.updatedAt ? (
+                  <table className={compactTableClassName}>
+                    <thead>
+                      <tr className={compactTableHeadRowClassName}>
+                        <th className={compactTableHeadClassName}>
+                          {t("accounting.loans.view.activityFields.dateTime")}
+                        </th>
+                        <th className={compactTableHeadClassName}>
+                          {t("accounting.loans.view.activityFields.type")}
+                        </th>
+                        <th className={compactTableHeadClassName}>
+                          {t("accounting.loans.view.activityFields.account")}
+                        </th>
+                        <th className={cn(compactTableHeadClassName, "text-right")}>
+                          {t("accounting.loans.view.activityFields.amount")}
+                        </th>
+                        <th className={compactTableHeadClassName}>
+                          {t("accounting.loans.view.activityFields.reference")}
+                        </th>
+                        <th className={compactTableHeadClassName}>
+                          {t("accounting.loans.view.activityFields.createdBy")}
+                        </th>
+                        <th className={compactTableHeadClassName}>
+                          {t("accounting.loans.view.activityFields.description")}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {activityEntries.map((entry) => {
+                        const reference = entry.referenceNumber?.trim() ?? "";
+                        const createdBy = entry.createdBy?.trim() ?? "";
+                        const description = entry.description?.trim() ?? "";
+                        return (
+                          <tr key={entry.id} className={compactTableRowClassName}>
+                            <td className={compactTableCellClassName}>
+                              {loanActivityDateTimeLabel(entry, dash)}
+                            </td>
+                            <td className={compactTableCellClassName}>
+                              {loanTransactionTypeLabel(entry.type, t)}
+                            </td>
+                            <td className={compactTableCellClassName}>
+                              {loanActivityAccountLabel(entry, dash, lossAccountFallback)}
+                            </td>
+                            <td
+                              className={cn(
+                                compactTableCellClassName,
+                                "text-right font-semibold tabular-nums",
+                              )}
+                            >
+                              {formatLoanMoney(entry.amount)}
+                            </td>
+                            <td className={compactTableCellClassName}>
+                              {reference || dash}
+                            </td>
+                            <td className={compactTableCellClassName}>
+                              {createdBy || dash}
+                            </td>
+                            <td className={compactTableCellWrapClassName}>
+                              {description || dash}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </CompactTableScroll>
+              )}
+            </RecordViewSheetSection>
+          </RecordViewSheetBody>
+        ) : (
+          <RecordViewSheetBody
+            role="tabpanel"
+            id="loan-panel-overview"
+            aria-labelledby="loan-tab-overview"
+          >
+            <RecordViewSheetSection icon={Banknote} title={t("accounting.loans.view.sections.loan")}>
               <RecordViewSheetDetailRow
-                label={t("common.audit.dateModified")}
-                value={formatAuditDateTime(loan.updatedAt)}
+                label={t("accounting.loans.columns.employee")}
+                value={loan.employee.name || dash}
               />
-            ) : null}
-          </RecordViewSheetSection>
-        </RecordViewSheetBody>
+              <RecordViewSheetDetailRow
+                label={t("accounting.loans.details.status")}
+                value={
+                  <Badge className={cn("font-medium", loanStatusClassName(loan.status))}>
+                    {loanStatusLabel(loan.status, t)}
+                  </Badge>
+                }
+              />
+              <RecordViewSheetDetailRow
+                label={t("accounting.loans.columns.description")}
+                value={loan.description || t("accounting.loans.fallbackDescription")}
+              />
+              <RecordViewSheetDetailRow
+                label={t("accounting.loans.details.balance")}
+                value={
+                  <TableTagText className={getLoanBalanceMoneyClass(loan.balance)}>
+                    {formatLoanMoney(loan.balance)}
+                  </TableTagText>
+                }
+              />
+              <RecordViewSheetDetailRow
+                label={t("accounting.loans.details.principal")}
+                value={formatLoanMoney(loan.principalAmount)}
+              />
+              <RecordViewSheetDetailRow
+                label={t("accounting.loans.details.paid")}
+                value={formatLoanMoney(loan.paidAmount)}
+              />
+              <RecordViewSheetDetailRow
+                label={t("accounting.loans.details.loanAccount")}
+                value={loan.loanAccount?.displayName ?? loan.loanAccount?.name ?? dash}
+              />
+              <RecordViewSheetDetailRow
+                label={t("accounting.loans.columns.opened")}
+                value={formatLoanDate(loan.openedAt) || dash}
+              />
+              <RecordViewSheetDetailRow
+                label={t("accounting.loans.details.lastActivity")}
+                value={formatLoanDate(loan.lastActivityAt) || dash}
+              />
+              <RecordViewSheetDetailRow
+                label={t("accounting.loans.view.reference")}
+                value={loan.referenceNumber || dash}
+              />
+              {loan.branch?.name ? (
+                <RecordViewSheetDetailRow
+                  label={t("accounting.loans.view.branch")}
+                  value={loan.branch.name}
+                />
+              ) : null}
+            </RecordViewSheetSection>
+
+            <RecordViewSheetSection icon={Info} title={t("accounting.loans.view.sections.audit")}>
+              <RecordViewSheetDetailRow
+                label={t("common.audit.dateCreated")}
+                value={loan.createdAt ? formatAuditDateTime(loan.createdAt) : dash}
+              />
+              <RecordViewSheetDetailRow
+                label={t("common.audit.createdBy")}
+                value={loan.createdBy || dash}
+              />
+              {loan.updatedAt ? (
+                <RecordViewSheetDetailRow
+                  label={t("common.audit.dateModified")}
+                  value={formatAuditDateTime(loan.updatedAt)}
+                />
+              ) : null}
+            </RecordViewSheetSection>
+          </RecordViewSheetBody>
+        )}
 
         {showFooter ? (
           <RecordViewSheetActions
