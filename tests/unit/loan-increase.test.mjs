@@ -37,7 +37,7 @@ test("additional loan amount posts to the loan's increase command with the sourc
  const loan=await api.increaseLoan(requestId, values);
  assert.equal(calls.length,1);
  assert.equal(calls[0][0],"/loans/42/increases");
- assert.deepEqual(calls[0][1],{requestId,employee:{id:7,name:"Ana"},sourceAccount:{id:3,name:"Cash on hand",type:"ASSET"},amount:200,transactionDate:"2026-11-11",referenceNumber:"",description:"Extra"});
+ assert.deepEqual(calls[0][1],{requestId,sourceAccount:{id:3,name:"Cash on hand",type:"ASSET"},amount:200,transactionDate:"2026-11-11",referenceNumber:"",description:"Extra"});
  assert.equal(loan.balance,600);
 });
 
@@ -123,12 +123,12 @@ test("concurrent identical submissions share one frozen wire request", async () 
  assert.deepEqual(results[0],results[1]);
 });
 
-test("uncertain commands are isolated by scope, loan and every submitted field", async () => {
+test("uncertain commands are isolated by scope, loan and every submitted wire field", async () => {
  const calls=[];
  const submit=sessionFixture(async(url,body)=>{calls.push({url,body:structuredClone(body)});throw Error("Uncertain");});
  for(const [scope,input] of [
   ["company-a:actor-a",values], ["company-b:actor-a",values], ["company-a:actor-b",values],
-  ...["loanId","employeeId","employeeName","sourceAccountId","sourceAccountName","sourceAccountType","amount","transactionDate","referenceNumber","description"].map(field=>[
+  ...["loanId","sourceAccountId","sourceAccountName","sourceAccountType","amount","transactionDate","referenceNumber","description"].map(field=>[
    "company-a:actor-a",{...values,[field]:typeof values[field]==="number"?values[field]+1:`${values[field]}-changed`},
   ]),
  ]) await assert.rejects(submit(scope,input),/Uncertain/);
