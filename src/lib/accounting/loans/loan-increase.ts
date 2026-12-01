@@ -1,4 +1,6 @@
-/** Keep the command hidden until deployed loan lifecycle/replay acceptance is complete (B12). */
+/** Loan principal increase is available in Add transaction and loan record actions. */
 export function isLoanIncreaseEnabled(): boolean {
-  return typeof process !== "undefined" && process.env.NEXT_PUBLIC_LOAN_INCREASE_ENABLED === "true";
+  if (typeof process === "undefined") return true;
+  // Default on; set NEXT_PUBLIC_LOAN_INCREASE_ENABLED=false to hide.
+  return process.env.NEXT_PUBLIC_LOAN_INCREASE_ENABLED !== "false";
 }
