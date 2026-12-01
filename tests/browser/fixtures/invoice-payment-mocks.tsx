@@ -10,6 +10,7 @@ export function useResponsibilityAccess(type: string) {
 export function useAuth() { return { hasPermission: () => true }; }
 export function useFeedback() { return { notifySuccess: () => {}, notifyError: (error: string) => { document.getElementById("error")!.textContent = error; } }; }
 export function useEmployees() { return { data: { items: [] } }; }
+export function useEmployeePicker() { return { data: { items: [] } }; }
 export function useActiveRoutePicker() { return { data: routes }; }
 export function useChartAccounts() { return { data: routes }; }
 export function useAccountingPaymentMethods() { return { data: methods }; }
@@ -22,12 +23,12 @@ export function useCreateDailyIncomeJournal() {
 
 // Replace the large field layout only. The tested form retains its production RHF,
 // Zod validation, defaults, effects, navigation snapshot and submission handler.
-export function RegisterInvoiceTransactionFields({ watch, setValue }: {
-  watch: UseFormWatch<DailyIncomeJournalValues>; setValue: UseFormSetValue<DailyIncomeJournalValues>;
+export function RegisterInvoiceTransactionFields({ watch, setValue, showEmployee = true }: {
+  watch: UseFormWatch<DailyIncomeJournalValues>; setValue: UseFormSetValue<DailyIncomeJournalValues>; showEmployee?: boolean;
 }) {
   return <>
-    <output id="collector">{watch("employeeId") ?? "self"}</output>
-    <button type="button" onClick={() => { setValue("assigneeSource", "employee", { shouldValidate: true }); setValue("employeeId", 99, { shouldValidate: true }); setValue("employeeName", "Collector", { shouldValidate: true }); }}>Choose collector</button>
+    {showEmployee ? <><output id="collector">{watch("employeeId") ?? "self"}</output>
+    <button type="button" onClick={() => { setValue("assigneeSource", "employee", { shouldValidate: true }); setValue("employeeId", 99, { shouldValidate: true }); setValue("employeeName", "Collector", { shouldValidate: true }); }}>Choose collector</button></> : null}
     <label>Amount<input value={watch("amount") ?? 0} onChange={(event) => setValue("amount", Number(event.target.value))} /></label>
   </>;
 }

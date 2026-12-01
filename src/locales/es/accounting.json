@@ -1228,8 +1228,9 @@
       },
       "hints": {
         "paymentLookupUnavailable": "La búsqueda de facturas de toda la empresa para pagos está pendiente de la actualización de la API. Estos resultados usan tu acceso actual a facturas.",
-        "independentResponsibility": "La persona que cobra puede ser distinta de quien responde por la mercancía. Cambiar una asignación no cambia la otra.",
-        "initialCollectorDefaults": "Con permiso para asignar cobros, se propone al responsable de la mercancía y puede elegir a otra persona para cobrar. Sin ese permiso, el cobro se asigna a su empleado vinculado.",
+        "independentResponsibility": "La persona que cobra pagos posteriores puede ser distinta de quien responde por la mercancía.",
+        "initialCollectorDefaults": "El pago inicial usa la responsabilidad de la factura y no se puede asignar por separado.",
+        "sharedInitialResponsibility": "El pago inicial usa esta misma responsabilidad y no se puede asignar por separado.",
         "selfResponsibility": "La responsabilidad se asigna a tu empleado vinculado. Puedes elegir una ruta diaria solo si eres su supervisor responsable.",
         "balanceAfterClearance": "El nuevo saldo es una vista previa después de aplicar este pago. Los pagos pendientes afectan el saldo de la factura cuando se liquidan.",
         "expenseAccount": "La categoría de gasto a la que corresponde este gasto.",

@@ -75,21 +75,15 @@ test("read-only attribution preserves the saved person and offers no reassignmen
  }finally{await page.close();}
 });
 
-test("invoice and payment selectors obey their separate assignment grants", async () => {
- for (const grant of ["invoice-grant", "payment-grant"]) {
-  const page = await fixture(`split-${grant}`);
-  try {
-   const invoice = page.getByRole("region", { name: "Invoice responsibility" });
-   const payment = page.getByRole("region", { name: "Payment responsibility" });
-   const allowed = grant === "invoice-grant" ? invoice : payment;
-   const restricted = grant === "invoice-grant" ? payment : invoice;
-   assert.equal(await restricted.getByRole("radio", { name: /Employee/ }).count(), 0);
-   await allowed.getByRole("radio", { name: /Employee/ }).click();
-   await allowed.getByRole("combobox").first().click();
-   await page.getByRole("option", { name: "Other employee", exact: true }).click();
-   const values = JSON.parse(await page.locator("#values").textContent());
-   if (grant === "invoice-grant") { assert.equal(values.invoice.employee.id, 99); assert.equal(values.payment.employeeId, undefined); }
-   else { assert.deepEqual(values.invoice, {}); assert.equal(values.payment.employeeId, 99); }
-  } finally { await page.close(); }
- }
+test("initial payment exposes only invoice responsibility assignment", async () => {
+ const page = await fixture("split-invoice-grant");
+ try {
+  const invoice = page.getByRole("region", { name: "Invoice responsibility" });
+  assert.equal(await page.getByRole("region", { name: "Payment responsibility" }).count(), 0);
+  await invoice.getByRole("radio", { name: /Employee/ }).click();
+  await invoice.getByRole("combobox").first().click();
+  await page.getByRole("option", { name: "Other employee", exact: true }).click();
+  const values = JSON.parse(await page.locator("#values").textContent());
+  assert.equal(values.invoice.employee.id, 99);
+ } finally { await page.close(); }
 });

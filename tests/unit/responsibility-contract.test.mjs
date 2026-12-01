@@ -38,9 +38,10 @@ const invoicePolicy = loadFeature("src/lib/invoices/responsibility.ts");
 const { createEmptyInvoiceForm } = loadFeature("src/lib/invoices/types.ts");
 const route = (supervisorId) => ({ id:"650000000000000000000001", employees:[{id:supervisorId,name:"Supervisor",role:"supervisor"},{id:9,name:"Driver",role:"driver"}] });
 
-test("invoice registration and later payments require different exact assignment grants", () => {
+test("invoice registration and its initial payment share the invoice assignment grant", () => {
  assert.deepEqual(policy.responsibilityPermission("INVOICE"), { name:"canAssignInvoiceResponsibility",resourceType:"invoice_responsibility" });
- for (const type of ["INITIAL-PAYMENT","PAYMENT","DISCOUNT","SURCHARGE","REFUND"]) assert.deepEqual(policy.responsibilityPermission(type), { name:"canAssignPaymentResponsibility",resourceType:"payment_responsibility" });
+ assert.deepEqual(policy.responsibilityPermission("INITIAL-PAYMENT"), { name:"canAssignInvoiceResponsibility",resourceType:"invoice_responsibility" });
+ for (const type of ["PAYMENT","DISCOUNT","SURCHARGE","REFUND"]) assert.deepEqual(policy.responsibilityPermission(type), { name:"canAssignPaymentResponsibility",resourceType:"payment_responsibility" });
  for (const type of ["EXPENSE","SALES","INVENTORY"]) assert.equal(policy.responsibilityPermission(type),null);
  const { permissionKey, permissionIsGranted }=loadFeature("src/lib/auth/permissions.ts");
  for (const permission of [policy.responsibilityPermission("PAYMENT"),policy.responsibilityPermission("INITIAL-PAYMENT")]) {
@@ -89,12 +90,6 @@ test("invoice wire responsibility is independent of payment selection", () => {
  assert.equal(input.pickupEmployeeId,"99","building invoice payload never mutates the draft");
 });
 
-test("invoice route defaults extract its supervisor for the initial collector", () => {
- const defaults = policy.paymentDefaultsFromInvoiceResponsibility({ dailyRouteId: route(5).id }, [route(5)]);
- assert.equal(defaults.routeId, route(5).id); assert.equal(defaults.supervisorId, 5); assert.equal(defaults.employeeId, undefined);
- assert.equal(policy.paymentDefaultsFromInvoiceResponsibility({ employee: { id: 88, name: "Merchandise" } }, []).employeeId, 88);
-});
-
 test("invoice supervisor supports canonical and legacy driver employee readback", async () => {
  for (const field of ["supervisor", "driver"]) {
   const api = loadFeature("src/lib/invoices/api/invoices-api.ts", { get: async () => ({ data: { id: "invoice1", number: "00042", [field]: { id: 88, name: "Merchandise supervisor" }, employee: { id: 73, name: "Digitizer" } } }) });
@@ -104,12 +99,12 @@ test("invoice supervisor supports canonical and legacy driver employee readback"
  }
 });
 
-test("initial-payment sends invoice and collector responsibility separately", async () => {
+test("initial-payment sends only invoice responsibility", async () => {
  let payload;
  const api=loadFeature("src/lib/accounting/daily-income/api.ts",{post:async(_url,body)=>{payload=body;return {data:{id:"journal1",employee:{id:99,name:"Collector"}}};}});
  const result=await api.createDailyIncomeJournal({id:1,branch:{id:2},currency:"USD",rate:1},{transactionType:"INITIAL-PAYMENT",amount:10,invoiceNumber:"00042",invoiceCost:100,invoiceResponsibility:{employee:{id:88,name:"Merchandise employee"}},employeeId:99,employeeName:"Collector",refNumber:"",description:"",paymentMethodName:"CASH"});
  assert.deepEqual(payload.invoice.responsibility,{employee:{id:88,name:"Merchandise employee"}});
- assert.equal(payload.employee.id,99); assert.equal(result.employee.id,99);
+ assert.equal(payload.employee,null); assert.equal(payload.route,null); assert.equal(payload.vehicleRoute,null); assert.equal(result.employee.id,99);
  assert.equal(payload.invoice.cost,100); assert.equal(payload.amount,10);
 });
 

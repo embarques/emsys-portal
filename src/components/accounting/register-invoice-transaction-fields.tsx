@@ -1,9 +1,8 @@
 "use client";
 
 import { useResponsibilityAccess } from "@/lib/accounting/daily-income/use-responsibility-access";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { InvoiceResponsibilitySelect } from "./invoice-responsibility-select";
-import { paymentDefaultsFromInvoiceResponsibility } from "@/lib/accounting/daily-income/responsibility";
 import { ReceiptText, UserPlus, UserRound, UserX } from "lucide-react";
 import type {
   UseFormClearErrors,
@@ -184,7 +183,6 @@ export function RegisterInvoiceTransactionFields({
 }: Props) {
   const { t } = useTranslation();
   const responsibility = useResponsibilityAccess("INITIAL-PAYMENT");
-  const paymentAssigneeEdited = useRef(false);
   const invoiceResponsibility = watch("invoiceResponsibility");
   const { openFormTab } = useWorkspaceTabs();
   const { hasPermission } = useAuth();
@@ -497,16 +495,10 @@ export function RegisterInvoiceTransactionFields({
       {showEmployee && showInvoiceNumber ? <div className="space-y-3 sm:col-span-2">
         <h3 className="font-medium">{t("accounting.dailyIncome.form.sections.invoiceResponsibility")}</h3>
         <InvoiceResponsibilitySelect value={invoiceResponsibility ?? {}} employees={employees} dailyRoutes={dailyRoutes} branchId={statementBranchId}
-          onChange={(value) => {
-            setValue("invoiceResponsibility", value, { shouldDirty: true });
-            if (!responsibility.canAssign || paymentAssigneeEdited.current) return;
-            const defaults = paymentDefaultsFromInvoiceResponsibility(value, dailyRoutes);
-            for (const [name, next] of Object.entries(defaults)) setValue(name as keyof typeof defaults, next, { shouldValidate: false });
-          }} />
-        <h3 className="font-medium">{t("accounting.dailyIncome.form.sections.paymentResponsibility")}</h3>
-        <p className="text-sm text-muted-foreground">{t("accounting.dailyIncome.form.hints.independentResponsibility")}</p>
+          onChange={(value) => setValue("invoiceResponsibility", value, { shouldDirty: true })} />
+        <p className="text-sm text-muted-foreground">{t("accounting.dailyIncome.form.hints.sharedInitialResponsibility")}</p>
       </div> : null}
-      {showEmployee ? (
+      {showEmployee && !showInvoiceNumber ? (
         <div className="sm:col-span-2">
           <TransactionAssigneeSelect
             canAssignResponsibility={responsibility.canAssign}
@@ -527,10 +519,7 @@ export function RegisterInvoiceTransactionFields({
             allowDailyRoute={allowDailyRoute}
             error={errors.employeeId?.message ?? errors.routeId?.message}
             supervisorError={errors.supervisorId?.message}
-            setValue={(name, value, options) => {
-              if (["assigneeSource", "employeeId", "routeId"].includes(name) && options?.shouldValidate) paymentAssigneeEdited.current = true;
-              setValue(name, value, options);
-            }}
+            setValue={setValue}
             onAddEmployee={onAddEmployee}
             onEditEmployee={onEditEmployee}
             onAddRoute={onAddRoute}
