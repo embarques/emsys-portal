@@ -4,7 +4,10 @@ import { ArrowRight, Copy, Loader2, Save, X } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { DailyIncomeTransactionForm } from "@/components/accounting/daily-income-transaction-form";
-import { type TransactionEntryCategory } from "@/lib/accounting/daily-income/transaction-type-config";
+import {
+  transactionEntryCategoryCopy,
+  type TransactionEntryCategory,
+} from "@/lib/accounting/daily-income/transaction-type-config";
 import type { GuidedTypeStep } from "@/components/accounting/guided-entry-chrome";
 import { TransactionTypeSelector } from "@/components/accounting/transaction-type-selector";
 import { TransactionWizardStepper } from "@/components/accounting/transaction-wizard-stepper";
@@ -66,6 +69,8 @@ type SharedProps = {
   dailyRoutes?: ActiveRoute[];
   statementDate?: string;
   statementBranchId?: number | null;
+  /** Statement branch code for loan employee scoping. */
+  statementBranchCode?: string | null;
   accounts: ChartAccount[];
   bankAccounts: ChartAccount[];
   invoices: Invoice[];
@@ -217,9 +222,13 @@ export function AddTransactionWizard(props: Props) {
     const entry = open && !showTypePicker ? (specialType ?? selectedType) : null;
     onSelectedEntryTypeChange?.(entry);
   }, [onSelectedEntryTypeChange, open, selectedType, showTypePicker, specialType]);
+  const activeEntryType: TransactionEntryCategory | null =
+    !showTypePicker ? (specialType ?? selectedType) : null;
+  const entryCopy = activeEntryType ? transactionEntryCategoryCopy(activeEntryType, t) : null;
   const title = isEdit
     ? t("accounting.dailyIncome.wizard.editTitle")
-    : t("accounting.dailyIncome.wizard.addTitle");
+    : entryCopy?.label ?? t("accounting.dailyIncome.wizard.addTitle");
+  const description = entryCopy?.description ?? t("accounting.dailyIncome.wizard.description");
 
   useEffect(() => {
     if (!open) return;
@@ -379,6 +388,7 @@ export function AddTransactionWizard(props: Props) {
           key={loanSessionKey}
           entry={loanEntry}
           employees={props.employees}
+          initialBranchCode={props.statementBranchCode?.trim() || undefined}
           accounts={props.accounts}
           summaryContainer={props.summaryContainer}
           typeStep={specialTypeStep}
@@ -484,7 +494,7 @@ export function AddTransactionWizard(props: Props) {
       {presentation === "dialog" ? (
         <DialogHeader className="relative shrink-0 border-b border-border px-5 py-4 pr-12">
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{t("accounting.dailyIncome.wizard.description")}</DialogDescription>
+          <DialogDescription>{description}</DialogDescription>
           {/* The dialog's own close button is hidden below md by its host. */}
           {showTypePicker && !isEdit ? (
             <Button type="button" variant="ghost" size="icon" className="absolute right-4 top-4 md:hidden" aria-label={t("common.actions.close")} disabled={isSubmitting} onClick={props.onCancel}>

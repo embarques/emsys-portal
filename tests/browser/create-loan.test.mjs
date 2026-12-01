@@ -23,6 +23,10 @@ before(async () => {
     resolve: { extensions: [".tsx", ".ts", ".js"], alias: {
       "@/lib/api/axios$": hooks,
       "@/lib/accounting/daily-income/hooks$": hooks,
+      "@/lib/accounting/daily-income/use-start-transaction$": hooks,
+      "@/lib/branches/hooks/use-branches$": hooks,
+      "@/lib/employees/hooks/use-employees$": hooks,
+      "@/lib/users/hooks/use-users$": hooks,
       "@/lib/i18n$": path.resolve("tests/browser/fixtures/print-signatures-i18n.ts"),
       "@": path.resolve("src"),
     } },
@@ -61,9 +65,9 @@ async function details(page) {
   await dialog.locator("#loan-employee").click();
   await page.getByRole("option", { name: "Ana", exact: true }).click();
   await dialog.getByRole("button", { name: "Next", exact: true }).click();
-  await dialog.getByRole("combobox", { name: "Loan account", exact: false }).click();
+  await dialog.getByRole("combobox", { name: "Loan receivable", exact: false }).click();
   await page.getByRole("option", { name: "Employee loans (New York)", exact: true }).click();
-  await dialog.getByRole("combobox", { name: "Source asset account", exact: false }).click();
+  await dialog.getByRole("combobox", { name: "Source cash or bank account", exact: false }).click();
   await page.getByRole("option", { name: "Cash", exact: true }).click();
   await dialog.getByLabel("Principal amount", { exact: false }).fill("250.50");
   await dialog.getByLabel("Transaction date", { exact: false }).fill("2026-10-30");
@@ -79,7 +83,7 @@ test("loan wizard validates, reviews, preserves fields on failure, and blocks du
     await details(page);
     assert.equal(await dialog.locator('input[type="date"]:visible').count(), 1);
     await dialog.getByRole("button", { name: "Next", exact: true }).click();
-    await dialog.getByText("Journal entry summary", { exact: true }).waitFor();
+    await dialog.getByRole("heading", { name: "Review", exact: true }).waitFor();
     assert.equal(await dialog.getByText("$250.50", { exact: true }).count(), 3);
     await dialog.getByRole("button", { name: "Create loan", exact: true }).click();
     await dialog.getByText("Loan could not be saved", { exact: true }).waitFor();

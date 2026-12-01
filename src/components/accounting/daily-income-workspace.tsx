@@ -12,7 +12,8 @@ import { SelectTransactionTypeDialog } from "@/components/accounting/select-tran
 import { DailyIncomePrintDialog, type DailyIncomePrintSelection } from "@/components/accounting/daily-income-print-dialog";
 import { DailyIncomeTransactionViewSheet } from "@/components/accounting/daily-income-transaction-view-sheet";
 import {
-  transactionEntryCategoryLabel,
+  transactionEntryTabGroup,
+  transactionEntryTabLabel,
   type TransactionEntryCategory,
 } from "@/lib/accounting/daily-income/transaction-type-config";
 import { useFeedback } from "@/components/app-shell/feedback-provider";
@@ -563,7 +564,7 @@ export function DailyIncomeWorkspace() {
     const nextStatement = pendingAddStatement ?? transactionStatement;
     if (!nextStatement) return;
     setPendingAddStatement(null);
-    const label = transactionEntryCategoryLabel(type, t);
+    const label = transactionEntryTabLabel(type, t);
     if (isDesktopTabs) {
       openFormTab({
         feature: "daily-income-transactions",
@@ -571,6 +572,7 @@ export function DailyIncomeWorkspace() {
         mode: "add",
         entityId: String(nextStatement.id),
         transactionEntryType: type,
+        transactionTabGroup: transactionEntryTabGroup(type),
         label,
       });
       return;
@@ -892,7 +894,7 @@ export function DailyIncomeWorkspace() {
       }}
       onSelect={openAddTransactionForType}
     />
-    <Dialog open={transactionDialog} onOpenChange={(open) => { if (editWorkflow.isPending) return; setTransactionDialog(open); if (!open) { setEditingJournal(null); setPendingEntryType(null); setFormError(null); } }}><DialogContent className="flex h-[100dvh] max-h-[100dvh] w-screen max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 max-md:[&>button.absolute]:hidden sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-lg">{editingJournal && editInitialValues ? <AddTransactionWizard open={transactionDialog} mode="edit" appearance="phone" initialValues={editInitialValues} paymentClearanceStatus={journalForForm?.clearanceStatus} employees={employees} dailyRoutes={dailyRoutes} statementDate={transactionStatement?.date ?? date} statementBranchId={transactionStatement?.branch?.id ?? selectedBranch?.id} accounts={accountsQuery.data?.items ?? []} bankAccounts={bankAccountsQuery.data?.items ?? []} invoices={invoicesQuery.data?.items ?? []} paymentMethods={paymentMethodsQuery.data ?? []} lookupLoading={lookupLoading} lookupError={lookupError} onRetryLookups={retryLookups} isSubmitting={createJournal.isPending || editWorkflow.isPending} error={formError} onSubmit={saveJournal} onCancel={() => setTransactionDialog(false)} /> : <AddTransactionWizard open={transactionDialog} mode="add" appearance="phone" initialEntryType={pendingEntryType ?? undefined} employees={employees} dailyRoutes={dailyRoutes} statementDate={transactionStatement?.date ?? date} statementBranchId={transactionStatement?.branch?.id ?? selectedBranch?.id} accounts={accountsQuery.data?.items ?? []} bankAccounts={bankAccountsQuery.data?.items ?? []} invoices={invoicesQuery.data?.items ?? []} paymentMethods={paymentMethodsQuery.data ?? []} lookupLoading={lookupLoading} lookupError={lookupError} onRetryLookups={retryLookups} isSubmitting={createJournal.isPending || editWorkflow.isPending} error={formError} onSubmit={saveJournal} onCancel={() => setTransactionDialog(false)} />}</DialogContent></Dialog>
+    <Dialog open={transactionDialog} onOpenChange={(open) => { if (editWorkflow.isPending) return; setTransactionDialog(open); if (!open) { setEditingJournal(null); setPendingEntryType(null); setFormError(null); } }}><DialogContent className="flex h-[100dvh] max-h-[100dvh] w-screen max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 max-md:[&>button.absolute]:hidden sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-lg">{editingJournal && editInitialValues ? <AddTransactionWizard open={transactionDialog} mode="edit" appearance="phone" initialValues={editInitialValues} paymentClearanceStatus={journalForForm?.clearanceStatus} employees={employees} dailyRoutes={dailyRoutes} statementDate={transactionStatement?.date ?? date} statementBranchId={transactionStatement?.branch?.id ?? selectedBranch?.id} statementBranchCode={transactionStatement?.branch?.code ?? branchCode} accounts={accountsQuery.data?.items ?? []} bankAccounts={bankAccountsQuery.data?.items ?? []} invoices={invoicesQuery.data?.items ?? []} paymentMethods={paymentMethodsQuery.data ?? []} lookupLoading={lookupLoading} lookupError={lookupError} onRetryLookups={retryLookups} isSubmitting={createJournal.isPending || editWorkflow.isPending} error={formError} onSubmit={saveJournal} onCancel={() => setTransactionDialog(false)} /> : <AddTransactionWizard open={transactionDialog} mode="add" appearance="phone" initialEntryType={pendingEntryType ?? undefined} employees={employees} dailyRoutes={dailyRoutes} statementDate={transactionStatement?.date ?? date} statementBranchId={transactionStatement?.branch?.id ?? selectedBranch?.id} statementBranchCode={transactionStatement?.branch?.code ?? branchCode} accounts={accountsQuery.data?.items ?? []} bankAccounts={bankAccountsQuery.data?.items ?? []} invoices={invoicesQuery.data?.items ?? []} paymentMethods={paymentMethodsQuery.data ?? []} lookupLoading={lookupLoading} lookupError={lookupError} onRetryLookups={retryLookups} isSubmitting={createJournal.isPending || editWorkflow.isPending} error={formError} onSubmit={saveJournal} onCancel={() => setTransactionDialog(false)} />}</DialogContent></Dialog>
     <DailyIncomeTransactionViewSheet
       journal={viewJournal}
       currency={displayCurrency}

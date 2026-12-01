@@ -13,6 +13,7 @@ export function useCreateLoanForm(onSubmit: (values: LoanCreateValues) => Promis
   const schema = useMemo(() => createLoanFormSchema(t), [t]);
   const [step, setStep] = useState(1);
   const [closeoutReady, setCloseoutReady] = useState(false);
+  const [closeoutBusy, setCloseoutBusy] = useState(false);
   const submitting = useRef(false);
   const form = useForm<LoanCreateValues>({
     resolver: zodResolver(schema),
@@ -41,5 +42,5 @@ export function useCreateLoanForm(onSubmit: (values: LoanCreateValues) => Promis
       finally { submitting.current = false; }
     })();
   }
-  return { form, step, setStep, busy, closeoutReady, setCloseoutReady, advance };
+  return { form, step, setStep, busy, closeoutReady, setCloseoutReady, closeoutBusy, setCloseoutBusy, advance };
 }

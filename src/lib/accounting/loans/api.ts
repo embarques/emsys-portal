@@ -315,10 +315,10 @@ export async function createLoan(values: LoanCreateValues): Promise<Loan | null>
   return normalizeLoan(firstDefined(data.loan, unwrapArray(payload)[0], data));
 }
 
-/** Build the exact payload used both for submission and retry identity. */
+/** Build the exact payload used both for submission and retry identity. API requires employee to match the loan. */
 export function buildLoanIncreasePayload(values: LoanIncreaseValues) {
   return {
-    employee: values.employeeId ? { id: values.employeeId, name: values.employeeName ?? "" } : undefined,
+    employee: { id: values.employeeId, name: values.employeeName ?? "" },
     sourceAccount: values.sourceAccountId
       ? { id: values.sourceAccountId, name: values.sourceAccountName ?? "", type: values.sourceAccountType }
       : undefined,
@@ -347,7 +347,7 @@ export async function increaseLoan(requestId: string, values: LoanIncreaseValues
   return loan;
 }
 
-/** Explicit non-cash command shape, also used for retry identity. */
+/** Explicit non-cash command shape, also used for retry identity. API requires employee to match the loan. */
 export function buildLoanDecreasePayload(values: LoanDecreaseValues) {
   return {
     employee: { id: values.employeeId, name: values.employeeName ?? "" },
@@ -386,7 +386,7 @@ export async function recordLoanPayment(values: LoanPaymentValues): Promise<Loan
   const payload = await apiClient.post<ApiEnvelope>(
     `${API_ENDPOINTS.ACCOUNTING_LOAN}/${encodeURIComponent(values.loanId)}/payments`,
     {
-      employee: values.employeeId ? { id: values.employeeId, name: values.employeeName ?? "" } : undefined,
+      // Employee is owned by the loan; PayLoan uses loan.Employee server-side.
       allocationMode: "specific-loan",
       loanId: values.loanId,
       receivedAccount: values.receivedAccountId

@@ -136,8 +136,27 @@ export function TransactionReview({ values: v, onEdit, compact = false, currency
   );
 }
 
-/** Compact unsaved-transaction summary shown in the session side panel. */
-export function CurrentTransactionSummary({ typeLabel, rows }: { typeLabel: string; rows: [string, ReactNode][] }) {
+export type CurrentTransactionSummarySection = {
+  title: string;
+  step: number;
+  rows: [string, ReactNode][];
+  /** When false, hide the section Edit control even if `onEdit` is provided. Default true. */
+  editable?: boolean;
+};
+
+/** Compact unsaved-transaction summary shown in the session / loan side panel. */
+export function CurrentTransactionSummary({
+  typeLabel,
+  rows,
+  sections,
+  onEdit,
+}: {
+  typeLabel: string;
+  rows?: [string, ReactNode][];
+  /** Grouped draft sections with optional edit jumps (loan workflows). */
+  sections?: CurrentTransactionSummarySection[];
+  onEdit?: (step: number) => void;
+}) {
   const { t } = useTranslation();
   return (
     <section aria-label={t("accounting.dailyIncome.sessionPanel.currentTitle")} className="border-b bg-muted/30 px-4 py-3">
@@ -146,14 +165,46 @@ export function CurrentTransactionSummary({ typeLabel, rows }: { typeLabel: stri
         <span className="text-xs text-muted-foreground">{t("accounting.dailyIncome.sessionPanel.unsaved")}</span>
       </div>
       <p className="mb-3 text-xs font-medium text-muted-foreground">{typeLabel}</p>
-      <dl className="space-y-2">
-        {rows.map(([label, value]) => (
-          <div key={label} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-3 text-xs">
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className="min-w-0 break-words whitespace-pre-wrap text-right font-medium tabular-nums">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      {sections?.length ? (
+        <div className="space-y-4">
+          {sections.map((section) => (
+            <div key={`${section.step}:${section.title}`} className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-xs font-semibold text-foreground">{section.title}</h4>
+                {onEdit && section.editable !== false ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2 text-xs"
+                    aria-label={`${t("common.actions.edit")}: ${section.title}`}
+                    onClick={() => onEdit(section.step)}
+                  >
+                    {t("common.actions.edit")}
+                  </Button>
+                ) : null}
+              </div>
+              <dl className="space-y-2">
+                {section.rows.map(([label, value]) => (
+                  <div key={label} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-3 text-xs">
+                    <dt className="text-muted-foreground">{label}</dt>
+                    <dd className="min-w-0 break-words whitespace-pre-wrap text-right font-medium tabular-nums">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <dl className="space-y-2">
+          {(rows ?? []).map(([label, value]) => (
+            <div key={label} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-3 text-xs">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="min-w-0 break-words whitespace-pre-wrap text-right font-medium tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </section>
   );
 }

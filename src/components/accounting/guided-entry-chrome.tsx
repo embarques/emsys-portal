@@ -64,7 +64,7 @@ export function GuidedStepHeading({ title, hint, focusKey }: {
   return (
     <header className="max-w-2xl space-y-2">
       <h2 ref={heading} data-step-heading tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">{title}</h2>
-      <p className="text-sm leading-relaxed text-muted-foreground">{hint}</p>
+      {hint ? <p className="text-sm leading-relaxed text-muted-foreground">{hint}</p> : null}
     </header>
   );
 }

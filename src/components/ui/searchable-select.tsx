@@ -47,7 +47,11 @@ export type SearchableSelectOption = {
 export type SearchableSelectProps = {
   /** Opt-in: expose small, complete option sets as buttons. Remote search always keeps its dropdown. */
   inlineOptionsLimit?: number;
-  /** Inline option buttons grow to share the full row width instead of hugging their labels. */
+  /**
+   * Inline option buttons fill the row in equal shares (default true):
+   * 1 → full width, 2 → 50/50, 3 → thirds; wraps with at most 3 per row.
+   * Set false to hug labels instead.
+   */
   stretchInlineOptions?: boolean;
   /** Inline option buttons only: set false to hide the built-in "Clear selection" control. */
   clearable?: boolean;

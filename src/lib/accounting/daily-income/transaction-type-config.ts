@@ -75,6 +75,13 @@ export type TransactionEntryCategory =
   | "LOAN-PAYMENT";
 export type TransactionEntryOption = Omit<TransactionTypeOption, "value"> & { value: TransactionEntryCategory };
 
+const ENTRY_CATEGORY_I18N_KEYS: Record<TransactionEntryCategory, string> = {
+  ...TRANSACTION_TYPE_I18N_KEYS,
+  "INVENTORY-PAYMENT": "inventoryPayment",
+  "LOAN-ISSUE": "loanIssue",
+  "LOAN-INCREASE": "loanIncrease",
+};
+
 type EntryChooserNode = {
   id: string;
   icon: LucideIcon;
@@ -85,41 +92,29 @@ type EntryChooserNode = {
 };
 
 /**
- * Income → Invoice (Payment new/existing, Surcharge, Discount) | Other;
- * then Expense, Inventory, Loan, Transfer.
+ * Flat chooser: every entry type is a single-category root node so the first click
+ * selects it and opens the workflow (no Income → Invoice drill-down).
  */
 const ENTRY_CHOOSER_TREE: EntryChooserNode[] = [
-  {
-    id: "income",
-    icon: ArrowUpCircle,
-    children: [
-      {
-        id: "invoice",
-        icon: FileText,
-        children: [
-          // Payment opens one adaptive form: search an existing invoice or create a new one.
-          { id: "invoicePayment", icon: Banknote, categories: ["PAYMENT"] },
-          { id: "invoiceSurcharge", icon: Percent, categories: ["SURCHARGE"] },
-          { id: "invoiceDiscount", icon: Tag, categories: ["DISCOUNT"] },
-        ],
-      },
-      { id: "otherIncome", icon: ArrowUpCircle, categories: ["SALES"] },
-    ],
-  },
+  // Payment opens one adaptive form: search an existing invoice or create a new one.
+  // Grid layout: Payment spans full width; Discount and Surcharge sit on the next row.
+  { id: "invoicePayment", icon: Banknote, categories: ["PAYMENT"] },
+  { id: "invoiceDiscount", icon: Tag, categories: ["DISCOUNT"] },
+  { id: "invoiceSurcharge", icon: Percent, categories: ["SURCHARGE"] },
+  { id: "otherIncome", icon: ArrowUpCircle, categories: ["SALES"] },
   { id: "expenses", icon: Wallet, categories: ["EXPENSE"] },
   ...(isInventoryEnabled()
-    ? [{ id: "inventory", icon: Package, categories: ["INVENTORY", "INVENTORY-PAYMENT"] } satisfies EntryChooserNode]
+    ? [
+        { id: "inventoryMovement", icon: Package, categories: ["INVENTORY"] } satisfies EntryChooserNode,
+        { id: "inventoryPayment", icon: PackageCheck, categories: ["INVENTORY-PAYMENT"] } satisfies EntryChooserNode,
+      ]
     : []),
-  {
-    id: "loans",
-    icon: Landmark,
-    categories: [
-      "LOAN-ISSUE",
-      ...(isLoanIncreaseEnabled() ? (["LOAN-INCREASE"] as const) : []),
-      "LOAN-DECREASE",
-      "LOAN-PAYMENT",
-    ],
-  },
+  { id: "loanIssue", icon: Landmark, categories: ["LOAN-ISSUE"] },
+  ...(isLoanIncreaseEnabled()
+    ? [{ id: "loanIncrease", icon: BadgePlus, categories: ["LOAN-INCREASE"] } satisfies EntryChooserNode]
+    : []),
+  { id: "loanDecrease", icon: CircleMinus, categories: ["LOAN-DECREASE"] },
+  { id: "loanPayment", icon: HandCoins, categories: ["LOAN-PAYMENT"] },
   { id: "transfers", icon: ArrowLeftRight, categories: ["TRANSFER"] },
 ];
 
@@ -218,7 +213,47 @@ export function getTransactionTypeOption(type: JournalTransactionType, t: Transl
   return toTransactionTypeOption(meta, t);
 }
 
-/** Label for an add-transaction entry category (journal types and loan/inventory shortcuts). */
+/** Coarse workspace-tab buckets: one open tab per group. */
+export type TransactionEntryTabGroup = "income" | "expenses" | "transactions" | "loans";
+
+/** Map a fine-grained entry type to its workspace tab group. */
+export function transactionEntryTabGroup(type: TransactionEntryCategory): TransactionEntryTabGroup {
+  switch (type) {
+    case "EXPENSE":
+      return "expenses";
+    case "LOAN":
+    case "LOAN-ISSUE":
+    case "LOAN-INCREASE":
+    case "LOAN-DECREASE":
+    case "LOAN-PAYMENT":
+      return "loans";
+    case "TRANSFER":
+    case "INVENTORY":
+    case "INVENTORY-PAYMENT":
+      return "transactions";
+    default:
+      return "income";
+  }
+}
+
+/** Nav-bar tab title for an entry type’s group (Register Income / Expenses / …). */
+export function transactionEntryTabLabel(type: TransactionEntryCategory, t: TranslateFn): string {
+  return t(`accounting.dailyIncome.tabs.groups.${transactionEntryTabGroup(type)}`);
+}
+
+/** Header title + description for the selected add-transaction entry (replaces generic wizard copy). */
+export function transactionEntryCategoryCopy(
+  type: TransactionEntryCategory,
+  t: TranslateFn,
+): { label: string; description: string } {
+  const key = ENTRY_CATEGORY_I18N_KEYS[type];
+  return {
+    label: t(`accounting.dailyIncome.transactionTypes.${key}.label`),
+    description: t(`accounting.dailyIncome.transactionTypes.${key}.description`),
+  };
+}
+
+/** Short picker label for an add-transaction entry category. */
 export function transactionEntryCategoryLabel(type: TransactionEntryCategory, t: TranslateFn): string {
   return t(`accounting.dailyIncome.wizard.typeSelector.options.${type}`);
 }

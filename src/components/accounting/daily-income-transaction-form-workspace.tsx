@@ -23,7 +23,8 @@ import {
 } from "@/lib/accounting/daily-income/hooks";
 import { journalToFormValues, areDailyIncomeJournalValuesEquivalent, journalCreatedToastMessage, transactionTypeLabel } from "@/lib/accounting/daily-income/journal-form";
 import {
-  transactionEntryCategoryLabel,
+  transactionEntryCategoryCopy,
+  transactionEntryTabLabel,
   type TransactionEntryCategory,
 } from "@/lib/accounting/daily-income/transaction-type-config";
 import { JournalCorrectionDialog } from "./journal-correction-dialog";
@@ -46,13 +47,14 @@ export function DailyIncomeTransactionFormWorkspace(props: WorkspaceFormHostProp
   return <DailyIncomeTransactionEntry {...props} />;
 }
 
-function DailyIncomeTransactionEntry({ tabId, mode, entityId, transactionEntryType }: WorkspaceFormHostProps) {
+function DailyIncomeTransactionEntry({ tabId, mode, entityId, transactionEntryType, formNonce }: WorkspaceFormHostProps) {
   const { t } = useTranslation();
   const { toErrorMessage } = useUserError();
   const isEditing = mode === "edit";
   const transactionSessionId = useId();
   const [summaryContainer, setSummaryContainer] = useState<HTMLDivElement | null>(null);
   const [entryActive, setEntryActive] = useState(false);
+  const [selectedEntryType, setSelectedEntryType] = useState<TransactionEntryCategory | null>(null);
   const { notifySuccess, notifyError } = useFeedback();
   const { hasPermission } = useAuth();
   const canUpdateJournals = hasPermission(PERMISSIONS.journalsUpdate.name, PERMISSIONS.journalsUpdate.resourceType);
@@ -69,7 +71,10 @@ function DailyIncomeTransactionEntry({ tabId, mode, entityId, transactionEntryTy
   const currentStatementQuery = useCurrentIncomeStatement(statementQuery.data?.branch?.id ?? 0);
   const sessionTransactions = useSessionDailyIncomeTransactions(currentStatementQuery.data?.id ?? statementId, transactionSessionId);
 
-  const employeesQuery = useEmployeePicker(200, { active: true });
+  const employeesQuery = useEmployeePicker(200, {
+    active: true,
+    branchCode: statementQuery.data?.branch?.code,
+  });
   const employees = useMemo(
     () => (employeesQuery.data?.items ?? []).filter((employee) => employee.active),
     [employeesQuery.data?.items],
@@ -107,6 +112,11 @@ function DailyIncomeTransactionEntry({ tabId, mode, entityId, transactionEntryTy
   const initialEntryType = !isEditing && transactionEntryType
     ? (transactionEntryType as TransactionEntryCategory)
     : undefined;
+  const activeEntryType =
+    selectedEntryType ??
+    initialEntryType ??
+    (initialValues ? initialValues.transactionType : null);
+  const entryCopy = activeEntryType ? transactionEntryCategoryCopy(activeEntryType, t) : null;
   const isSubmitting = createJournal.isPending || editWorkflow.isPending;
 
   useEffect(() => {
@@ -116,8 +126,16 @@ function DailyIncomeTransactionEntry({ tabId, mode, entityId, transactionEntryTy
   }, [isEditing, tabId, t, typeLabel, updateTabLabel]);
 
   useEffect(() => {
+    // Re-clicking the same tab group restarts with a new entry type / nonce.
+    setSelectedEntryType(null);
+    setEntryActive(false);
+    setFormError(null);
+  }, [transactionEntryType, formNonce]);
+
+  useEffect(() => {
     if (isEditing || !initialEntryType) return;
-    updateTabLabel(tabId, transactionEntryCategoryLabel(initialEntryType, t));
+    // Keep the coarse group title on the nav tab (Register Income / Expenses / …).
+    updateTabLabel(tabId, transactionEntryTabLabel(initialEntryType, t));
   }, [initialEntryType, isEditing, tabId, t, updateTabLabel]);
 
   async function saveJournal(values: DailyIncomeJournalValues, options?: JournalWriteOptions): Promise<void> {
@@ -239,19 +257,21 @@ function DailyIncomeTransactionEntry({ tabId, mode, entityId, transactionEntryTy
     );
   }
 
-  const closeoutLabel = t("accounting.dailyIncome.tabs.closeoutLabel", {
-    id: String(statement.id).padStart(5, "0"),
-    date: statement.date,
-  });
-  const description = isEditing && typeLabel
-    ? `${typeLabel} · ${closeoutLabel}`
-    : closeoutLabel;
-
   const wizard = (
     <FormTabShell
       compactHeader
-      title={isEditing ? t("accounting.dailyIncome.wizard.editTitle") : t("accounting.dailyIncome.wizard.addTitle")}
-      description={description}
+      title={
+        isEditing
+          ? t("accounting.dailyIncome.wizard.editTitle")
+          : entryCopy?.label ?? t("accounting.dailyIncome.wizard.addTitle")
+      }
+      description={
+        entryCopy?.description ??
+        t("accounting.dailyIncome.tabs.closeoutLabel", {
+          id: String(statement.id).padStart(5, "0"),
+          date: statement.date,
+        })
+      }
       actions={!isEditing && !entryActive ? (
         <Button type="button" variant="ghost" size="icon" aria-label={t("common.actions.close")} disabled={isSubmitting} onClick={() => closeFormTabAndReturn(tabId)}>
           <X className="size-4" />
@@ -270,6 +290,7 @@ function DailyIncomeTransactionEntry({ tabId, mode, entityId, transactionEntryTy
           dailyRoutes={dailyRoutes}
           statementDate={statement.date}
           statementBranchId={statement.branch?.id}
+          statementBranchCode={statement.branch?.code}
           accounts={accountsQuery.data?.items ?? []}
           bankAccounts={bankAccountsQuery.data?.items ?? []}
           invoices={invoicesQuery.data?.items ?? []}
@@ -284,6 +305,7 @@ function DailyIncomeTransactionEntry({ tabId, mode, entityId, transactionEntryTy
         />
       ) : (
         <AddTransactionWizard
+          key={`${initialEntryType ?? "add"}-${formNonce ?? 0}`}
           presentation="tab"
           open
           mode="add"
@@ -291,13 +313,12 @@ function DailyIncomeTransactionEntry({ tabId, mode, entityId, transactionEntryTy
           summaryContainer={summaryContainer}
           summaryCurrency={statement.currency}
           onEntryActiveChange={setEntryActive}
-          onSelectedEntryTypeChange={(type) => {
-            if (type) updateTabLabel(tabId, transactionEntryCategoryLabel(type, t));
-          }}
+          onSelectedEntryTypeChange={setSelectedEntryType}
           employees={employees}
           dailyRoutes={dailyRoutes}
           statementDate={statement.date}
           statementBranchId={statement.branch?.id}
+          statementBranchCode={statement.branch?.code}
           accounts={accountsQuery.data?.items ?? []}
           bankAccounts={bankAccountsQuery.data?.items ?? []}
           invoices={invoicesQuery.data?.items ?? []}

@@ -214,7 +214,7 @@ const tabsSlice = createSlice({
       state,
       action: PayloadAction<{
         id: string;
-        form: Partial<Pick<WorkspaceTabForm, "initialWizardStep" | "focusBarcodeId" | "customerFormIntent" | "focusAddressIndex" | "formNonce">>;
+        form: Partial<Pick<WorkspaceTabForm, "initialWizardStep" | "focusBarcodeId" | "customerFormIntent" | "focusAddressIndex" | "formNonce" | "transactionEntryType">>;
       }>,
     ) {
       const tab = state.tabs.find((entry) => entry.id === action.payload.id);
@@ -364,6 +364,7 @@ export function findFormTab(
   closeOnSave?: boolean,
   invoicePrefill?: WorkspaceTabForm["invoicePrefill"],
   transactionEntryType?: string,
+  transactionTabGroup?: string,
 ): WorkspaceTab | undefined {
   return tabs.find(
     (tab) =>
@@ -371,8 +372,10 @@ export function findFormTab(
       tab.form.mode === mode &&
       // A preset party type is a distinct add form (sender vs receiver vs plain).
       tab.form.customerType === customerType &&
-      // Each daily-income entry type keeps its own add tab for the same closeout.
-      (tab.form.transactionEntryType ?? undefined) === (transactionEntryType ?? undefined) &&
+      // Daily-income: one add tab per coarse group; otherwise match exact entry type.
+      (transactionTabGroup != null
+        ? (tab.form.transactionTabGroup ?? undefined) === transactionTabGroup
+        : (tab.form.transactionEntryType ?? undefined) === (transactionEntryType ?? undefined)) &&
       // A directory add tab stays open for the next entry; keep it separate.
       Boolean(tab.form.closeOnSave) === Boolean(closeOnSave) &&
       // Each appointment + receiver gets its own invoice add form.
