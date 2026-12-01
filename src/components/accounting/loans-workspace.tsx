@@ -405,7 +405,6 @@ export function LoansWorkspace() {
       return;
     }
     if (action === "increase") {
-      // Hidden until NEXT_PUBLIC_LOAN_INCREASE_ENABLED after remaining B12/F04 acceptance.
       if (!loanEntry.openIncrease) {
         notifyError(t("accounting.loans.recordActions.increaseTodo"));
         return;
