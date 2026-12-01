@@ -35,7 +35,7 @@ const ack=()=>({success:true,data:{loan:{id:42,principalAmount:90,paidAmount:20,
 test("forgiveness sends no funding or payment fields, even from a stale shared form",async()=>{
  const calls=[];const api=loader({post:async(url,body)=>{calls.push({url,body});return ack();}})("src/lib/accounting/loans/api.ts");
  const result=await api.decreaseLoan("fixed-uuid",{...values,sourceAccountId:1,sourceAccountName:"Cash",sourceAccountType:"ASSET",paymentMethod:{name:"CASH"}});
- assert.deepEqual(calls,[{url:"/loans/42/decreases",body:{requestId:"fixed-uuid",employee:{id:7,name:"Ana"},amount:10,transactionDate:"2026-11-20",referenceNumber:"FORGIVE-10",description:"Approved forgiveness"}}]);
+ assert.deepEqual(calls,[{url:"/loans/42/decreases",body:{requestId:"fixed-uuid",amount:10,transactionDate:"2026-11-20",referenceNumber:"FORGIVE-10",description:"Approved forgiveness"}}]);
  assert.equal(result.loan.principalAmount,90);assert.equal(result.loan.paidAmount,20);assert.equal(result.loan.balance,70);assert.equal(result.incomeStatementId,99);
 });
 
