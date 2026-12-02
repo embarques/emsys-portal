@@ -26,6 +26,7 @@ import { useContainerPicker } from "@/lib/containers/hooks/use-containers";
 import { formatFormMutationError } from "@/lib/errors";
 import { useApplyBarcodeScan, useApplyBarcodeScanBulk } from "@/lib/labels/hooks/use-label-updater";
 import { useBarcodeStatusOptions } from "@/lib/labels/hooks/use-label-display";
+import { isConduceBarcode } from "@/lib/labels/route-assignment-policy";
 import { isProtectedBarcodeStatusId, type LabelUpdateResult } from "@/lib/labels/types";
 import { useTranslation } from "@/lib/i18n";
 import { useApplyCreatedOnTabReturn } from "@/lib/layout/hooks/use-apply-created-on-tab-return";
@@ -439,7 +440,18 @@ export function LabelUpdaterWorkspace() {
                     <SearchableSelect
                       id="newStatus"
                       value={newStatusId}
-                      onValueChange={setNewStatusId}
+                      onValueChange={(value) => {
+                        const option = barcodeStatusOptions.find(
+                          (entry) => String(entry.id) === value,
+                        );
+                        if (option && isConduceBarcode(option)) {
+                          setFormError(t("labels.errors.conduceRequiresRoute"));
+                          setNewStatusId("");
+                          return;
+                        }
+                        setFormError(null);
+                        setNewStatusId(value);
+                      }}
                       wrapLabels
                       placeholder={t("labels.updater.options.statusPlaceholder")}
                       searchPlaceholder={t("labels.updater.search.statuses")}
@@ -505,7 +517,14 @@ export function LabelUpdaterWorkspace() {
                     <SearchableSelect
                       id="newRoute"
                       value={newRouteRecordId}
-                      onValueChange={setNewRouteRecordId}
+                      onValueChange={(value) => {
+                        setNewRouteRecordId(value);
+                        // Route assignment owns CONDUCE — clear a conflicting free status.
+                        if (value.trim()) {
+                          setNewStatusId("");
+                          setFormError(null);
+                        }
+                      }}
                       wrapLabels
                       placeholder={t("labels.updater.options.routePlaceholder")}
                       searchPlaceholder={t("labels.updater.search.routes")}

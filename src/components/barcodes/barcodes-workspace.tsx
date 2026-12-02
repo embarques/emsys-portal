@@ -1,7 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { isDeliveredBarcode } from "@/lib/labels/route-assignment-policy";
+import {
+  barcodeHasAssignedRoute,
+  isConduceBarcode,
+  isDeliveredBarcode,
+} from "@/lib/labels/route-assignment-policy";
 import { usePrintBarcodes } from "@/lib/barcodes/hooks/use-print-barcodes";
 import { barcodeSelectionKey } from "@/lib/barcodes/print-barcodes";
 import { useInitialBarcodeFilters } from "@/lib/barcodes/hooks/use-initial-barcode-filters";
@@ -456,6 +460,10 @@ export function BarcodesWorkspace() {
   function openStatusForBarcode(barcode: Barcode) {
     selectBarcodeForBulk(barcode);
     setBulkError(null);
+    if (barcodeHasAssignedRoute(barcode.route)) {
+      notifyError(t("labels.errors.assignedRouteStatusLocked"));
+      return;
+    }
     setNewStatus(
       barcodeStatusOptions[0]?.name ??
         FALLBACK_BARCODE_STATUS_OPTIONS[0]?.name ??
@@ -500,6 +508,22 @@ export function BarcodesWorkspace() {
       : FALLBACK_BARCODE_STATUS_OPTIONS
     ).find((entry) => entry.name === newStatus);
     if (!option || selectedBarcodes.length === 0) return;
+
+    if (isConduceBarcode(option)) {
+      setStatusDialogOpen(false);
+      setBulkError(null);
+      notifyError(t("labels.errors.conduceRequiresRoute"));
+      setRouteDialogOpen(true);
+      return;
+    }
+
+    const routed = selectedBarcodes.filter((barcode) => barcodeHasAssignedRoute(barcode.route));
+    if (routed.length > 0) {
+      const message = t("labels.errors.assignedRouteStatusLocked");
+      setBulkError(message);
+      notifyError(message);
+      return;
+    }
 
     const updates: BarcodeUpdate[] = selectedBarcodes.map((barcode) => ({
       id: barcode.id,
@@ -887,8 +911,16 @@ export function BarcodesWorkspace() {
                   </TableSelectionActionItem>
                 ) : null}
                 <TableSelectionActionItem
-                  disabled={selectedIds.length === 0 || isUpdating}
+                  disabled={
+                    selectedIds.length === 0 ||
+                    isUpdating ||
+                    selectedBarcodes.every((barcode) => barcodeHasAssignedRoute(barcode.route))
+                  }
                   onSelect={() => {
+                    if (selectedBarcodes.some((barcode) => barcodeHasAssignedRoute(barcode.route))) {
+                      notifyError(t("labels.errors.assignedRouteStatusLocked"));
+                      return;
+                    }
                     setBulkError(null);
                     setNewStatus(
                       barcodeStatusOptions[0]?.name ??
@@ -1005,6 +1037,9 @@ export function BarcodesWorkspace() {
         printDisabled={!viewBarcode || !canPrint}
         isPrinting={isPrinting}
         openInvoiceDisabled={!viewBarcode || !getInvoiceTargetForBarcode(viewBarcode)}
+        changeStatusDisabled={
+          !viewBarcode || barcodeHasAssignedRoute(viewBarcode.route)
+        }
         assignRouteDisabled={
           !viewBarcode ||
           viewBarcode.number.trim().length === 0 ||

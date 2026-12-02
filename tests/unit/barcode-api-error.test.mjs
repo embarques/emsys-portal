@@ -53,6 +53,7 @@ const codes = {
   BARCODE_STATUS_INVALID: "statusInvalid",
   BARCODE_CONTAINER_INVALID: "containerInvalid",
   BARCODE_DELIVERY_WORKFLOW: "deliveryWorkflow",
+  ASSIGNED_ROUTE_STATUS_LOCKED: "assignedRouteStatusLocked",
   DEFAULT_LABEL_STATUS_REQUIRED: "defaultLabelStatusRequired",
   ROUTE_WORKFLOW_STATUS_MISSING: "routeWorkflowStatusMissing",
   SHARED_TRIP_MOVE_REQUIRED: "sharedTripMoveRequired",
