@@ -27,7 +27,7 @@ import { ChoiceTiles } from "@/components/ui/choice-tiles";
 import { Dialog } from "@/components/ui/dialog";
 import { DateInput } from "@/components/ui/date-input";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
-import { PERMISSIONS } from "@/lib/auth/permissions";
+import { canChooseInvoiceNumber, PERMISSIONS } from "@/lib/auth/permissions";
 import { InvoiceNumberModeFields } from "@/components/invoices/invoice-number-switch";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -255,7 +255,7 @@ export function InvoiceForm({
   const canViewCustomers = hasPermission(PERMISSIONS.clientsView.name, PERMISSIONS.clientsView.resourceType);
   const canCreateCustomers = hasPermission(PERMISSIONS.clientsCreate.name, PERMISSIONS.clientsCreate.resourceType);
   const canEditReceiver = !assignedMode && hasPermission(PERMISSIONS.clientsUpdate.name, PERMISSIONS.clientsUpdate.resourceType);
-  const canUseManualNumber = hasPermission(PERMISSIONS.invoicesManualNumber.name, PERMISSIONS.invoicesManualNumber.resourceType);
+  const canUseManualNumber = canChooseInvoiceNumber(hasPermission);
   const googleMapsConfigured = useIsGoogleMapsConfigured();
   const isPhoneWizard = appearance === "phoneWizard";
   const isWizard = appearance === "wizard" || isPhoneWizard;

@@ -48,7 +48,7 @@ import {
   OpenEmployeesRecoveryAction,
 } from "@/components/accounting/open-employees-recovery-action";
 import { isResponsibilityRequiredErrorMessage } from "@/lib/accounting/daily-income/journal-api-error";
-import { PERMISSIONS } from "@/lib/auth/permissions";
+import { canChooseInvoiceNumber, PERMISSIONS } from "@/lib/auth/permissions";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { useActiveInvoicePolicies } from "@/lib/invoice-policies/hooks/use-invoice-policies";
 import { buildCustomerSignature } from "@/lib/invoices/schemas/customer-signature.schema";
@@ -163,10 +163,7 @@ export function InvoiceFormWizard({
   const numbering = useInvoiceDraftNumber();
   const numberingBusy = useRef(false);
   const numberPending = numbering.reserve.isPending || numbering.release.isPending;
-  const canUseManualNumber = hasPermission(
-    PERMISSIONS.invoicesManualNumber.name,
-    PERMISSIONS.invoicesManualNumber.resourceType,
-  );
+  const canUseManualNumber = canChooseInvoiceNumber(hasPermission);
   const isMobileLayout = useIsMobileViewport();
   const currentUserQuery = useCurrentUser();
   const activePoliciesQuery = useActiveInvoicePolicies(requirePolicySignature);
