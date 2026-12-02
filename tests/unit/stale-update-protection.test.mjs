@@ -148,6 +148,10 @@ test("route eligibility uses local calendar dates and accepts today and future d
   /Unassign the daily route before changing barcode status/,
  );
  assert.throws(
+  () => labels.assertBarcodeStatusChangeAllowed({id: 6}, {id: 4}, {id: "route-1"}),
+  /Unassign the daily route before changing barcode status/,
+ );
+ assert.throws(
   () => labels.assertBarcodeStatusChangeAllowed({id: 4, name: "ALM-RD"}, {id: 6, name: "CONDUCE"}, null),
   /CONDUCE requires a daily route/,
  );

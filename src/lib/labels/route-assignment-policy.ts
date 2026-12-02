@@ -42,10 +42,11 @@ export function assertBarcodeStatusChangeAllowed(
   if (!nextStatus) return;
   const currentId = currentStatus?.id;
   const nextId = nextStatus.id;
+  const currentName = currentStatus?.name?.trim().toUpperCase();
+  const nextName = nextStatus.name?.trim().toUpperCase();
   const same =
     (currentId != null && nextId != null && currentId === nextId) ||
-    (currentStatus?.name?.trim().toUpperCase() ?? "") ===
-      (nextStatus.name?.trim().toUpperCase() ?? "");
+    (Boolean(currentName) && Boolean(nextName) && currentName === nextName);
   if (same) return;
 
   if (isConduceBarcode(nextStatus) && !barcodeHasAssignedRoute(route)) {
