@@ -108,6 +108,14 @@ export function classifyApiError(error: unknown): ClassifiedApiError {
 
     if (status === 403) {
       const detail = rawMessage.trim();
+      if (/OUTSIDE_LOGIN_HOURS/i.test(detail) || /outside login hours/i.test(detail)) {
+        return {
+          message: localizedMessage("common.errors.api.outsideLoginHours"),
+          status,
+          category: "forbidden",
+          isConnectivityFailure: false,
+        };
+      }
       if (detail && !isGenericAxiosStatusMessage(detail)) {
         return {
           message: detail,

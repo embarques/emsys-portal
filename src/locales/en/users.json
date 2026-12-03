@@ -70,7 +70,7 @@
     "design": {
       "profile": "Confirm the user’s identity and sign-in details.",
       "access": "Review the role and access settings before saving.",
-      "loginHours": "Set a login schedule only when this user needs restricted access hours."
+      "loginHours": "Set a login schedule only when this user needs restricted access hours. Hours use the company business timezone."
     },
     "addTitle": "Add user",
     "editTitle": "Edit user",
@@ -90,9 +90,24 @@
       "branch": "Branch",
       "role": "Role",
       "restrictLoginHours": "Restrict login hours",
-      "restrictLoginHoursHint": "Limits when this user can access the system each day.",
+      "restrictLoginHoursHint": "Limits when this user can access the system. Outside the schedule, API access is blocked.",
+      "scheduleMode": "Schedule type",
+      "scheduleEveryday": "Every day",
+      "scheduleEverydayHint": "Same start and end time for all weekdays.",
+      "scheduleByDay": "Specific days",
+      "scheduleByDayHint": "Choose weekdays and set hours for each day.",
+      "weekdayHours": "Weekday hours",
       "startTime": "Start time",
       "endTime": "End time"
+    },
+    "weekdays": {
+      "sun": "Sunday",
+      "mon": "Monday",
+      "tue": "Tuesday",
+      "wed": "Wednesday",
+      "thu": "Thursday",
+      "fri": "Friday",
+      "sat": "Saturday"
     },
     "placeholders": {
       "email": "user@example.com",
@@ -124,6 +139,7 @@
       "validTime": "Enter a valid time.",
       "startTimeRequired": "Start time is required.",
       "endTimeRequired": "End time is required.",
+      "dayRequired": "Select at least one weekday.",
       "passwordMinLength": "Password must contain at least 6 characters.",
       "confirmPasswordRequired": "Confirm your new password.",
       "passwordsDoNotMatch": "Passwords do not match."
@@ -144,6 +160,8 @@
     "branch": "Branch",
     "startTime": "Start time",
     "endTime": "End time",
+    "days": "Days",
+    "window": "{{days}}: {{start}} – {{end}}",
     "notRestricted": "Not restricted",
     "created": "Created at",
     "createdBy": "Created by",

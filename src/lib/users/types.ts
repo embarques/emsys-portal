@@ -3,6 +3,13 @@ import type { ApiListSortInput } from "@/lib/api/list-query";
 import { createApiListTextSearch, createListTextSearch, type ApiListTextSearch } from "@/lib/api/search-query";
 import { isCompleteFilterRow, type TableFilterRowState } from "@/lib/table/filter-builder";
 import { areFormValuesEquivalent } from "@/lib/forms/are-form-values-equivalent";
+import {
+  createDefaultDaySchedules,
+  type LoginDaySchedule,
+  type LoginScheduleMode,
+  type LoginWindow,
+  windowsToFormSchedule,
+} from "@/lib/users/login-schedule";
 
 export type UserReference = {
   id: number;
@@ -27,6 +34,7 @@ export type User = ApiTableRecord & {
   role: UserReference;
   startTime: string;
   endTime: string;
+  loginWindows: LoginWindow[];
   createdAt: string;
   updatedAt: string;
   createdBy: UserAuditActor | null;
@@ -42,8 +50,10 @@ export type UserFormValues = {
   branch: UserBranch;
   role: UserReference;
   restrictLoginHours: boolean;
+  loginScheduleMode: LoginScheduleMode;
   startTime: string;
   endTime: string;
+  daySchedules: LoginDaySchedule[];
 };
 
 export type UserWritePayload = {
@@ -55,6 +65,7 @@ export type UserWritePayload = {
   role: UserReference;
   startTime?: string;
   endTime?: string;
+  loginWindows?: LoginWindow[];
 };
 
 export type UserFilterState = {
@@ -144,12 +155,15 @@ export function createEmptyUserForm(): UserFormValues {
     branch: { id: 0, name: "" },
     role: { id: 0, name: "" },
     restrictLoginHours: false,
+    loginScheduleMode: "everyday",
     startTime: "",
     endTime: "",
+    daySchedules: createDefaultDaySchedules(),
   };
 }
 
 export function userToFormValues(user: User): UserFormValues {
+  const schedule = windowsToFormSchedule(user.loginWindows, user.startTime, user.endTime);
   return {
     email: user.email,
     name: user.name,
@@ -158,9 +172,7 @@ export function userToFormValues(user: User): UserFormValues {
     active: user.active,
     branch: { ...user.branch },
     role: { ...user.role },
-    restrictLoginHours: Boolean(user.startTime || user.endTime),
-    startTime: user.startTime,
-    endTime: user.endTime,
+    ...schedule,
   };
 }
 

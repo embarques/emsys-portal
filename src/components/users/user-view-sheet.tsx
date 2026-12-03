@@ -23,6 +23,7 @@ import {
   truncateUserId,
 } from "@/lib/users/display";
 import { useUserLabels } from "@/lib/users/hooks/use-user-labels";
+import { isEverydayWindows, windowsToFormSchedule } from "@/lib/users/login-schedule";
 import type { User } from "@/lib/users/types";
 
 type Props = {
@@ -40,6 +41,13 @@ export function UserViewSheet({ user, open, onOpenChange, onEdit, onDelete }: Pr
   if (!user) return null;
 
   const dash = t("common.empty.dash");
+  const schedule = windowsToFormSchedule(user.loginWindows, user.startTime, user.endTime);
+  const hasLoginHours = schedule.restrictLoginHours;
+  const everyday = hasLoginHours && isEverydayWindows(
+    user.loginWindows.length
+      ? user.loginWindows
+      : [{ days: ["sun", "mon", "tue", "wed", "thu", "fri", "sat"], startTime: user.startTime, endTime: user.endTime }],
+  );
 
   return (
     <RecordViewSheet open={open} onOpenChange={onOpenChange}>
@@ -78,20 +86,32 @@ export function UserViewSheet({ user, open, onOpenChange, onEdit, onDelete }: Pr
               }
             />
           </RecordViewSheetSection>
-          {user.startTime.trim() || user.endTime.trim() ? <RecordViewSheetSection title={t("users.view.sections.loginHours")} icon={Clock}>
-            {user.startTime.trim() ? (
-            <RecordViewSheetDetailRow
-              label={t("users.view.startTime")}
-              value={user.startTime.trim()}
-            />
-            ) : null}
-            {user.endTime.trim() ? (
-            <RecordViewSheetDetailRow
-              label={t("users.view.endTime")}
-              value={user.endTime.trim()}
-            />
-            ) : null}
-          </RecordViewSheetSection> : null}
+          {hasLoginHours ? (
+            <RecordViewSheetSection title={t("users.view.sections.loginHours")} icon={Clock}>
+              {everyday ? (
+                <>
+                  <RecordViewSheetDetailRow
+                    label={t("users.view.startTime")}
+                    value={schedule.startTime || dash}
+                  />
+                  <RecordViewSheetDetailRow
+                    label={t("users.view.endTime")}
+                    value={schedule.endTime || dash}
+                  />
+                </>
+              ) : (
+                schedule.daySchedules
+                  .filter((row) => row.enabled)
+                  .map((row) => (
+                    <RecordViewSheetDetailRow
+                      key={row.day}
+                      label={t(`users.form.weekdays.${row.day}`)}
+                      value={`${row.startTime} – ${row.endTime}`}
+                    />
+                  ))
+              )}
+            </RecordViewSheetSection>
+          ) : null}
           <RecordViewSheetSection title={t("users.view.sections.audit")} icon={Info}>
             <RecordViewSheetDetailRow
               label={t("users.view.created")}

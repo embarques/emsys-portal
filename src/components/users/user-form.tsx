@@ -1,14 +1,16 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CheckCircle2, Clock, KeyRound, ShieldCheck, XCircle } from "lucide-react";
+import { CalendarDays, CalendarRange, CheckCircle2, Clock, KeyRound, ShieldCheck, XCircle } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 
 import { FormBody, FormFooter, FormSection } from "@/components/forms/form-shell";
+import { ChoiceTiles } from "@/components/ui/choice-tiles";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { Switch } from "@/components/ui/switch";
 import { SwitchField } from "@/components/ui/switch-field";
 import { useFormEnterNavigation } from "@/hooks/use-form-enter-navigation";
 import { formatBranchFilterLabel } from "@/lib/branches/display";
@@ -19,6 +21,7 @@ import { normalizeApiError } from "@/lib/api/axios";
 import { useTranslation } from "@/lib/i18n";
 import { useRoles } from "@/lib/roles/hooks/use-roles";
 import { DEFAULT_ROLE_LIST_PARAMS } from "@/lib/roles/types";
+import { DEFAULT_DAY_END, DEFAULT_DAY_START, type LoginScheduleMode } from "@/lib/users/login-schedule";
 import { createUserFormSchema } from "@/lib/users/schemas/user.schema";
 import { useCurrentUser } from "@/lib/users/hooks/use-users";
 import { createEmptyUserForm, type UserFormValues } from "@/lib/users/types";
@@ -58,6 +61,7 @@ export function UserForm({
         validTime: t("users.form.validation.validTime"),
         startTimeRequired: t("users.form.validation.startTimeRequired"),
         endTimeRequired: t("users.form.validation.endTimeRequired"),
+        dayRequired: t("users.form.validation.dayRequired"),
         passwordMinLength: t("users.form.validation.passwordMinLength"),
         confirmPasswordRequired: t("users.form.validation.confirmPasswordRequired"),
         passwordsDoNotMatch: t("users.form.validation.passwordsDoNotMatch"),
@@ -80,10 +84,29 @@ export function UserForm({
   });
   const handleEnterNavigation = useFormEnterNavigation();
   const restrictLoginHours = useWatch({ control, name: "restrictLoginHours" });
+  const loginScheduleMode = useWatch({ control, name: "loginScheduleMode" });
+  const daySchedules = useWatch({ control, name: "daySchedules" });
   const selectedBranch = useWatch({ control, name: "branch" });
   const selectedRole = useWatch({ control, name: "role" });
   const password = useWatch({ control, name: "password" });
   const confirmPassword = useWatch({ control, name: "confirmPassword" });
+  const scheduleModeOptions = useMemo(
+    () => [
+      {
+        value: "everyday" as const,
+        label: t("users.form.fields.scheduleEveryday"),
+        description: t("users.form.fields.scheduleEverydayHint"),
+        icon: CalendarDays,
+      },
+      {
+        value: "byDay" as const,
+        label: t("users.form.fields.scheduleByDay"),
+        description: t("users.form.fields.scheduleByDayHint"),
+        icon: CalendarRange,
+      },
+    ],
+    [t],
+  );
   const passwordValid = password.length >= 6;
   const passwordInvalid = Boolean(password) && !passwordValid;
   const confirmationValid = Boolean(confirmPassword) && confirmPassword === password;
@@ -353,30 +376,131 @@ export function UserForm({
                 label={t("users.form.fields.restrictLoginHours")}
                 description={t("users.form.fields.restrictLoginHoursHint")}
                 checked={field.value}
-                onCheckedChange={field.onChange}
+                onCheckedChange={(checked) => {
+                  field.onChange(checked);
+                  if (checked) {
+                    if (!getValues("startTime")) setValue("startTime", DEFAULT_DAY_START);
+                    if (!getValues("endTime")) setValue("endTime", DEFAULT_DAY_END);
+                  }
+                }}
                 onBlur={field.onBlur}
                 ref={field.ref}
               />
             )}
           />
           {restrictLoginHours ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label={t("users.form.fields.startTime")} required error={errors.startTime?.message}>
-                <Input
-                  id="startTime"
-                  type="time"
-                  {...register("startTime")}
-                  aria-invalid={Boolean(errors.startTime)}
-                />
-              </Field>
-              <Field label={t("users.form.fields.endTime")} required error={errors.endTime?.message}>
-                <Input
-                  id="endTime"
-                  type="time"
-                  {...register("endTime")}
-                  aria-invalid={Boolean(errors.endTime)}
-                />
-              </Field>
+            <div className="space-y-4">
+              <Controller
+                control={control}
+                name="loginScheduleMode"
+                render={({ field }) => (
+                  <ChoiceTiles
+                    id="loginScheduleMode"
+                    value={field.value}
+                    options={scheduleModeOptions}
+                    onValueChange={(value: LoginScheduleMode) => {
+                      field.onChange(value);
+                      if (value === "everyday") {
+                        const firstEnabled = daySchedules.find((row) => row.enabled);
+                        setValue("startTime", firstEnabled?.startTime || getValues("startTime") || DEFAULT_DAY_START);
+                        setValue("endTime", firstEnabled?.endTime || getValues("endTime") || DEFAULT_DAY_END);
+                      }
+                    }}
+                    aria-label={t("users.form.fields.scheduleMode")}
+                  />
+                )}
+              />
+
+              {loginScheduleMode === "everyday" ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label={t("users.form.fields.startTime")} required error={errors.startTime?.message}>
+                    <Input
+                      id="startTime"
+                      type="time"
+                      {...register("startTime")}
+                      aria-invalid={Boolean(errors.startTime)}
+                    />
+                  </Field>
+                  <Field label={t("users.form.fields.endTime")} required error={errors.endTime?.message}>
+                    <Input
+                      id="endTime"
+                      type="time"
+                      {...register("endTime")}
+                      aria-invalid={Boolean(errors.endTime)}
+                    />
+                  </Field>
+                </div>
+              ) : (
+                <fieldset className="space-y-3">
+                  <legend className="text-sm font-medium">{t("users.form.fields.weekdayHours")}</legend>
+                  {errors.daySchedules?.message || errors.daySchedules?.root?.message ? (
+                    <p className="text-sm text-destructive">
+                      {errors.daySchedules.message ?? errors.daySchedules.root?.message}
+                    </p>
+                  ) : null}
+                  <div className="space-y-2">
+                    {daySchedules.map((row, index) => (
+                      <div
+                        key={row.day}
+                        className="grid gap-3 rounded-lg border border-border px-3 py-3 sm:grid-cols-[minmax(0,8rem)_auto_1fr_1fr] sm:items-end"
+                      >
+                        <div className="flex items-center gap-3">
+                          <Switch
+                            id={`daySchedules.${index}.enabled`}
+                            checked={row.enabled}
+                            onCheckedChange={(checked) => {
+                              setValue(`daySchedules.${index}.enabled`, checked, { shouldValidate: true });
+                              if (checked) {
+                                if (!row.startTime) {
+                                  setValue(`daySchedules.${index}.startTime`, DEFAULT_DAY_START, {
+                                    shouldValidate: true,
+                                  });
+                                }
+                                if (!row.endTime) {
+                                  setValue(`daySchedules.${index}.endTime`, DEFAULT_DAY_END, {
+                                    shouldValidate: true,
+                                  });
+                                }
+                              }
+                            }}
+                            aria-label={t(`users.form.weekdays.${row.day}`)}
+                          />
+                          <Label htmlFor={`daySchedules.${index}.enabled`} className="font-medium">
+                            {t(`users.form.weekdays.${row.day}`)}
+                          </Label>
+                        </div>
+                        <div className="hidden sm:block" />
+                        <Field
+                          label={t("users.form.fields.startTime")}
+                          required={row.enabled}
+                          error={errors.daySchedules?.[index]?.startTime?.message}
+                        >
+                          <Input
+                            id={`daySchedules.${index}.startTime`}
+                            type="time"
+                            disabled={!row.enabled}
+                            {...register(`daySchedules.${index}.startTime`)}
+                            aria-invalid={Boolean(errors.daySchedules?.[index]?.startTime)}
+                          />
+                        </Field>
+                        <Field
+                          label={t("users.form.fields.endTime")}
+                          required={row.enabled}
+                          error={errors.daySchedules?.[index]?.endTime?.message}
+                        >
+                          <Input
+                            id={`daySchedules.${index}.endTime`}
+                            type="time"
+                            disabled={!row.enabled}
+                            {...register(`daySchedules.${index}.endTime`)}
+                            aria-invalid={Boolean(errors.daySchedules?.[index]?.endTime)}
+                          />
+                        </Field>
+                      </div>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
             </div>
           ) : null}
         </FormSection>

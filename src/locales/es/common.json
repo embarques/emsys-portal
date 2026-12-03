@@ -191,6 +191,7 @@
       "requestFailedWithStatus": "No se pudo completar la solicitud (HTTP {{status}}).",
       "temporaryUnavailableShort": "El servidor de la API no está disponible temporalmente (HTTP {{status}}).",
       "forbiddenGeneric": "Esta acción no está permitida. Es posible que su cuenta no tenga el permiso requerido o que su sesión haya expirado; intente cerrar sesión y volver a iniciarla.",
+      "outsideLoginHours": "Esta cuenta solo puede acceder al sistema durante su horario permitido. Intente de nuevo en la ventana programada, o pida a un administrador que actualice el horario.",
       "requestFailedShort": "La solicitud falló.",
       "requestFailedShortWithStatus": "La solicitud falló ({{status}}).",
       "requestFailedPlain": "La solicitud falló"

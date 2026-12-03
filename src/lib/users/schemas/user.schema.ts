@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { LOGIN_WEEKDAYS } from "@/lib/users/login-schedule";
+
 export type UserFormSchemaMessages = {
   selectOption: string;
   validEmail: string;
@@ -7,6 +9,7 @@ export type UserFormSchemaMessages = {
   validTime: string;
   startTimeRequired: string;
   endTimeRequired: string;
+  dayRequired: string;
   passwordMinLength: string;
   confirmPasswordRequired: string;
   passwordsDoNotMatch: string;
@@ -35,19 +38,56 @@ function createBaseUserFormSchema(messages: UserFormSchemaMessages) {
       branch: branchReferenceSchema,
       role: referenceSchema,
       restrictLoginHours: z.boolean(),
+      loginScheduleMode: z.enum(["everyday", "byDay"]),
       startTime: z.string(),
       endTime: z.string(),
+      daySchedules: z.array(
+        z.object({
+          day: z.enum(LOGIN_WEEKDAYS),
+          enabled: z.boolean(),
+          startTime: z.string(),
+          endTime: z.string(),
+        }),
+      ),
     })
     .superRefine((values, context) => {
       if (!values.restrictLoginHours) return;
-      const start = timeSchema.safeParse(values.startTime);
-      const end = timeSchema.safeParse(values.endTime);
-      if (!start.success) {
-        context.addIssue({ code: "custom", path: ["startTime"], message: messages.startTimeRequired });
+
+      if (values.loginScheduleMode === "everyday") {
+        const start = timeSchema.safeParse(values.startTime);
+        const end = timeSchema.safeParse(values.endTime);
+        if (!start.success) {
+          context.addIssue({ code: "custom", path: ["startTime"], message: messages.startTimeRequired });
+        }
+        if (!end.success) {
+          context.addIssue({ code: "custom", path: ["endTime"], message: messages.endTimeRequired });
+        }
+        return;
       }
-      if (!end.success) {
-        context.addIssue({ code: "custom", path: ["endTime"], message: messages.endTimeRequired });
+
+      const enabled = values.daySchedules.filter((row) => row.enabled);
+      if (!enabled.length) {
+        context.addIssue({ code: "custom", path: ["daySchedules"], message: messages.dayRequired });
+        return;
       }
+
+      values.daySchedules.forEach((row, index) => {
+        if (!row.enabled) return;
+        if (!timeSchema.safeParse(row.startTime).success) {
+          context.addIssue({
+            code: "custom",
+            path: ["daySchedules", index, "startTime"],
+            message: messages.startTimeRequired,
+          });
+        }
+        if (!timeSchema.safeParse(row.endTime).success) {
+          context.addIssue({
+            code: "custom",
+            path: ["daySchedules", index, "endTime"],
+            message: messages.endTimeRequired,
+          });
+        }
+      });
     });
 }
 
