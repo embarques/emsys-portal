@@ -127,6 +127,33 @@
         "label": "Cleared invoices",
         "description": "Invoices with no open balance"
       }
+    },
+    "senderLeaders": {
+      "title": "Leading invoice senders",
+      "description": "Top senders by invoice count and combined invoice total. Void and reserved invoices are excluded.",
+      "loadError": "Unable to load sender insights.",
+      "empty": "There are no completed invoices with a sender yet.",
+      "mostInvoices": {
+        "title": "Most invoices by sender",
+        "description": "The sender with the greatest number of invoices in each timeframe."
+      },
+      "highestValue": {
+        "title": "Largest combined invoice total by sender",
+        "description": "The sender whose invoice totals add up to the greatest amount in each timeframe."
+      },
+      "columns": {
+        "period": "Timeframe",
+        "sender": "Sender",
+        "invoices": "Invoices",
+        "total": "Combined invoice total"
+      },
+      "periods": {
+        "3m": "3 months",
+        "6m": "6 months",
+        "1y": "1 year",
+        "5y": "5 years",
+        "all": "All time"
+      }
     }
   },
   "staging": {

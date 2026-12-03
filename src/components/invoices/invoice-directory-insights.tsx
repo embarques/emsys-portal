@@ -8,6 +8,7 @@ import {
   DirectoryInsightsToggle,
 } from "@/components/app-shell/directory-insights-flip";
 import { NewInvoicesStatCard } from "@/components/invoices/new-invoices-stat-card";
+import { InvoiceSenderInsights } from "@/components/invoices/invoice-sender-insights";
 import { formatInvoiceCount, formatInvoiceMoney } from "@/lib/invoices/display";
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -280,6 +281,8 @@ export function InvoiceDirectoryInsights({
     >
       <div className="space-y-5">
         <NewInvoicesStatCard />
+
+        <InvoiceSenderInsights />
 
         <section className="rounded-2xl border bg-gradient-to-br from-teal-500/10 via-transparent to-transparent p-5">
           <div className="mb-4 space-y-1">

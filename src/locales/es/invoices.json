@@ -127,6 +127,33 @@
         "label": "Facturas saldadas",
         "description": "Facturas sin saldo abierto"
       }
+    },
+    "senderLeaders": {
+      "title": "Remitentes principales de facturas",
+      "description": "Remitentes principales por cantidad de facturas y total facturado combinado. Se excluyen las facturas anuladas y reservadas.",
+      "loadError": "No se pudieron cargar los datos de remitentes.",
+      "empty": "Aún no hay facturas completadas con remitente.",
+      "mostInvoices": {
+        "title": "Remitente con más facturas",
+        "description": "El remitente con la mayor cantidad de facturas en cada período."
+      },
+      "highestValue": {
+        "title": "Mayor total facturado combinado por remitente",
+        "description": "El remitente cuya suma de totales de factura alcanza el mayor monto en cada período."
+      },
+      "columns": {
+        "period": "Período",
+        "sender": "Remitente",
+        "invoices": "Facturas",
+        "total": "Total facturado combinado"
+      },
+      "periods": {
+        "3m": "3 meses",
+        "6m": "6 meses",
+        "1y": "1 año",
+        "5y": "5 años",
+        "all": "Todo el tiempo"
+      }
     }
   },
   "staging": {

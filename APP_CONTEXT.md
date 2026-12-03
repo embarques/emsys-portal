@@ -740,6 +740,7 @@ Dashboard KPI insight panels and all-time weekday/month charts use `dashboard:vi
 - `GET /v1/insights/kpis?period=7d|30d|3m|6m|1y` — rolling current + previous windows in one aggregation per KPI (`newAppointments`, `newInvoices`, `newCustomers`, `departedContainers`, `averageValuePerContainer`)
 - Containers **Average value per container** uses the dedicated `GET /v1/containers/stats/average-value` endpoint instead of the insights field
 - `GET /v1/insights/histograms/{appointments|clients|invoices}` — weekday/month histograms in the company/app timezone
+- `GET /v1/insights/invoices/senders` — requires invoice view permission. One tenant-scoped aggregation returns the sender with the most invoices and the greatest summed invoice cost for rolling `3m`, `6m`, `1y`, `5y`, and all-time windows. Void/reserved invoices and missing senders are excluded; stable sender ID is the identity across historical snapshot-name changes, with normalized name only as a legacy fallback. Invoice totals use integer USD minor units (`invoiceTotalMinor`).
 
 Examples include:
 
