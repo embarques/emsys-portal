@@ -25,7 +25,7 @@ import { TablePhoneCell } from "@/components/phones/table-phone-cell";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { normalizeApiError } from "@/lib/api/axios";
-import { formatBarcodeDeliveryRoute } from "@/lib/barcodes/display";
+import { formatBarcodeDeliveryRoute, formatBarcodeTripNumber } from "@/lib/barcodes/display";
 import { fetchAssignedDeliveryBarcodesPage } from "@/lib/deliveries/api/assigned-deliveries-api";
 import { ASSIGNED_DELIVERY_TABLE_FILTER_FIELDS } from "@/lib/deliveries/filter-fields";
 import { useDeliveryAccess } from "@/lib/deliveries/hooks/use-deliver-invoice";
@@ -113,9 +113,13 @@ function RouteDeliveriesTable({
   });
   const { sort } = table;
   const { selectedIds, selectedRows } = table.selection;
+  // Scope counts as an active filter so an empty scoped list does not look like
+  // “you have no pending deliveries” (unscoped empty).
   const emptyMessage = !scopeReady
     ? t("deliveries.selectScopeEmpty")
-    : t("deliveries.empty");
+    : hasScopeFilter || table.hasActiveFilters
+      ? t("deliveries.emptyScoped")
+      : t("deliveries.empty");
 
   const columns = useMemo<DataTableColumn<AssignedDeliveryBarcode>[]>(
     () => [
@@ -156,6 +160,13 @@ function RouteDeliveriesTable({
         label: t("deliveries.columns.container"),
         sortField: "container.name",
         renderCell: (row) => row.container?.name || dash,
+      },
+      {
+        id: "tripNumber",
+        label: t("deliveries.columns.trip"),
+        sortField: "tripNumber",
+        cellClassName: "tabular-nums",
+        renderCell: (row) => formatBarcodeTripNumber(row.tripNumber, row.container, t),
       },
       {
         id: "route",
@@ -260,7 +271,7 @@ function RouteDeliveriesTable({
                 </li>
               ) : !table.items.length ? (
                 <li className="px-6 py-12 text-center text-sm text-muted-foreground">
-                  {table.hasActiveFilters ? t("common.table.noMatches") : emptyMessage}
+                  {emptyMessage}
                 </li>
               ) : (
                 table.items.map((row, index) => {

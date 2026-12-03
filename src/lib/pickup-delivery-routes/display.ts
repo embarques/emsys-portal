@@ -54,6 +54,20 @@ export function formatActiveRouteContainerLabel(
   return record?.container?.name?.trim() || emptyValue;
 }
 
+/** RD trip identity combines the per-container sequence with the container number. */
+export function formatActiveRouteTripLabel(
+  record: Pick<ActiveRoute, "routeType" | "tripNumber" | "container"> | null | undefined,
+  emptyValue = "—",
+): string {
+  if (record?.routeType !== "delivery") return emptyValue;
+  const tripNumber = record?.tripNumber;
+  const container = record?.container?.name?.trim();
+  if (tripNumber == null || !Number.isInteger(tripNumber) || tripNumber <= 0 || !container) {
+    return emptyValue;
+  }
+  return `${String(tripNumber).padStart(2, "0")}-${container}`;
+}
+
 export function formatActiveRouteVehicleLabel(
   record: ActiveRoute | null | undefined,
   emptyValue = "—",
@@ -165,10 +179,12 @@ function formatActiveRouteAssignmentOptionLabel(
   t?: (key: string) => string,
 ): string {
   const name = formatActiveRouteAssignmentLabel(record, t);
+  const trip = formatActiveRouteTripLabel(record, "");
   const iso = routeScheduleDateKey(record);
-  if (!iso || name.startsWith(iso)) return name;
+  if (!iso || name.startsWith(iso)) return trip ? `${name} · ${trip}` : name;
   const dateLabel = formatActiveRouteScheduleLabel(record, t, "");
-  return dateLabel ? `${dateLabel} · ${name}` : name;
+  const label = dateLabel ? `${dateLabel} · ${name}` : name;
+  return trip ? `${label} · ${trip}` : label;
 }
 
 /** Searchable daily route options, ordered by route date newest first. */
@@ -183,6 +199,7 @@ export function buildActiveRouteAssignmentOptions(
       record.name,
       record.date,
       record.container?.name,
+      formatActiveRouteTripLabel(record, ""),
       record.vehicle?.name,
       record.vehicle?.id,
       ...record.employees.map((employee) => employee.name),

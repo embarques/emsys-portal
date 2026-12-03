@@ -217,6 +217,7 @@
     "date": "Date",
     "routeType": "Type",
     "container": "Container",
+    "trip": "Trip",
     "route": "Route crew",
     "driver": "Driver",
     "supervisor": "Supervisor",

@@ -43,7 +43,7 @@ function loadDisplay(relative = "src/lib/pickup-delivery-routes/display.ts", api
 function route(overrides) {
   return {
     id: "route-1",
-    name: "2-70-26",
+    name: "2026-10-22_Truck 1_Basilio",
     routeType: "pickup",
     container: { id: 70, name: "70-26" },
     date: "2026-10-22",
@@ -55,6 +55,7 @@ function route(overrides) {
     createdBy: "",
     updatedAt: "",
     updatedBy: "",
+    tripNumber: 2,
     ...overrides,
   };
 }
@@ -63,6 +64,7 @@ const {
   formatActiveRouteAssignmentLabel,
   formatActiveRouteReferenceLabel,
   formatActiveRouteRowLabel,
+  formatActiveRouteTripLabel,
   buildActiveRouteAssignmentOptions,
 } = loadDisplay();
 
@@ -76,21 +78,22 @@ test("daily route dropdowns order by scheduled date regardless of creation date 
   assert.deepEqual(records.map(record => record.id), ["old", "new", "middle"]);
 });
 
-test("assignment options put recent dates first and surface the date on conduce names", () => {
+test("assignment options put recent dates first and append trip identity to delivery route names", () => {
   const records = [
     route({
       id: "older-delivery",
       date: "2026-11-14",
       routeType: "delivery",
       branch: { id: 2, code: "RD", name: "RD" },
-      name: "2-70-26",
+      name: "2026-11-14_Truck 1_Basilio",
     }),
     route({
       id: "newer-delivery",
       date: "2026-11-16",
       routeType: "delivery",
       branch: { id: 2, code: "RD", name: "RD" },
-      name: "2-71-26",
+      name: "2026-11-16_Truck 1_Basilio",
+      container: { id: 71, name: "71-26" },
     }),
     route({
       id: "pickup",
@@ -103,9 +106,9 @@ test("assignment options put recent dates first and surface the date on conduce 
     options.map((option) => option.value),
     ["newer-delivery", "pickup", "older-delivery"],
   );
-  assert.match(options[0].label, /Nov 16, 2026/);
+  assert.equal(options[0].label, "2026-11-16_Truck 1_Basilio · 02-71-26");
   assert.equal(options[1].label, "2026-11-15_Truck 1_Basilio");
-  assert.match(options[2].label, /Nov 14, 2026/);
+  assert.equal(options[2].label, "2026-11-14_Truck 1_Basilio · 02-70-26");
 });
 
 test("daily route table defaults sort by date descending on every server page and preserve explicit header sorting", async () => {
@@ -128,15 +131,25 @@ test("daily route table defaults sort by date descending on every server page an
   assert.equal(calls.length, 3, "One request per server page; no fetch-all sorting");
 });
 
-test("delivery daily routes display the stored conduce name", () => {
+test("delivery daily routes keep the generated schedule name separate from trip and container", () => {
   const delivery = route({
     routeType: "delivery",
     branch: { id: 2, code: "RD", name: "RD" },
-    name: "2-70-26",
+    name: "2026-10-22_Truck 1_Basilio",
   });
-  assert.equal(formatActiveRouteRowLabel(delivery), "2-70-26");
-  assert.equal(formatActiveRouteReferenceLabel(delivery), "2-70-26");
-  assert.equal(formatActiveRouteAssignmentLabel(delivery), "2-70-26");
+  assert.equal(formatActiveRouteRowLabel(delivery), "2026-10-22_Truck 1_Basilio");
+  assert.equal(formatActiveRouteReferenceLabel(delivery), "2026-10-22_Truck 1_Basilio");
+  assert.equal(formatActiveRouteAssignmentLabel(delivery), "2026-10-22_Truck 1_Basilio");
+  assert.equal(formatActiveRouteTripLabel(delivery), "02-70-26");
+  assert.match(buildActiveRouteAssignmentOptions([delivery])[0].label, /2026-10-22_Truck 1_Basilio · 02-70-26/);
+});
+
+test("vehicle-route normalization preserves the generated trip number separately from name", () => {
+  const { normalizeApiVehicleRoute } = loadDisplay("src/lib/pickup-delivery-routes/api/pickup-delivery-routes-api.ts");
+  const normalized = normalizeApiVehicleRoute(route({ routeType: "delivery", tripNumber: "1" }));
+  assert.equal(normalized.name, "2026-10-22_Truck 1_Basilio");
+  assert.equal(normalized.tripNumber, 1);
+  assert.equal(formatActiveRouteTripLabel(normalized), "01-70-26");
 });
 
 test("pickup daily routes display the API-generated name", () => {

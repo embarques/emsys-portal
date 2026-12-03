@@ -48,12 +48,18 @@ export function formatBarcodeDelivery(
   return delivery.name.trim();
 }
 
-export function formatBarcodeTripNumber(tripNumber: number | undefined, t: TranslateFn): string {
+export function formatBarcodeTripNumber(
+  tripNumber: number | undefined,
+  container: Barcode["container"],
+  t: TranslateFn,
+): string {
   if (tripNumber == null || !Number.isFinite(tripNumber) || tripNumber <= 0) {
     return t("common.empty.dash");
   }
 
-  return String(tripNumber);
+  const sequence = String(Math.trunc(tripNumber)).padStart(2, "0");
+  const containerName = container?.name?.trim();
+  return containerName ? `${sequence}-${containerName}` : sequence;
 }
 
 export function formatBarcodeStatus(

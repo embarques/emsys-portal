@@ -45,6 +45,7 @@ import {
   formatActiveRouteDriverNames,
   formatActiveRouteHelperNames,
   formatActiveRouteRowLabel,
+  formatActiveRouteTripLabel,
   formatActiveRouteTypeLabel,
   formatActiveRouteVehicleLabel,
 } from "@/lib/pickup-delivery-routes/display";
@@ -325,6 +326,12 @@ export function ActiveRoutesDirectoryWorkspace({
         renderCell: (record) => formatActiveRouteContainerLabel(record, dash),
       },
       {
+        id: "tripNumber",
+        label: t("routes.columns.trip"),
+        cellClassName: "tabular-nums",
+        renderCell: (record) => formatActiveRouteTripLabel(record, dash),
+      },
+      {
         id: "driver.name",
         label: t("routes.columns.driver"),
         sortable: false,
@@ -354,6 +361,7 @@ export function ActiveRoutesDirectoryWorkspace({
     return columns.filter((column) => {
       if (column.id === "routeType" && !variant.showRouteTypeField) return false;
       if (column.id === "container.name" && !variant.showContainerField) return false;
+      if (column.id === "tripNumber" && !variant.showContainerField) return false;
       if (column.id === "id" && !showRecordIdColumn) return false;
       return true;
     });

@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 const require=createRequire(import.meta.url);
 const root=path.resolve(import.meta.dirname,"../..");
 const invoiceId="68f800000000000000000001";
-const row={id:1,barcodeId:"65f000000000000000000001",number:"BARCODE-1",invoiceId,invoiceNumber:"000123",description:"Box",routeRate:61.25,status:{id:6,name:"CONDUCE"},container:{name:"Container"},route:{id:"route-1",name:"Santiago 1"},receiver:{name:"Receiver",province:"Santiago",address1:"Calle 1",apartment:"",city:"Santiago",zipcode:"",phones:[]}};
+const row={id:1,barcodeId:"65f000000000000000000001",number:"BARCODE-1",invoiceId,invoiceNumber:"000123",description:"Box",routeRate:61.25,tripNumber:1,status:{id:6,name:"CONDUCE"},container:{name:"64-26"},route:{id:"route-1",name:"2026-12-02_Truck 1_Supervisor"},receiver:{name:"Receiver",province:"Santiago",address1:"Calle 1",apartment:"",city:"Santiago",zipcode:"",phones:[]}};
 function tableCells(html) {
  return Array.from(html.matchAll(/<td\b[^>]*>(.*?)<\/td>/gs), match => match[1].replace(/<[^>]+>/g, "").trim());
 }
@@ -35,7 +35,7 @@ function loadComponent(relative){
   "@/components/deliveries/deliver-dialog":{DeliverDialog:()=>null},
   "@/components/deliveries/delivery-view-sheet":{DeliveryViewSheet:()=>null},
   "@/components/invoices/invoice-print-signatures-dialog":{InvoicePrintSignaturesDialog:()=>null},
-  "@/lib/barcodes/display":{formatBarcodeDeliveryRoute:(route)=>route?.name||"—"},
+  "@/lib/barcodes/display":{formatBarcodeDeliveryRoute:(route)=>route?.name||"—",formatBarcodeTripNumber:(trip,container)=>trip&&container?.name?`${String(trip).padStart(2,"0")}-${container.name}`:"—"},
  };
  function load(filename){
   if(cache.has(filename))return cache.get(filename).exports;
@@ -66,8 +66,10 @@ test("desktop and mobile delivery rows show the business invoice number and omit
  assert.ok(tableCells(html).some(text => /^61[.,]25$/.test(text)));
  assert.match(html,/<dd[^>]*>61[.,]25<\/dd>/);
  assert.match(html,/deliveries\.columns\.route/);
- assert.ok(tableCells(html).includes("Santiago 1"));
- assert.match(html,/<dd[^>]*>Santiago 1<\/dd>/);
+ assert.ok(tableCells(html).includes("2026-12-02_Truck 1_Supervisor"));
+ assert.match(html,/<dd[^>]*>2026-12-02_Truck 1_Supervisor<\/dd>/);
+ assert.ok(tableCells(html).includes("01-64-26"));
+ assert.match(html,/<dd[^>]*>01-64-26<\/dd>/);
  assert.doesNotMatch(html,/CONDUCE|>Status</);
  assert.doesNotMatch(html,new RegExp(invoiceId));
 });
@@ -104,6 +106,6 @@ test("deliveries default to city sorting and render city rather than province in
   assert.ok(!tableCells(html).includes("PROVINCE ONLY"));
   assert.doesNotMatch(html,/<select/);
   assert.match(html, /<th\b[^>]*aria-sort="ascending"[^>]*>(?:(?!<\/th>)[\s\S])*?>City</);
-  assert.equal(html.match(/aria-sort="/g)?.length,13,"every Route Deliveries column is sortable");
+  assert.equal(html.match(/aria-sort="/g)?.length,14,"every Deliveries column is sortable");
  } finally {row.receiver=original;}
 });

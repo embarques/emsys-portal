@@ -696,7 +696,7 @@ export function BarcodesWorkspace() {
       id: "tripNumber",
       label: t("barcodes.columns.tripNumber"),
       defaultVisible: false,
-      renderCell: (barcode) => formatBarcodeTripNumber(barcode.tripNumber, t),
+      renderCell: (barcode) => formatBarcodeTripNumber(barcode.tripNumber, barcode.container, t),
     },
     {
       id: "scanDate",

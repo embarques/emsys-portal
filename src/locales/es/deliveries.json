@@ -4,11 +4,12 @@
     "reviewMismatch": "Los artículos de la entrega no coinciden con la factura y la entrega seleccionadas.",
     "completionMismatch": "La confirmación no coincide con la entrega seleccionada."
   },
-  "title": "Entregas de ruta",
+  "title": "Entregas",
   "entity": "Entrega",
   "description": "Entregue códigos de ruta e imprima sus facturas. Sus permisos determinan las entregas disponibles.",
   "searchPlaceholder": "Buscar código, factura, artículo, destinatario, provincia o contenedor…",
   "empty": "No tienes entregas pendientes.",
+  "emptyScoped": "No hay entregas pendientes que coincidan con este supervisor o ruta diaria.",
   "selectScopeEmpty": "Seleccione un supervisor de ruta diaria o una ruta diaria en Filtros para ver los códigos de barras asignados.",
   "routeWorkScope": {
     "hint": "Elija un supervisor asignado (un empleado) o una ruta diaria asignada. La lista permanece vacía hasta que seleccione uno."
@@ -25,6 +26,7 @@
     "invoiceBalance": "Balance de factura",
     "name": "Nombre",
     "container": "Contenedor",
+    "trip": "Viaje",
     "route": "Ruta",
     "senderName": "Nombre del remitente",
     "senderPhones": "Teléfonos del remitente",
@@ -79,6 +81,10 @@
       "name": {
         "label": "Nombre",
         "placeholder": "Ingresa el nombre…"
+      },
+      "tripNumber": {
+        "label": "Número de viaje",
+        "placeholder": "Ingresa el número de viaje…"
       },
       "sender": {
         "name": {

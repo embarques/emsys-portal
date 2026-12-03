@@ -96,6 +96,7 @@ type ApiVehicleRoute = {
   helpers?: ApiEmployeeRef[] | null;
   employees?: ApiEmployeeRef[] | null;
   rate?: number | string | null;
+  tripNumber?: number | string | null;
   createdAt?: string;
   createdBy?: ApiUser | string | null;
   updatedAt?: string;
@@ -219,6 +220,11 @@ function normalizeRateValue(raw: unknown): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
+function normalizeTripNumber(raw: unknown): number | undefined {
+  const parsed = Number(raw);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
+
 function parseActiveRouteRateInput(value: string): number | undefined {
   const trimmed = value.trim();
   if (!trimmed) return undefined;
@@ -262,6 +268,7 @@ export function normalizeApiVehicleRoute(raw: unknown): ActiveRoute | null {
     active: item.active !== false,
     employees: normalizeVehicleRouteCrew(item),
     rate: normalizeRateValue(item.rate),
+    tripNumber: normalizeTripNumber(item.tripNumber),
     ...normalizeAuditFields(item),
   };
 }

@@ -157,6 +157,14 @@ test("route work scope filters by exact employee id and daily-route id, never by
     { routeEmployee: null, scopedRouteId: null, scopeKey: "none", hasScopeFilter: false },
   );
   assert.deepEqual(
+    resolveRouteWorkScope(
+      true,
+      { mode: "dailyRoute", value: "2026-12-01_Camion 6_AFA+ADOLFO+ALBERTO" },
+      { requireExplicitScope: true },
+    ),
+    { routeEmployee: null, scopedRouteId: null, scopeKey: "none", hasScopeFilter: false },
+  );
+  assert.deepEqual(
     resolveRouteWorkScope(true, { mode: "supervisor", value: "101" }, { requireExplicitScope: true }),
     {
       routeEmployee: "101",
