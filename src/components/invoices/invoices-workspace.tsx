@@ -36,6 +36,7 @@ import {
   DirectoryInsightsToggle,
 } from "@/components/app-shell/directory-insights-flip";
 import { InvoiceHistogramCharts } from "@/components/dashboard/dashboard-histogram-charts";
+import { InvoiceSenderInsights } from "@/components/invoices/invoice-sender-insights";
 import { TablePaginationControls } from "@/components/app-shell/table-pagination-controls";
 import { DirectoryTableLoader } from "@/components/app-shell/directory-table-loader";
 import { useFeedback } from "@/components/app-shell/feedback-provider";
@@ -1321,7 +1322,12 @@ export function InvoicesWorkspace() {
         open={insightsOpen}
         onOpenChange={setInsightsOpen}
         metrics={insightMetrics}
-        insightsExtra={<InvoiceHistogramCharts />}
+        insightsExtra={
+          <div className="space-y-5">
+            <InvoiceSenderInsights />
+            <InvoiceHistogramCharts />
+          </div>
+        }
         title={t("invoices.title")}
         className="mt-6"
       >

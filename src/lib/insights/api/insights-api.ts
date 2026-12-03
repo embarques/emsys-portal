@@ -5,6 +5,7 @@ import { isRollingStatPeriod } from "@/lib/stats/rolling-period";
 import {
   DEFAULT_INSIGHTS_KPI_PERIOD,
   INSIGHTS_HISTOGRAM_RESOURCES,
+  INSIGHTS_INVOICE_SENDER_PERIODS,
   type InsightsAverageValueKpi,
   type InsightsBucketCount,
   type InsightsCountKpi,
@@ -12,6 +13,10 @@ import {
   type InsightsHistogramResource,
   type InsightsKpiPeriod,
   type InsightsKpis,
+  type InsightsInvoiceSenderLeader,
+  type InsightsInvoiceSenderPeriod,
+  type InsightsInvoiceSenderPeriodResult,
+  type InsightsInvoiceSenderResponse,
   type InsightsWindow,
 } from "@/lib/insights/types";
 
@@ -107,6 +112,69 @@ function normalizeHistogram(
   };
 }
 
+function isInvoiceSenderPeriod(value: string): value is InsightsInvoiceSenderPeriod {
+  return (INSIGHTS_INVOICE_SENDER_PERIODS as readonly string[]).includes(value);
+}
+
+function normalizeInvoiceSenderLeader(raw: unknown): InsightsInvoiceSenderLeader | null {
+  if (!raw || typeof raw !== "object") return null;
+  const value = raw as Record<string, unknown>;
+  const senderName = asString(value.senderName).trim();
+  const invoiceCount = asFiniteNumber(value.invoiceCount, Number.NaN);
+  const invoiceTotalMinor = asFiniteNumber(value.invoiceTotalMinor, Number.NaN);
+  if (!senderName || !Number.isFinite(invoiceCount) || !Number.isFinite(invoiceTotalMinor)) return null;
+  return {
+    senderId: asString(value.senderId),
+    senderName,
+    invoiceCount: Math.max(0, invoiceCount),
+    invoiceTotalMinor: Math.max(0, Math.round(invoiceTotalMinor)),
+  };
+}
+
+function normalizeInvoiceSenderPeriod(raw: unknown): InsightsInvoiceSenderPeriodResult | null {
+  if (!raw || typeof raw !== "object") return null;
+  const value = raw as Record<string, unknown>;
+  const period = asString(value.period);
+  if (!isInvoiceSenderPeriod(period)) return null;
+  const windowStart = value.windowStart == null ? null : asString(value.windowStart) || null;
+  return {
+    period,
+    windowStart,
+    windowEnd: asString(value.windowEnd),
+    mostInvoices: normalizeInvoiceSenderLeader(value.mostInvoices),
+    highestValue: normalizeInvoiceSenderLeader(value.highestValue),
+  };
+}
+
+function normalizeInvoiceSenderPeriods(raw: unknown): InsightsInvoiceSenderPeriodResult[] {
+  if (!Array.isArray(raw)) return [];
+  const byPeriod = new Map(
+    raw
+      .map(normalizeInvoiceSenderPeriod)
+      .filter((item): item is InsightsInvoiceSenderPeriodResult => item != null)
+      .map((item) => [item.period, item]),
+  );
+  return INSIGHTS_INVOICE_SENDER_PERIODS.map(
+    (period) =>
+      byPeriod.get(period) ?? {
+        period,
+        windowStart: null,
+        windowEnd: "",
+        mostInvoices: null,
+        highestValue: null,
+      },
+  );
+}
+
+function normalizeInvoiceSenderInsights(raw: unknown): InsightsInvoiceSenderResponse {
+  const value = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  return {
+    timezone: asString(value.timezone),
+    currency: "USD",
+    periods: normalizeInvoiceSenderPeriods(value.periods),
+  };
+}
+
 export async function fetchInsightsKpis(period: InsightsKpiPeriod): Promise<InsightsKpis> {
   const query = new URLSearchParams({ period });
   const response = await axiosInstance.get<ApiSuccessEnvelope<unknown>>(
@@ -131,4 +199,15 @@ export async function fetchInsightsHistogram(
     },
   );
   return normalizeHistogram(unwrapApiData(response.data), resource);
+}
+
+export async function fetchInvoiceSenderInsights(): Promise<InsightsInvoiceSenderResponse> {
+  const response = await axiosInstance.get<ApiSuccessEnvelope<unknown>>(
+    API_ENDPOINTS.INSIGHTS_INVOICE_SENDERS,
+    {
+      timeout: INSIGHTS_KPI_TIMEOUT_MS,
+      useDirectApi: true,
+    },
+  );
+  return normalizeInvoiceSenderInsights(unwrapApiData(response.data));
 }
