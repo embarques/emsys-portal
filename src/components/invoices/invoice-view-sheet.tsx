@@ -23,6 +23,7 @@ import {
 } from "@/components/app-shell/table-selection-actions-menu";
 
 import { useAuth } from "@/lib/auth/hooks/use-auth";
+import { canSubmitChangeRequest } from "@/lib/change-requests/permissions";
 import { changeRequestHref } from "@/lib/change-requests/utils/navigation";
 
 import { InvoiceLineItemsSection } from "@/components/invoices/invoice-line-items-section";
@@ -232,7 +233,7 @@ export function InvoiceViewSheet({
   const [activeTab, setActiveTab] = useState<InvoiceViewTab>(
     initialTab ?? "overview",
   );
-  const allowRequestChange = hasPermission("canCreateChangeRequest", "change_request");
+  const allowRequestChange = canSubmitChangeRequest(hasPermission);
   const payment = useMemo(
     () => (invoice ? resolveInvoicePaymentSummary(invoice) : null),
     [invoice],

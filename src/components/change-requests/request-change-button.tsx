@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { useTranslation } from "@/lib/i18n";
 import type { ChangeResource } from "@/lib/change-requests/api";
+import { canEditDirectly, canSubmitChangeRequest } from "@/lib/change-requests/permissions";
 import { changeRequestHref } from "@/lib/change-requests/utils/navigation";
 import { tableSelectionActionStyles } from "@/lib/table/selection-action-styles";
 import { cn } from "@/lib/utils";
@@ -30,7 +31,9 @@ export function RequestChangeButton({
 }: RequestChangeButtonProps) {
   const { hasPermission } = useAuth();
   const { t } = useTranslation();
-  if (!hasPermission("canCreateChangeRequest", "change_request")) return null;
+  // Direct editors still use this for protected corrections; others use it for every edit path.
+  if (!canSubmitChangeRequest(hasPermission) && canEditDirectly(hasPermission)) return null;
+  if (!canSubmitChangeRequest(hasPermission)) return null;
 
   const button = (
     <Button
@@ -41,7 +44,9 @@ export function RequestChangeButton({
     >
       <Link href={changeRequestHref(resourceType, resourceId)}>
         <FilePenLine className="size-4" />
-        {t("accounting.journalLifecycle.request")}
+        {canEditDirectly(hasPermission)
+          ? t("accounting.journalLifecycle.request")
+          : t("accounting.changeRequests.submit")}
       </Link>
     </Button>
   );

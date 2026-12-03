@@ -139,6 +139,7 @@ import { ADDRESS_TEXT_WRAP_CLASSNAME } from "@/lib/customers/utils/address-utils
 import { TablePhoneCell } from "@/components/phones/table-phone-cell";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
+import { canSubmitChangeRequest } from "@/lib/change-requests/permissions";
 import type { OrderParty } from "@/lib/orders/types";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n";
@@ -604,7 +605,7 @@ export function InvoicesWorkspace() {
   }
 
   const canViewInvoices = hasPermission(PERMISSIONS.invoicesView.name, PERMISSIONS.invoicesView.resourceType);
-  const allowRequestChange = hasPermission("canCreateChangeRequest", "change_request");
+  const allowRequestChange = canSubmitChangeRequest(hasPermission);
   const selectedInvoice = selectedCount === 1 ? selectedInvoices[0] : undefined;
 
   /** Fresh tree per toolbar (mobile + desktop); do not reuse one React element. */

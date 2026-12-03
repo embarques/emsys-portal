@@ -7,8 +7,22 @@ import { useAppSelector } from "@/lib/store/hooks";
 import { store } from "@/lib/store/store";
 import { useCatalogTable } from "@/lib/table/hooks/use-catalog-table";
 import type { TableFilterFieldOption } from "@/lib/table/filter-builder";
-import { createChange, fetchChangeRequestsPage, fetchChangeTarget, reviewChange, type ChangeRequest, type ChangeResource } from "./api";
+import {
+  cancelChange,
+  createChange,
+  fetchChangeRequestsPage,
+  fetchChangeTarget,
+  fetchPendingChangeRequestCount,
+  reviewChange,
+  type ChangeRequest,
+  type ChangeResource,
+} from "./api";
 import { CHANGE_REQUEST_TABLE_FILTER_FIELDS } from "./filter-fields";
+import {
+  canAccessChangeRequests,
+  canApproveChange,
+  canSubmitChangeRequest,
+} from "./permissions";
 import { changeAffectedPrefixes } from "./utils/invalidation";
 
 const key = "change-requests";
@@ -39,11 +53,22 @@ export function useChangeRequestsTable() {
     keyPrefix: "accounting.changeRequests.filters.fields",
     defaultSort: "createdAt:desc",
     getRowId: changeRequestRowId,
-    enabled: ready && hasPermission("canViewChangeRequest", "change_request"),
+    enabled: ready && canAccessChangeRequests(hasPermission),
     queryKey: (params) => [key, ...scope, "page", params],
     fetchPage: fetchChangeRequestsPage,
     localizeOption: localizeChangeOption,
   });
+}
+
+export function usePendingChangeRequestCount(active = true) {
+  const { companyId, hasPermission, ready } = useChangeScope();
+  const query = useWorkspaceQuery({
+    queryKey: [key, companyId, "pending-count"],
+    queryFn: ({ signal }) => fetchPendingChangeRequestCount(signal),
+    enabled: active && ready && canApproveChange(hasPermission),
+    staleTime: 30_000,
+  });
+  return active ? query.data ?? 0 : 0;
 }
 
 export function useChangeTarget(resource: ChangeResource, id: string, active: boolean) {
@@ -51,7 +76,7 @@ export function useChangeTarget(resource: ChangeResource, id: string, active: bo
   return useWorkspaceQuery({
     queryKey: [key, ...scope, "target", resource, id],
     queryFn: ({ signal }) => fetchChangeTarget(resource, id, signal),
-    enabled: ready && active && Boolean(id.trim()) && hasPermission("canCreateChangeRequest", "change_request"),
+    enabled: ready && active && Boolean(id.trim()) && canSubmitChangeRequest(hasPermission),
     retry: false,
   });
 }
@@ -61,7 +86,9 @@ export function useSubmitChange() {
   const { companyId, ready, hasPermission } = useChangeScope();
   return useMutation({
     mutationFn: (input: Parameters<typeof createChange>[0]) => {
-      if (!ready || store.getState().auth.companyId !== companyId || !hasPermission("canCreateChangeRequest", "change_request")) throw new Error("Access denied");
+      if (!ready || store.getState().auth.companyId !== companyId || !canSubmitChangeRequest(hasPermission)) {
+        throw new Error("Access denied");
+      }
       return createChange(input);
     },
     retry: false,
@@ -75,17 +102,32 @@ export function useReviewChange() {
   const { companyId, ready, hasPermission } = useChangeScope();
   return useMutation({
     mutationFn: (input: Parameters<typeof reviewChange>[0]) => {
-      if (!ready || store.getState().auth.companyId !== companyId || !hasPermission("canApproveChangeRequest", "change_request")) throw new Error("Access denied");
+      if (!ready || store.getState().auth.companyId !== companyId || !canApproveChange(hasPermission)) {
+        throw new Error("Access denied");
+      }
       return reviewChange(input);
     },
     retry: false,
     onMutate: () => ({ companyId }),
     onSuccess: async (_result, input, context) => {
       await client.invalidateQueries({ queryKey: [key, context.companyId] });
-      // Legacy resource keys lack company scope. Do not refetch them under a new tenant's headers.
       if (!input.approve || store.getState().auth.companyId !== context.companyId) return;
       await Promise.all(changeAffectedPrefixes(input.resourceType).map(prefix =>
         client.invalidateQueries({ queryKey: [prefix] })));
     },
+  });
+}
+
+export function useCancelChange() {
+  const client = useQueryClient();
+  const { companyId, ready } = useChangeScope();
+  return useMutation({
+    mutationFn: (id: string) => {
+      if (!ready || store.getState().auth.companyId !== companyId) throw new Error("Access denied");
+      return cancelChange(id);
+    },
+    retry: false,
+    onMutate: () => ({ companyId }),
+    onSuccess: (_result, _id, context) => client.invalidateQueries({ queryKey: [key, context.companyId] }),
   });
 }

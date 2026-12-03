@@ -8,12 +8,14 @@ import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { useTranslation } from "@/lib/i18n";
 import { normalizeApiError } from "@/lib/api/axios";
 import { createRandomId } from "@/lib/utils/id";
-import { useChangeRequestsTable, useChangeTarget, useSubmitChange, useReviewChange } from "@/lib/change-requests/hooks";
+import { useCancelChange, useChangeRequestsTable, useChangeTarget, useSubmitChange, useReviewChange } from "@/lib/change-requests/hooks";
 import { CatalogTablePagination, CatalogTableToolbar } from "@/components/app-shell/catalog-table-toolbar";
 import type { ChangeRequest, ChangeResource, NewChange } from "@/lib/change-requests/api";
 import { CHANGE_RESOURCES, changeRequestFormSchema, changeReviewSchema, type ChangeRequestFormValues } from "@/lib/change-requests/schemas/change-request.schema";
+import { canAccessChangeRequests, canApproveChange, canEditDirectly, canSubmitChangeRequest } from "@/lib/change-requests/permissions";
 import { buildChangeCommand, canRequestChange } from "@/lib/change-requests/utils/commands";
 import { PageHeader } from "@/components/app-shell/page-header";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,6 +32,7 @@ import { useCustomer } from "@/lib/customers/hooks/use-customers";
 import { buildCustomerChangePayload } from "@/lib/customers/api/customers-api";
 import { customerToFormValues, type CustomerFormValues } from "@/lib/customers/types";
 import { FilePenLine } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export function ChangeRequestsWorkspace() {
   const { companyId, user, email, roleId, permissions } = useAuth();
@@ -41,12 +44,13 @@ function Workspace() {
   const search = useSearchParams();
   const initialResource = CHANGE_RESOURCES.find(value => value === search.get("resourceType")) ?? "pickup";
   const initialID = search.get("resourceId") ?? "";
-  const { hasPermission } = useAuth();
+  const { hasPermission, user } = useAuth();
   const { t } = useTranslation();
   const text = (key: string) => t(`accounting.changeRequests.${key}`);
   const list = useChangeRequestsTable();
   const submit = useSubmitChange();
   const review = useReviewChange();
+  const cancel = useCancelChange();
   const [reviewing, setReviewing] = useState<ChangeRequest | null>(null);
   const [requestId, setRequestId] = useState(createRandomId);
   const [customerEditorOpen, setCustomerEditorOpen] = useState(false);
@@ -54,6 +58,7 @@ function Workspace() {
   const pendingCommand = useRef<NewChange | null>(null);
   const submitting = useRef(false);
   const reviewingPending = useRef(false);
+  const cancellingPending = useRef(false);
   const [lookup, setLookup] = useState<{ resourceType: ChangeResource; resourceId: string } | null>(
     initialID ? { resourceType: initialResource, resourceId: initialID } : null,
   );
@@ -69,10 +74,12 @@ function Workspace() {
   const target = useChangeTarget(resource, id, lookupMatches);
   const context = lookupMatches && !target.isError && !target.isFetching ? target.data?.data : undefined;
   const customerQuery = useCustomer(resource === "customer" && context ? id : null, resource === "customer" && Boolean(context));
-  const canCreate = hasPermission("canCreateChangeRequest", "change_request");
-  const canReview = hasPermission("canApproveChangeRequest", "change_request");
+  const canCreate = canSubmitChangeRequest(hasPermission);
+  const canReview = canApproveChange(hasPermission);
+  const editsDirectly = canEditDirectly(hasPermission);
   const canSubmit = canCreate && canRequestChange(context, resource, id, action) &&
     (resource !== "customer" || action !== "UPDATE" || Boolean(customerProposal));
+  const currentUid = user?.uid ?? "";
 
   async function save(values: ChangeRequestFormValues) {
     if (!context || !canSubmit || submitting.current || submit.isPending) return;
@@ -110,13 +117,14 @@ function Workspace() {
     }
   }
 
-  if (!canCreate && !canReview && !hasPermission("canViewChangeRequest", "change_request")) {
+  if (!canAccessChangeRequests(hasPermission)) {
     return <p>{t("common.errors.forbidden")}</p>;
   }
   const field = resource === "pickup" ? "purpose" : resource === "inventory" || resource === "customer" ? "notes" : resource === "invoice" ? "receiverName" : "descriptionField";
 
   return <div className="space-y-6">
     <PageHeader title={text("title")} description={text("description")} />
+    {!editsDirectly ? <p className="rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="status">{text("approvalNotice")}</p> : null}
     {canCreate ? <Card><CardContent className="pt-6">
       <form onSubmit={event => { void form.handleSubmit(save)(event); }} onChange={() => {
         if (!submit.isPending && !submitting.current) {
@@ -177,30 +185,50 @@ function Workspace() {
         {submit.isSuccess ? <p role="status">{text("submitted")}</p> : null}
       </form>
     </CardContent></Card> : null}
-    {hasPermission("canViewChangeRequest", "change_request") ? <Card className="gap-0">
+    {canAccessChangeRequests(hasPermission) ? <Card className="gap-0">
       <CardHeader className="gap-3 border-b py-4 pb-3">
         <CatalogTableToolbar state={list} presetScope="change-requests" searchPlaceholder={text("searchPlaceholder")} />
       </CardHeader>
-      {list.isLoading ? <p role="status" className="px-6 py-6 text-sm text-muted-foreground">{text("loading")}</p> : null}
+      {list.isLoading ? <p role="status" className="px-6 py-12 text-sm text-muted-foreground">{text("loading")}</p> : null}
       {list.isError ? <p role="alert" className="border-b px-6 py-3 text-sm text-destructive">{normalizeApiError(list.error).message}</p> : null}
-      {!list.isLoading && !list.isError && !list.items.length ? <p className="px-6 py-6 text-sm text-muted-foreground">{list.hasActiveFilters ? t("common.table.noMatches") : text("empty")}</p> : null}
-      {!list.isLoading && !list.isError && list.items.length ? <div className="space-y-3 p-6">{list.items.map(row => <Card key={row.id}>
+      {!list.isLoading && !list.isError && !list.items.length ? <p className="px-6 py-12 text-sm text-muted-foreground">{list.hasActiveFilters ? t("common.table.noMatches") : text("empty")}</p> : null}
+      {!list.isLoading && !list.isError && list.items.length ? <div className="space-y-3 p-6">{list.items.map(row => {
+        const own = isOwnRequest(row, currentUid);
+        const canCancelRow = row.status === "PENDING" && own;
+        const canReviewRow = row.status === "PENDING" && canReview && (editsDirectly || !own);
+        return <Card key={row.id}>
       <CardContent className="space-y-3 pt-6">
-        <div className="flex flex-wrap justify-between gap-2"><p className="font-medium">{text(row.resourceType)} · {row.resourceId}</p><span>{text(row.status.toLowerCase())}</span></div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-medium">{text(row.resourceType)} · {row.resourceId}</p>
+          <StatusBadge status={row.status} label={text(row.status.toLowerCase())} />
+        </div>
+        <p className="text-sm text-muted-foreground">{new Date(row.createdAt).toLocaleString()}</p>
         <p>{text(row.action.toLowerCase())}: {row.reason}</p>
-        <p className="text-sm text-muted-foreground">{row.requestedBy.name}</p>
-        {row.proposedChanges ? <dl className="space-y-1 text-sm">{Object.entries(row.proposedChanges).map(([key, value]) => <div key={key}>
+        <p className="text-sm text-muted-foreground">{text("supervisor")}: {row.requestedBy.name}</p>
+        {row.items?.length ? <dl className="space-y-1 text-sm">{row.items.map(item => <div key={item.field}>
+          <dt className="font-medium">{text(item.field === "receiver" ? "receiverName" : item.field === "description" ? "descriptionField" : item.field)}</dt>
+          <dd>{text("before")}: {changeValue(item.previousValue)} → {text("after")}: {changeValue(item.newValue)}</dd>
+        </div>)}</dl> : row.proposedChanges ? <dl className="space-y-1 text-sm">{Object.entries(row.proposedChanges).map(([key, value]) => <div key={key}>
           <dt className="font-medium">{text(key === "receiver" ? "receiverName" : key === "description" ? "descriptionField" : key)}</dt>
           <dd>{row.originalValues && key in row.originalValues ? <span>{text("before")}: {changeValue(row.originalValues[key])} → </span> : null}{text("after")}: {changeValue(value)}</dd>
         </div>)}</dl> : null}
         {row.reviewReason ? <p>{row.reviewReason}</p> : null}
-        {row.status === "PENDING" && canReview ? <Button variant="outline" onClick={() => {
-          setReviewing(row);
-          reviewForm.reset({ reason: "" });
-          review.reset();
-        }}>{text("review")}</Button> : null}
+        {row.reviewedBy ? <p className="text-sm text-muted-foreground">{row.reviewedBy.name}{row.reviewedAt ? ` · ${new Date(row.reviewedAt).toLocaleString()}` : ""}</p> : null}
+        <div className="flex flex-wrap gap-2">
+          {canReviewRow ? <Button variant="outline" onClick={() => {
+            setReviewing(row);
+            reviewForm.reset({ reason: "" });
+            review.reset();
+          }}>{text("review")}</Button> : null}
+          {canCancelRow ? <Button variant="outline" disabled={cancel.isPending} onClick={() => {
+            if (cancellingPending.current || cancel.isPending) return;
+            cancellingPending.current = true;
+            void cancel.mutateAsync(row.id).finally(() => { cancellingPending.current = false; });
+          }}>{text("cancel")}</Button> : null}
+        </div>
       </CardContent>
-    </Card>)}</div> : null}
+    </Card>;
+      })}</div> : null}
       <CatalogTablePagination state={list} />
     </Card> : null}
     <Dialog open={Boolean(reviewing)} onOpenChange={open => { if (!open && !review.isPending) setReviewing(null); }}>
@@ -256,8 +284,27 @@ function Workspace() {
 
 function changeValue(value: unknown): string {
   if (value === null || value === undefined) return "—";
-  if (typeof value === "object" && "name" in value) return String(value.name);
+  if (typeof value === "object" && "name" in value) return String((value as { name: unknown }).name);
   if (Array.isArray(value)) return value.map(changeValue).join(", ");
   if (typeof value === "object") return Object.entries(value).map(([key, item]) => `${key}: ${changeValue(item)}`).join(", ");
   return String(value);
+}
+
+function isOwnRequest(row: ChangeRequest, uid: string) {
+  return Boolean(uid) && row.requesterUID === uid;
+}
+
+function StatusBadge({ status, label }: { status: ChangeRequest["status"]; label: string }) {
+  return (
+    <Badge
+      variant={status === "CANCELLED" ? "outline" : "default"}
+      className={cn(
+        status === "PENDING" && "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+        status === "APPROVED" && "bg-emerald-600 text-white hover:bg-emerald-600/90",
+        status === "REJECTED" && "bg-muted text-muted-foreground hover:bg-muted",
+      )}
+    >
+      {label}
+    </Badge>
+  );
 }

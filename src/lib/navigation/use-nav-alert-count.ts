@@ -3,6 +3,7 @@
 import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { useAccountingQueryEnabled, useCurrentCloseoutTransactionCount } from "@/lib/accounting/daily-income/hooks";
 import { useUnresolvedComplaintCount } from "@/lib/complaints/hooks/use-complaints";
+import { usePendingChangeRequestCount } from "@/lib/change-requests/hooks";
 import { usePendingOrderCount } from "@/lib/orders/hooks/use-orders";
 import { fetchOutstandingJournalCount } from "@/lib/accounting/daily-income/reconciliation-api";
 import type { JournalQueue } from "@/lib/accounting/daily-income/journal-queue";
@@ -17,6 +18,7 @@ const appointmentsHref = "/appointments";
 const dailyIncomeHref = "/accounting/daily-income";
 const complaintsHref = "/complaints";
 const vehiclesHref = "/vehicles";
+const changeRequestsHref = "/change-requests";
 type NavAlertItem = { href?: string; children?: Array<{ href?: string }> };
 
 function hasHref(items: NavAlertItem[], href: string) {
@@ -44,7 +46,8 @@ export function useNavAlertCount(href?: string) {
   const journals = useOutstandingJournalCount(href === clearanceHref ? "clearance" : "reconciliation", href === reconciliationHref || href === clearanceHref);
   const complaints = useUnresolvedComplaintCount(href === complaintsHref);
   const vehicles = useVehicleComplianceAlertCount(href === vehiclesHref);
-  return journals + complaints + vehicles;
+  const changeRequests = usePendingChangeRequestCount(href === changeRequestsHref);
+  return journals + complaints + vehicles + changeRequests;
 }
 
 export function useNavItemsAlertCount(items: NavAlertItem[]) {
@@ -52,7 +55,8 @@ export function useNavItemsAlertCount(items: NavAlertItem[]) {
   const clearance = useOutstandingJournalCount("clearance", hasHref(items, clearanceHref));
   const complaints = useUnresolvedComplaintCount(hasHref(items, complaintsHref));
   const vehicles = useVehicleComplianceAlertCount(hasHref(items, vehiclesHref));
-  return reconciliation + clearance + complaints + vehicles;
+  const changeRequests = usePendingChangeRequestCount(hasHref(items, changeRequestsHref));
+  return reconciliation + clearance + complaints + vehicles + changeRequests;
 }
 
 export function useNavAlertLabel(href: string | undefined, count: number) {
@@ -61,6 +65,7 @@ export function useNavAlertLabel(href: string | undefined, count: number) {
   if (href === reconciliationHref) return t("accounting.journalReconciliation.pendingAlert", { count });
   if (href === clearanceHref) return t("accounting.journalClearance.pendingAlert", { count });
   if (href === complaintsHref) return t("navigation.badges.unresolvedComplaints", { count });
+  if (href === changeRequestsHref) return t("navigation.badges.pendingChangeRequests", { count });
   if (href === vehiclesHref) {
     return t(`navigation.badges.vehicleComplianceDue_${count === 1 ? "one" : "other"}`, { count });
   }
@@ -72,6 +77,7 @@ export function useNavItemsAlertLabel(items: NavAlertItem[], count: number) {
   if (count <= 0) return "";
   if (hasHref(items, reconciliationHref) || hasHref(items, clearanceHref)) return t("accounting.pendingTasksAlert", { count });
   if (hasHref(items, complaintsHref)) return t("navigation.badges.unresolvedComplaints", { count });
+  if (hasHref(items, changeRequestsHref)) return t("navigation.badges.pendingChangeRequests", { count });
   if (hasHref(items, vehiclesHref)) {
     return t(`navigation.badges.vehicleComplianceDue_${count === 1 ? "one" : "other"}`, { count });
   }

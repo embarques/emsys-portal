@@ -21,6 +21,7 @@ import {
 } from "@/components/forms/compact-action-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
+import { canSubmitChangeRequest } from "@/lib/change-requests/permissions";
 import { useTranslation } from "@/lib/i18n";
 import { normalizeApiError } from "@/lib/api/axios";
 import { createRandomId } from "@/lib/utils/id";
@@ -66,7 +67,7 @@ export function JournalLifecycleActions({
   const deleteOperation = journalDeleteOperation(journal);
   const actions = journal.allowedActions;
   const showLifecycle = Boolean(actions && journal.version);
-  const canRequest = hasPermission("canCreateChangeRequest", "change_request");
+  const canRequest = canSubmitChangeRequest(hasPermission);
   if (!showLifecycle && !canRequest) return null;
 
   function edit() {

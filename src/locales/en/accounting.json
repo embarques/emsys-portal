@@ -2235,7 +2235,7 @@
     "approved": "Approved",
     "rejected": "Rejected",
     "review": "Review request",
-    "reviewDescription": "Approval rechecks permissions, route access, current version and business rules. Financial corrections create new entries where history is restricted. Authorized reviewers may approve their own requests.",
+    "reviewDescription": "Approval rechecks permissions, route access, current version and business rules. Financial corrections create new entries where history is restricted. Self-approval is allowed only for employees who can edit directly. Clearance and reconciliation still apply after journal edits.",
     "reviewReason": "Review reason (required for rejection)",
     "approve": "Approve and apply",
     "reject": "Reject",
@@ -2280,7 +2280,11 @@
           "placeholder": "YYYY-MM-DD"
         }
       }
-    }
+    },
+    "approvalNotice": "Your changes will be sent for approval. The record stays unchanged until an authorized employee decides.",
+    "cancelled": "Cancelled",
+    "cancel": "Cancel request",
+    "supervisor": "Supervisor"
   },
   "journalLifecycle": {
     "void": "Void",
