@@ -89,6 +89,8 @@ export const queryKeys = {
     kpis: (period: string) => [...queryKeys.insights.all, "kpis", period] as const,
     histogram: (resource: "appointments" | "clients" | "invoices") =>
       [...queryKeys.insights.all, "histogram", resource] as const,
+    invoiceSenders: (companyId: string | null) =>
+      [...queryKeys.insights.all, "invoice-senders", companyId] as const,
   },
   reports: {
     all: ["reports"] as const,

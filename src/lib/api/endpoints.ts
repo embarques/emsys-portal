@@ -103,6 +103,7 @@ export const API_ENDPOINTS = {
   MEMO_PADS: "/memo-pads",
   INSIGHTS_KPIS: "/insights/kpis",
   INSIGHTS_HISTOGRAMS: "/insights/histograms",
+  INSIGHTS_INVOICE_SENDERS: "/insights/invoices/senders",
   INVENTORY_ITEMS: "/inventory/items",
   INVENTORY_STOCK: "/inventory/stock",
   INVENTORY_RECEIPTS: "/inventory/receipts",
