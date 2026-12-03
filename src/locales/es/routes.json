@@ -217,6 +217,7 @@
     "date": "Fecha",
     "routeType": "Tipo",
     "container": "Contenedor",
+    "trip": "Viaje",
     "route": "Cuadrilla de ruta",
     "driver": "Conductor",
     "supervisor": "Supervisor",

@@ -21,6 +21,7 @@ import {
   formatActiveRouteHelperNames,
   formatActiveRouteRateLabel,
   formatActiveRouteRowLabel,
+  formatActiveRouteTripLabel,
   formatActiveRouteTypeLabel,
   formatActiveRouteVehicleLabel,
 } from "@/lib/pickup-delivery-routes/display";
@@ -99,10 +100,16 @@ export function ActiveRouteViewSheet({
               value={truncateObjectId(record.id)}
             />
             {variant.showContainerField && showDeliveryFields ? (
-              <RecordViewSheetDetailRow
-                label={t("routes.columns.container")}
-                value={formatActiveRouteContainerLabel(record, dash)}
-              />
+              <>
+                <RecordViewSheetDetailRow
+                  label={t("routes.columns.container")}
+                  value={formatActiveRouteContainerLabel(record, dash)}
+                />
+                <RecordViewSheetDetailRow
+                  label={t("routes.columns.trip")}
+                  value={formatActiveRouteTripLabel(record, dash)}
+                />
+              </>
             ) : null}
             <RecordViewSheetDetailRow
               label={t("routes.columns.branch")}

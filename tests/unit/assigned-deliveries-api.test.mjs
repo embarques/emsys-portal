@@ -40,6 +40,7 @@ const row = {
   description: "Large box",
   invoice: { id: "68f800000000000000000001", number: "INV-77" },
   container: { id: 3, name: "C-3" },
+  tripNumber: 2,
   status: { id: 4, name: "ALM-RD" },
   route: { id: "route-1", name: "Santiago 1" },
   delivery: { id: 5, name: "1-C-3" },
@@ -87,6 +88,7 @@ test("unfiltered list searches only barcodes with an assigned route, sorted by c
   assert.equal(item.invoiceId, "68f800000000000000000001");
   assert.equal(item.invoiceNumber, "INV-77");
   assert.equal(item.route.id, "route-1");
+  assert.equal(item.tripNumber, 2);
   assert.deepEqual(item.receiver, {
     name: "Maria Perez", address1: "Calle 1 #5", apartment: "2B", city: "Santiago", province: "Santiago", zipcode: "51000",
     phones: [{ number: "8095550101", displayNumber: "(809) 555-0101", type: "mobile", isPrimary: true }],
@@ -149,6 +151,14 @@ test("DOP amounts use the route rate and are omitted without a usable rate", () 
   assert.equal(toDopAmount(10.01, 58.333), 583.91);
   assert.equal(toDopAmount(50, undefined), undefined);
   assert.equal(toDopAmount(50, 0), undefined);
+});
+
+test("trip display combines the zero-padded route trip with the barcode container", () => {
+  const { formatBarcodeTripNumber } = loadFeature("src/lib/barcodes/display.ts", {});
+  const t = () => "—";
+  assert.equal(formatBarcodeTripNumber(1, { id: 64, name: "64-26" }, t), "01-64-26");
+  assert.equal(formatBarcodeTripNumber(12, { id: 64, name: "64-26" }, t), "12-64-26");
+  assert.equal(formatBarcodeTripNumber(undefined, { id: 64, name: "64-26" }, t), "—");
 });
 
 test("sender name and phones are read from the row and null when absent", () => {

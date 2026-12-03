@@ -25,7 +25,7 @@ import { TablePhoneCell } from "@/components/phones/table-phone-cell";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { normalizeApiError } from "@/lib/api/axios";
-import { formatBarcodeDeliveryRoute } from "@/lib/barcodes/display";
+import { formatBarcodeDeliveryRoute, formatBarcodeTripNumber } from "@/lib/barcodes/display";
 import { fetchAssignedDeliveryBarcodesPage } from "@/lib/deliveries/api/assigned-deliveries-api";
 import { ASSIGNED_DELIVERY_TABLE_FILTER_FIELDS } from "@/lib/deliveries/filter-fields";
 import { useDeliveryAccess } from "@/lib/deliveries/hooks/use-deliver-invoice";
@@ -160,6 +160,13 @@ function RouteDeliveriesTable({
         label: t("deliveries.columns.container"),
         sortField: "container.name",
         renderCell: (row) => row.container?.name || dash,
+      },
+      {
+        id: "tripNumber",
+        label: t("deliveries.columns.trip"),
+        sortField: "tripNumber",
+        cellClassName: "tabular-nums",
+        renderCell: (row) => formatBarcodeTripNumber(row.tripNumber, row.container, t),
       },
       {
         id: "route",

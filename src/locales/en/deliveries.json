@@ -26,6 +26,7 @@
     "invoiceBalance": "Invoice balance",
     "name": "Name",
     "container": "Container",
+    "trip": "Trip",
     "route": "Route",
     "senderName": "Sender name",
     "senderPhones": "Sender phones",
@@ -80,6 +81,10 @@
       "name": {
         "label": "Name",
         "placeholder": "Enter name…"
+      },
+      "tripNumber": {
+        "label": "Trip number",
+        "placeholder": "Enter trip number…"
       },
       "sender": {
         "name": {

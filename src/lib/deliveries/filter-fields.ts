@@ -29,6 +29,7 @@ export const ASSIGNED_DELIVERY_TABLE_FILTER_FIELDS: TableFilterFieldDefinition[]
   { field: "route.rate", label: "Exchange rate (DOP/USD)", operators: [...NUMBER_OPERATORS], valueType: "text", placeholder: "Enter rate…" },
   { field: "name", label: "Name", operators: [...TEXT_OPERATORS], valueType: "text", placeholder: "Enter name…" },
   { field: "container.name", label: "Container", operators: [...TEXT_OPERATORS], valueType: "text", placeholder: "Enter container…" },
+  { field: "tripNumber", label: "Trip number", operators: [...NUMBER_OPERATORS], valueType: "text", placeholder: "Enter trip number…" },
   { field: "route.name", label: "Route", operators: [...TEXT_OPERATORS], valueType: "text", placeholder: "Enter route…" },
   { field: "sender.name", label: "Sender name", operators: [...TEXT_OPERATORS], valueType: "text", placeholder: "Enter sender name…" },
   { field: "sender.phones.number", label: "Sender phones", operators: [...TEXT_OPERATORS], valueType: "text", placeholder: "Enter phone…" },
@@ -40,5 +41,5 @@ export const ASSIGNED_DELIVERY_TABLE_FILTER_FIELDS: TableFilterFieldDefinition[]
 ];
 
 export const expandAssignedDeliveryFilterNode = createTypedFilterExpander({
-  numericFields: ["invoice.balance", "route.rate"],
+  numericFields: ["invoice.balance", "route.rate", "tripNumber"],
 });
