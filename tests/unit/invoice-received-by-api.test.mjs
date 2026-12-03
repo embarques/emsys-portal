@@ -207,13 +207,18 @@ test("wizard requires a manual number and accepts automatic allocation", () => {
  assert.equal(findInvoiceWizardStep1Issue({...values,autoGenerateNumber:true},key=>key),null);
 });
 
-test("new invoices default to automatic and manual numbering requires its own grant", () => {
+test("new invoices default to automatic and every invoice creator may choose manual numbering", () => {
  const {createEmptyInvoiceForm}=loadFeature("src/lib/invoices/types.ts",{});
- const {PERMISSIONS,permissionIsGranted}=loadFeature("src/lib/auth/permissions.ts",{});
+ const {canChooseInvoiceNumber,PERMISSIONS,permissionIsGranted}=loadFeature("src/lib/auth/permissions.ts",{});
  assert.equal(createEmptyInvoiceForm().autoGenerateNumber,true);
  const permission=PERMISSIONS.invoicesManualNumber;
  assert.equal(permissionIsGranted(permission,new Set(["invoice:cancreateinvoice"])),false);
  assert.equal(permissionIsGranted(permission,new Set(["invoice_manual_number:candisableautomaticinvoicenumber"])),true);
+ const checker=(keys)=>(name,resource)=>keys.has(`${resource}:${name}`.toLowerCase());
+ assert.equal(canChooseInvoiceNumber(checker(new Set(["invoice:cancreateinvoice"]))),true);
+ assert.equal(canChooseInvoiceNumber(checker(new Set(["invoice:cancreateassignedinvoice"]))),true);
+ assert.equal(canChooseInvoiceNumber(checker(new Set(["invoice_manual_number:candisableautomaticinvoicenumber"]))),true);
+ assert.equal(canChooseInvoiceNumber(checker(new Set())),false);
 });
 
 for (const automatic of [true, false]) {

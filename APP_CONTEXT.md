@@ -149,9 +149,9 @@ On the first invoice details step, **Responsible party** asks who picked up the 
 
 ### Reserved invoice numbers
 
-Create Invoice reserves a system number when moving beyond Details. Screen two shows the confirmed number. The API takes an available number from the signed-in user’s pool first, then falls back to the company sequence. Cancel before posting a payment releases the number back to that user. Closing the browser leaves an unfinished claim recoverable on that browser. Manual entry keeps its existing permission and skips reservation.
+Create Invoice reserves a system number when moving beyond Details so an assistant can label the merchandise while the remaining invoice is entered. Screen two shows the confirmed number. Online drafts allocate directly from the company sequence and never consume the signed-in user’s offline pool. Closing the browser leaves an unfinished reservation recoverable on that browser. Cancelling permanently voids the displayed number instead of returning it, because physical labels may already use it. Every invoice creator may choose automatic or manual numbering; the legacy manual-number grant remains compatible.
 
-Invoices → Assign invoice numbers manages backend-generated numbers for offline mobile creation.
+Invoices → Assign invoice numbers manages backend-generated numbers exclusively for offline mobile creation.
 Unused numbers may be in the company pool, assigned to a user, or claimed
 by a mobile installation. Downloaded numbers must be returned from that device
 before reassignment. They are excluded from customer invoice lists and financial

@@ -167,6 +167,17 @@ export const PERMISSIONS = {
   branchesDelete: { name: "canDeleteBranch", resourceType: "branch" },
 } satisfies Record<string, Permission>;
 
+type PermissionChecker = (name: string, resourceType: string) => boolean;
+
+/** Invoice creation includes both system allocation and manual-number choice. */
+export function canChooseInvoiceNumber(hasPermission: PermissionChecker): boolean {
+  return [
+    PERMISSIONS.invoicesCreate,
+    PERMISSIONS.invoicesCreateAssigned,
+    PERMISSIONS.invoicesManualNumber,
+  ].some((permission) => hasPermission(permission.name, permission.resourceType));
+}
+
 export function permissionKey(permission: Permission): string {
   return `${permission.resourceType}:${permission.name}`.toLowerCase();
 }
