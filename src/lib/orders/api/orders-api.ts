@@ -721,8 +721,9 @@ function buildRoutePickupsFilter(routeId: string): TableFilterRowState[] {
 /**
  * Assign appointments to a scheduled vehicle route via
  * `PUT /pickups/route/{routeId}` with `{ pickupIds }` (Swagger AssignRouteRequest).
- * The API clears `orderNumber` when a pickup moves to a different route and keeps it
- * when reassigned to the same route.
+ * Incomplete appointments may move from an existing route onto the target (overwrite).
+ * Every explicit assignment clears `orderNumber` for re-optimization, including when
+ * the pickup is already on that same route.
  */
 export async function assignPickupsToRoute(
   vehicleRouteId: string,
@@ -802,7 +803,7 @@ const PICKUP_UPDATE_OMIT_KEYS = new Set([
 
 function buildPickupUpdatePayloadFromApiRecord(
   record: ApiPickup,
-  patch: { completed?: boolean } = {},
+  patch: { completed?: boolean; comments?: ApiComment[] } = {},
 ): Record<string, unknown> {
   const raw = record as Record<string, unknown>;
   const payload: Record<string, unknown> = {};
@@ -827,13 +828,17 @@ function buildPickupUpdatePayloadFromApiRecord(
     payload.completed = patch.completed;
   }
 
+  if (patch.comments) {
+    payload.comments = patch.comments;
+  }
+
   return payload;
 }
 
 /** PUT /pickups/{id} using the live Pickup record + patch. */
 async function putPickupWithLiveRecordPatch(
   orderId: string,
-  patch: { completed?: boolean },
+  patch: { completed?: boolean; comments?: ApiComment[] },
   fallbackMessage = "Unable to update appointment.",
 ): Promise<void> {
   const pickupId = orderId.trim();
@@ -846,6 +851,36 @@ async function putPickupWithLiveRecordPatch(
   );
 
   assertMutationSuccess(response, fallbackMessage);
+}
+
+/** Append a free-text comment on the live appointment (pickup) record. */
+export async function appendPickupComment(
+  pickupId: string,
+  description: string,
+): Promise<void> {
+  const id = pickupId.trim();
+  const text = description.trim();
+  if (!id) {
+    throw new Error("A valid appointment is required.");
+  }
+  if (!text) {
+    throw new Error(translateCurrent("invoices.view.comments.validationRequired"));
+  }
+
+  const record = await fetchPickupApiRecord(id);
+  const comments = Array.isArray(record.comments) ? [...record.comments] : [];
+  comments.push({
+    purpose: "comment",
+    unit: "",
+    quantity: 0,
+    description: text,
+  });
+
+  await putPickupWithLiveRecordPatch(
+    id,
+    { comments },
+    translateCurrent("invoices.view.comments.saveFailed"),
+  );
 }
 
 /**

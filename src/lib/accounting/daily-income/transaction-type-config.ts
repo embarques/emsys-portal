@@ -92,30 +92,52 @@ type EntryChooserNode = {
 };
 
 /**
- * Flat chooser: every entry type is a single-category root node so the first click
- * selects it and opens the workflow (no Income → Invoice drill-down).
+ * Root first step: Income / Expenses / Transfer (or Transaction) / Loans, then
+ * Invoice Surcharge and Invoice Discount at the bottom (least common; not income).
+ * Income owns invoice payment and other income (`SALES`).
+ * When inventory is enabled, Transaction drills into Transfer | inventory.
  */
 const ENTRY_CHOOSER_TREE: EntryChooserNode[] = [
-  // Payment opens one adaptive form: search an existing invoice or create a new one.
-  // Grid layout: Payment spans full width; Discount and Surcharge sit on the next row.
-  { id: "invoicePayment", icon: Banknote, categories: ["PAYMENT"] },
-  { id: "invoiceDiscount", icon: Tag, categories: ["DISCOUNT"] },
-  { id: "invoiceSurcharge", icon: Percent, categories: ["SURCHARGE"] },
-  { id: "otherIncome", icon: ArrowUpCircle, categories: ["SALES"] },
+  {
+    id: "income",
+    icon: ArrowUpCircle,
+    children: [
+      // Payment opens one adaptive form: search an existing invoice or create a new one.
+      { id: "invoicePayment", icon: Banknote, categories: ["PAYMENT"] },
+      { id: "otherIncome", icon: ArrowUpCircle, categories: ["SALES"] },
+    ],
+  },
   { id: "expenses", icon: Wallet, categories: ["EXPENSE"] },
-  ...(isInventoryEnabled()
-    ? [
-        { id: "inventoryMovement", icon: Package, categories: ["INVENTORY"] } satisfies EntryChooserNode,
-        { id: "inventoryPayment", icon: PackageCheck, categories: ["INVENTORY-PAYMENT"] } satisfies EntryChooserNode,
-      ]
-    : []),
-  { id: "loanIssue", icon: Landmark, categories: ["LOAN-ISSUE"] },
-  ...(isLoanIncreaseEnabled()
-    ? [{ id: "loanIncrease", icon: BadgePlus, categories: ["LOAN-INCREASE"] } satisfies EntryChooserNode]
-    : []),
-  { id: "loanDecrease", icon: CircleMinus, categories: ["LOAN-DECREASE"] },
-  { id: "loanPayment", icon: HandCoins, categories: ["LOAN-PAYMENT"] },
-  { id: "transfers", icon: ArrowLeftRight, categories: ["TRANSFER"] },
+  {
+    // Without inventory, the root tile is Transfer (not a Transaction parent).
+    id: isInventoryEnabled() ? "transactions" : "transfers",
+    icon: ArrowLeftRight,
+    ...(isInventoryEnabled()
+      ? {
+          children: [
+            { id: "transfers", icon: ArrowLeftRight, categories: ["TRANSFER"] },
+            { id: "inventoryMovement", icon: Package, categories: ["INVENTORY"] },
+            { id: "inventoryPayment", icon: PackageCheck, categories: ["INVENTORY-PAYMENT"] },
+          ],
+        }
+      : { categories: ["TRANSFER"] }),
+  },
+  {
+    id: "loans",
+    icon: Landmark,
+    // 2×2: New Loan | Loan Payment / Principal Decrease | Principal Increase
+    children: [
+      { id: "loanIssue", icon: Landmark, categories: ["LOAN-ISSUE"] },
+      { id: "loanPayment", icon: HandCoins, categories: ["LOAN-PAYMENT"] },
+      { id: "loanDecrease", icon: CircleMinus, categories: ["LOAN-DECREASE"] },
+      ...(isLoanIncreaseEnabled()
+        ? [{ id: "loanIncrease", icon: BadgePlus, categories: ["LOAN-INCREASE"] } satisfies EntryChooserNode]
+        : []),
+    ],
+  },
+  // Least-used invoice balance adjustments — flat root tiles, not nested under Income.
+  { id: "invoiceSurcharge", icon: Percent, categories: ["SURCHARGE"] },
+  { id: "invoiceDiscount", icon: Tag, categories: ["DISCOUNT"] },
 ];
 
 function transactionTypeKey(type: JournalTransactionType) {
@@ -150,9 +172,9 @@ export function buildTransactionEntryOptions(t: TranslateFn): TransactionEntryOp
   });
   for (const [value, key, icon] of [
     ["LOAN-ISSUE", "loanIssue", Landmark],
-    ...(isLoanIncreaseEnabled() ? [["LOAN-INCREASE", "loanIncrease", BadgePlus] as const] : []),
-    ["LOAN-DECREASE", "loanDecrease", CircleMinus],
     ["LOAN-PAYMENT", "loanPayment", HandCoins],
+    ["LOAN-DECREASE", "loanDecrease", CircleMinus],
+    ...(isLoanIncreaseEnabled() ? [["LOAN-INCREASE", "loanIncrease", BadgePlus] as const] : []),
   ] as const) {
     options.push({ value, label: t(`accounting.dailyIncome.transactionTypes.${key}.label`),
       description: t(`accounting.dailyIncome.transactionTypes.${key}.description`),
@@ -214,11 +236,14 @@ export function getTransactionTypeOption(type: JournalTransactionType, t: Transl
 }
 
 /** Coarse workspace-tab buckets: one open tab per group. */
-export type TransactionEntryTabGroup = "income" | "expenses" | "transactions" | "loans";
+export type TransactionEntryTabGroup = "invoice" | "income" | "expenses" | "transactions" | "loans";
 
 /** Map a fine-grained entry type to its workspace tab group. */
 export function transactionEntryTabGroup(type: TransactionEntryCategory): TransactionEntryTabGroup {
   switch (type) {
+    case "DISCOUNT":
+    case "SURCHARGE":
+      return "invoice";
     case "EXPENSE":
       return "expenses";
     case "LOAN":
@@ -232,6 +257,7 @@ export function transactionEntryTabGroup(type: TransactionEntryCategory): Transa
     case "INVENTORY-PAYMENT":
       return "transactions";
     default:
+      // INITIAL-PAYMENT, PAYMENT, SALES, and any other receipt-style entry.
       return "income";
   }
 }

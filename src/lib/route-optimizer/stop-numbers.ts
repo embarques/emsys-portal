@@ -50,6 +50,24 @@ export function stopNumbersFromOrder(keys: readonly string[]): Record<string, nu
 }
 
 /**
+ * Sort keys the way Route Appointments lists them: existing `orderNumber`
+ * ascending, then stable id order for unnumbered stops.
+ */
+export function sortKeysByOrderNumber(
+  keys: readonly string[],
+  orderNumberByKey: ReadonlyMap<string, number | undefined>,
+): string[] {
+  return [...keys].sort((left, right) => {
+    const leftNumber = orderNumberByKey.get(left);
+    const rightNumber = orderNumberByKey.get(right);
+    const leftRank = leftNumber != null && leftNumber > 0 ? leftNumber : Number.POSITIVE_INFINITY;
+    const rightRank = rightNumber != null && rightNumber > 0 ? rightNumber : Number.POSITIVE_INFINITY;
+    if (leftRank !== rightRank) return leftRank - rightRank;
+    return left.localeCompare(right);
+  });
+}
+
+/**
  * Manually place one stop at a 1-based position and renumber the rest without
  * gaps. A null position removes the stop from the sequence. Positions past the
  * end append the stop.

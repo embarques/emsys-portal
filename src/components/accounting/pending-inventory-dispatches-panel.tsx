@@ -165,7 +165,13 @@ export function PendingInventoryDispatchesPanel({ presentation = "page", onBusyC
   return <div className="flex min-h-0 flex-1 flex-col">
     <GuidedEntryStepper typeStep={typeStep} labels={steps.map((step) => step.label)} step={1} busy={false} onStepChange={() => undefined} />
     <FormBody workflow>
-      <GuidedStepHeading title={steps[0].label} hint={steps[0].hint} focusKey="dispatch" appearance={typeStep?.appearance} />
+      <GuidedStepHeading
+        title={steps[0].label}
+        hint={steps[0].hint}
+        focusKey="dispatch"
+        appearance={typeStep?.appearance}
+        onBack={typeStep?.onBack}
+      />
       {list}
     </FormBody>
     {typeStep ? <GuidedEntryFooter busy={false} onPrevious={typeStep.onBack} onCancel={typeStep.onCancel} appearance={typeStep.appearance} /> : null}

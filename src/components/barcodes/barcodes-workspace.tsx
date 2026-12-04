@@ -1093,7 +1093,6 @@ export function BarcodesWorkspace() {
         }}
         canEdit={canUpdateInvoices}
         canDelete={canDeleteInvoices}
-        deleteBlocked={Boolean(viewInvoice?.hasAccountingEntries)}
         onManageItems={openManageItemsForInvoice}
         manageItemsDisabled={!canViewBarcodes}
         onPrint={(invoice) => {

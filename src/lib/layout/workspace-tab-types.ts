@@ -22,8 +22,10 @@ export type WorkspaceTabForm = {
    * (e.g. PAYMENT, EXPENSE). Reused tabs update this and bump formNonce.
    */
   transactionEntryType?: string;
+  /** Invoice preselected when Daily Income is opened from an invoice action. */
+  transactionInvoiceId?: string;
   /**
-   * Daily-income add form: coarse tab bucket (income / expenses / transactions / loans).
+   * Daily-income add form: coarse tab bucket (invoice / income / expenses / transactions / loans).
    * Only one add tab per group is kept open for a closeout.
    */
   transactionTabGroup?: string;

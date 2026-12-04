@@ -168,6 +168,16 @@ export type FormEnterNavigationOptions = {
   shouldComplete?: () => boolean;
 };
 
+/** Associated submit control (including `form="…"` buttons outside the form). */
+export function getFormSubmitControl(
+  form: HTMLFormElement,
+): HTMLButtonElement | HTMLInputElement | undefined {
+  const submitters = Array.from(form.elements).filter((element) =>
+    (element instanceof HTMLButtonElement || element instanceof HTMLInputElement) && element.type === "submit",
+  ) as (HTMLButtonElement | HTMLInputElement)[];
+  return submitters.find(isNavigableField);
+}
+
 function completeForm(
   form: HTMLFormElement,
   submitOnLast: boolean,
@@ -193,6 +203,37 @@ function completeForm(
   }
 }
 
+function defaultFocusNavigableField(element: HTMLElement) {
+  if (element.getAttribute("role") === "combobox") {
+    focusWithoutOpeningCombobox(element);
+    return;
+  }
+  element.focus();
+}
+
+/**
+ * Review / final step entry: focus the first editable field when present so Enter
+ * can walk reference → notes → save; otherwise focus Save so Enter submits.
+ */
+export function focusReviewStepEntry(
+  form: HTMLFormElement,
+  focusField: (element: HTMLElement) => void = defaultFocusNavigableField,
+): boolean {
+  const firstField = getNavigableFormFields(form)[0];
+  if (firstField) {
+    focusField(firstField);
+    if (document.activeElement === firstField) {
+      selectFormFieldText(firstField);
+      return true;
+    }
+  }
+
+  const submitter = getFormSubmitControl(form);
+  if (!submitter) return false;
+  submitter.focus();
+  return document.activeElement === submitter;
+}
+
 /**
  * Desktop Enter advances fields and submits at the end. Shift+Enter preserves
  * multiline input; open comboboxes retain their own Enter-to-select behavior.
@@ -205,8 +246,7 @@ export function handleFormEnterNavigation(
   const { submitOnLast = true, onComplete, shouldComplete, advanceTextareas = true } = options;
   if (!isDesktopFormNavigation() || event.key !== "Enter") return;
   if (event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return;
-  const composing = "nativeEvent" in event ? event.nativeEvent.isComposing : event.isComposing;
-  if (event.defaultPrevented || event.repeat || composing) return;
+  if (event.defaultPrevented || event.repeat || isImeComposing(event)) return;
 
   const target = event.target;
   if (!(target instanceof HTMLElement)) return;
@@ -217,6 +257,22 @@ export function handleFormEnterNavigation(
   const inputType = (target as HTMLInputElement).type;
   if (inputType === "submit" || (inputType === "button" && !isFieldButton)) return;
   if (target.getAttribute("aria-expanded") === "true") return;
+
+  // Step headings are focus targets when a stage has no fields; Enter should still
+  // land on the first field or submit immediately when there is nothing to fill.
+  if (target.matches("[data-step-heading]")) {
+    event.preventDefault();
+    if (shouldComplete?.()) {
+      completeForm(form, submitOnLast, onComplete);
+      return;
+    }
+    if (getNavigableFormFields(form).length > 0) {
+      focusReviewStepEntry(form);
+      return;
+    }
+    completeForm(form, submitOnLast, onComplete);
+    return;
+  }
 
   const fields = getNavigableFormFields(form);
   const currentIndex = fields.indexOf(target);

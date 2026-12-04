@@ -122,6 +122,8 @@ export function useWorkspaceTabs() {
       label: string;
       /** Daily-income add: fine-grained entry category that starts the workflow. */
       transactionEntryType?: string;
+      /** Invoice preselected for an invoice payment/adjustment entry. */
+      transactionInvoiceId?: string;
       /** Daily-income add: coarse tab bucket (one open tab per group). */
       transactionTabGroup?: string;
       /** Preset/locked customer type when opening the customers add form for a party. */
@@ -148,6 +150,12 @@ export function useWorkspaceTabs() {
           return;
         }
         if (params.feature !== "customers") {
+          if (params.feature === "daily-income-transactions" && params.transactionEntryType) {
+            const query = new URLSearchParams({ transactionEntryType: params.transactionEntryType });
+            if (params.transactionInvoiceId) query.set("invoiceId", params.transactionInvoiceId);
+            router.push(`${params.baseHref}?${query.toString()}`);
+            return;
+          }
           router.push(params.baseHref);
           return;
         }
@@ -213,6 +221,7 @@ export function useWorkspaceTabs() {
                 ...(params.transactionEntryType != null
                   ? { transactionEntryType: params.transactionEntryType }
                   : {}),
+                transactionInvoiceId: params.transactionInvoiceId,
                 formNonce: Date.now(),
               },
             }),
@@ -247,6 +256,9 @@ export function useWorkspaceTabs() {
             ...(params.customerType != null ? { customerType: params.customerType } : {}),
             ...(params.transactionEntryType
               ? { transactionEntryType: params.transactionEntryType }
+              : {}),
+            ...(params.transactionInvoiceId
+              ? { transactionInvoiceId: params.transactionInvoiceId }
               : {}),
             ...(params.transactionTabGroup
               ? { transactionTabGroup: params.transactionTabGroup }

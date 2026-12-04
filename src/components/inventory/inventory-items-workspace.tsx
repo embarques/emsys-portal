@@ -341,7 +341,6 @@ export function InventoryItemsWorkspace() {
                   {t("inventory.actions.adjustStock")}
                 </Button>
               ) : null}
-              <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
               {canCreate ? (
                 <Button onClick={openAddForm}>
                   <Plus className="h-4 w-4" />
@@ -420,7 +419,9 @@ export function InventoryItemsWorkspace() {
               />
             }
             columnLayout={columnVisibility}
-
+            actions={
+              <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
+            }
             search={
               <TableSearchInput
                 value={filters.query}

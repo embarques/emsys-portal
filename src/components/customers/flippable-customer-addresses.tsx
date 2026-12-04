@@ -17,13 +17,11 @@ import { useTranslation } from "@/lib/i18n";
 type FlippableCustomerAddressesProps = {
   customer: Customer;
   isLoading?: boolean;
-  onBeforeAddressEdit?: () => void;
 };
 
 export function FlippableCustomerAddresses({
   customer,
   isLoading = false,
-  onBeforeAddressEdit,
 }: FlippableCustomerAddressesProps) {
   const { t } = useTranslation();
   const orderedAddresses = orderAddressesForDisplay(customer);
@@ -59,7 +57,6 @@ export function FlippableCustomerAddresses({
                   customer={customer}
                   address={address}
                   label={label}
-                  onBeforeEdit={onBeforeAddressEdit}
                 />
               }
             />

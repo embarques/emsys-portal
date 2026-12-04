@@ -63,27 +63,42 @@ async function fixture(options = {}) {
   return page;
 }
 
-/** Reads the amount a totals cell shows for its label. */
-const cellAmount = (page, label) => page.evaluate(label => {
-  const heading = [...document.querySelectorAll("p")].find(node => node.textContent?.trim() === label);
-  return heading?.nextElementSibling?.textContent?.trim() ?? null;
-}, label);
-
 const rowValue = (page, label) => page.getByText(label, { exact: true }).locator("..").locator(":scope > span").last();
 
 test("an open invoice shows posted balance and the receipts awaiting clearance in order", async () => {
   const page = await fixture({ paymentSummary: PARTIALLY_CLEARED });
   try {
-    assert.equal(await cellAmount(page, "Cost"), "$1,000.00");
-    assert.equal(await cellAmount(page, "Total Paid"), "−$300.00");
+    assert.equal(await rowValue(page, "Cost").innerText(), "$1,000.00");
+    assert.equal(await rowValue(page, "Total Paid").innerText(), "−$300.00");
+    assert.equal(await page.getByText("Discount", { exact: true }).count(), 0);
+    assert.equal(await page.getByText("Surcharge", { exact: true }).count(), 0);
     assert.equal(await rowValue(page, "Payment Status").innerText(), "Open");
     assert.equal(await rowValue(page, "Outstanding Balance").innerText(), "$700.00");
-    assert.equal(await rowValue(page, "Balance to be cleared").innerText(), "$250.00");
+    assert.equal(await rowValue(page, "Payments pending clearance").innerText(), "$250.00");
     const status = await page.getByText("Payment Status", { exact: true }).boundingBox();
+    const cost = await page.getByText("Cost", { exact: true }).boundingBox();
+    const paid = await page.getByText("Total Paid", { exact: true }).boundingBox();
     const outstanding = await page.getByText("Outstanding Balance", { exact: true }).boundingBox();
-    const pending = await page.getByText("Balance to be cleared", { exact: true }).boundingBox();
-    assert.ok(status.y < outstanding.y && outstanding.y < pending.y);
+    const pending = await page.getByText("Payments pending clearance", { exact: true }).boundingBox();
+    assert.ok(status.y < cost.y && cost.y < paid.y && paid.y < outstanding.y && outstanding.y < pending.y);
     assert.equal(await page.getByText("Payment Clearance", { exact: true }).count(), 0);
+  } finally { await page.close(); }
+});
+
+test("invoice footer groups payment, surcharge, and discount actions", async () => {
+  const page = await fixture({ paymentSummary: PARTIALLY_CLEARED });
+  try {
+    const menu = page.getByLabel("Actions menu");
+    const payment = menu.getByRole("button", { name: "Register invoice payment", exact: true });
+    const surcharge = menu.getByRole("button", { name: "Register invoice surcharge", exact: true });
+    const discount = menu.getByRole("button", { name: "Register invoice discount", exact: true });
+    assert.equal(await payment.count(), 1);
+    assert.equal(await surcharge.count(), 1);
+    assert.equal(await discount.count(), 1);
+    const positions = await Promise.all([payment, surcharge, discount].map((item) => item.evaluate((node) => [...node.parentElement.children].indexOf(node))));
+    assert.deepEqual(positions, [4, 5, 6]);
+    await surcharge.click();
+    assert.equal(await page.getByLabel("Selected financial action").innerText(), "SURCHARGE");
   } finally { await page.close(); }
 });
 
@@ -95,7 +110,7 @@ test("a fully pending receipt keeps the invoice open until it posts", async () =
   try {
     assert.equal(await rowValue(page, "Payment Status").innerText(), "Open");
     assert.equal(await rowValue(page, "Outstanding Balance").innerText(), "$1,000.00");
-    assert.equal(await rowValue(page, "Balance to be cleared").innerText(), "$1,000.00");
+    assert.equal(await rowValue(page, "Payments pending clearance").innerText(), "$1,000.00");
   } finally { await page.close(); }
 });
 
@@ -104,7 +119,7 @@ for (const [status, balance] of [["OPEN", 300], ["CLOSED", 0]]) {
     const page = await fixture({ paidStatus: status, balance, paymentSummary: undefined });
     try {
       assert.equal(await rowValue(page, "Outstanding Balance").innerText(), `$${balance}.00`);
-      assert.equal(await page.getByText("Balance to be cleared", { exact: true }).count(), 0);
+      assert.equal(await page.getByText("Payments pending clearance", { exact: true }).count(), 0);
     } finally { await page.close(); }
   });
 }
@@ -113,14 +128,16 @@ test("Spanish distinguishes the posted and pending amounts", async () => {
   const page = await fixture({ locale: "es", paymentSummary: PARTIALLY_CLEARED });
   try {
     assert.equal(await rowValue(page, "Saldo pendiente").innerText(), "$700.00");
-    assert.equal(await rowValue(page, "Saldo por compensar").innerText(), "$250.00");
+    assert.equal(await rowValue(page, "Pagos pendientes de compensación").innerText(), "$250.00");
   } finally { await page.close(); }
 });
 
-test("an invoice with accounting entries offers Delete disabled and says to void it", async () => {
+test("an invoice with accounting entries shows the void message only after Delete is pressed", async () => {
   const page = await fixture({ paymentSummary: PARTIALLY_CLEARED, hasAccountingEntries: true });
   const remove = page.getByRole("button", { name: "Delete", exact: true });
-  assert.equal(await remove.isDisabled(), true);
+  assert.equal(await remove.isEnabled(), true);
+  assert.equal(await page.getByText("Void the invoice instead.", { exact: false }).count(), 0);
+  await remove.click();
   assert.equal(await page.getByText("Void the invoice instead.", { exact: false }).count(), 1);
   await page.close();
 });
@@ -141,6 +158,7 @@ test("users without delete permission are not told about a delete they cannot ma
 
 test("the void-instead explanation is translated", async () => {
   const page = await fixture({ locale: "es", paymentSummary: PARTIALLY_CLEARED, hasAccountingEntries: true });
+  await page.getByRole("button", { name: "Eliminar", exact: true }).click();
   assert.equal(await page.getByText("Anule la factura en su lugar.", { exact: false }).count(), 1);
   await page.close();
 });

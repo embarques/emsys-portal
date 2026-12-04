@@ -32,7 +32,7 @@ Do not mix these concepts. They look similar in code but mean different things i
 
 - Appointments often live under `orders` (`src/lib/orders`, `OrdersWorkspace`, `/appointments`)
 - Barcode Scanner lives at `/label-updater` (`LabelUpdaterWorkspace`)
-- Today’s Routes (dated daily-route setup) lives at `/daily-routes` (pickup-delivery-routes components; `/appointment-routes` and `/delivery-routes` redirect here)
+- Daily Routes (dated daily-route setup) lives at `/daily-routes` (pickup-delivery-routes components; `/appointment-routes` and `/delivery-routes` redirect here)
 
 ---
 
@@ -149,9 +149,9 @@ On the first invoice details step, **Responsible party** asks who picked up the 
 
 ### Reserved invoice numbers
 
-Create Invoice reserves a system number when moving beyond Details so an assistant can label the merchandise while the remaining invoice is entered. Screen two shows the confirmed number. Online drafts allocate directly from the company sequence and never consume the signed-in user’s offline pool. Closing the browser leaves an unfinished reservation recoverable on that browser. Cancelling permanently voids the displayed number instead of returning it, because physical labels may already use it. Every invoice creator may choose automatic or manual numbering; the legacy manual-number grant remains compatible.
+Create Invoice reserves a system number when moving beyond Details. Screen two shows the confirmed number. The API takes an available number from the signed-in user’s pool first, then falls back to the company sequence. Cancel before posting a payment releases the number back to that user. Closing the browser leaves an unfinished claim recoverable on that browser. Manual entry keeps its existing permission and skips reservation.
 
-Invoices → Assign invoice numbers manages backend-generated numbers exclusively for offline mobile creation.
+Invoices → Assign invoice numbers manages backend-generated numbers for offline mobile creation.
 Unused numbers may be in the company pool, assigned to a user, or claimed
 by a mobile installation. Downloaded numbers must be returned from that device
 before reassignment. They are excluded from customer invoice lists and financial
@@ -165,11 +165,11 @@ assignment time. Advanced search awaits the backend endpoint in
 
 #### Invoice policies
 
-Portal route: `/invoice-policies` (Invoices header → Manage invoice policies, left of Assign invoice numbers). Tenant catalog of policy titles and body text with sort order and active flag.
+Portal route: `/invoice-policies` (Invoices header → Invoice policies, left of Assign invoice numbers). Tenant catalog of policy titles and body text with sort order and active flag.
 
 Active invoice policies are shown during **invoice creation** in the review step. The customer must agree to active policies. “Skip signature” is checked by default; unchecking it requires a signature (mouse or touch), including when there are no active policies. Creation sends `customerSignature: { signerName, data, contentType }` using the sender name, raw base64 PNG data, and `image/png`. The API supplies `signedAt` and `collectedBy`. Edit payloads omit signatures so the API preserves them; invoice JSON responses exclude both signatures. The signature is stored on the invoice instead of uploaded as a policy agreement document.
 
-Report mapping: sender signature → Autorizado por; receiver signature, API signing date, and submitted ID → Recibido por / Fecha / ID. Receiver signatures are collected through the shared delivery wizard opened from **Route Deliveries** or the permission-gated **Deliver** action in Barcodes.
+Report mapping: sender signature → Autorizado por; receiver signature, API signing date, and submitted ID → Recibido por / Fecha / ID. Receiver signatures are collected through the shared delivery wizard opened from **Deliveries** or the permission-gated **Deliver** action in Barcodes.
 
 Permissions: `canListInvoicePolicy`, `canViewInvoicePolicy`, `canCreateInvoicePolicy`, `canUpdateInvoicePolicy`, `canDeleteInvoicePolicy` (`resourceType: invoice_policy`).
 
@@ -188,20 +188,20 @@ Invoice (line items + labels count)
 
 **Surfaces (same labels, different jobs):**
 
+Both are **separate top-level sidebar** entries in the daily band (not nested under one Barcodes submenu), so warehouse scanners and directory users can open their tool in one click.
+
 | Surface | Role |
 | --- | --- |
-| **Barcode Scanner** | Operations: find a label by printed number and update location fields |
-| **Barcodes table** | Browse / filter / print / bulk status·container·route (no standalone create/delete) |
+| **Barcode Scanner** (`/label-updater`) | Operations: find a label by printed number and update location fields |
+| **Barcodes table** (`/barcodes`) | Browse / filter / print / bulk status·container·route (no standalone create/delete) |
 
 Lookups and updates should prefer **invoice-embedded** barcodes when the number lives on an invoice. The `/barcodes` catalog may mirror or denormalize the same labels for directory search and reports; the barcode API keeps both stores in sync when the portal updates status, container, or route. Barcode Updater uses the invoice-scoped barcode endpoint for invoice-owned pieces. Barcodes can update its catalog rows through the standard barcode endpoint and its invoice-only pieces through the invoice-scoped endpoint.
 
 Barcode **route** is the **DR branch daily vehicle-route**, separate from invoice `receivedBy`. The barcode Route filter uses only **Equals** against `route.id`, with a dropdown of DR daily routes.
 
-Barcode **status** is a location flag in the logistics process (where the piece is now). Workers assign most statuses via the scanner or Barcodes table. Status options come from the tenant `barcode_statuses` collection via `GET /v1/barcodes/status-options` (labels:view). Typical values include `ALM-NY`, `DEV-NY`, `EN TRANSITO`, `ALM-RD`, `DEV-RD`, `CONDUCE`, `ENTREGADO`, `SUBASTADO`.
+Barcode **status** is a manual location flag in the logistics process (where the piece is now), not an automatic workflow stage. Workers assign it via the scanner or Barcodes table. Status options come from the tenant `barcode_statuses` collection via `GET /v1/barcodes/status-options` (labels:view). Typical values include `ALM-NY`, `DEV-NY`, `EN TRANSITO`, `ALM-RD`, `DEV-RD`, `CONDUCE`, `ENTREGADO`, `SUBASTADO`.
 
-**Route ↔ CONDUCE lock:** assigning a daily delivery route always sets status to **CONDUCE**. Choosing CONDUCE alone is not allowed — use **Assign route** instead. While a route remains assigned, free status edits are blocked; exit via **Deliver** (ENTREGADO) or return/unassign (clears the route and returns to DEV-RD). Route assignment cannot be paired with any non-CONDUCE status write.
-
-**Default on create:** every newly created barcode / invoice line-item label should start as **`ALM-NY`**. The API should set this when status is omitted (including barcodes created with the invoice). The portal also sends `ALM-NY` when it must gap-fill a missing label so creates are never empty. Later location changes stay manual except for the route/CONDUCE rules above.
+**Default on create:** every newly created barcode / invoice line-item label should start as **`ALM-NY`**. The API should set this when status is omitted (including barcodes created with the invoice). The portal also sends `ALM-NY` when it must gap-fill a missing label so creates are never empty. Later location changes stay manual.
 
 **Barcode statuses** (`/barcode-statuses`) opens from the **Barcode statuses** header action on both the Barcodes table and Barcode Scanner, subject to the existing labels view permission. It has no separate sidebar entry. Its list, create, update, and delete UI is wired for the forthcoming barcode-status catalog API.
 
@@ -242,7 +242,7 @@ The barcode scanner provides a quick way to scan an item's barcode and update it
 
 Scanned numbers are merchandise labels that originated on an invoice. Resolve by invoice embed first, then catalog. This allows workers to mark where merchandise is without opening the invoice. Status pickers load from the same `status-options` endpoint.
 
-Delivered merchandise labels retain the daily route that delivered them; their route cannot be reassigned or removed. Completed appointments likewise retain the route that completed them. New route assignments must use a daily route dated today or later. Unfinished records may move from an old route to a valid destination or be unassigned. Backend enforcement, the authoritative business timezone, and the barcode route-removal contract remain pending in `docs/backend-api-gaps.md`.
+Delivered merchandise labels retain the daily route that delivered them; their route cannot be reassigned or removed. Completed appointments likewise retain the route that completed them. New route assignments must use a daily route dated today or later. Incomplete appointments can be moved onto another valid daily route (assign overwrites the previous route) or unassigned; every explicit assignment clears stop order (`orderNumber`) for re-optimization. Authoritative business timezone and remaining barcode route-removal contract notes: `docs/backend-api-gaps.md`.
 
 ### Inventory
 
@@ -261,7 +261,7 @@ Receipts and dispatches are versioned documents: created as **DRAFT**, edited wi
 
 **Supply operations** (`/inventory/workflow`, behind `NEXT_PUBLIC_INVENTORY_WORKFLOW_ENABLED=true`) covers the rest of the lifecycle: returns, loss & damage dispositions, physical counts, adjustments, aggregate supply sales, payments and allocations, office cash handovers, collection obligations and settlements, daily closeouts (preview, close, reopen, revisions), holder custody and reassignment, item price history, route crews, daily routes, and the stock-valuation / sales / obligations / discrepancy reports, audit events and journal entries. Closeout requires available and quarantined counts that reconcile with a fresh server preview; financial differences require an explanation. Reopening needs `closeout.reopen` and a reason, and creates a new immutable revision. Retained stock persists overnight with its holder.
 
-Daily Income **Add transaction categories** are Income (Invoice, Other, Invoice payment, Surcharge, Discount), Expense, Inventory (Inventory movement, Inventory payment), Loan (New loan, Additional loan amount when enabled, Loan payment), and Transfer. On wide layouts the chooser uses a two-column grid (Income|Expense, Inventory|Loan, Transfer full width); multi-option groups open a second step before the type is chosen. Narrow layouts keep the list drill-down. Journal creation uses Assignment → type-specific details → payment when applicable → optional sender/receiver for new invoices → Review. Assignment selection advances automatically after validation; Next validates the current step, Previous preserves the draft, and Save appears only at review. Invoice payments offer a full-balance shortcut; discounts and surcharges retain their amount presets. Saving another journal retains shared defaults and returns to details. Loan creation, increases, and repayments use assignment, details, and review stages inside transaction entry. On wide desktop layouts, guided loan workflows keep a right-hand draft summary of selections with per-section Edit actions (same idea as the Daily Income session panel), so the review step does not repeat that card when the summary is available. Inventory payments keep the pending-dispatch chooser and use items/outcomes, payment/details, and review inside reconciliation; the standalone inventory page retains its existing flow. In guided entry, complete option sets of five or fewer render as wrapping single-choice buttons; larger lists, loading lists, and remote-search fields retain searchable dropdowns. Placeholder prompts do not count toward the cutoff. No API contracts or financial rules change.
+Daily Income **Add transaction categories** are Income (Invoice payment or other / `SALES`), Expense, Inventory (Inventory movement, Inventory payment), Loan (New loan, Additional loan amount when enabled, Loan payment), Transfer, then flat root **Invoice Surcharge** and **Invoice Discount** tiles at the bottom (least common; balance adjustments, not income). On wide layouts the chooser uses a two-column grid; multi-option groups open a second step before the type is chosen. Narrow layouts keep the list drill-down. Journal creation uses Assignment → type-specific details → payment when applicable → optional sender/receiver for new invoices → Review. Assignment selection advances automatically after validation; Next validates the current step, Previous preserves the draft, and Save appears only at review. Invoice payments offer a full-balance shortcut; discounts and surcharges retain their amount presets. Saving another journal retains shared defaults and returns to details. Loan creation, increases, and repayments use assignment, details, and review stages inside transaction entry. On wide desktop layouts, guided loan workflows keep a right-hand draft summary of selections with per-section Edit actions (same idea as the Daily Income session panel), so the review step does not repeat that card when the summary is available. Inventory payments keep the pending-dispatch chooser and use items/outcomes, payment/details, and review inside reconciliation; the standalone inventory page retains its existing flow. In guided entry, complete option sets of five or fewer render as wrapping single-choice buttons; larger lists, loading lists, and remote-search fields retain searchable dropdowns. Placeholder prompts do not count toward the cutoff. No API contracts or financial rules change.
 
 **Register new loan / Register loan payment** reuse the dedicated loan creation and employee loan-payment dialogs and existing loan APIs, including the existing payment allocation rules. They do not post a generic `LOAN` journal directly. Loan creation, payment, increase, and decrease are restricted to employees and loans in the signed-in user’s branch; branch-directory permissions do not broaden this financial scope. Their journals post to the current open Daily Income closeout for that same user branch. Payment loans load only after selecting an employee. When payment, increase, or decrease is opened from an existing loan, the employee picker is hidden—the loan owns the employee after create and it cannot be reassigned. Creating a new loan requires an open Daily Income closeout for the user branch; when missing or closed, the form uses the same ensure/create path as Daily Income **Add transaction** (including RD currency/rate setup) before continuing. Loan actions use dedicated loan grants (`canListLoan`, `canViewLoan`, `canCreateLoan`, `canPayLoan`, `canIncreaseLoan`, `canDecreaseLoan`). Until tenants run `seed-loan-permissions`, the portal still aliases journal grants and the API keeps a temporary journal fallback; the API remains authoritative for loan permissions. New-loan journals debit the selected **loan receivable** for the full principal and credit only a **cash or bank funding account** (never accounts receivable as the funding source).
 
@@ -269,7 +269,7 @@ Daily Income **Add transaction categories** are Income (Invoice, Other, Invoice 
 
 **Loan principal decrease** forgives principal without receiving money. It debits the server-owned **LOAN PRINCIPAL REDUCTIONS** expense account and credits the loan receivable; cash/bank accounts and paid amount stay unchanged. It requires a positive outstanding balance and a positive cent-precision amount that **cannot exceed the open balance** (principal − paid). Exactly zero outstanding closes the loan as PAID. The portal sends a stable UUID to `POST /loans/{id}/decreases`, without a source account or payment method, and keeps uncertain retries within the mounted session. A distinct DECREASE transaction / LOAN-DECREASE journal records the loss separately from payments. The tenant chart-accounts seed must install the fixed loss account before posting; authenticated deployed acceptance remains required. Browser-reload recovery is not established. **Loan payment** records money received, raises paid amount and lowers amount owed without changing principal, and also cannot exceed the open balance.
 
-**Register new invoice** starts an `INITIAL-PAYMENT`; **Register invoice payment** starts a `PAYMENT` for an existing invoice. Both retain Assignment → Invoice details → Payment & references → Review. Their invoice mode is fixed by the chosen category. Existing invoices display sender, receiver, total, discount, paid, and balance read-only above the payment amount. New invoices allow system or custom numbers, optional sender/receiver, and Total/Discount/Paid with the calculated Balance. After saving, the same category remains active and shared employee/daily-route and payment-method selections carry forward.
+**Register new invoice** starts an `INITIAL-PAYMENT`; **Register invoice payment** starts a `PAYMENT` for an existing invoice. Both retain Assignment → Invoice details → Payment & references → Review. Their invoice mode is fixed by the chosen category. Existing invoices display sender, receiver, total, discount, paid, and balance read-only above the payment amount. New invoices allow system or custom numbers, optional sender/receiver, and Total/Discount/Paid with the calculated Balance. After saving, the same category remains active and shared employee/daily-route and payment-method selections carry forward. These fast invoice entries (payment, new invoice, surcharge, discount) open in a popup dialog from Daily Income and from the Invoices directory; when started from a selected invoice, that invoice is prefilled.
 
 **Register inventory payment** opens the existing Inventory → Pending Transactions dispatch reconciliation/payment workspace. This card requires inventory dispatch list and reconcile permissions; it does not introduce a journal transaction type or a new endpoint. **Register new inventory** reuses the existing `INVENTORY` journal entry form.
 
@@ -283,13 +283,13 @@ Routes organize day-to-day appointment stops and delivery stops.
 
 **Route crew management** (`/routes`) opens from the **Route Crews** header action on Daily Routes or beside route-crew selectors in the daily-route form and shared crew-assignment dialog, subject to the existing route-view permission. It has no separate sidebar entry. Inventory crew holders use their separate `/route-crews` catalog.
 
-**Today’s Routes** (UI name; `/daily-routes`) sets up each day’s vehicle, crew, roles, and exchange rate. These daily routes are the dated working route for a visit or delivery day: **branch**, **date**, **vehicle**, and **employees with roles** (driver, supervisor, helper(s)). Listing and create/edit are scoped to the signed-in user’s branch; users with branch list/CRUD permissions may list and CRUD daily routes for any branch (toolbar branch filter and form branch picker). Dropdowns and search pickers that load daily routes stay on the signed-in user’s branch unless the caller has those branch permissions, in which case a company-wide or explicit other-branch query is allowed. The vehicle picker is always scoped to the route’s selected branch (branch-specific fleet); users who can view/CRUD vehicles from any branch manage other fleets via Vehicles or by switching the route branch. Daily routes do not store a route crew. In the form, employees can be added one by one, or filled in from a route crew as a shortcut (the crew is not saved). The minimum is one employee who is both driver and supervisor; the first hand-picked employee takes any lead role still open. If the branch is RD, the form also includes **container** and **exchange rate**. They have no status/active flag, no `dayOfWeek` (derived from the date), and no legacy `type` (`routeType` is canonical). Daily-route names are generated by the API as `YYYY-MM-DD_Vehicle_Supervisor+Employee+…` from the date, vehicle, supervisor, driver and helpers, are read-only, and are never included as a top-level `name` in Add/Edit requests. Roles are assigned on the daily route, never on the crew template. The RD trip is a separate generated identity: `tripNumber` is a per-container sequence and is displayed with the container number (`01-64-26`, `02-64-26`, …); it never replaces the daily-route `name`.
+**Daily Routes** (UI name; `/daily-routes`) sets up each day’s vehicle, crew, roles, and exchange rate. Like Daily Transactions, the directory opens on the company **business date** (today) and a day navigator lets users browse previous dates; the list is scoped to the selected calendar day. These daily routes are the dated working route for a visit or delivery day: **branch**, **date**, **vehicle**, and **employees with roles** (driver, supervisor, helper(s)). Listing and create/edit are scoped to the signed-in user’s branch; users with branch list/CRUD permissions may list and CRUD daily routes for any branch (toolbar branch filter and form branch picker). Dropdowns and search pickers that load daily routes stay on the signed-in user’s branch unless the caller has those branch permissions, in which case a company-wide or explicit other-branch query is allowed. The vehicle picker is always scoped to the route’s selected branch (branch-specific fleet); users who can view/CRUD vehicles from any branch manage other fleets via Vehicles or by switching the route branch. Daily routes do not store a route crew. In the form, employees can be added one by one, or filled in from a route crew as a shortcut (the crew is not saved). The minimum is one employee who is both driver and supervisor; the first hand-picked employee takes any lead role still open. If the branch is RD, the form also includes **container** and **exchange rate**. They have no status/active flag, no `dayOfWeek` (derived from the date), and no legacy `type` (`routeType` is canonical). Daily-route names are generated by the API as `YYYY-MM-DD_Vehicle_Supervisor+Employee+…` from the date, vehicle, supervisor, driver and helpers, are read-only, and are never included as a top-level `name` in Add/Edit requests. Roles are assigned on the daily route, never on the crew template.
 
 A new daily route can start from a previous day’s configuration. Copying to another date is allowed; the API rejects duplicates using the exact employee ID set (independent of order), vehicle, and date.
 
 The same employee can be driver and supervisor, or driver, or supervisor, or helper. A helper holds only the helper role. Every daily route needs exactly one supervisor and one driver (they can be the same person); the portal blocks saving with missing or multiple lead-role holders, and the API enforces the same. Financial assignment displays the route supervisor rather than offering a separate supervisor choice. Ambiguous legacy crews must be corrected before new financial assignment.
 
-**Predefined routes** (`/predefined-routes`) are reusable named coverage filters, separate from route crews and daily routes. The list shows ID, name, Cities, and ZIP codes. The form retains one ordered mixed city/ZIP textbox list. Data is persisted through `/v1/predefined-routes` in the tenant `predefined_routes` collection. The appointment Route selector (below advanced filters) sends `predefinedRoute.id`; the API matches the customer sender address city OR ZIP and combines this restriction with existing filters using AND before counting/pagination. Add is available beside the selector; Edit/Delete are only in the catalog (selection header and view-sheet footer; row click opens view). Migration follow-up: `docs/predefined-routes.md`; API shapes: `.reference/emsys-api/docs/swagger.json`.
+**Predefined routes** (`/predefined-routes`) are reusable named coverage filters for Appointments, separate from route crews and daily routes. The catalog opens from the **Predefined routes** header action on Appointments (left of New appointment); it has no Routes sidebar entry. The list shows ID, name, Cities, and ZIP codes. The form retains one ordered mixed city/ZIP textbox list. Data is persisted through `/v1/predefined-routes` in the tenant `predefined_routes` collection. The appointment Route selector (below advanced filters) sends `predefinedRoute.id`; the API matches the customer sender address city OR ZIP and combines this restriction with existing filters using AND before counting/pagination. Add is available beside the selector; Edit/Delete are only in the catalog (selection header and view-sheet footer; row click opens view). Migration follow-up: `docs/predefined-routes.md`; API shapes: `.reference/emsys-api/docs/swagger.json`.
 
 Route concepts and wire-model boundaries:
 
@@ -310,21 +310,19 @@ The system allows us to:
 
 This section helps coordinate the day-to-day movement of employees and merchandise.
 
-#### Route Deliveries
+#### Deliveries
 
 **Complete delivery balance gate:** Completion requires an authoritative finite invoice balance of exactly zero and no linked uncleared receipts. Cash receipts apply immediately; bank receipts apply through journal clearance. The wizard rechecks the API balance before completion; it does not subtract pending payments locally or offer an uncleared-payment override. Payments remain independent of delivery cancellation. Payment entry uses the collecting branch's current closeout and its permissions; opening a missing period requires the separate closeout-create grant. USD/DOP display uses the documented route rate. Remaining atomicity, assignment and balance-case acceptance is in `docs/delivery-completion-api-contract.md`.
 
-Portal route: `/deliveries` (**Route Deliveries** in the Routes sidebar). This is the restricted barcode work table: **Deliver** and **Print invoice** are its only record actions. `canViewDelivery` returns all tenant pending pieces; `canViewAssignedDeliveries` returns only the linked designated supervisor’s delivery work. The same controls apply to both scopes; the API enforces assignment isolation. The API may include pending pieces without a route or numeric delivery for broad-access users. Delivery requires a valid numeric delivery; invoice printing requires only a linked invoice. Columns include barcode, invoice, balance and its DOP equivalent, daily-route rate, merchandise, container, sender/receiver contact details, address and city. Server sorting defaults to city ascending. On phones, records become cards grouped by city when sorting by city. The Delivery Supervisor chooses which assigned barcodes to deliver. The main **Barcodes** table also exposes permission-gated **Deliver** (pending CONDUCE pieces with invoice and numeric delivery), reusing the same delivery wizard. **Print invoice** stays on Invoices (and Route Deliveries), not Barcode Manager.
+Portal route: `/deliveries` (**Deliveries** in the Routes sidebar). This is the restricted barcode work table: **Deliver** and **Print invoice** are its only record actions. `canViewDelivery` returns all tenant pending pieces; `canViewAssignedDeliveries` returns only the linked designated supervisor’s delivery work. The same controls apply to both scopes; the API enforces assignment isolation. The API may include pending pieces without a route or numeric delivery for broad-access users. Delivery requires a valid numeric delivery; invoice printing requires only a linked invoice. Columns include barcode, invoice, balance and its DOP equivalent, daily-route rate, merchandise, container, sender/receiver contact details, address and city. Server sorting defaults to city ascending. On phones, records become cards grouped by city when sorting by city. The Delivery Supervisor chooses which assigned barcodes to deliver. The main **Barcodes** table also exposes permission-gated **Deliver** (pending CONDUCE pieces with invoice and numeric delivery), reusing the same delivery wizard. **Print invoice** stays on Invoices (and Deliveries), not Barcode Manager.
 
 Assigned-only access (`canViewAssignedDeliveries` without `canViewDelivery`) opens with `routeEmployee=me`. The API resolves the authenticated portal user's active linked employee and returns only pieces whose daily route designates that employee as its canonical `supervisor`. Driver/helper membership never grants Delivery Supervisor access. An explicit `canViewDelivery` grant can open Filters and must scope the list by **supervisor** (`routeEmployee=<id>`) or **daily route** (`route.id` only — `routeEmployee` is omitted so the list is that route, not every pending piece). Until a supervisor or daily route is chosen, that broad-view list stays **empty** and does not fetch — never `me` and never the full tenant. The supervisor filter lists employees and sends the exact employee id; the API matches only `dailyRoute.supervisor.id`, never names or general crew membership. Daily-route scope uses the route document id, not the display name. Pieces appear in receiver city, invoice number, and barcode number order.
-
-Each assigned barcode persists both the daily-route reference (`route.id`) and the route’s generated `tripNumber`. Supervisor and explicit daily-route filtering use `route.id`; the trip label combines `tripNumber` with that barcode’s container number for display and grouping. The numeric delivery record id remains the workflow id for review/completion and must not be substituted for `tripNumber`.
 
 The list comes from `GET /v1/deliveries/assigned-barcodes` and `POST /v1/deliveries/assigned-barcodes/search`; the API owns tenant, pending status, and assigned-only scope and joins invoice parties. The portal does not resolve employee membership client-side. Completion accepts `canUpdateDelivery` or `canUpdateAssignedDeliveries`, alongside the required invoice access. Contract: `docs/delivery-completion-api-contract.md`.
 
 #### Route Appointments
 
-`/route-appointments` reuses the Appointments table with the same search, filters, server pagination, viewing, editing, completion, printing and invoice creation workflows, subject to each action’s permission. Route management, deletion and standalone appointment creation are absent in this workspace, including mobile cards and detail sheets. PageHeader **View in map** opens the map for selected (or page) stops without ordering. **Reorder route manually** / **Optimize route** open one scheduled route so supervisors can manually renumber stops and optionally run Optimize route — from a selected single route, or from an active supervisor / daily-route filter without selecting every stop; assignment and removal stay off. Its map (`/route-appointments/map`) is view-only unless opened for reorder. General Appointments keeps its existing controls. Both list and search on Route Appointments send `routeEmployee=me`; the API resolves the authenticated user's active linked employee and matches only daily routes where that employee is the designated `supervisor`. Drivers and helpers do not inherit Appointment Supervisor access. Users with the explicit `canViewPickup` grant can open Filters and scope by **supervisor** (employee list → exact `routeEmployee=<id>` matched against `dailyRoute.supervisor.id`) or **daily pickup route** (exact `route.id`) the same way as Route Deliveries; an active scope never falls back to all routed appointments. The default order groups daily routes and follows their saved stop numbers, with appointment ID as the tie breaker. General Appointments keeps its ordinary list scope. Updates accept the ordinary or assigned-appointment update grant; assigned-only writes cannot change route assignment. The UI does not filter an already downloaded page to infer assignment.
+`/route-appointments` reuses the Appointments table with the same search, filters, server pagination, viewing, editing, completion, printing and invoice creation workflows, subject to each action’s permission. Route management, deletion and standalone appointment creation are absent in this workspace, including mobile cards and detail sheets. PageHeader **View in map** opens the map for selected (or page) stops without ordering. **Reorder route manually** / **Optimize route** open one scheduled route so supervisors can manually renumber stops and optionally run Optimize route — from a selected single route, or from an active supervisor / daily-route filter without selecting every stop; assignment and removal stay off. Its map (`/route-appointments/map`) is view-only unless opened for reorder. General Appointments keeps its existing controls. Both list and search on Route Appointments send `routeEmployee=me`; the API resolves the authenticated user's active linked employee and matches only daily routes where that employee is the designated `supervisor`. Drivers and helpers do not inherit Appointment Supervisor access. Users with the explicit `canViewPickup` grant can open Filters and scope by **supervisor** (employee list → exact `routeEmployee=<id>` matched against `dailyRoute.supervisor.id`) or **daily pickup route** (exact `route.id`) the same way as Deliveries; an active scope never falls back to all routed appointments. The default order groups daily routes and follows their saved stop numbers, with appointment ID as the tie breaker. General Appointments keeps its ordinary list scope. Updates accept the ordinary or assigned-appointment update grant; assigned-only writes cannot change route assignment. The UI does not filter an already downloaded page to infer assignment.
 
 **Deliver** is an invoice-level logistics operation scoped to the selected
 route/delivery and its pending merchandise pieces, including pieces beyond the
@@ -373,7 +371,7 @@ Vehicles can also be associated with employees, routes, and deliveries where app
 
 ### Accounting
 
-Accounting lives in the daily sidebar band with Appointments and Invoices (frequent use).
+Accounting, Routes, and Change requests share a sidebar band below the daily band (Appointments, Invoices, Barcodes, Barcode Scanner). Change requests sit outside the Accounting submenu — they can cover more than financial transactions.
 
 Accounting manages financial activity both inside and outside of the system.
 
@@ -395,21 +393,25 @@ The goal is to maintain a centralized financial history of the company's operati
 Daily Transactions (`/accounting/daily-income`) records and browses a closeout's
 invoice registrations/initial payments, existing-invoice payments, adjustments,
 income, expenses, inventory changes and account transfers. Loan creation and
-loan payments use their dedicated feature APIs. Historical closeouts remain
-available for browsing; financial writes use the server-selected current period.
+loan payments use their dedicated feature APIs. There is no separate New closeout
+action—**New transaction** starts today’s closeout when needed (including RD
+currency/rate setup). Chart of Accounts opens from the page header (left of
+Print), not the Accounting sidebar. The page opens on the **server
+business date** for the selected branch and shows that day’s closeout when it
+exists (Active or Closed) or the empty state when it does not—never a prior day’s
+still-open closeout. Historical closeouts remain available via the date control;
+financial writes use the server-selected current period.
 Closeout browsing and transaction entry are scoped to the signed-in user’s
 branch; users with branch list/CRUD permissions may switch to any branch.
 Employee and daily-route dropdowns/search used while registering transactions
 stay on the user’s branch unless branch list/CRUD permissions allow a
 company-wide or explicit other-branch query.
 
-**Register income** records other income generated outside initial and subsequent
-invoice payments. The existing API transaction type is `SALES`. Invoice-related
-receipts use their dedicated `INITIAL-PAYMENT` and `PAYMENT` workflows, which own
-invoice linkage and balance effects. All belong to the income discussion; the
-separate entry actions describe different operational use cases. Registration
-with zero initial payment does not represent money received. This clarification
-does not rename API transaction types or change accounting recognition rules.
+**Register income** covers invoice payment (`PAYMENT` / `INITIAL-PAYMENT`) and
+other income (`SALES`). Invoice surcharge and discount are flat first-step tiles
+because they adjust balance rather than record income. Registration with zero
+initial payment does not represent money received. This clarification does not
+rename API transaction types or change accounting recognition rules.
 
 **Pending Reconciliation** (`/accounting/pending-financial-activity`) verifies
 money custody and supporting documents. **Pending Clearance**
@@ -431,10 +433,14 @@ Pending Reconciliation queue no longer blocks uncleared bank rows.
 
 Queries, advanced filters and pagination run on the server. Matching and selected
 Income / Expenses / Net totals use `/journals/summary`, preserve currency groups,
-and do not substitute a current-page total for all matching records. Batch
-reconcile/clear selection is limited to one payment method. Different cash/bank
-money accounts (`sourceAccount`, else `paymentAccount`) may share a batch,
-including loan issues/increases and loan payments; accounts are not batch keys.
+and do not substitute a current-page total for all matching records. Optional
+`groupByMoneyAccount` (and existing `groupByPaymentMethod`) splits those totals
+by cash/bank money account (`sourceAccount`, else `paymentAccount`) so
+reconciliation confirm can show net income per account within a payment-method
+batch. Stable account ID is the identity across historical snapshot-name changes.
+Batch reconcile/clear selection is limited to one payment method.
+Different cash/bank money accounts may share a batch, including loan
+issues/increases and loan payments; accounts are not batch keys.
 Clearance is limited to eligible bank-method transactions;
 cash transactions can reconcile but cannot clear. The reconciliation confirm
 summary keeps loans under Other and splits them into Issued / increased vs
@@ -562,6 +568,10 @@ Each clearable payment stores:
 
 ### Chart of Accounts
 
+Chart of Accounts (`/accounting/accounts`) opens from the **Chart of Accounts**
+header action on Daily Transactions (left of Print), subject to chart-account
+view permission. It has no separate Accounting sidebar entry.
+
 The Chart of Accounts defines the different financial categories used throughout the accounting system.
 
 Greenfield / forward-only cutover: tenants start from the canonical **30-record
@@ -572,7 +582,6 @@ portal workspace is **tree-first** (ERPNext-inspired hierarchy browse with Add
 Child); a flat List view remains available for filters and pagination. See
 `docs/chart-account-roles.md` for Group/Ledger and Cash/Bank/Receivable role
 derivations.
-
 
 This includes:
 
@@ -616,8 +625,15 @@ That aggregation:
 
 ### Complaints
 
-Portal route: `/complaints` (operations sidebar). Staff record who is complaining, what happened, and how it was resolved. Status is `open` or `closed`. The complainant is either an existing customer (`complainantCustomerId`) or a free-text name (`complainantName`), with type sender / receiver / other. Optional typed references link invoices, appointments, daily routes, employees, and customers. Documents use private company storage with short-lived download links. Activity is append-only (opened, closed, reopened, reassigned, notes). Closing requires a resolution; reopening preserves the prior resolution in activity. An employee named as an employee reference cannot view activity history or close/reopen the complaint through the API. Permissions: list/view/create/update/delete on `complaint`, plus `canAssignComplaint`, `canCloseComplaint`, and `canReopenComplaint`. Related complaint lists and a New complaint action appear on linked record view sheets. Categories, priority, due dates, notifications and refund links remain out of scope for this version.
+Portal route: `/complaints` (operations sidebar band with Reports, Inventory and Containers). Staff log customer complaints taken by phone: caller, category, optional severity, subject, description, category-specific details from `GET /complaint-categories`, and at least one target (a directory employee, or a typed appointment / order / invoice / other reference). The API assigns the `C-YYYY-NNNNN` number.
 
+**Business complaint types.** Every complaint is about one of three things: an **appointment** (employee behavior, prices, etc.), a **barcode item delivery** (pieces of an invoice: employee, damage, lost), or the company in **general** (employee behavior, overall service). Target workflow: choose the type; for appointments search the sender then pick the appointment; for deliveries search the invoice (optionally the barcodes); add zero or more employees; attach customer photos/videos as proof; then work the case through its status, a case history of everything done, and a written solution. The API still serves its generic built-in categories (appointment, delivery, billing, customer service, progress, quality, general, other) and lacks media upload, full history and an editable solution; the requested changes are B17–B19 in `docs/backend-handoffs/complaints.md`. The portal keeps the current model until they ship.
+
+The red sidebar badge counts **unresolved** complaints: the API's `pending` flag (open, in progress, or waiting on the customer), read from `POST /complaints/search` `total`. It is independent of the per-user notification inbox (`GET /complaints/notifications`), which appears in the topbar notifications; opening an item marks it read for that user. The table defaults to the Unresolved view and can switch to All.
+
+Workflow commands send the loaded `version` in `If-Match`; a 412 or 409 reloads the record. Open → In progress or Rejected; In progress → Waiting on customer, Resolved (summary + action taken) or Rejected; Waiting on customer → In progress or Rejected; Resolved → Closed or back to In progress; Rejected → Open; Closed → Reopen with a reason (`canReopenComplaint`). Assignee, severity and internal notes are editable until closed. Legacy linked-origin complaints (no `category`) are read-only.
+
+Permissions: `canViewComplaint` (company-wide), `canViewOwnComplaint` (own `loggedBy` only — Appointment Supervisor), `canCreateComplaint`, `canUpdateComplaint` (`complaint`), `canReopenComplaint` (`complaint_reopen`). The API returns numeric user IDs for assignee, logger and timeline actors, and numeric employee IDs for targets. The portal shows names from the users / employees directories when the viewer can list them, otherwise `User #id` / `Employee #id`; returning name snapshots from the API would remove that lookup. Staff can replace what or who a complaint is about, add staff-only attachment links (HTTPS URL, type, size; the file stays with its host) and open Insights (category, employee, reopen and resolution-time summary for a UTC date range). Category administration is not in the portal.
 
 ### Employees
 
@@ -731,7 +747,7 @@ Do not confuse:
 
 ### Reports
 
-Reports lives in the operations sidebar band with Barcodes, Inventory, Containers, and Routes.
+Reports lives in the operations sidebar band with Inventory, Containers, and Complaints.
 
 Reports generates printable PDFs from operational records (pickup manifests, invoices, labels, income statements, journals, loans, and delivery manifests). The Reports workspace is the generate-and-download hub; print actions also live on those source workspaces.
 
@@ -747,6 +763,7 @@ Dashboard KPI insight panels and all-time weekday/month charts use `dashboard:vi
 - Containers **Average value per container** uses the dedicated `GET /v1/containers/stats/average-value` endpoint instead of the insights field
 - `GET /v1/insights/histograms/{appointments|clients|invoices}` — weekday/month histograms in the company/app timezone
 - `GET /v1/insights/invoices/senders` — requires invoice view permission. One tenant-scoped aggregation returns the sender with the most invoices and the greatest summed invoice cost for rolling `3m`, `6m`, `1y`, `5y`, and all-time windows. Void/reserved invoices and missing senders are excluded; stable sender ID is the identity across historical snapshot-name changes, with normalized name only as a legacy fallback. Invoice totals use integer USD minor units (`invoiceTotalMinor`).
+- `GET /v1/insights/appointments/pending-by-city` — requires appointment view permission. One tenant-scoped aggregation groups current non-void, incomplete appointments by the saved sender address city. The response is bounded to 50 city buckets and preserves complete totals with separate unspecified-city and other-city counts.
 
 Examples include:
 

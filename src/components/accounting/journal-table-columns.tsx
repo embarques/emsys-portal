@@ -41,7 +41,6 @@ const JOURNAL_COLUMN_ORDER: Record<JournalTableVariant, readonly string[]> = {
     "date",
     "invoice",
     "amount",
-    "reconciliationStatus",
     "paymentMethod",
     "invoiceBalance",
     "accountType",
@@ -128,7 +127,17 @@ export function journalTableColumns(
         </TableTagText>
       ),
     },
-    { id: "paymentMethod", defaultVisible: false, label: t("accounting.dailyIncome.columns.paymentMethod"), renderCell: (row) => row.paymentMethod?.name ?? t("common.empty.dash") },
+    {
+      id: "paymentMethod",
+      // Queues reconcile/clear by payment method, so keep it visible there by default.
+      defaultVisible: variant === "reconciliation" || variant === "clearance",
+      label: t("accounting.dailyIncome.columns.paymentMethod"),
+      renderCell: (row) =>
+        row.paymentMethod?.name?.trim() ||
+        (variant === "reconciliation" || variant === "clearance"
+          ? t("accounting.journalReconciliation.workflow.methodSteps.noMethod")
+          : t("common.empty.dash")),
+    },
     { id: "createdAt", label: t("accounting.journalReconciliation.createdAt"), sortField: "createdAt", renderCell: row => row.createdAt ? formatAuditDateTime(row.createdAt) : t("common.empty.dash") },
     {
       id: "reconciliationStatus",
@@ -158,5 +167,11 @@ export function journalTableColumns(
     },
   ];
 
-  return orderJournalColumns(columns, variant);
+  // Pending Reconciliation is already scoped to OUTSTANDING — status column is redundant.
+  const visibleColumns =
+    variant === "reconciliation"
+      ? columns.filter((column) => column.id !== "reconciliationStatus")
+      : columns;
+
+  return orderJournalColumns(visibleColumns, variant);
 }

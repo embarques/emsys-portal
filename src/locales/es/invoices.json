@@ -134,6 +134,26 @@
         "5y": "5 años",
         "all": "Todo el tiempo"
       }
+    },
+    "description": "Distribución entre facturas abiertas y saldadas, saldo pendiente y facturas nuevas del período seleccionado.",
+    "balanceMix": {
+      "title": "Facturas por saldo",
+      "description": "Facturas pendientes y saldadas como proporción de todas las facturas registradas. Seleccione un grupo para ver detalles.",
+      "chartLabel": "Facturas por estado de saldo",
+      "totalLabel": "Total de facturas",
+      "allInvoices": "Facturas registradas",
+      "ofTotal": "{{percent}}% de las facturas",
+      "sliceLabel": "{{label}}: {{count}} ({{percent}}% de las facturas)",
+      "typeColumn": "Estado",
+      "countColumn": "Cantidad",
+      "shareColumn": "Proporción de facturas",
+      "balanceColumn": "Saldo pendiente",
+      "balanceValue": "{{amount}} de saldo abierto",
+      "empty": "Aún no hay facturas.",
+      "cleared": {
+        "label": "Facturas saldadas",
+        "description": "Facturas sin saldo abierto"
+      }
     }
   },
   "staging": {
@@ -214,6 +234,28 @@
       "blockedSelection_other": "{{count}} facturas seleccionadas tienen pagos u otros movimientos contables y no se pueden eliminar. Anúlelas en su lugar.",
       "voidInvoice": "Anular factura",
       "voidFirstInvoice": "Anular primera factura"
+    },
+    "void": {
+      "title": "¿Anular factura {{number}}?",
+      "description": "Revisa las transacciones relacionadas. Al confirmar, se anula o revierte cada pago, descuento y recargo elegible, y luego se muestra el resultado. El registro de la factura aún requiere una solicitud de anulación.",
+      "loading": "Cargando transacciones relacionadas…",
+      "empty": "No se encontraron transacciones relacionadas activas para esta factura.",
+      "transactionsLabel": "Transacciones relacionadas",
+      "willVoid": "Se anulará",
+      "willReverse": "Se revertirá",
+      "willRequireInvoiceVoid": "Requiere una solicitud de anulación de factura",
+      "willSkipNotAllowed": "No se puede anular directamente desde aquí",
+      "voiding": "Anulando…",
+      "confirm": "Anular {{count}} transacción(es)",
+      "invoiceVoidHint": "Después de procesar estas transacciones, solicita la anulación de la factura para completar el ciclo.",
+      "resultsDescription": "{{succeeded}} anuladas, {{failed}} fallidas, {{skipped}} omitidas.",
+      "resultsListLabel": "Resultado de la anulación",
+      "resultVoided": "Anulada",
+      "resultReversed": "Revertida",
+      "skippedRequiresInvoiceVoid": "Omitida — solicita anular la factura para el registro.",
+      "skippedNotAllowed": "Omitida — esta transacción no se puede anular directamente.",
+      "skippedInactive": "Omitida — ya está inactiva.",
+      "requestInvoiceVoid": "Solicitar anulación de factura"
     }
   },
   "print": {
@@ -255,14 +297,14 @@
       "invoiceNumber": "Número de factura",
       "container": "Contenedor",
       "pending": "Pendiente",
-      "paymentLocation": "¿Dónde se pagará esta factura?",
+      "paymentLocation": "Lugar de pago",
       "createdAt": "Creado el",
       "createdBy": "Digitado por",
       "sender": "Remitente",
       "receiver": "Destinatario",
       "pickupReference": "Referencia de recogida",
       "pickupReceiver": "Destinatario de esta recogida",
-      "responsibleParty": "¿Quién es responsable de recoger los artículos de esta factura?",
+      "responsibleParty": "Supervisor de la factura",
       "pickupSource": "Recibido vía",
       "pickupSourceCreator": "Yo",
       "pickupSourceSupervisor": "Supervisor",
@@ -609,15 +651,19 @@
   },
   "view": {
     "tabs": "Vistas de factura",
-    "tracking": "Seguimiento",
+    "tracking": "Paquetes",
     "totals": "Totales",
     "system": "Sistema",
     "pickupAssignment": "Supervisor de recogida",
     "actions": {
       "editInvoiceDetails": "Editar detalles de factura",
-      "editLineItems": "Editar artículos",
-      "editTotals": "Editar costo de factura",
-      "manageDocuments": "Administrar documentos"
+      "editLineItems": "Editar costo de mercancía de factura",
+      "editTotals": "Editar costo de mercancía de factura",
+      "manageDocuments": "Administrar documentos",
+      "editInvoiceNumber": "Editar número de factura",
+      "editSender": "Editar remitente de factura",
+      "editReceiver": "Editar destinatario de factura",
+      "addComment": "Agregar comentario"
     },
     "fields": {
       "documentId": "Doc",
@@ -639,7 +685,7 @@
       "pendingPaymentCount_one": "{{count}} pago",
       "pendingPaymentCount_other": "{{count}} pagos",
       "balanceAfterClearance": "Saldo después de compensar",
-      "balanceToClear": "Saldo por compensar",
+      "balanceToClear": "Pagos pendientes de compensación",
       "pendingClearanceHint": "Estos pagos se recibieron del cliente pero aún no se han compensado. El saldo pendiente de arriba es el saldo contabilizado; bajará al saldo después de compensar cuando se compensen.",
       "clientUnpaid": "Sin pagar",
       "clientPartiallyPaid": "Pago parcial",
@@ -648,11 +694,14 @@
       "clearanceNotRequired": "Sin pagos",
       "clearanceOutstanding": "Pendiente de compensar",
       "clearancePartial": "Compensación parcial",
-      "clearanceCleared": "Compensado"
+      "clearanceCleared": "Compensado",
+      "cost": "Costo",
+      "surcharge": "Recargo",
+      "discount": "Descuento"
     },
     "lineItems": {
-      "view": "Ver artículos",
-      "viewForInvoice": "Ver artículos de la factura {{number}}",
+      "view": "Ver paquetes",
+      "viewForInvoice": "Ver paquetes de la factura {{number}}",
       "loading": "Cargando artículos…",
       "showBarcodes": "Mostrar códigos de barras",
       "hideBarcodes": "Ocultar códigos de barras",
@@ -673,7 +722,9 @@
         "description": "Descripción",
         "date": "Fecha",
         "createdBy": "Creado por"
-      }
+      },
+      "requiresAppointment": "Los comentarios solo se pueden guardar en facturas vinculadas a una cita.",
+      "saveFailed": "No se pudo guardar el comentario."
     },
     "payments": {
       "title": "Pagos ({{count}})",
@@ -681,7 +732,9 @@
       "empty": "Aún no hay pagos registrados.",
       "fallbackDescription": {
         "initialPayment": "Pago inicial",
-        "payment": "Pago"
+        "payment": "Pago",
+        "discount": "Descuento",
+        "surcharge": "Recargo"
       },
       "methods": {
         "cash": "Efectivo",
@@ -700,7 +753,8 @@
         "date": "Fecha",
         "referenceNumber": "Número de referencia interna",
         "checkNumber": "Número de cheque",
-        "createdBy": "Creado por"
+        "createdBy": "Creado por",
+        "clearedStatus": "Estado de compensación"
       }
     },
     "barcodeStatus": {
@@ -770,7 +824,8 @@
         "receiver": "destinatario",
         "lineItems": "artículos ({{fromCount}} artículos / {{fromTotal}} → {{toCount}} artículos / {{toTotal}})"
       }
-    }
+    },
+    "details": "Detalles"
   },
   "filters": {
     "fields": {
@@ -908,8 +963,16 @@
         "label": "Registro",
         "placeholder": "Escriba el registro…"
       },
-      "supervisor": { "name": { "label": "Supervisor de recogida" } },
-      "dailyRoute": { "name": { "label": "Ruta diaria de recogida" } },
+      "supervisor": {
+        "name": {
+          "label": "Supervisor de recogida"
+        }
+      },
+      "dailyRoute": {
+        "name": {
+          "label": "Ruta diaria de recogida"
+        }
+      },
       "receivedBy": {
         "name": {
           "label": "Referencia de recogida anterior",
@@ -1029,7 +1092,7 @@
   "printSignatures": {
     "action": "Imprimir factura",
     "title": "Elegir firmas",
-    "backToDeliveries": "Volver a entregas de ruta",
+    "backToDeliveries": "Volver a entregas",
     "backToInvoices": "Volver a facturas",
     "popupBlocked": "Su PDF está listo, pero el navegador bloqueó la nueva pestaña. Pulse Abrir PDF para verlo o imprimirlo.",
     "openPdf": "Abrir PDF",
@@ -1074,5 +1137,34 @@
     "trip": "Viaje #{{number}}",
     "delivery": "Entrega #{{number}}",
     "earlierReceipt": "Recibo anterior (viaje no disponible)"
+  },
+  "quickEdit": {
+    "details": {
+      "title": "Editar detalles de factura",
+      "description": "Actualiza la fecha, el contenedor, el lugar de pago y la responsabilidad de esta factura."
+    },
+    "sender": {
+      "title": "Editar remitente de factura",
+      "description": "Elige el remitente de esta factura."
+    },
+    "receiver": {
+      "title": "Editar destinatario de factura",
+      "description": "Elige el receptor de esta factura."
+    },
+    "lineItems": {
+      "title": "Editar costo de mercancía de factura",
+      "description": "Actualiza los artículos y precios de mercancía de esta factura. Usa Ingresos diarios para recargo o descuento.",
+      "merchandise": "Mercancía",
+      "currentItemsSubtotal": "Subtotal de artículos actual",
+      "newItemsSubtotal": "Nuevo subtotal de artículos",
+      "currentBalance": "Saldo actual",
+      "newBalance": "Nuevo saldo",
+      "negativeBalance": "El saldo no puede ser negativo. Aumenta el total de mercancía, o usa Ingresos diarios para ajustar el pago o el descuento."
+    },
+    "number": {
+      "title": "Editar número de factura",
+      "description": "Cambia este número de factura ingresado manualmente.",
+      "immutable": "Los números de factura generados por el sistema no se pueden cambiar."
+    }
   }
 }

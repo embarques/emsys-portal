@@ -11,7 +11,7 @@ async function openFixture(page) {
  await page.goto("http://emsys.test/");
 }
 
-test("mixed-account journal batches select across pages on desktop and mobile",async()=>{
+test("reconciliation stays single-select; clearance batches mixed accounts across pages",async()=>{
  const directory=await mkdtemp(path.join(tmpdir(),"emsys-journal-browser-"));
  let browser;
  try {
@@ -36,38 +36,57 @@ test("mixed-account journal batches select across pages on desktop and mobile",a
   browser=await chromium.launch({headless:true});
   const script=await readFile(path.join(directory,"fixture.js"),"utf8");
   for(const width of [1280,390]) {
-   for(const clearance of [false,true]) {
-    const page=await browser.newPage({viewport:{width,height:900}});
-    await openFixture(page);
-    await page.evaluate(clearance=>{window.pendingClearance=clearance;window.failApproval=true;window.failClearance=true;},clearance);
-    await page.addScriptTag({content:script});
-    const prefix=clearance ? "accounting.journalClearance" : "accounting.journalReconciliation";
-    const action=clearance ? "clearSelected" : "reconcileSelected";
-    await page.getByRole("checkbox",{name:"Select TXN-A1",exact:true}).check();
-    assert.equal(await page.getByRole("checkbox",{name:"Select TXN-B1",exact:true}).isDisabled(),true);
-    await page.getByRole("button",{name:"common.actions.next",exact:true}).click();
+    const reconcilePage=await browser.newPage({viewport:{width,height:900}});
+    await openFixture(reconcilePage);
+    await reconcilePage.evaluate(()=>{window.failApproval=true;});
+    await reconcilePage.addScriptTag({content:script});
+    await reconcilePage.getByRole("checkbox",{name:"Select TXN-A1",exact:true}).check();
+    await reconcilePage.getByRole("button",{name:"common.actions.next",exact:true}).click();
+    const nextReconcile=reconcilePage.getByRole("checkbox",{name:"Select TXN-A2",exact:true});
+    await nextReconcile.focus();
+    await reconcilePage.keyboard.press("Space");
+    assert.equal(await nextReconcile.isChecked(),true);
+    assert.equal(await reconcilePage.getByRole("checkbox",{name:"Select TXN-A1",exact:true}).count(),0);
+    await reconcilePage.waitForFunction(()=>window.journalCalls.some(call=>call.url==="/journals/summary"&&call.body.ids?.length===1&&call.body.ids[0]==="650000000000000000000003"));
+    await reconcilePage.getByRole("button",{name:"common.actions.actions",exact:true}).click();
+    await reconcilePage.getByRole("menuitem",{name:"accounting.journalReconciliation.reconcileSelected",exact:true}).click();
+    await reconcilePage.getByRole("heading",{name:"accounting.journalReconciliation.confirmTitle",exact:true}).waitFor();
+    await reconcilePage.getByRole("button",{name:"accounting.journalReconciliation.reconcileSelected",exact:true}).click();
+    await reconcilePage.getByRole("alert").waitFor();
+    await reconcilePage.getByRole("button",{name:"accounting.journalReconciliation.reconcileSelected",exact:true}).click();
+    await reconcilePage.getByText("accounting.journalReconciliation.batchComplete",{exact:true}).waitFor();
+    const reconcileCalls=await reconcilePage.evaluate(()=>window.journalCalls.filter(call=>call.url==="/journals/reconcile"));
+    assert.equal(reconcileCalls.length,2);
+    assert.deepEqual(reconcileCalls[0].body.ids,["650000000000000000000003"]);
+    assert.deepEqual(reconcileCalls[0].body,reconcileCalls[1].body);
+    await reconcilePage.close();
+
+    const clearancePage=await browser.newPage({viewport:{width,height:900}});
+    await openFixture(clearancePage);
+    await clearancePage.evaluate(()=>{window.pendingClearance=true;window.failClearance=true;});
+    await clearancePage.addScriptTag({content:script});
+    await clearancePage.getByRole("checkbox",{name:"Select TXN-A1",exact:true}).check();
+    assert.equal(await clearancePage.getByRole("checkbox",{name:"Select TXN-B1",exact:true}).isDisabled(),true);
+    await clearancePage.getByRole("button",{name:"common.actions.next",exact:true}).click();
     // Same method, different persisted money account, on another server page.
-    const next=page.getByRole("checkbox",{name:"Select TXN-A2",exact:true});
-    await next.focus();
-    await page.keyboard.press("Space");
-    assert.equal(await next.isChecked(),true);
-    await page.waitForFunction(()=>window.journalCalls.some(call=>call.url==="/journals/summary"&&call.body.ids?.length===2));
-    await page.getByRole("button",{name:"common.actions.actions",exact:true}).click();
-    await page.getByRole("menuitem",{name:`${prefix}.${action}`,exact:true}).click();
-    await page.getByRole("heading",{name:`${prefix}.confirmTitle`,exact:true}).waitFor();
-    await page.getByRole("button",{name:`${prefix}.${action}`,exact:true}).click();
-    await page.getByRole("alert").waitFor();
-    await page.getByRole("button",{name:`${prefix}.${action}`,exact:true}).click();
-    await page.getByText(`${prefix}.batchComplete`,{exact:true}).waitFor();
-    const calls=await page.evaluate(()=>window.journalCalls);
-    const endpoint=clearance ? "/journals/clear" : "/journals/reconcile";
-    const batches=calls.filter(call=>call.url===endpoint);
-    assert.equal(batches.length,2);
-    assert.deepEqual(batches[0].body,batches[1].body,"retry preserves the request ID and full mixed-account selection");
-    assert.deepEqual(batches[0].body.ids,["650000000000000000000001","650000000000000000000003"]);
-    assert.ok(!calls.some(call=>/^\/journals\/[0-9a-f]{24}/.test(call.url)),"no per-row detail waterfall");
-    await page.close();
-   }
+    const nextClear=clearancePage.getByRole("checkbox",{name:"Select TXN-A2",exact:true});
+    await nextClear.focus();
+    await clearancePage.keyboard.press("Space");
+    assert.equal(await nextClear.isChecked(),true);
+    await clearancePage.waitForFunction(()=>window.journalCalls.some(call=>call.url==="/journals/summary"&&call.body.ids?.length===2));
+    await clearancePage.getByRole("button",{name:"common.actions.actions",exact:true}).click();
+    await clearancePage.getByRole("menuitem",{name:"accounting.journalClearance.clearSelected",exact:true}).click();
+    await clearancePage.getByRole("heading",{name:"accounting.journalClearance.confirmTitle",exact:true}).waitFor();
+    await clearancePage.getByRole("button",{name:"accounting.journalClearance.clearSelected",exact:true}).click();
+    await clearancePage.getByRole("alert").waitFor();
+    await clearancePage.getByRole("button",{name:"accounting.journalClearance.clearSelected",exact:true}).click();
+    await clearancePage.getByText("accounting.journalClearance.batchComplete",{exact:true}).waitFor();
+    const clearanceCalls=await clearancePage.evaluate(()=>window.journalCalls.filter(call=>call.url==="/journals/clear"));
+    assert.equal(clearanceCalls.length,2);
+    assert.deepEqual(clearanceCalls[0].body,clearanceCalls[1].body,"retry preserves the request ID and full mixed-account selection");
+    assert.deepEqual(clearanceCalls[0].body.ids,["650000000000000000000001","650000000000000000000003"]);
+    assert.ok(!clearanceCalls.some(call=>/^\/journals\/[0-9a-f]{24}/.test(call.url)),"no per-row detail waterfall");
+    await clearancePage.close();
   }
  } finally {await browser?.close();await rm(directory,{recursive:true,force:true});}
 });

@@ -34,7 +34,7 @@ import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 import type { DailyIncomeJournalValues } from "@/lib/accounting/daily-income/types";
 import { useEmployeePicker } from "@/lib/employees/hooks/use-employees";
-import { useInvoices } from "@/lib/invoices/hooks/use-invoices";
+import { useInvoice, useInvoices } from "@/lib/invoices/hooks/use-invoices";
 import { useDailyRoutePicker } from "@/lib/pickup-delivery-routes/hooks/use-pickup-delivery-routes";
 import {
   useUpdateWorkspaceTabLabel,
@@ -47,7 +47,14 @@ export function DailyIncomeTransactionFormWorkspace(props: WorkspaceFormHostProp
   return <DailyIncomeTransactionEntry {...props} />;
 }
 
-function DailyIncomeTransactionEntry({ tabId, mode, entityId, transactionEntryType, formNonce }: WorkspaceFormHostProps) {
+function DailyIncomeTransactionEntry({
+  tabId,
+  mode,
+  entityId,
+  transactionEntryType,
+  transactionInvoiceId,
+  formNonce,
+}: WorkspaceFormHostProps) {
   const { t } = useTranslation();
   const { toErrorMessage } = useUserError();
   const isEditing = mode === "edit";
@@ -90,10 +97,22 @@ function DailyIncomeTransactionEntry({ tabId, mode, entityId, transactionEntryTy
     limit: 200,
     sort: "number:desc",
   });
+  const targetInvoiceQuery = useInvoice(
+    transactionInvoiceId ?? null,
+    !isEditing && Boolean(transactionInvoiceId),
+  );
+  const targetInvoice = targetInvoiceQuery.data ?? null;
+  const entryInvoices = useMemo(() => {
+    const invoices = invoicesQuery.data?.items ?? [];
+    if (!targetInvoice || invoices.some((invoice) => invoice.invoiceId === targetInvoice.invoiceId)) {
+      return invoices;
+    }
+    return [targetInvoice, ...invoices];
+  }, [invoicesQuery.data?.items, targetInvoice]);
   const accountsQuery = useChartAccounts({ page: 1, limit: 500 }, true);
   const bankAccountsQuery = useChartAccounts({ page: 1, limit: 500, type: "BANK" }, true);
   const paymentMethodsQuery = useAccountingPaymentMethods(true);
-  const entryLookups = [employeesQuery, dailyRoutesQuery, invoicesQuery, accountsQuery, bankAccountsQuery, paymentMethodsQuery];
+  const entryLookups = [employeesQuery, dailyRoutesQuery, invoicesQuery, accountsQuery, bankAccountsQuery, paymentMethodsQuery, targetInvoiceQuery];
   const lookupLoading = entryLookups.some((query) => query.isLoading);
   const failedLookups = entryLookups.filter((query) => query.isError);
   const lookupError = failedLookups.length ? toErrorMessage(failedLookups[0].error) : null;
@@ -134,7 +153,7 @@ function DailyIncomeTransactionEntry({ tabId, mode, entityId, transactionEntryTy
 
   useEffect(() => {
     if (isEditing || !initialEntryType) return;
-    // Keep the coarse group title on the nav tab (Register Income / Expenses / …).
+    // Keep the coarse group title on the nav tab (Invoice / Register Income / Expenses / …).
     updateTabLabel(tabId, transactionEntryTabLabel(initialEntryType, t));
   }, [initialEntryType, isEditing, tabId, t, updateTabLabel]);
 
@@ -293,7 +312,7 @@ function DailyIncomeTransactionEntry({ tabId, mode, entityId, transactionEntryTy
           statementBranchCode={statement.branch?.code}
           accounts={accountsQuery.data?.items ?? []}
           bankAccounts={bankAccountsQuery.data?.items ?? []}
-          invoices={invoicesQuery.data?.items ?? []}
+          invoices={entryInvoices}
           paymentMethods={paymentMethodsQuery.data ?? []}
           lookupLoading={lookupLoading}
           lookupError={lookupError}
@@ -310,6 +329,7 @@ function DailyIncomeTransactionEntry({ tabId, mode, entityId, transactionEntryTy
           open
           mode="add"
           initialEntryType={initialEntryType}
+          initialInvoice={targetInvoice ?? undefined}
           summaryContainer={summaryContainer}
           summaryCurrency={statement.currency}
           onEntryActiveChange={setEntryActive}
@@ -321,7 +341,7 @@ function DailyIncomeTransactionEntry({ tabId, mode, entityId, transactionEntryTy
           statementBranchCode={statement.branch?.code}
           accounts={accountsQuery.data?.items ?? []}
           bankAccounts={bankAccountsQuery.data?.items ?? []}
-          invoices={invoicesQuery.data?.items ?? []}
+          invoices={entryInvoices}
           paymentMethods={paymentMethodsQuery.data ?? []}
           lookupLoading={lookupLoading}
           lookupError={lookupError}

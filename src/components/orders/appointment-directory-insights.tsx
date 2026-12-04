@@ -7,6 +7,7 @@ import {
   DirectoryInsightsToggle,
 } from "@/components/app-shell/directory-insights-flip";
 import { NewAppointmentsStatCard } from "@/components/orders/new-appointments-stat-card";
+import { PendingAppointmentsByCityInsight } from "@/components/orders/pending-appointments-by-city-insight";
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +28,8 @@ type AppointmentDirectoryInsightsProps = {
   pendingEstimates: number;
   pendingPayments: number;
   isLoading?: boolean;
+  /** Whether the insights face is visible; pauses city aggregation while hidden. */
+  active?: boolean;
   /** When set, shows the directory flip back-to-table control. */
   onBack?: () => void;
   /** Optional extra content (e.g. dashboard charts) below the pending breakdown. */
@@ -279,6 +282,7 @@ export function AppointmentDirectoryInsights({
   pendingEstimates,
   pendingPayments,
   isLoading = false,
+  active = true,
   onBack,
   children,
   className,
@@ -381,6 +385,8 @@ export function AppointmentDirectoryInsights({
             />
           )}
         </section>
+
+        <PendingAppointmentsByCityInsight active={active} />
 
         {children}
       </div>

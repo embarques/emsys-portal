@@ -133,7 +133,6 @@ export function CustomerAddressesSheet({
                         customer={resolvedCustomer}
                         address={address}
                         label={label}
-                        onBeforeEdit={() => onOpenChange(false)}
                       />
                     ) : null}
                   />

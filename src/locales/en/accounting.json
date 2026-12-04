@@ -719,9 +719,9 @@
     "emptyCloseout": {
       "title": "No active closeout",
       "loading": "Checking for a closeout…",
-      "descriptionCanCreate": "Open today’s closeout for this location to start recording transactions.",
-      "descriptionOtherDate": "Nothing was found for this date. Pick another day, or open today’s closeout if it is not open yet.",
-      "descriptionUnavailable": "There is no closeout for this location and date. Switch to your branch, or ask someone with permission to open today’s closeout."
+      "descriptionCanCreate": "Use New transaction to open today’s closeout for this location and start recording activity.",
+      "descriptionOtherDate": "Nothing was found for this date. Pick another day, or use New transaction to open today’s closeout if it is not open yet.",
+      "descriptionUnavailable": "There is no closeout for this location and date. Switch to your branch, or ask someone with permission to open today’s closeout with New transaction."
     },
     "status": {
       "open": "Active",
@@ -879,7 +879,8 @@
         "income": "Register Income",
         "expenses": "Expenses",
         "transactions": "Transactions",
-        "loans": "Loans"
+        "loans": "Loans",
+        "invoice": "Invoice"
       }
     },
     "loading": {
@@ -963,31 +964,31 @@
           "SALES": "Not from an invoice",
           "INVENTORY": "Received or dispatched",
           "INVENTORY-PAYMENT": "Pay for a dispatch",
-          "LOAN-DECREASE": "Decrease loan",
-          "LOAN-PAYMENT": "Employee repayment"
+          "LOAN-DECREASE": "Principal Decrease",
+          "LOAN-PAYMENT": "Loan Payment"
         },
         "options": {
           "INITIAL-PAYMENT": "Invoice",
           "PAYMENT": "Invoice payment",
-          "DISCOUNT": "Discount",
-          "SURCHARGE": "Surcharge",
+          "DISCOUNT": "Invoice discount",
+          "SURCHARGE": "Invoice surcharge",
           "SALES": "Other",
           "EXPENSE": "Expense",
           "INVENTORY": "Inventory movement",
           "INVENTORY-PAYMENT": "Inventory payment",
-          "LOAN-ISSUE": "Employee loan",
-          "LOAN-INCREASE": "Additional loan amount",
-          "LOAN-DECREASE": "Decrease loan",
-          "LOAN-PAYMENT": "Loan payment",
+          "LOAN-ISSUE": "New Loan",
+          "LOAN-INCREASE": "Principal Increase",
+          "LOAN-DECREASE": "Principal Decrease",
+          "LOAN-PAYMENT": "Loan Payment",
           "TRANSFER": "Transfer between accounts"
         },
         "groupHints": {
-          "income": "Invoice or other income",
+          "income": "Invoice payment or other income",
           "expenses": "Cash or bank expense",
           "inventory": "Movement or payment",
           "inventoryMovement": "Received or dispatched",
           "inventoryPayment": "Pay for a dispatch",
-          "loans": "Issue, adjust, or repay",
+          "loans": "New loan, payment, or principal change",
           "loanIssue": "New employee loan",
           "loanIncrease": "Lend more on an existing loan",
           "loanDecrease": "Reduce outstanding principal",
@@ -995,27 +996,29 @@
           "transfers": "Between accounts",
           "invoice": "Payment, surcharge, or discount",
           "invoicePayment": "Existing or new invoice",
-          "invoiceSurcharge": "Existing invoice",
-          "invoiceDiscount": "Existing invoice",
-          "otherIncome": "Not from an invoice"
+          "invoiceSurcharge": "Adjust invoice balance",
+          "invoiceDiscount": "Adjust invoice balance",
+          "otherIncome": "Not from an invoice",
+          "transactions": "Transfer or inventory"
         },
         "groups": {
           "income": "Income",
-          "expenses": "Expense",
+          "expenses": "Expenses",
           "inventory": "Inventory",
           "inventoryMovement": "Inventory",
           "inventoryPayment": "Inventory payment",
-          "loans": "Loan",
-          "loanIssue": "Employee loan",
-          "loanIncrease": "Loan increase",
-          "loanDecrease": "Loan decrease",
-          "loanPayment": "Loan payment",
+          "loans": "Loans",
+          "loanIssue": "New Loan",
+          "loanIncrease": "Principal Increase",
+          "loanDecrease": "Principal Decrease",
+          "loanPayment": "Loan Payment",
           "transfers": "Transfer",
           "invoice": "Invoice",
-          "invoicePayment": "Payment",
-          "invoiceSurcharge": "Surcharge",
-          "invoiceDiscount": "Discount",
-          "otherIncome": "Other"
+          "invoicePayment": "Invoice Payment",
+          "invoiceSurcharge": "Invoice surcharge",
+          "invoiceDiscount": "Invoice discount",
+          "otherIncome": "Other Income",
+          "transactions": "Transaction"
         }
       },
       "workflow": {
@@ -1040,15 +1043,15 @@
         "groupHints": {
           "invoice": "Payment, surcharge, or discount",
           "invoicePayment": "Existing or new invoice",
-          "invoiceSurcharge": "Existing invoice",
-          "invoiceDiscount": "Existing invoice",
+          "invoiceSurcharge": "Adjust invoice balance",
+          "invoiceDiscount": "Adjust invoice balance",
           "otherIncome": "Not from an invoice"
         },
         "groups": {
           "invoice": "Invoice",
           "invoicePayment": "Payment",
-          "invoiceSurcharge": "Surcharge",
-          "invoiceDiscount": "Discount",
+          "invoiceSurcharge": "Invoice surcharge",
+          "invoiceDiscount": "Invoice discount",
           "otherIncome": "Other"
         }
       }
@@ -1061,7 +1064,7 @@
         "sectionTitle": "Invoice information"
       },
       "payment": {
-        "label": "Register Income Payment",
+        "label": "Register invoice payment",
         "shortLabel": "Payment",
         "description": "Record a payment for an existing invoice",
         "sectionTitle": "Payment information"
@@ -1085,14 +1088,14 @@
         "sectionTitle": "Inventory change"
       },
       "discount": {
-        "label": "Register Income Discount",
-        "shortLabel": "Discount",
+        "label": "Register invoice discount",
+        "shortLabel": "Invoice discount",
         "description": "Apply a discount",
         "sectionTitle": "Discount information"
       },
       "surcharge": {
-        "label": "Register Income Surcharge",
-        "shortLabel": "Surcharge",
+        "label": "Register invoice surcharge",
+        "shortLabel": "Invoice surcharge",
         "description": "Apply a surcharge",
         "sectionTitle": "Surcharge information"
       },
@@ -1103,9 +1106,9 @@
         "sectionTitle": "Transfer information"
       },
       "loan": {
-        "label": "Register Loan",
+        "label": "Register loan",
         "shortLabel": "Loan",
-        "description": "Record a loan transaction",
+        "description": "Register a loan transaction",
         "sectionTitle": "Loan information"
       },
       "inventoryPayment": {
@@ -1115,21 +1118,21 @@
         "sectionTitle": "Inventory payment"
       },
       "loanIssue": {
-        "label": "Register Loan",
-        "description": "Issue a new employee loan"
+        "label": "Register loan",
+        "description": "Register a new employee loan"
       },
       "loanIncrease": {
-        "label": "Register Loan Increase",
-        "description": "Lend more on an existing loan"
+        "label": "Register loan increase",
+        "description": "Register an additional amount on an existing loan"
       },
       "loanDecrease": {
-        "label": "Register Loan Decrease",
-        "description": "Reduce outstanding principal as a non-cash loss. Prior payments stay unchanged.",
-        "shortLabel": "Decrease loan"
+        "label": "Register loan decrease",
+        "description": "Register a principal reduction as a non-cash loss. Prior payments stay unchanged.",
+        "shortLabel": "Principal Decrease"
       },
       "loanPayment": {
-        "label": "Register Loan Payment",
-        "description": "Record a payment toward an employee’s loans"
+        "label": "Register loan payment",
+        "description": "Register a payment toward an employee’s loans"
       }
     },
     "form": {
@@ -1202,7 +1205,9 @@
         "inventoryHolders": "Responsible holders",
         "holderVehicle": "Vehicle",
         "holderEmployees": "Employees",
-        "inventoryDailyRoute": "Daily route (optional)"
+        "inventoryDailyRoute": "Daily route (optional)",
+        "discountAmount": "Discount amount",
+        "surchargeAmount": "Surcharge amount"
       },
       "partyActions": {
         "new": "New",
@@ -1304,7 +1309,8 @@
         "previousBalance": "Previous balance",
         "newBalance": "New balance",
         "sender": "Sender: {{name}}",
-        "receiver": "Receiver: {{name}}"
+        "receiver": "Receiver: {{name}}",
+        "balanceImpact": "Balance impact"
       },
       "adjustmentPresets": {
         "label": {
@@ -1478,14 +1484,14 @@
   },
   "loans": {
     "actions": {
-      "newLoan": "New loan",
-      "newLoanPayment": "New loan payment",
-      "newLoanPaymentFor": "New loan payment for {{name}}"
+      "newLoan": "Register loan",
+      "newLoanPayment": "Register loan payment",
+      "newLoanPaymentFor": "Register loan payment for {{name}}"
     },
     "recordActions": {
-      "payment": "Make loan payment",
-      "increase": "Increase loan principal",
-      "decrease": "Decrease loan",
+      "payment": "Register payment",
+      "increase": "Register increase",
+      "decrease": "Register decrease",
       "increaseTodo": "Increasing loan principal is not enabled yet for this environment."
     },
     "quickLoan": {
@@ -1587,11 +1593,11 @@
       "searchBranches": "Search branches…"
     },
     "toasts": {
-      "created": "Loan created.",
-      "createdFor": "Loan created for {{name}}.",
-      "increased": "Additional loan amount recorded.",
-      "decreased": "Loan principal decreased.",
-      "paymentRecorded": "Loan payment recorded."
+      "created": "Loan registered.",
+      "createdFor": "Loan registered for {{name}}.",
+      "increased": "Loan increase registered.",
+      "decreased": "Loan decrease registered.",
+      "paymentRecorded": "Loan payment registered."
     },
     "errors": {
       "openCloseoutRequired": "An open Daily Income closeout is required for this loan account's branch on the selected date. Open or create that closeout below, then try again.",
@@ -1623,8 +1629,8 @@
       "selectAccount": "Select account"
     },
     "paymentForm": {
-      "title": "Record loan payment",
-      "description": "Record a repayment that reduces the amount owed (raises paid, leaves principal unchanged).",
+      "title": "Register loan payment",
+      "description": "Register a repayment that reduces the amount owed (raises paid, leaves principal unchanged).",
       "employee": "Employee",
       "selectEmployee": "Select employee",
       "selectEmployeeFirst": "Select an employee first",
@@ -1643,7 +1649,7 @@
       "optional": "Optional",
       "notes": "Description",
       "notesPlaceholder": "Payment notes",
-      "submit": "Record payment",
+      "submit": "Register loan payment",
       "loanOptionDescription": "Opened {{opened}} · Balance {{balance}}",
       "journalDebit": "Debit · Destination cash or bank",
       "journalCredit": "Credit · Loan receivable",
@@ -1672,7 +1678,7 @@
       "sections": {
         "loan": "Employee and loan",
         "balance": "Loan balance",
-        "amount": "Additional amount",
+        "amount": "Increase amount",
         "notes": "Reference and notes",
         "journal": "Journal entry summary"
       },
@@ -1694,7 +1700,7 @@
       "sourceAccount": "Source cash or bank account",
       "selectSourceAccount": "Select cash or bank account",
       "searchAssetAccounts": "Search cash and bank accounts",
-      "amount": "Additional amount",
+      "amount": "Increase amount",
       "date": "Date",
       "reference": "Reference number",
       "optional": "Optional",
@@ -1702,7 +1708,7 @@
       "notesPlaceholder": "Reason for the additional amount",
       "journalDebit": "Debit · Loan receivable",
       "journalCredit": "Credit · Source cash or bank",
-      "submit": "Add to loan"
+      "submit": "Register loan increase"
     },
     "reductions": {
       "empty": "No principal reductions recorded.",
@@ -1745,10 +1751,10 @@
       "notesPlaceholder": "Reason for decreasing the loan",
       "journalDebit": "Debit · Loan principal reductions",
       "journalCredit": "Credit · Loan receivable",
-      "submit": "Decrease loan",
+      "submit": "Register loan decrease",
       "lossAccountLabel": "Loss account",
       "lossAccountName": "Loan principal reductions",
-      "noMoneyMovement": "The reduction is recorded as a loss. Cash and bank accounts stay unchanged."
+      "noMoneyMovement": "The reduction is registered as a loss. Cash and bank accounts stay unchanged."
     },
     "payments": {
       "title": "Payments",
@@ -1796,8 +1802,8 @@
       "closeOther": "Close other open closeout"
     },
     "createForm": {
-      "title": "Create loan",
-      "description": "Record an employee loan, review its details, and post the journal entry.",
+      "title": "Register loan",
+      "description": "Register an employee loan, review its details, and post the journal entry.",
       "steps": {
         "employee": "Employee",
         "details": "Loan details",
@@ -1881,6 +1887,19 @@
           }
         }
       }
+    },
+    "summaryImpact": {
+      "title": "Balance impact",
+      "currentBalance": "Current balance",
+      "payment": "Payment",
+      "increase": "Increase",
+      "decrease": "Decrease",
+      "newBalance": "New balance",
+      "principal": "Principal amount"
+    },
+    "balanceStrip": {
+      "current": "Current loan balance",
+      "new": "New loan balance"
     }
   },
   "financialActivity": {
@@ -2115,11 +2134,11 @@
     "loanPayments": "Payments received",
     "net": "Net income",
     "summaryTitle": "Reconciliation summary",
-    "summarySubtitle": "{{count}} selected · main and sub-account totals",
+    "summarySubtitle": "{{count}} selected · main, sub-account, and money-account totals",
     "selectedCount": "Selected:",
     "totalCount": "Transactions:",
     "clearSelection": "Clear selection",
-    "reconcileSelected": "Reconcile selected",
+    "reconcileSelected": "Reconcile",
     "sameMethod": "You are only able to batch reconcile transactions using the same payment method.",
     "empty": "No pending transactions to reconcile across closeouts.",
     "emptyFiltered": "No pending reconciliation transactions match your search.",
@@ -2236,7 +2255,7 @@
       }
     },
     "batchComplete": "All selected transactions are reconciled.",
-    "batchUnconfirmed": "Some results are unconfirmed. Retry the original batch to retrieve its result; no omitted transaction is labeled as failed.",
+    "batchUnconfirmed": "Some results are unconfirmed. Retry the original request to retrieve its result; an omitted transaction is not labeled as failed.",
     "confirmed": "Confirmed",
     "unconfirmed": "Not confirmed",
     "confirmedCount": "{{count}} confirmed",
@@ -2246,6 +2265,155 @@
       "invoiceOrExternalRef": "Invoice / external ref",
       "digitizedBy": "User digitized",
       "employeeResponsible": "Employee responsible"
+    },
+    "netByAccount": "Net by account",
+    "actions": {
+      "reconcile": "Reconcile"
+    },
+    "workflow": {
+      "typeSelector": {
+        "title": "Reconcile",
+        "description": "Choose how to narrow pending transactions before you select and reconcile."
+      },
+      "steps": {
+        "selectMode": "Choose filter",
+        "criteria": "Criteria"
+      },
+      "methodSteps": {
+        "stepTitle": "Step {{current}} of {{total}}: {{group}} · {{method}}",
+        "stepSummary": "{{stepCount}} in this method · {{selectedCount}} selected total",
+        "chunkHint": "Batch {{current}} of {{total}} for this method ({{count}} transactions).",
+        "footerCount": "{{stepCount}} in this step · {{selectedCount}} selected",
+        "reconcileStep": "Reconcile {{method}}",
+        "stepComplete": "{{method}} reconciled. Continue with the next payment method.",
+        "noMethod": "No payment method",
+        "groups": {
+          "cash": "Cash",
+          "bank": "Bank",
+          "other": "Other"
+        }
+      },
+      "modes": {
+        "supervisor": {
+          "label": "By supervisor",
+          "description": "Filter by the responsible supervisor or employee."
+        },
+        "dailyRoute": {
+          "label": "By daily route",
+          "description": "Use the daily route’s supervisor to filter the queue."
+        },
+        "date": {
+          "label": "By date",
+          "description": "Before, after, a specific day, or a date range."
+        },
+        "paymentMethod": {
+          "label": "By payment method",
+          "description": "Cash, check, Zelle, deposit, or credit card."
+        },
+        "accountName": {
+          "label": "By account name",
+          "description": "Filter by a chart of accounts name."
+        },
+        "accountType": {
+          "label": "By account type",
+          "description": "Filter by asset, bank, expense, revenue, or loan accounts."
+        }
+      },
+      "criteria": {
+        "supervisor": {
+          "title": "Reconcile by supervisor",
+          "description": "Show pending transactions assigned to this supervisor or employee."
+        },
+        "dailyRoute": {
+          "title": "Reconcile by daily route",
+          "description": "Show pending transactions for the supervisor on this daily route."
+        },
+        "date": {
+          "title": "Reconcile by date",
+          "description": "Limit the queue to transactions on or relative to the dates you choose."
+        },
+        "paymentMethod": {
+          "title": "Reconcile by payment method",
+          "description": "Show pending transactions that use this payment method."
+        },
+        "accountName": {
+          "title": "Reconcile by account name",
+          "description": "Show pending transactions posted to this account."
+        },
+        "accountType": {
+          "title": "Reconcile by account type",
+          "description": "Show pending transactions posted to accounts of this type."
+        }
+      },
+      "fields": {
+        "supervisor": "Supervisor",
+        "dailyRoute": "Daily route",
+        "dateMode": "Date filter",
+        "date": "Date",
+        "startDate": "Start date",
+        "endDate": "End date",
+        "paymentMethod": "Payment method",
+        "accountName": "Account name",
+        "accountType": "Account type"
+      },
+      "placeholders": {
+        "supervisor": "Select a supervisor",
+        "searchSupervisor": "Search supervisors…",
+        "dailyRoute": "Select a daily route",
+        "dateMode": "Select a date filter",
+        "paymentMethod": "Select a payment method",
+        "accountName": "Select an account",
+        "accountType": "Select an account type"
+      },
+      "dateModes": {
+        "before": "On or before date",
+        "after": "On or after date",
+        "range": "Date range",
+        "specific": "Specific date"
+      },
+      "paymentMethods": {
+        "CASH": "Cash",
+        "CHECK": "Check",
+        "ZELLE": "Zelle",
+        "DEPOSIT": "Deposit",
+        "CREDIT-CARD": "Credit card"
+      },
+      "validation": {
+        "supervisorRequired": "Select a supervisor.",
+        "dailyRouteRequired": "Select a daily route.",
+        "dailyRouteSupervisor": "This daily route needs exactly one supervisor before it can be used.",
+        "paymentMethodRequired": "Select a payment method.",
+        "accountNameRequired": "Select an account.",
+        "accountTypeRequired": "Select an account type.",
+        "accountTypeEmpty": "No posting accounts of this type are available.",
+        "dateRequired": "Select a date.",
+        "dateRangeRequired": "Select a start and end date.",
+        "dateRangeOrder": "The start date must be on or before the end date."
+      }
+    },
+    "statement": {
+      "subtitle": "Review cost, payment, and balance before confirming.",
+      "columns": {
+        "transaction": "Transaction",
+        "ref": "Ref"
+      },
+      "sections": {
+        "invoiceIncome": "Income — Invoice",
+        "receiptIncome": "Income — Receipt",
+        "expenses": "Expenses",
+        "other": "Other transactions"
+      },
+      "sectionTotals": {
+        "invoiceIncome": "Total income × Invoice",
+        "receiptIncome": "Total income × Receipt",
+        "expenses": "Total expenses",
+        "other": "Total other"
+      },
+      "totals": {
+        "income": "Total income",
+        "invoiced": "Total invoiced",
+        "general": "Grand total"
+      }
     }
   },
   "changeRequests": {
@@ -2281,7 +2449,7 @@
     "approved": "Approved",
     "rejected": "Rejected",
     "review": "Review request",
-    "reviewDescription": "Approval rechecks permissions, route access, current version and business rules. Financial corrections create new entries where history is restricted. Self-approval is allowed only for employees who can edit directly. Clearance and reconciliation still apply after journal edits.",
+    "reviewDescription": "Approval rechecks permissions, route access, current version and business rules. Financial corrections create new entries where history is restricted. Authorized reviewers may approve their own requests.",
     "reviewReason": "Review reason (required for rejection)",
     "approve": "Approve and apply",
     "reject": "Reject",

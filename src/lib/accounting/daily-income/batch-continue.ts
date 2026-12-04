@@ -14,7 +14,8 @@ export function emptyTransaction(
   const values: DailyIncomeJournalValues = {
     transactionType: type,
     autoGenerateInvoiceNumber: type === "INITIAL-PAYMENT",
-    amount: 0,
+    // Discount requires a positive amount; leave blank so the field is empty, not 0.
+    amount: type === "DISCOUNT" ? undefined : 0,
     autoClear: false,
     clearPaymentOnSave: false,
     refNumber: "",

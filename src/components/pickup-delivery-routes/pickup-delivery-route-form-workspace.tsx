@@ -19,6 +19,8 @@ import type { WorkspaceFormHostProps } from "@/lib/layout/workspace-form-registr
 import type { ActiveRoutesDirectoryVariant } from "@/lib/pickup-delivery-routes/directory-variant";
 import {
   DAILY_ROUTES_DIRECTORY_VARIANT,
+  DELIVERY_ROUTE_FORM_FEATURE,
+  DELIVERY_ROUTES_DIRECTORY_VARIANT,
   PICKUP_ROUTE_FORM_FEATURE,
   PICKUP_ROUTES_DIRECTORY_VARIANT,
 } from "@/lib/pickup-delivery-routes/directory-variant";
@@ -108,4 +110,14 @@ const PICKUP_ROUTE_FORM_VARIANT: ActiveRoutesDirectoryVariant = {
 /** Pickup-only schedule form (no route type or container), opened from invoice "New" route. */
 export function PickupRouteFormWorkspace(props: WorkspaceFormHostProps) {
   return <ActiveRouteFormWorkspace {...props} variant={PICKUP_ROUTE_FORM_VARIANT} />;
+}
+
+const DELIVERY_ROUTE_FORM_VARIANT: ActiveRoutesDirectoryVariant = {
+  ...DELIVERY_ROUTES_DIRECTORY_VARIANT,
+  formFeature: DELIVERY_ROUTE_FORM_FEATURE,
+};
+
+/** DR delivery schedule form (barcode route assign / scanner “New” route). */
+export function DeliveryRouteFormWorkspace(props: WorkspaceFormHostProps) {
+  return <ActiveRouteFormWorkspace {...props} variant={DELIVERY_ROUTE_FORM_VARIANT} />;
 }

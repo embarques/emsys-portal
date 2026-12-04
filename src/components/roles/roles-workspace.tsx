@@ -449,13 +449,10 @@ export function RolesWorkspace() {
           title={t("roles.title")}
           description={t("roles.pages.description")}
           actions={
-            <>
-              <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
-              <Button onClick={openAddForm} disabled={addDisabled}>
-                <Plus className="h-4 w-4" />
-                {t("roles.actions.add")}
-              </Button>
-            </>
+            <Button onClick={openAddForm} disabled={addDisabled}>
+              <Plus className="h-4 w-4" />
+              {t("roles.actions.add")}
+            </Button>
           }
         />
       </div>
@@ -501,6 +498,9 @@ export function RolesWorkspace() {
             onFiltersOpenChange={setFiltersOpen}
             activeFilterCount={activeFilterCount}
             columnLayout={columnVisibility}
+            actions={
+              <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
+            }
             search={
               <TableSearchInput
                 value={filters.query}

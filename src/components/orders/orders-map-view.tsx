@@ -2,9 +2,27 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  type DragEndEvent,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import {
   CheckCheck,
   CheckSquare,
   Eraser,
+  GripVertical,
   ListChecks,
   ListOrdered,
   Loader2,
@@ -31,9 +49,6 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
 } from "@/components/ui/dialog";
 import { RouteEndpointsDialog } from "@/components/orders/route-endpoints-dialog";
 import {
@@ -54,6 +69,7 @@ import { formatOrderRouteName } from "@/lib/orders/display";
 import { useFinalizePickupRouteOrder, useOrders } from "@/lib/orders/hooks/use-orders";
 import { useFetchRouteDepotBranch, useOptimizeAppointmentRoute } from "@/lib/orders/hooks/use-optimize-appointment-route";
 import {
+  buildStopOrderFromTableSequence,
   type AppointmentRouteOptimizationPlan,
   formatRouteDistance,
   planAppointmentRouteOptimization,
@@ -68,7 +84,7 @@ import {
   type OrderListParams,
 } from "@/lib/orders/types";
 import { buildPickupMapStops, type PickupMapStop } from "@/lib/orders/utils/pickup-map";
-import { assignManualStopNumber } from "@/lib/route-optimizer/stop-numbers";
+import { assignManualStopNumber, stopNumbersFromOrder } from "@/lib/route-optimizer/stop-numbers";
 import { isImeComposing } from "@/hooks/use-form-enter-navigation";
 import { buildPickupRouteColors, getPickupRouteColor } from "@/lib/orders/utils/pickup-map-colors";
 import {
@@ -82,6 +98,7 @@ import { tableSelectionActionStyles } from "@/lib/table/selection-action-styles"
 import { useTranslation } from "@/lib/i18n";
 import { useGoogleMapsApiKey } from "@/lib/company/hooks/use-current-company";
 import { cn } from "@/lib/utils";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 const MAP_ORDERS_LIMIT = 500;
 const DEFAULT_MAP_CENTER = { lat: 40.7128, lng: -74.006 };
@@ -148,6 +165,9 @@ export type OrdersMapViewProps = {
   initialStopOrder?: AppointmentRouteStopOrder | null;
   /** Set when opened for a daily route; stop ordering (manual or optimized) is offered only then. */
   dailyRouteId?: string | null;
+  /** When true, start optimizing the whole daily route once after stops load. */
+  autoOptimize?: boolean;
+  onAutoOptimizeConsumed?: () => void;
   onStopOrderChange?: (stopOrder: AppointmentRouteStopOrder | null) => void;
   getRouteByKey: (routeId: string | undefined) => ActiveRoute | undefined;
   onUnassignRoute: (orders: Order[]) => Promise<void>;
@@ -193,6 +213,145 @@ function buildStopsBoundsLiteral(stops: PickupMapStop[]): LatLngBoundsLiteral | 
   return { north, south, east, west };
 }
 
+type SortableMappedStopProps = {
+  stop: PickupMapStop;
+  stopNumber: number | undefined;
+  routeColor: string;
+  assigned: boolean;
+  routeLabel: string;
+  numberable: boolean;
+  isMutating: boolean;
+  mappedStopCount: number;
+  onFocus: () => void;
+  onSetManualStopNumber: (stop: PickupMapStop, rawValue: string) => string | null;
+  onFocusNextStopNumberInput: (orderRecordId: string) => void;
+};
+
+function SortableMappedStop({
+  stop,
+  stopNumber,
+  routeColor,
+  assigned,
+  routeLabel,
+  numberable,
+  isMutating,
+  mappedStopCount,
+  onFocus,
+  onSetManualStopNumber,
+  onFocusNextStopNumberInput,
+}: SortableMappedStopProps) {
+  const { t } = useTranslation();
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: stop.orderRecordId, disabled: !numberable || isMutating });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
+
+  const dragLabel = t("orders.map.dragToReorder", { name: stop.senderName });
+
+  return (
+    <li
+      ref={setNodeRef}
+      style={style}
+      className={cn("flex items-stretch gap-2", isDragging && "relative z-10 opacity-90")}
+    >
+      {numberable ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              ref={setActivatorNodeRef}
+              type="button"
+              className="inline-flex h-auto w-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg border border-border bg-background text-muted-foreground shadow-sm hover:bg-muted/50 hover:text-foreground active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-50"
+              aria-label={dragLabel}
+              disabled={isMutating}
+              {...attributes}
+              {...listeners}
+            >
+              <GripVertical className="h-4 w-4" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>{dragLabel}</TooltipContent>
+        </Tooltip>
+      ) : null}
+      <button
+        type="button"
+        onClick={onFocus}
+        className="flex min-w-0 flex-1 items-start gap-2.5 rounded-lg border border-border bg-background px-3 py-2.5 text-left shadow-sm ring-1 ring-black/5 transition hover:bg-muted/50 dark:ring-white/10"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block break-words text-sm font-semibold leading-snug text-foreground">
+            {stop.senderName}
+          </span>
+          <span className="mt-0.5 block break-words text-xs leading-relaxed text-foreground/75">
+            {stop.addressLine}
+          </span>
+          <span className="mt-1 inline-flex max-w-full items-start gap-1.5">
+            {stopNumber !== undefined ? (
+              <span
+                className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none text-white"
+                style={{ backgroundColor: routeColor }}
+                aria-label={t("orders.optimize.stopNumber", { number: stopNumber })}
+              >
+                {stopNumber}
+              </span>
+            ) : (
+              <span
+                className="h-2 w-2 shrink-0 rounded-full"
+                style={{ backgroundColor: routeColor }}
+                aria-hidden
+              />
+            )}
+            <span className="min-w-0 break-words text-xs text-foreground/70">
+              {assigned ? routeLabel : t("orders.map.legend.unassigned")}
+            </span>
+          </span>
+        </span>
+      </button>
+      {numberable ? (
+        <label className="flex w-14 shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-border bg-background px-1.5 py-1.5 shadow-sm">
+          <span className="text-[10px] font-medium uppercase tracking-wide text-foreground/60">
+            {t("orders.optimize.orderNumberShort")}
+          </span>
+          <input
+            // Remount when the number changes elsewhere so the field never shows a stale draft.
+            key={`${stop.orderRecordId}:${stopNumber ?? ""}`}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={mappedStopCount}
+            defaultValue={stopNumber ?? ""}
+            disabled={isMutating}
+            data-stop-number-input={stop.orderRecordId}
+            aria-label={t("orders.optimize.stopNumberInput", { name: stop.senderName })}
+            className="h-11 w-full rounded-md lg:h-7 border border-input bg-transparent px-1 text-center text-sm font-semibold tabular-nums outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+            onBlur={(event) => {
+              event.currentTarget.value =
+                onSetManualStopNumber(stop, event.currentTarget.value) ?? stopNumber?.toString() ?? "";
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                if (isImeComposing(event)) return;
+                event.currentTarget.blur();
+                onFocusNextStopNumberInput(stop.orderRecordId);
+              }
+            }}
+          />
+        </label>
+      ) : null}
+    </li>
+  );
+}
+
 export function OrdersMapView({
   routeEmployee,
   allowRouteManagement = true,
@@ -202,6 +361,8 @@ export function OrdersMapView({
   baseSelectedIds,
   initialStopOrder = null,
   dailyRouteId = null,
+  autoOptimize = false,
+  onAutoOptimizeConsumed,
   onStopOrderChange,
   getRouteByKey,
   onUnassignRoute,
@@ -224,12 +385,15 @@ export function OrdersMapView({
   const mapsLibRef = useRef<GoogleMapsCore | null>(null);
   const markersRef = useRef<MarkerBinding[]>([]);
   const initializedSelectionRef = useRef(false);
+  const seededRouteOrderRef = useRef<string | null>(null);
+  const autoOptimizeStartedRef = useRef(false);
   const stopListRef = useRef<HTMLUListElement | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [markerSize, setMarkerSize] = useState(PICKUP_MARKER_BASE_SIZE);
   const [mapError, setMapError] = useState<string | null>(null);
   const [assignRouteOpen, setAssignRouteOpen] = useState(false);
   const [unassignOpen, setUnassignOpen] = useState(false);
+  const [reorderAnnouncement, setReorderAnnouncement] = useState("");
   /** Map-local selection, independent from the table selection that seeded the map. */
   const [mapSelectedIds, setMapSelectedIds] = useState<string[]>([]);
   /** Draft order for this browser session; saved to the API only via Finalize route order. */
@@ -238,7 +402,17 @@ export function OrdersMapView({
   if (stopOrderSource !== initialStopOrder) {
     setStopOrderSource(initialStopOrder);
     setStopOrder(initialStopOrder);
+    seededRouteOrderRef.current = initialStopOrder?.routeId ?? null;
   }
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 6 },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
 
   const mapListParams = useMemo(
     () =>
@@ -312,12 +486,6 @@ export function OrdersMapView({
     if (assignedCount === 0) return "unassigned" as const;
     if (assignedCount === selectedStops.length) return "assigned" as const;
     return "mixed" as const;
-  }, [selectedStops]);
-  /** Optimizing needs 2+ stops, every one assigned to the same route. */
-  const selectionOnSingleRoute = useMemo(() => {
-    if (selectedStops.length < 2) return false;
-    const routeId = selectedStops[0].routeId?.trim();
-    return Boolean(routeId) && selectedStops.every((stop) => stop.routeId?.trim() === routeId);
   }, [selectedStops]);
 
   /** Stop numbers apply only while the stop is still on the optimized route. */
@@ -457,7 +625,13 @@ export function OrdersMapView({
         zIndex: 1,
       });
 
-      marker.addListener("click", () => toggleMapSelection(stop.orderRecordId));
+      marker.addListener("click", () => {
+        if (dailyRouteId) {
+          focusStopOnMap(stop);
+          return;
+        }
+        toggleMapSelection(stop.orderRecordId);
+      });
 
       markersRef.current.push({ marker, stop });
     }
@@ -475,7 +649,7 @@ export function OrdersMapView({
       map.setCenter(DEFAULT_MAP_CENTER);
       map.setZoom(DEFAULT_MAP_ZOOM);
     }
-  }, [active, mapReady, mappedStops, routeColors]);
+  }, [active, dailyRouteId, mapReady, mappedStops, routeColors]);
 
   // Scale the existing truck artwork without rebuilding markers or refetching stops.
   useEffect(() => {
@@ -495,7 +669,7 @@ export function OrdersMapView({
     if (!maps) return;
 
     for (const binding of markersRef.current) {
-      const selected = mapSelectedIds.includes(binding.stop.orderRecordId);
+      const selected = !dailyRouteId && mapSelectedIds.includes(binding.stop.orderRecordId);
       const stopNumber = stopNumbers.get(binding.stop.orderRecordId);
       binding.marker.setIcon(
         buildMarkerIcon(maps, {
@@ -513,7 +687,7 @@ export function OrdersMapView({
       );
       binding.marker.setZIndex(selected ? 2 : 1);
     }
-  }, [mapReady, markerSize, mapSelectedIds, mappedStops, routeColors, stopNumbers, t]);
+  }, [dailyRouteId, mapReady, markerSize, mapSelectedIds, mappedStops, routeColors, stopNumbers, t]);
 
   function openAssignRouteDialog() {
     if (!allowRouteManagement) return;
@@ -592,9 +766,37 @@ export function OrdersMapView({
     });
   }
 
-  async function optimizeSelectedRoute() {
+  function handleStopDragEnd(event: DragEndEvent) {
+    if (!dailyRouteId || isMutating) return;
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+
+    const ids = listedStops.map((stop) => stop.orderRecordId);
+    const oldIndex = ids.indexOf(String(active.id));
+    const newIndex = ids.indexOf(String(over.id));
+    if (oldIndex < 0 || newIndex < 0 || oldIndex === newIndex) return;
+
+    const nextIds = arrayMove(ids, oldIndex, newIndex);
+    updateStopOrder({
+      routeId: dailyRouteId,
+      stopNumbers: stopNumbersFromOrder(nextIds),
+      totalDistanceMeters: null,
+    });
+
+    const moved = listedStops[oldIndex];
+    if (moved) {
+      setReorderAnnouncement(
+        t("orders.map.reorderAnnouncement", {
+          name: moved.senderName,
+          number: newIndex + 1,
+        }),
+      );
+    }
+  }
+
+  async function optimizeEntireRoute() {
     if (!routeOrderingEnabled || optimizeRouteMutation.isPending || isLoadingEndpoints) return;
-    const ordersToOptimize = selectedStops
+    const ordersToOptimize = routeStops
       .map((stop) => orderByRecordId.get(stop.orderRecordId))
       .filter((order): order is Order => Boolean(order));
 
@@ -678,20 +880,91 @@ export function OrdersMapView({
 
   /** Stop ordering is available whenever the map was opened for a daily route (including Route Appointments). */
   const routeOrderingEnabled = Boolean(dailyRouteId);
-  const routeStops = mappedStops.filter((stop) => stop.routeId?.trim() === dailyRouteId);
+  const routeStops = useMemo(
+    () => mappedStops.filter((stop) => stop.routeId?.trim() === dailyRouteId),
+    [dailyRouteId, mappedStops],
+  );
   const everyRouteStopNumbered =
     routeStops.length > 0 && routeStops.every((stop) => stopNumbers.has(stop.orderRecordId));
+  const canOptimizeRoute = routeStops.length >= 2;
   const isOptimizing = optimizeRouteMutation.isPending;
   const isFinalizing = finalizeRouteOrderMutation.isPending;
   const isMutating = isUnassigning || isOptimizing || isFinalizing;
+  // Assign stays available for already-routed stops so users can overwrite with another daily route
+  // (API PUT /pickups/route/{id} moves incomplete appointments). Unassign clears the current route.
   const showAssignRoute =
-    allowRouteManagement &&
-    !routeOrderingEnabled &&
-    (selectedAssignmentState === "unassigned" || selectedAssignmentState === "mixed");
+    allowRouteManagement && !routeOrderingEnabled && selectedAssignmentState != null;
   const showUnassignRoute =
     allowRouteManagement &&
+    !routeOrderingEnabled &&
     (selectedAssignmentState === "assigned" || selectedAssignmentState === "mixed");
   const showRouteActions = showAssignRoute || showUnassignRoute;
+
+  function resetToTableOrder() {
+    if (!dailyRouteId) return;
+    const routeOrders = routeStops
+      .map((stop) => orderByRecordId.get(stop.orderRecordId))
+      .filter((order): order is Order => Boolean(order));
+    const next = buildStopOrderFromTableSequence(dailyRouteId, routeOrders);
+    updateStopOrder(next);
+  }
+
+  // Seed Order # from the table sequence when Daily Routes Map opens without a draft.
+  useEffect(() => {
+    if (!dailyRouteId || isLoading || routeStops.length === 0) return;
+    if (stopOrder?.routeId === dailyRouteId) {
+      seededRouteOrderRef.current = dailyRouteId;
+      return;
+    }
+    if (seededRouteOrderRef.current === dailyRouteId) return;
+
+    const routeOrders = routeStops
+      .map((stop) => orderByRecordId.get(stop.orderRecordId))
+      .filter((order): order is Order => Boolean(order));
+    const seeded = buildStopOrderFromTableSequence(dailyRouteId, routeOrders);
+    if (!seeded) return;
+    seededRouteOrderRef.current = dailyRouteId;
+    setStopOrder(seeded);
+    onStopOrderChange?.(seeded);
+  }, [dailyRouteId, isLoading, onStopOrderChange, orderByRecordId, routeStops, stopOrder]);
+
+  // Route Appointments → Optimize route: optimize the whole selected daily route once.
+  // Drag / Order # edits stay enabled after the optimizer returns.
+  useEffect(() => {
+    if (!autoOptimize || !dailyRouteId || isLoading) return;
+    if (autoOptimizeStartedRef.current) return;
+    if (optimizeRouteMutation.isPending || isLoadingEndpoints || endpointPlan) return;
+
+    if (!canOptimizeRoute) {
+      autoOptimizeStartedRef.current = true;
+      onAutoOptimizeConsumed?.();
+      if (routeStops.length > 0) {
+        notifyError(t("orders.optimize.errors.notEnoughStops"));
+      }
+      return;
+    }
+
+    autoOptimizeStartedRef.current = true;
+    onAutoOptimizeConsumed?.();
+    void optimizeEntireRoute();
+  }, [
+    autoOptimize,
+    canOptimizeRoute,
+    dailyRouteId,
+    endpointPlan,
+    isLoading,
+    isLoadingEndpoints,
+    notifyError,
+    onAutoOptimizeConsumed,
+    optimizeRouteMutation.isPending,
+    routeStops.length,
+    t,
+  ]);
+
+  useEffect(() => {
+    if (autoOptimize) return;
+    autoOptimizeStartedRef.current = false;
+  }, [autoOptimize]);
 
   return (
     <>
@@ -702,8 +975,11 @@ export function OrdersMapView({
               <MapPin className="h-3.5 w-3.5" />
               {t("orders.map.stopsShown", { count: mappedStops.length })}
             </span>
-            {mappedStops.length > 0 && selectedStops.length === 0 ? (
-              <span>{t(routeOrderingEnabled ? "orders.map.dailyRouteSelectionHint" : "orders.map.clickToSelect")}</span>
+            {mappedStops.length > 0 && routeOrderingEnabled ? (
+              <span>{t("orders.map.dailyRouteSelectionHint")}</span>
+            ) : null}
+            {mappedStops.length > 0 && !routeOrderingEnabled && selectedStops.length === 0 ? (
+              <span>{t("orders.map.clickToSelect")}</span>
             ) : null}
             {stopNumbers.size > 0 && stopOrder ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-500/10 px-2.5 py-1 font-medium text-violet-700 dark:text-violet-300">
@@ -725,39 +1001,41 @@ export function OrdersMapView({
           </div>
 
           <div className="flex min-w-0 w-full flex-wrap items-center gap-2 lg:w-auto [&_button]:min-h-11 lg:[&_button]:min-h-8">
-            <TableSelectionActionGroup
-              className="h-11 max-w-full flex-wrap lg:h-8 [&>button]:flex-auto [&>button]:whitespace-nowrap [&>button]:px-2 [&>button]:text-xs sm:[&>button]:text-sm"
-              aria-label={t("common.table.selectionActionsGroup")}
-            >
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={baseIds.length === 0 || allBaseSelected}
-                onClick={() => setMapSelectedIds(baseIds)}
+            {!routeOrderingEnabled ? (
+              <TableSelectionActionGroup
+                className="h-11 max-w-full flex-wrap lg:h-8 [&>button]:flex-auto [&>button]:whitespace-nowrap [&>button]:px-2 [&>button]:text-xs sm:[&>button]:text-sm"
+                aria-label={t("common.table.selectionActionsGroup")}
               >
-                <CheckSquare className="h-4 w-4" />
-                {t("common.table.selectAll")}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={mapSelectedIds.length === 0}
-                onClick={() => setMapSelectedIds([])}
-              >
-                <X className="h-4 w-4" />
-                {t("common.table.deselectAll")}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!othersAvailable}
-                onClick={() => setMapSelectedIds(selectAllOthers(baseIds, mapSelectedIds))}
-              >
-                <ListChecks className="h-4 w-4" />
-                {t("common.table.selectAllOthers")}
-              </Button>
-            </TableSelectionActionGroup>
-            {routeOrderingEnabled || showRouteActions ? <TableSelectionActionDivider /> : null}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={baseIds.length === 0 || allBaseSelected}
+                  onClick={() => setMapSelectedIds(baseIds)}
+                >
+                  <CheckSquare className="h-4 w-4" />
+                  {t("common.table.selectAll")}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={mapSelectedIds.length === 0}
+                  onClick={() => setMapSelectedIds([])}
+                >
+                  <X className="h-4 w-4" />
+                  {t("common.table.deselectAll")}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!othersAvailable}
+                  onClick={() => setMapSelectedIds(selectAllOthers(baseIds, mapSelectedIds))}
+                >
+                  <ListChecks className="h-4 w-4" />
+                  {t("common.table.selectAllOthers")}
+                </Button>
+              </TableSelectionActionGroup>
+            ) : null}
+            {!routeOrderingEnabled && showRouteActions ? <TableSelectionActionDivider /> : null}
             {routeOrderingEnabled ? (
               <TableSelectionActionGroup
                 className="h-11 lg:h-8"
@@ -766,8 +1044,8 @@ export function OrdersMapView({
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={!selectionOnSingleRoute || isMutating || isLoadingEndpoints}
-                  onClick={() => void optimizeSelectedRoute()}
+                  disabled={!canOptimizeRoute || isMutating || isLoadingEndpoints}
+                  onClick={() => void optimizeEntireRoute()}
                   className={tableSelectionActionStyles.optimize}
                 >
                   {isOptimizing || isLoadingEndpoints ? (
@@ -782,16 +1060,15 @@ export function OrdersMapView({
                     variant="outline"
                     size="sm"
                     disabled={isMutating}
-                    onClick={() => updateStopOrder(null)}
+                    onClick={resetToTableOrder}
                     className={tableSelectionActionStyles.caution}
                   >
                     <Eraser className="h-4 w-4" />
-                    {t("orders.optimize.clearOrder")}
+                    {t("orders.optimize.resetToTableOrder")}
                   </Button>
                 ) : null}
               </TableSelectionActionGroup>
             ) : null}
-            {routeOrderingEnabled && showRouteActions ? <TableSelectionActionDivider /> : null}
             {showRouteActions ? (
               <TableSelectionActionGroup
                 className="h-11 lg:h-8"
@@ -872,12 +1149,12 @@ export function OrdersMapView({
                         {formatOrderRouteName({ routeId, routeName }, getRouteByKey(routeId), t)}
                       </span>
                     ))}
+                    <span className="inline-flex items-center gap-1.5">
+                      <Truck className="h-4 w-4 shrink-0 text-blue-600 [filter:drop-shadow(1px_0_0_#ea580c)_drop-shadow(-1px_0_0_#ea580c)_drop-shadow(0_1px_0_#ea580c)_drop-shadow(0_-1px_0_#ea580c)]" aria-hidden="true" />
+                      {t("orders.map.legend.selected")}
+                    </span>
                   </>
                 ) : null}
-                <span className="inline-flex items-center gap-1.5">
-                  <Truck className="h-4 w-4 shrink-0 text-blue-600 [filter:drop-shadow(1px_0_0_#ea580c)_drop-shadow(-1px_0_0_#ea580c)_drop-shadow(0_1px_0_#ea580c)_drop-shadow(0_-1px_0_#ea580c)]" aria-hidden="true" />
-                  {t("orders.map.legend.selected")}
-                </span>
                 {stopNumbers.size > 0 ? (
                   <span className="inline-flex items-center gap-1.5">
                     <span className="flex h-4 w-4 items-center justify-center rounded-full bg-violet-600 text-[9px] font-bold leading-none text-white">
@@ -895,112 +1172,128 @@ export function OrdersMapView({
               <div className="shrink-0 border-b border-border bg-muted/50 px-4 py-3">
                 <h3 className="text-sm font-semibold text-foreground">{t("orders.map.mappedStopsTitle")}</h3>
                 <p className="min-w-0 break-words text-xs text-foreground/70">
-                  {t("common.table.selected", {
-                    count: selectedStops.length,
-                    total: mappedStops.length,
-                  })}
+                  {routeOrderingEnabled
+                    ? t("orders.map.stopsShown", { count: mappedStops.length })
+                    : t("common.table.selected", {
+                        count: selectedStops.length,
+                        total: mappedStops.length,
+                      })}
                 </p>
               </div>
-              <ul ref={stopListRef} className="min-h-0 space-y-2 p-3 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain" tabIndex={0} aria-label={t("orders.map.mappedStopsTitle")}>
-                {listedStops.map((stop) => {
-                  const selected = mapSelectedIds.includes(stop.orderRecordId);
-                  const assigned = Boolean(stop.routeId?.trim());
-                  const stopNumber = stopNumbers.get(stop.orderRecordId);
-                  const routeColor = getPickupRouteColor(routeColors, stop.routeId);
-                  const numberable =
-                    routeOrderingEnabled && stop.routeId?.trim() === dailyRouteId;
-                  return (
-                    <li key={stop.orderRecordId} className="flex items-stretch gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          toggleMapSelection(stop.orderRecordId);
-                          focusStopOnMap(stop);
-                        }}
-                        aria-pressed={selected}
-                        className={cn(
-                          "flex min-w-0 flex-1 items-start gap-2.5 rounded-lg border px-3 py-2.5 text-left shadow-sm ring-1 transition",
-                          selected
-                            ? "border-orange-500/60 bg-orange-500/[0.06] ring-orange-500/25"
-                            : "border-border bg-background ring-black/5 hover:bg-muted/50 dark:ring-white/10",
-                        )}
+              {routeOrderingEnabled ? (
+                <>
+                  <p className="sr-only" role="status" aria-live="polite">
+                    {reorderAnnouncement}
+                  </p>
+                  <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleStopDragEnd}>
+                    <SortableContext
+                      items={listedStops.map((stop) => stop.orderRecordId)}
+                      strategy={verticalListSortingStrategy}
+                    >
+                      <ul
+                        ref={stopListRef}
+                        className="min-h-0 space-y-2 p-3 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain"
+                        tabIndex={0}
+                        aria-label={t("orders.map.mappedStopsTitle")}
                       >
-                        {selected ? (
-                          <CheckSquare className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" />
-                        ) : (
-                          <Square className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                        )}
-                        <span className="min-w-0 flex-1">
-                          <span className="block break-words text-sm font-semibold leading-snug text-foreground">
-                            {stop.senderName}
-                          </span>
-                          <span className="mt-0.5 block break-words text-xs leading-relaxed text-foreground/75">
-                            {stop.addressLine}
-                          </span>
-                          <span className="mt-1 inline-flex max-w-full items-start gap-1.5">
-                            {stopNumber !== undefined ? (
-                              <span
-                                className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none text-white"
-                                style={{ backgroundColor: routeColor }}
-                                aria-label={t("orders.optimize.stopNumber", { number: stopNumber })}
-                              >
-                                {stopNumber}
+                        {listedStops.map((stop) => {
+                          const assigned = Boolean(stop.routeId?.trim());
+                          const stopNumber = stopNumbers.get(stop.orderRecordId);
+                          const routeColor = getPickupRouteColor(routeColors, stop.routeId);
+                          const numberable = stop.routeId?.trim() === dailyRouteId;
+                          return (
+                            <SortableMappedStop
+                              key={stop.orderRecordId}
+                              stop={stop}
+                              stopNumber={stopNumber}
+                              routeColor={routeColor}
+                              assigned={assigned}
+                              routeLabel={formatOrderRouteName(
+                                { routeId: stop.routeId, routeName: stop.routeName },
+                                getRouteByKey(stop.routeId),
+                                t,
+                              )}
+                              numberable={numberable}
+                              isMutating={isMutating}
+                              mappedStopCount={mappedStops.length}
+                              onFocus={() => focusStopOnMap(stop)}
+                              onSetManualStopNumber={setManualStopNumber}
+                              onFocusNextStopNumberInput={focusNextStopNumberInput}
+                            />
+                          );
+                        })}
+                      </ul>
+                    </SortableContext>
+                  </DndContext>
+                </>
+              ) : (
+                <ul ref={stopListRef} className="min-h-0 space-y-2 p-3 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain" tabIndex={0} aria-label={t("orders.map.mappedStopsTitle")}>
+                  {listedStops.map((stop) => {
+                    const selected = mapSelectedIds.includes(stop.orderRecordId);
+                    const assigned = Boolean(stop.routeId?.trim());
+                    const stopNumber = stopNumbers.get(stop.orderRecordId);
+                    const routeColor = getPickupRouteColor(routeColors, stop.routeId);
+                    return (
+                      <li key={stop.orderRecordId} className="flex items-stretch gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            toggleMapSelection(stop.orderRecordId);
+                            focusStopOnMap(stop);
+                          }}
+                          aria-pressed={selected}
+                          className={cn(
+                            "flex min-w-0 flex-1 items-start gap-2.5 rounded-lg border px-3 py-2.5 text-left shadow-sm ring-1 transition",
+                            selected
+                              ? "border-orange-500/60 bg-orange-500/[0.06] ring-orange-500/25"
+                              : "border-border bg-background ring-black/5 hover:bg-muted/50 dark:ring-white/10",
+                          )}
+                        >
+                          {selected ? (
+                            <CheckSquare className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" />
+                          ) : (
+                            <Square className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                          )}
+                          <span className="min-w-0 flex-1">
+                            <span className="block break-words text-sm font-semibold leading-snug text-foreground">
+                              {stop.senderName}
+                            </span>
+                            <span className="mt-0.5 block break-words text-xs leading-relaxed text-foreground/75">
+                              {stop.addressLine}
+                            </span>
+                            <span className="mt-1 inline-flex max-w-full items-start gap-1.5">
+                              {stopNumber !== undefined ? (
+                                <span
+                                  className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none text-white"
+                                  style={{ backgroundColor: routeColor }}
+                                  aria-label={t("orders.optimize.stopNumber", { number: stopNumber })}
+                                >
+                                  {stopNumber}
+                                </span>
+                              ) : (
+                                <span
+                                  className="h-2 w-2 shrink-0 rounded-full"
+                                  style={{ backgroundColor: routeColor }}
+                                  aria-hidden
+                                />
+                              )}
+                              <span className="min-w-0 break-words text-xs text-foreground/70">
+                                {assigned
+                                  ? formatOrderRouteName(
+                                      { routeId: stop.routeId, routeName: stop.routeName },
+                                      getRouteByKey(stop.routeId),
+                                      t,
+                                    )
+                                  : t("orders.map.legend.unassigned")}
                               </span>
-                            ) : (
-                              <span
-                                className="h-2 w-2 shrink-0 rounded-full"
-                                style={{ backgroundColor: routeColor }}
-                                aria-hidden
-                              />
-                            )}
-                            <span className="min-w-0 break-words text-xs text-foreground/70">
-                              {assigned
-                                ? formatOrderRouteName(
-                                    { routeId: stop.routeId, routeName: stop.routeName },
-                                    getRouteByKey(stop.routeId),
-                                    t,
-                                  )
-                                : t("orders.map.legend.unassigned")}
                             </span>
                           </span>
-                        </span>
-                      </button>
-                      {numberable ? (
-                        <label className="flex w-14 shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-border bg-background px-1.5 py-1.5 shadow-sm">
-                          <span className="text-[10px] font-medium uppercase tracking-wide text-foreground/60">
-                            {t("orders.optimize.stopNumberShort")}
-                          </span>
-                          <input
-                            // Remount when the number changes elsewhere so the field never shows a stale draft.
-                            key={`${stop.orderRecordId}:${stopNumber ?? ""}`}
-                            type="number"
-                            inputMode="numeric"
-                            min={1}
-                            max={mappedStops.length}
-                            defaultValue={stopNumber ?? ""}
-                            disabled={isMutating}
-                            data-stop-number-input={stop.orderRecordId}
-                            aria-label={t("orders.optimize.stopNumberInput", { name: stop.senderName })}
-                            className="h-11 w-full rounded-md lg:h-7 border border-input bg-transparent px-1 text-center text-sm font-semibold tabular-nums outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                            onBlur={(event) => {
-                              event.currentTarget.value =
-                                setManualStopNumber(stop, event.currentTarget.value) ?? stopNumber?.toString() ?? "";
-                            }}
-                            onKeyDown={(event) => {
-                              if (event.key === "Enter") {
-                                event.preventDefault();
-                                if (isImeComposing(event)) return;
-                                event.currentTarget.blur();
-                                focusNextStopNumberInput(stop.orderRecordId);
-                              }
-                            }}
-                          />
-                        </label>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
               {routeOrderingEnabled ? (
                 <div className="sticky bottom-0 z-20 shrink-0 border-t border-border bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:static lg:bg-muted/50 lg:pb-3">
                   <Button
@@ -1056,14 +1349,14 @@ export function OrdersMapView({
         >
           <CompactActionDialogHeader
             icon={RouteOff}
-            title={t("orders.dialogs.clearRouteTitle")}
+            title={t("orders.dialogs.unassignRouteTitle")}
             description={
               selectedAssignedStops.length === 1
-                ? t("orders.dialogs.clearRouteDescription", {
+                ? t("orders.dialogs.unassignRouteDescription", {
                     count: selectedAssignedStops.length,
                     cannotBeUndone: t("common.dialogs.cannotBeUndone"),
                   })
-                : t("orders.dialogs.clearRouteDescription_plural", {
+                : t("orders.dialogs.unassignRouteDescription_plural", {
                     count: selectedAssignedStops.length,
                     cannotBeUndone: t("common.dialogs.cannotBeUndone"),
                   })
@@ -1081,7 +1374,7 @@ export function OrdersMapView({
               isPending={isUnassigning}
               onClick={() => void confirmUnassign()}
               label={t("orders.actions.unassignRoute")}
-              pendingLabel={t("orders.actions.clearingRoute")}
+              pendingLabel={t("orders.actions.unassigningRoute")}
               icon={RouteOff}
             />
           </CompactActionDialogFooter>

@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CalendarRange, Plus, Route } from "lucide-react";
 
 import { ActiveRouteSection } from "@/components/pickup-delivery-routes/pickup-delivery-route-section";
 import { ActiveRouteViewSheet } from "@/components/pickup-delivery-routes/pickup-delivery-route-view-sheet";
+import { DayDateNavigation } from "@/components/app-shell/day-date-navigation";
 import { DataTable } from "@/components/app-shell/data-table";
 import { TablePaginationControls } from "@/components/app-shell/table-pagination-controls";
 import { useFeedback } from "@/components/app-shell/feedback-provider";
@@ -16,6 +17,7 @@ import { useApiTableColumns } from "@/components/app-shell/use-api-table-columns
 import { ACTIVE_ROUTE_API_TABLE_FIELDS } from "@/lib/pickup-delivery-routes/table-fields";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
 import {
   CompactActionDialogContent,
   CompactActionDialogHeader,
@@ -45,7 +47,6 @@ import {
   formatActiveRouteDriverNames,
   formatActiveRouteHelperNames,
   formatActiveRouteRowLabel,
-  formatActiveRouteTripLabel,
   formatActiveRouteTypeLabel,
   formatActiveRouteVehicleLabel,
 } from "@/lib/pickup-delivery-routes/display";
@@ -56,8 +57,14 @@ import {
   type ActiveRouteFilterState,
 } from "@/lib/pickup-delivery-routes/types";
 import { useActiveRouteFilterFields } from "@/lib/pickup-delivery-routes/hooks/use-active-route-filter-fields";
+import { useAssignmentBusinessDate } from "@/lib/pickup-delivery-routes/hooks/use-assignment-today";
 import { useActiveRoutes, useDeleteActiveRoutes } from "@/lib/pickup-delivery-routes/hooks/use-pickup-delivery-routes";
 import { useDirectoryBranchFilter } from "@/lib/branches/hooks/use-directory-branch-filter";
+import { sameBranchCode } from "@/lib/branches/user-branch";
+import {
+  clampCloseoutViewDate,
+  resolveCloseoutViewDate,
+} from "@/lib/accounting/daily-income/closeout-view-date";
 import { formatAuditDateTime } from "@/lib/audit/display";
 import { formatRouteDate } from "@/lib/route-manager/display";
 import type { ActiveRoutesDirectoryVariant } from "@/lib/pickup-delivery-routes/directory-variant";
@@ -112,8 +119,10 @@ export function ActiveRoutesDirectoryWorkspace({
     canSelectAnyBranch,
     isReady: isBranchFilterReady,
     branchOptions,
+    branches,
     branchesLoading,
   } = useDirectoryBranchFilter();
+  const [selectedDate, setSelectedDate] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const debouncedActiveRouteQuery = useDebouncedValue(activeRouteFilters.query, SEARCH_DEBOUNCE_MS);
   const [selectedActiveRouteIds, setSelectedActiveRouteIds] = useState<string[]>([]);
@@ -135,6 +144,36 @@ export function ActiveRoutesDirectoryWorkspace({
   >(null);
   const [viewActiveRoute, setViewActiveRoute] = useState<ActiveRoute | null>(null);
 
+  const selectedBranchId = useMemo(() => {
+    const code = branchCode.trim();
+    if (!code) return undefined;
+    return branches.find((branch) => sameBranchCode(branch.code, code))?.id;
+  }, [branchCode, branches]);
+  const businessDateQuery = useAssignmentBusinessDate(isBranchFilterReady, selectedBranchId);
+  const serverToday = businessDateQuery.today;
+  const date = resolveCloseoutViewDate(selectedDate, serverToday);
+  const awaitingServerToday =
+    !selectedDate && !serverToday && (businessDateQuery.isLoading || businessDateQuery.isFetching);
+  const isDirectoryReady = isBranchFilterReady && Boolean(date) && !awaitingServerToday;
+
+  useEffect(() => {
+    if (!serverToday || !selectedDate) return;
+    const clamped = clampCloseoutViewDate(selectedDate, serverToday);
+    if (clamped !== selectedDate) {
+      setSelectedDate(clamped === serverToday ? "" : clamped);
+    }
+  }, [selectedDate, serverToday]);
+
+  function selectViewDate(next: string) {
+    if (!next || (serverToday && next === serverToday)) {
+      setSelectedDate("");
+      setActiveRoutePage(1);
+      return;
+    }
+    setSelectedDate(clampCloseoutViewDate(next, serverToday));
+    setActiveRoutePage(1);
+  }
+
   const activeRouteListParams = useMemo(
     () =>
       buildActiveRouteListParams({
@@ -145,11 +184,13 @@ export function ActiveRoutesDirectoryWorkspace({
         routeType: variant.routeType,
         sort,
         branchCode,
+        date,
       }),
     [
       activeRoutePage,
       activeRouteFilters.rows,
       branchCode,
+      date,
       debouncedActiveRouteQuery,
       pageLimit,
       sort,
@@ -158,13 +199,13 @@ export function ActiveRoutesDirectoryWorkspace({
   );
 
   const activeRoutesQuery = useActiveRoutes(activeRouteListParams, {
-    enabled: isBranchFilterReady,
+    enabled: isDirectoryReady,
   });
   const deleteActiveRoutesMutation = useDeleteActiveRoutes(variant.routeType);
   const activeRoutes = useResolvedPaginatedItems(
     activeRoutesQuery.data?.items,
     activeRoutesQuery.data?.total,
-    activeRoutesQuery.isFetching || !isBranchFilterReady,
+    activeRoutesQuery.isFetching || !isDirectoryReady,
   );
   const totalActiveRoutes = activeRoutesQuery.data?.total ?? 0;
   rememberTotal(totalActiveRoutes);
@@ -181,6 +222,7 @@ export function ActiveRoutesDirectoryWorkspace({
       debouncedActiveRouteQuery,
       variant.routeType ?? "daily",
       branchCode,
+      date,
       activeRouteFilters.rows,
     ),
     setSelectedActiveRouteIds,
@@ -326,12 +368,6 @@ export function ActiveRoutesDirectoryWorkspace({
         renderCell: (record) => formatActiveRouteContainerLabel(record, dash),
       },
       {
-        id: "tripNumber",
-        label: t("routes.columns.trip"),
-        cellClassName: "tabular-nums",
-        renderCell: (record) => formatActiveRouteTripLabel(record, dash),
-      },
-      {
         id: "driver.name",
         label: t("routes.columns.driver"),
         sortable: false,
@@ -361,7 +397,6 @@ export function ActiveRoutesDirectoryWorkspace({
     return columns.filter((column) => {
       if (column.id === "routeType" && !variant.showRouteTypeField) return false;
       if (column.id === "container.name" && !variant.showContainerField) return false;
-      if (column.id === "tripNumber" && !variant.showContainerField) return false;
       if (column.id === "id" && !showRecordIdColumn) return false;
       return true;
     });
@@ -382,6 +417,7 @@ export function ActiveRoutesDirectoryWorkspace({
   const hasActiveRouteFilters =
     Boolean(activeRouteFilters.query.trim()) || advancedFilterCount > 0;
   const hasBranchScope = Boolean(branchCode.trim());
+  const hasDateScope = Boolean(date);
   const activeRouteListSummary = formatPaginatedListSummary(
     {
       itemCountOnPage: activeRoutes.length,
@@ -389,8 +425,8 @@ export function ActiveRoutesDirectoryWorkspace({
       pageSize: pageLimit,
       total: totalActiveRoutes,
       noun: t(`routes.${copyPrefix}.searchNoun`),
-      isFiltered: hasActiveRouteFilters || hasBranchScope,
-      isLoading: !isBranchFilterReady || activeRoutesQuery.isFetching,
+      isFiltered: hasActiveRouteFilters || hasBranchScope || hasDateScope,
+      isLoading: !isDirectoryReady || activeRoutesQuery.isFetching,
     },
     t,
   );
@@ -419,7 +455,23 @@ export function ActiveRoutesDirectoryWorkspace({
             activeFilterCount={advancedFilterCount}
             columnLayout={activeRouteColumnVisibility}
             search={
-              <div className="flex min-w-0 flex-1 items-center gap-2">
+              <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="flex w-fit shrink-0 items-center gap-2">
+                  <Label htmlFor="daily-routes-date" className="sr-only">
+                    {t("routes.dateNavigation.date")}
+                  </Label>
+                  <DayDateNavigation
+                    id="daily-routes-date"
+                    date={date}
+                    today={serverToday || date}
+                    onChange={selectViewDate}
+                    labels={{
+                      previousDay: t("routes.dateNavigation.previousDay"),
+                      nextDay: t("routes.dateNavigation.nextDay"),
+                      jumpToToday: t("routes.dateNavigation.today"),
+                    }}
+                  />
+                </div>
                 <div className="min-w-0 flex-1">
                   <TableSearchInput
                     value={activeRouteFilters.query}
@@ -452,7 +504,7 @@ export function ActiveRoutesDirectoryWorkspace({
               </div>
             }
             filterPanel={
-              <TableFilterPanel isLoading={activeRoutesQuery.isFetching || activeRouteFilters.query.trim() !== debouncedActiveRouteQuery.trim()}
+              <TableFilterPanel isLoading={activeRoutesQuery.isFetching || !isDirectoryReady || activeRouteFilters.query.trim() !== debouncedActiveRouteQuery.trim()}
                 resultSummary={activeRouteListSummary}
                 presets={{
                   storageKey: variant.columnVisibilityKey,
@@ -515,7 +567,7 @@ export function ActiveRoutesDirectoryWorkspace({
             columns={activeRouteColumnVisibility.columns}
             rows={activeRoutes}
             page={currentActiveRoutePage}
-            isPageDataPending={activeRoutesQuery.isFetching || !isBranchFilterReady || activeRouteFilters.query.trim() !== debouncedActiveRouteQuery.trim()}
+            isPageDataPending={activeRoutesQuery.isFetching || !isDirectoryReady || activeRouteFilters.query.trim() !== debouncedActiveRouteQuery.trim()}
             rowKey={(record) => record.id}
             rowLabel={(record) => formatActiveRouteRowLabel(record, dash, t)}
             columnLayout={activeRouteColumnVisibility}
@@ -532,7 +584,7 @@ export function ActiveRoutesDirectoryWorkspace({
             emptyState={
               <>
                 <p className="text-sm text-muted-foreground">
-                  {hasActiveRouteFilters || hasBranchScope
+                  {hasActiveRouteFilters
                     ? t(`routes.${copyPrefix}.emptyFiltered`)
                     : t(`routes.${copyPrefix}.empty`)}
                 </p>
@@ -553,7 +605,7 @@ export function ActiveRoutesDirectoryWorkspace({
             pageSize={pageSize}
             onPageChange={setActiveRoutePage}
             onPageSizeChange={changePageSize}
-            disabled={activeRoutesQuery.isLoading || !isBranchFilterReady}
+            disabled={activeRoutesQuery.isLoading || !isDirectoryReady}
           />
         </div>
       </Card>
@@ -587,8 +639,9 @@ export function ActiveRoutesDirectoryWorkspace({
             description={t(`routes.${copyPrefix}.description`)}
           />
           <ActiveRouteSection
-            key={editingActiveRoute?.id ?? `new-${variant.id}`}
+            key={editingActiveRoute?.id ?? `new-${variant.id}-${date}`}
             initialRecord={editingActiveRoute}
+            defaultDate={editingActiveRoute ? undefined : date}
             variant={variant}
             onSaved={() => {
               setActiveRouteDialogOpen(false);

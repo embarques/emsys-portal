@@ -268,12 +268,21 @@ test("predefined route filters and copy exist in English and Spanish with matchi
   }
 });
 
-test("predefined routes are listed under the Routes submenu with a registered workspace and page gate", () => {
+test("predefined routes open from Appointments header, not the Routes submenu", () => {
   const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
   const navigation = read("src/config/navigation.ts");
   const routesBlock = navigation.slice(navigation.indexOf("const routesItem"), navigation.indexOf("const customersItem"));
-  assert.match(routesBlock, /href: "\/predefined-routes"/);
+  assert.doesNotMatch(routesBlock, /href: "\/predefined-routes"/);
+  assert.match(
+    read("src/components/predefined-routes/predefined-routes-button.tsx"),
+    /openTab\("\/predefined-routes"\)/,
+  );
+  assert.match(
+    read("src/components/orders/orders-workspace.tsx"),
+    /<PredefinedRoutesButton\s*\/>/,
+  );
   assert.match(read("src/lib/layout/workspace-registry.ts"), /"\/predefined-routes": PredefinedRoutesWorkspace/);
+  assert.match(read("src/lib/layout/workspace-tab-colors.ts"), /"\/predefined-routes": "pickups"/);
   assert.match(read("src/lib/auth/page-permissions.ts"), /"\/predefined-routes": PERMISSIONS\.predefinedRoutesView/);
   assert.ok(fs.existsSync(path.join(root, "src/app/(dashboard)/predefined-routes/page.tsx")));
 });

@@ -416,13 +416,10 @@ export function ContainersWorkspace() {
         title={t("containers.title")}
         description={t("containers.pages.description")}
         actions={
-          <>
-            <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
-            <Button onClick={openAddForm}>
-              <Plus className="h-4 w-4" />
-              {t("containers.actions.add")}
-            </Button>
-          </>
+          <Button onClick={openAddForm}>
+            <Plus className="h-4 w-4" />
+            {t("containers.actions.add")}
+          </Button>
         }
       />
 
@@ -440,6 +437,9 @@ export function ContainersWorkspace() {
             onFiltersOpenChange={setFiltersOpen}
             activeFilterCount={activeFilterCount}
             columnLayout={columnVisibility}
+            actions={
+              <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
+            }
             search={
               <TableSearchInput
                 value={filters.query}

@@ -44,9 +44,11 @@ import {
 import {
   createEmptyInvoiceForm,
   getInvoiceRecordId,
+  getInvoiceSurcharge,
   hydrateInvoiceEditPartyCustomers,
   invoiceToFormValues,
   areInvoiceFormValuesEquivalent,
+  canEditInvoiceNumber,
   isInvoiceEmployeePickupSource,
   type Invoice,
   type InvoiceFormSubmitResult,
@@ -82,6 +84,7 @@ type InvoiceWizardShellProps = {
   submitLabel: string;
   /** True when editing a persisted invoice (not create with a client-generated id). */
   isEditing?: boolean;
+  invoiceNumberEditable?: boolean;
   allowPrint?: boolean;
   resetAfterSave?: boolean;
   requireDailyIncomeRegistration?: boolean;
@@ -110,6 +113,7 @@ function InvoiceWizardShell({
   initialValues,
   submitLabel,
   isEditing = false,
+  invoiceNumberEditable,
   allowPrint = false,
   resetAfterSave = true,
   requireDailyIncomeRegistration = false,
@@ -156,6 +160,7 @@ function InvoiceWizardShell({
             initialValues={initialValues}
             submitLabel={submitLabel}
             isEditing={isEditing}
+            invoiceNumberEditable={invoiceNumberEditable}
             allowPrint={allowPrint}
             resetAfterSave={resetAfterSave}
             requireDailyIncomeRegistration={requireDailyIncomeRegistration}
@@ -219,7 +224,7 @@ async function resolveInvoicePickupAssignment(
   return { source: values.pickupSource };
 }
 
-async function buildInvoiceWriteContext(values: InvoiceFormValues, registeredAssignment?: InvoiceWriteContext["pickupAssignment"]): Promise<InvoiceWriteContext> {
+export async function buildInvoiceWriteContext(values: InvoiceFormValues, registeredAssignment?: InvoiceWriteContext["pickupAssignment"]): Promise<InvoiceWriteContext> {
   const currentUser = await fetchCurrentUser();
   const containerId = Number(values.containerId);
 
@@ -474,6 +479,10 @@ export function InvoiceEditWizard({
   const { t } = useTranslation();
   const { hasPermission } = useAuth();
   const canManageEmployees = canOpenEmployeesDirectory(hasPermission);
+  const canUseManualNumber = hasPermission(
+    PERMISSIONS.invoicesManualNumber.name,
+    PERMISSIONS.invoicesManualNumber.resourceType,
+  );
   const submitLabel = submitLabelProp ?? t("common.actions.saveChanges");
   const { notifyUpdated, notifySuccess, notifyError } = useFeedback();
   const { printInvoice, isPrinting } = usePrintInvoices();
@@ -544,7 +553,10 @@ export function InvoiceEditWizard({
       const updated = await updateMutation.mutateAsync({
         invoiceId: getInvoiceRecordId({ invoiceId: values.invoiceId }),
         values,
-        context,
+        context: {
+          ...context,
+          existingSurcharge: getInvoiceSurcharge(editSnapshot),
+        },
         removeBarcodeIdsByDetail,
       });
 
@@ -637,6 +649,7 @@ export function InvoiceEditWizard({
         initialValues={initialValues}
         submitLabel={submitLabel}
         isEditing
+        invoiceNumberEditable={canEditInvoiceNumber(editSnapshot, canUseManualNumber)}
         allowPrint
         resetAfterSave={false}
         isSubmitting={updateMutation.isPending || isSyncingBarcodes}

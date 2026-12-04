@@ -67,7 +67,6 @@ export type VehicleRouteRecord = {
   updatedAt: string;
   updatedBy: string;
   rate?: number;
-  tripNumber?: number;
 };
 
 /** Example `POST /v1/vehicle-routes` pickup body (date-based). */

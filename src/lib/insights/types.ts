@@ -77,3 +77,16 @@ export type InsightsInvoiceSenderResponse = {
   currency: "USD";
   periods: InsightsInvoiceSenderPeriodResult[];
 };
+
+export type InsightsPendingAppointmentCityBucket = {
+  city: string;
+  count: number;
+};
+
+export type InsightsPendingAppointmentsByCityResponse = {
+  totalPending: number;
+  cities: InsightsPendingAppointmentCityBucket[];
+  unspecifiedCount: number;
+  otherCount: number;
+  limit: number;
+};

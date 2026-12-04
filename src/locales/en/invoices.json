@@ -134,6 +134,26 @@
         "5y": "5 years",
         "all": "All time"
       }
+    },
+    "description": "Open vs cleared invoice mix, outstanding balance, and new invoices for the selected timeframe.",
+    "balanceMix": {
+      "title": "Invoices by balance",
+      "description": "Outstanding and cleared invoices as a share of all invoices on record. Select a group for details.",
+      "chartLabel": "Invoices by balance status",
+      "totalLabel": "Total invoices",
+      "allInvoices": "Invoices on record",
+      "ofTotal": "{{percent}}% of invoices",
+      "sliceLabel": "{{label}}: {{count}} ({{percent}}% of invoices)",
+      "typeColumn": "Status",
+      "countColumn": "Count",
+      "shareColumn": "Share of invoices",
+      "balanceColumn": "Outstanding balance",
+      "balanceValue": "{{amount}} open balance",
+      "empty": "There are no invoices yet.",
+      "cleared": {
+        "label": "Cleared invoices",
+        "description": "Invoices with no open balance"
+      }
     }
   },
   "staging": {
@@ -214,6 +234,28 @@
       "blockedSelection_other": "{{count}} selected invoices have payments or other accounting entries and can't be deleted. Void them instead.",
       "voidInvoice": "Void invoice",
       "voidFirstInvoice": "Void first invoice"
+    },
+    "void": {
+      "title": "Void invoice {{number}}?",
+      "description": "Review the related transactions below. Confirming voids or reverses each eligible payment, discount, and surcharge, then shows the result. Invoice registration still needs an invoice void request.",
+      "loading": "Loading related transactions…",
+      "empty": "No active related transactions were found for this invoice.",
+      "transactionsLabel": "Related transactions",
+      "willVoid": "Will be voided",
+      "willReverse": "Will be reversed",
+      "willRequireInvoiceVoid": "Requires an invoice void request",
+      "willSkipNotAllowed": "Cannot be voided directly from here",
+      "voiding": "Voiding…",
+      "confirm": "Void {{count}} transaction(s)",
+      "invoiceVoidHint": "After these transactions are handled, request an invoice void to complete the invoice lifecycle.",
+      "resultsDescription": "{{succeeded}} voided, {{failed}} failed, {{skipped}} skipped.",
+      "resultsListLabel": "Void results",
+      "resultVoided": "Voided",
+      "resultReversed": "Reversed",
+      "skippedRequiresInvoiceVoid": "Skipped — request an invoice void for the registration.",
+      "skippedNotAllowed": "Skipped — this transaction cannot be voided directly.",
+      "skippedInactive": "Skipped — already inactive.",
+      "requestInvoiceVoid": "Request invoice void"
     }
   },
   "print": {
@@ -255,14 +297,14 @@
       "invoiceNumber": "Invoice number",
       "container": "Container",
       "pending": "Pending",
-      "paymentLocation": "Where will this invoice be paid?",
+      "paymentLocation": "Payment location",
       "createdAt": "Created at",
       "createdBy": "Digitized by",
       "sender": "Sender",
       "receiver": "Receiver",
       "pickupReference": "Pickup Reference",
       "pickupReceiver": "Receiver from this pickup",
-      "responsibleParty": "Who is responsible for picking up the items in this invoice?",
+      "responsibleParty": "Invoice supervisor",
       "pickupSource": "Received via",
       "pickupSourceCreator": "Me",
       "pickupSourceSupervisor": "Supervisor",
@@ -609,15 +651,19 @@
   },
   "view": {
     "tabs": "Invoice views",
-    "tracking": "Tracking",
+    "tracking": "Packages",
     "totals": "Totals",
     "system": "System",
     "pickupAssignment": "Pickup supervisor",
     "actions": {
       "editInvoiceDetails": "Edit invoice details",
-      "editLineItems": "Edit line items",
-      "editTotals": "Edit invoice cost",
-      "manageDocuments": "Manage documents"
+      "editLineItems": "Edit invoice merchandise cost",
+      "editTotals": "Edit invoice merchandise cost",
+      "manageDocuments": "Manage documents",
+      "editInvoiceNumber": "Edit invoice number",
+      "editSender": "Edit invoice sender",
+      "editReceiver": "Edit invoice receiver",
+      "addComment": "Add comment"
     },
     "fields": {
       "documentId": "Doc",
@@ -639,7 +685,7 @@
       "pendingPaymentCount_one": "{{count}} payment",
       "pendingPaymentCount_other": "{{count}} payments",
       "balanceAfterClearance": "Balance after clearing",
-      "balanceToClear": "Balance to be cleared",
+      "balanceToClear": "Payments pending clearance",
       "pendingClearanceHint": "These payments were received from the client but have not cleared yet. The outstanding balance above is the posted balance; it drops to the balance after clearing once they clear.",
       "clientUnpaid": "Unpaid",
       "clientPartiallyPaid": "Partially paid",
@@ -648,11 +694,14 @@
       "clearanceNotRequired": "No payments",
       "clearanceOutstanding": "Pending clearance",
       "clearancePartial": "Partially cleared",
-      "clearanceCleared": "Cleared"
+      "clearanceCleared": "Cleared",
+      "cost": "Cost",
+      "surcharge": "Surcharge",
+      "discount": "Discount"
     },
     "lineItems": {
-      "view": "View line items",
-      "viewForInvoice": "View line items for invoice {{number}}",
+      "view": "View packages",
+      "viewForInvoice": "View packages for invoice {{number}}",
       "loading": "Loading line items…",
       "showBarcodes": "Show barcodes",
       "hideBarcodes": "Hide barcodes",
@@ -673,7 +722,9 @@
         "description": "Description",
         "date": "Date",
         "createdBy": "Created by"
-      }
+      },
+      "requiresAppointment": "Comments can only be saved on invoices linked to an appointment.",
+      "saveFailed": "Unable to save comment."
     },
     "payments": {
       "title": "Payments ({{count}})",
@@ -681,7 +732,9 @@
       "empty": "No payments recorded yet.",
       "fallbackDescription": {
         "initialPayment": "Initial payment",
-        "payment": "Payment"
+        "payment": "Payment",
+        "discount": "Discount",
+        "surcharge": "Surcharge"
       },
       "methods": {
         "cash": "Cash",
@@ -700,7 +753,8 @@
         "date": "Date",
         "referenceNumber": "Internal reference number",
         "checkNumber": "Check number",
-        "createdBy": "Created by"
+        "createdBy": "Created by",
+        "clearedStatus": "Cleared status"
       }
     },
     "barcodeStatus": {
@@ -770,7 +824,8 @@
         "receiver": "receiver",
         "lineItems": "line items ({{fromCount}} items / {{fromTotal}} → {{toCount}} items / {{toTotal}})"
       }
-    }
+    },
+    "details": "Details"
   },
   "filters": {
     "fields": {
@@ -908,8 +963,16 @@
         "label": "Registration",
         "placeholder": "Enter registration…"
       },
-      "supervisor": { "name": { "label": "Pickup supervisor" } },
-      "dailyRoute": { "name": { "label": "Daily pickup route" } },
+      "supervisor": {
+        "name": {
+          "label": "Pickup supervisor"
+        }
+      },
+      "dailyRoute": {
+        "name": {
+          "label": "Daily pickup route"
+        }
+      },
       "receivedBy": {
         "name": {
           "label": "Legacy pickup reference",
@@ -1029,7 +1092,7 @@
   "printSignatures": {
     "action": "Print invoice",
     "title": "Choose signatures",
-    "backToDeliveries": "Back to route deliveries",
+    "backToDeliveries": "Back to deliveries",
     "backToInvoices": "Back to invoices",
     "popupBlocked": "Your PDF is ready, but the browser blocked the new tab. Tap Open PDF to view or print it.",
     "openPdf": "Open PDF",
@@ -1074,5 +1137,34 @@
     "trip": "Trip #{{number}}",
     "delivery": "Delivery #{{number}}",
     "earlierReceipt": "Earlier receipt (trip unavailable)"
+  },
+  "quickEdit": {
+    "details": {
+      "title": "Edit invoice details",
+      "description": "Update the date, container, payment location, and responsibility for this invoice."
+    },
+    "sender": {
+      "title": "Edit invoice sender",
+      "description": "Choose the sender on this invoice."
+    },
+    "receiver": {
+      "title": "Edit invoice receiver",
+      "description": "Choose the receiver on this invoice."
+    },
+    "lineItems": {
+      "title": "Edit invoice merchandise cost",
+      "description": "Update line items and merchandise prices for this invoice. Use Daily Income for surcharge or discount.",
+      "merchandise": "Merchandise",
+      "currentItemsSubtotal": "Current items subtotal",
+      "newItemsSubtotal": "New items subtotal",
+      "currentBalance": "Current balance",
+      "newBalance": "New balance",
+      "negativeBalance": "Balance cannot be negative. Raise the merchandise total, or use Daily Income to adjust payment or discount."
+    },
+    "number": {
+      "title": "Edit invoice number",
+      "description": "Change this manually entered invoice number.",
+      "immutable": "System-generated invoice numbers cannot be changed."
+    }
   }
 }

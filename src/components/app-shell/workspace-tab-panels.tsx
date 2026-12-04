@@ -41,6 +41,7 @@ const WorkspaceTabPanel = memo(function WorkspaceTabPanel({ tab, active }: Works
               mode={tab.form.mode}
               entityId={tab.form.entityId}
               transactionEntryType={tab.form.transactionEntryType}
+              transactionInvoiceId={tab.form.transactionInvoiceId}
               customerType={tab.form.customerType}
               customerFormIntent={tab.form.customerFormIntent}
               focusAddressIndex={tab.form.focusAddressIndex}

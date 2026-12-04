@@ -69,7 +69,9 @@ const NAV_LABEL_TO_SECTION: Record<string, WorkspaceTabSection> = {
   "navigation.items.containers": "invoices",
   "navigation.items.complaints": "customers",
   "navigation.submenus.routes": "pickups",
-  "navigation.submenus.barcodeManager": "barcodes",
+  "navigation.items.barcodes": "barcodes",
+  "navigation.items.labelManager": "barcodes",
+  "navigation.items.changeRequests": "admin",
   "navigation.submenus.inventory": "inventory",
   "navigation.items.vehicles": "vehicles",
   "navigation.groups.accounting": "accounting",
@@ -118,6 +120,8 @@ const WORKSPACE_TAB_PATH_SECTION_EXTRAS: Record<string, WorkspaceTabSection> = {
   "/appointments/map": "pickups",
   "/inventory": "inventory",
   "/routes": "pickups",
+  // Coverage filters open from Appointments header, not the Routes sidebar.
+  "/predefined-routes": "pickups",
 };
 
 function collectLeafHrefs(

@@ -17,6 +17,8 @@ import {
   type InsightsInvoiceSenderPeriod,
   type InsightsInvoiceSenderPeriodResult,
   type InsightsInvoiceSenderResponse,
+  type InsightsPendingAppointmentCityBucket,
+  type InsightsPendingAppointmentsByCityResponse,
   type InsightsWindow,
 } from "@/lib/insights/types";
 
@@ -175,6 +177,35 @@ function normalizeInvoiceSenderInsights(raw: unknown): InsightsInvoiceSenderResp
   };
 }
 
+function normalizePendingAppointmentCityBucket(
+  raw: unknown,
+): InsightsPendingAppointmentCityBucket | null {
+  if (!raw || typeof raw !== "object") return null;
+  const value = raw as Record<string, unknown>;
+  const city = asString(value.city).trim();
+  const count = asFiniteNumber(value.count, Number.NaN);
+  if (!city || !Number.isFinite(count) || count <= 0) return null;
+  return { city, count: Math.round(count) };
+}
+
+function normalizePendingAppointmentsByCity(
+  raw: unknown,
+): InsightsPendingAppointmentsByCityResponse {
+  const value = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const cities = Array.isArray(value.cities)
+    ? value.cities
+        .map(normalizePendingAppointmentCityBucket)
+        .filter((item): item is InsightsPendingAppointmentCityBucket => item != null)
+    : [];
+  return {
+    totalPending: Math.max(0, Math.round(asFiniteNumber(value.totalPending))),
+    cities,
+    unspecifiedCount: Math.max(0, Math.round(asFiniteNumber(value.unspecifiedCount))),
+    otherCount: Math.max(0, Math.round(asFiniteNumber(value.otherCount))),
+    limit: Math.max(0, Math.round(asFiniteNumber(value.limit))),
+  };
+}
+
 export async function fetchInsightsKpis(period: InsightsKpiPeriod): Promise<InsightsKpis> {
   const query = new URLSearchParams({ period });
   const response = await axiosInstance.get<ApiSuccessEnvelope<unknown>>(
@@ -210,4 +241,15 @@ export async function fetchInvoiceSenderInsights(): Promise<InsightsInvoiceSende
     },
   );
   return normalizeInvoiceSenderInsights(unwrapApiData(response.data));
+}
+
+export async function fetchPendingAppointmentsByCity(): Promise<InsightsPendingAppointmentsByCityResponse> {
+  const response = await axiosInstance.get<ApiSuccessEnvelope<unknown>>(
+    API_ENDPOINTS.INSIGHTS_PENDING_APPOINTMENTS_BY_CITY,
+    {
+      timeout: INSIGHTS_KPI_TIMEOUT_MS,
+      useDirectApi: true,
+    },
+  );
+  return normalizePendingAppointmentsByCity(unwrapApiData(response.data));
 }

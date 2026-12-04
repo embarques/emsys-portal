@@ -719,9 +719,9 @@
     "emptyCloseout": {
       "title": "Sin cierre activo",
       "loading": "Buscando un cierre…",
-      "descriptionCanCreate": "Abra el cuadre de hoy para esta ubicación y empiece a registrar transacciones.",
-      "descriptionOtherDate": "No hay un cierre para esta fecha. Elija otro día, o abra el cuadre de hoy si aún no está abierto.",
-      "descriptionUnavailable": "No hay un cierre para esta ubicación y fecha. Cambie a su sucursal, o pida a alguien con permiso que abra el cuadre de hoy."
+      "descriptionCanCreate": "Use Nueva transacción para abrir el cuadre de hoy de esta ubicación y empezar a registrar actividad.",
+      "descriptionOtherDate": "No hay un cierre para esta fecha. Elija otro día, o use Nueva transacción para abrir el cuadre de hoy si aún no está abierto.",
+      "descriptionUnavailable": "No hay un cierre para esta ubicación y fecha. Cambie a su sucursal, o pida a alguien con permiso que abra el cuadre de hoy con Nueva transacción."
     },
     "status": {
       "open": "Activo",
@@ -879,7 +879,8 @@
         "income": "Registrar ingreso",
         "expenses": "Gastos",
         "transactions": "Transacciones",
-        "loans": "Préstamos"
+        "loans": "Préstamos",
+        "invoice": "Factura"
       }
     },
     "loading": {
@@ -963,31 +964,31 @@
           "SALES": "Fuera de una factura",
           "INVENTORY": "Recibido o despachado",
           "INVENTORY-PAYMENT": "Pago de un despacho",
-          "LOAN-DECREASE": "Disminuir préstamo",
-          "LOAN-PAYMENT": "Abono del empleado"
+          "LOAN-DECREASE": "Disminución de capital",
+          "LOAN-PAYMENT": "Pago de préstamo"
         },
         "options": {
           "INITIAL-PAYMENT": "Factura",
           "PAYMENT": "Pago de factura",
-          "DISCOUNT": "Descuento",
-          "SURCHARGE": "Recargo",
+          "DISCOUNT": "Descuento de factura",
+          "SURCHARGE": "Recargo de factura",
           "SALES": "Otro",
           "EXPENSE": "Gasto",
           "INVENTORY": "Movimiento de inventario",
           "INVENTORY-PAYMENT": "Pago de inventario",
-          "LOAN-ISSUE": "Préstamo a empleado",
-          "LOAN-INCREASE": "Monto adicional de préstamo",
-          "LOAN-DECREASE": "Disminuir préstamo",
+          "LOAN-ISSUE": "Nuevo préstamo",
+          "LOAN-INCREASE": "Aumento de capital",
+          "LOAN-DECREASE": "Disminución de capital",
           "LOAN-PAYMENT": "Pago de préstamo",
           "TRANSFER": "Transferir entre cuentas"
         },
         "groupHints": {
-          "income": "Factura u otro ingreso",
+          "income": "Pago de factura u otro ingreso",
           "expenses": "Gasto en efectivo o banco",
           "inventory": "Movimiento o pago",
           "inventoryMovement": "Recibido o despachado",
           "inventoryPayment": "Pago de un despacho",
-          "loans": "Emitir, ajustar o abonar",
+          "loans": "Nuevo préstamo, pago o cambio de capital",
           "loanIssue": "Nuevo préstamo a empleado",
           "loanIncrease": "Prestar más sobre un préstamo existente",
           "loanDecrease": "Reducir el capital pendiente",
@@ -995,27 +996,29 @@
           "transfers": "Entre cuentas",
           "invoice": "Pago, recargo o descuento",
           "invoicePayment": "Factura existente o nueva",
-          "invoiceSurcharge": "Factura existente",
-          "invoiceDiscount": "Factura existente",
-          "otherIncome": "No proviene de una factura"
+          "invoiceSurcharge": "Ajustar saldo de factura",
+          "invoiceDiscount": "Ajustar saldo de factura",
+          "otherIncome": "No proviene de una factura",
+          "transactions": "Transferencia o inventario"
         },
         "groups": {
           "income": "Ingreso",
-          "expenses": "Gasto",
+          "expenses": "Gastos",
           "inventory": "Inventario",
           "inventoryMovement": "Inventario",
           "inventoryPayment": "Pago de inventario",
-          "loans": "Préstamo",
-          "loanIssue": "Préstamo a empleado",
-          "loanIncrease": "Aumento de préstamo",
-          "loanDecrease": "Disminución de préstamo",
+          "loans": "Préstamos",
+          "loanIssue": "Nuevo préstamo",
+          "loanIncrease": "Aumento de capital",
+          "loanDecrease": "Disminución de capital",
           "loanPayment": "Pago de préstamo",
           "transfers": "Transferencia",
           "invoice": "Factura",
-          "invoicePayment": "Pago",
-          "invoiceSurcharge": "Recargo",
-          "invoiceDiscount": "Descuento",
-          "otherIncome": "Otro"
+          "invoicePayment": "Pago de factura",
+          "invoiceSurcharge": "Recargo de factura",
+          "invoiceDiscount": "Descuento de factura",
+          "otherIncome": "Otro ingreso",
+          "transactions": "Transacción"
         }
       },
       "workflow": {
@@ -1040,15 +1043,15 @@
         "groupHints": {
           "invoice": "Pago, recargo o descuento",
           "invoicePayment": "Factura existente o nueva",
-          "invoiceSurcharge": "Factura existente",
-          "invoiceDiscount": "Factura existente",
+          "invoiceSurcharge": "Ajustar saldo de factura",
+          "invoiceDiscount": "Ajustar saldo de factura",
           "otherIncome": "No proviene de una factura"
         },
         "groups": {
           "invoice": "Factura",
           "invoicePayment": "Pago",
-          "invoiceSurcharge": "Recargo",
-          "invoiceDiscount": "Descuento",
+          "invoiceSurcharge": "Recargo de factura",
+          "invoiceDiscount": "Descuento de factura",
           "otherIncome": "Otro"
         }
       }
@@ -1061,7 +1064,7 @@
         "sectionTitle": "Información de la factura"
       },
       "payment": {
-        "label": "Registrar pago de ingreso",
+        "label": "Registrar pago de factura",
         "shortLabel": "Pago",
         "description": "Registrar un pago de una factura existente",
         "sectionTitle": "Información del pago"
@@ -1085,14 +1088,14 @@
         "sectionTitle": "Cambio de inventario"
       },
       "discount": {
-        "label": "Registrar descuento de ingreso",
-        "shortLabel": "Descuento",
+        "label": "Registrar descuento de factura",
+        "shortLabel": "Descuento de factura",
         "description": "Aplicar un descuento",
         "sectionTitle": "Información del descuento"
       },
       "surcharge": {
-        "label": "Registrar recargo de ingreso",
-        "shortLabel": "Recargo",
+        "label": "Registrar recargo de factura",
+        "shortLabel": "Recargo de factura",
         "description": "Aplicar un recargo",
         "sectionTitle": "Información del recargo"
       },
@@ -1120,12 +1123,12 @@
       },
       "loanIncrease": {
         "label": "Registrar aumento de préstamo",
-        "description": "Prestar más sobre un préstamo existente"
+        "description": "Registre un monto adicional sobre un préstamo existente"
       },
       "loanDecrease": {
         "label": "Registrar disminución de préstamo",
-        "description": "Reduzca el capital pendiente como una pérdida sin movimiento de dinero. Los pagos anteriores no cambian.",
-        "shortLabel": "Disminuir préstamo"
+        "description": "Registre una reducción de capital como pérdida sin movimiento de dinero. Los pagos anteriores no cambian.",
+        "shortLabel": "Disminución de capital"
       },
       "loanPayment": {
         "label": "Registrar pago de préstamo",
@@ -1202,7 +1205,9 @@
         "inventoryHolders": "Responsables del inventario",
         "holderVehicle": "Vehículo",
         "holderEmployees": "Empleados",
-        "inventoryDailyRoute": "Ruta diaria (opcional)"
+        "inventoryDailyRoute": "Ruta diaria (opcional)",
+        "discountAmount": "Monto del descuento",
+        "surchargeAmount": "Monto del recargo"
       },
       "partyActions": {
         "new": "Nuevo",
@@ -1304,7 +1309,8 @@
         "previousBalance": "Saldo anterior",
         "newBalance": "Nuevo saldo",
         "sender": "Remitente: {{name}}",
-        "receiver": "Destinatario: {{name}}"
+        "receiver": "Destinatario: {{name}}",
+        "balanceImpact": "Impacto en el saldo"
       },
       "adjustmentPresets": {
         "label": {
@@ -1478,14 +1484,14 @@
   },
   "loans": {
     "actions": {
-      "newLoan": "Nuevo préstamo",
-      "newLoanPayment": "Nuevo pago de préstamo",
-      "newLoanPaymentFor": "Nuevo pago de préstamo para {{name}}"
+      "newLoan": "Registrar préstamo",
+      "newLoanPayment": "Registrar pago de préstamo",
+      "newLoanPaymentFor": "Registrar pago de préstamo para {{name}}"
     },
     "recordActions": {
-      "payment": "Realizar pago de préstamo",
-      "increase": "Aumentar capital del préstamo",
-      "decrease": "Disminuir préstamo",
+      "payment": "Registrar pago",
+      "increase": "Registrar aumento",
+      "decrease": "Registrar disminución",
       "increaseTodo": "Aumentar el capital del préstamo aún no está habilitado en este entorno."
     },
     "quickLoan": {
@@ -1587,10 +1593,10 @@
       "searchBranches": "Buscar sucursales…"
     },
     "toasts": {
-      "created": "Préstamo creado.",
-      "createdFor": "Préstamo creado para {{name}}.",
-      "increased": "Monto adicional de préstamo registrado.",
-      "decreased": "Principal del préstamo disminuido.",
+      "created": "Préstamo registrado.",
+      "createdFor": "Préstamo registrado para {{name}}.",
+      "increased": "Aumento de préstamo registrado.",
+      "decreased": "Disminución de préstamo registrada.",
       "paymentRecorded": "Pago de préstamo registrado."
     },
     "errors": {
@@ -1643,7 +1649,7 @@
       "optional": "Opcional",
       "notes": "Descripción",
       "notesPlaceholder": "Notas del pago",
-      "submit": "Registrar pago",
+      "submit": "Registrar pago de préstamo",
       "loanOptionDescription": "Abierto {{opened}} · Saldo {{balance}}",
       "journalDebit": "Débito · Efectivo o banco de destino",
       "journalCredit": "Crédito · Cuenta por cobrar del préstamo",
@@ -1672,7 +1678,7 @@
       "sections": {
         "loan": "Empleado y préstamo",
         "balance": "Saldo del préstamo",
-        "amount": "Monto adicional",
+        "amount": "Monto del aumento",
         "notes": "Referencia y notas",
         "journal": "Resumen del asiento contable"
       },
@@ -1694,7 +1700,7 @@
       "sourceAccount": "Cuenta de efectivo o banco de origen",
       "selectSourceAccount": "Seleccione cuenta de efectivo o banco",
       "searchAssetAccounts": "Buscar cuentas de efectivo y banco",
-      "amount": "Monto adicional",
+      "amount": "Monto del aumento",
       "date": "Fecha",
       "reference": "Número de referencia",
       "optional": "Opcional",
@@ -1702,7 +1708,7 @@
       "notesPlaceholder": "Motivo del monto adicional",
       "journalDebit": "Débito · Cuenta por cobrar del préstamo",
       "journalCredit": "Crédito · Efectivo o banco de origen",
-      "submit": "Agregar al préstamo"
+      "submit": "Registrar aumento de préstamo"
     },
     "reductions": {
       "empty": "No hay reducciones de capital registradas.",
@@ -1712,7 +1718,7 @@
       "sections": {
         "loan": "Empleado y préstamo",
         "balance": "Saldo del préstamo",
-        "amount": "Monto a disminuir",
+        "amount": "Monto de la disminución",
         "notes": "Referencia y notas",
         "journal": "Resumen del asiento"
       },
@@ -1736,7 +1742,7 @@
       "sourceAccount": "Cuenta de efectivo o banco de destino",
       "selectSourceAccount": "Seleccionar cuenta de efectivo o banco",
       "searchAssetAccounts": "Buscar cuentas de efectivo y banco",
-      "amount": "Monto a disminuir",
+      "amount": "Monto de la disminución",
       "maxDecrease": "La disminución máxima es el saldo abierto ({{amount}}).",
       "date": "Fecha",
       "reference": "Número de referencia",
@@ -1745,7 +1751,7 @@
       "notesPlaceholder": "Motivo de la disminución del préstamo",
       "journalDebit": "Débito · Reducciones de capital de préstamos",
       "journalCredit": "Crédito · Cuenta por cobrar del préstamo",
-      "submit": "Disminuir préstamo",
+      "submit": "Registrar disminución de préstamo",
       "lossAccountLabel": "Cuenta de pérdida",
       "lossAccountName": "Reducciones de capital de préstamos",
       "noMoneyMovement": "La reducción se registra como una pérdida. Las cuentas de efectivo y banco no cambian."
@@ -1796,7 +1802,7 @@
       "closeOther": "Cerrar el otro cuadre abierto"
     },
     "createForm": {
-      "title": "Crear préstamo",
+      "title": "Registrar préstamo",
       "description": "Registre un préstamo de empleado, revise sus datos y contabilice el asiento.",
       "steps": {
         "employee": "Empleado",
@@ -1881,6 +1887,19 @@
           }
         }
       }
+    },
+    "summaryImpact": {
+      "title": "Impacto en el saldo",
+      "currentBalance": "Saldo actual",
+      "payment": "Pago",
+      "increase": "Aumento",
+      "decrease": "Disminución",
+      "newBalance": "Nuevo saldo",
+      "principal": "Monto del capital"
+    },
+    "balanceStrip": {
+      "current": "Saldo actual del préstamo",
+      "new": "Nuevo saldo del préstamo"
     }
   },
   "financialActivity": {
@@ -2115,11 +2134,11 @@
     "loanPayments": "Pagos recibidos",
     "net": "Ingreso neto",
     "summaryTitle": "Resumen de conciliación",
-    "summarySubtitle": "{{count}} seleccionadas · totales de cuentas principales y subcuentas",
+    "summarySubtitle": "{{count}} seleccionadas · totales de cuentas principales, subcuentas y cuentas de dinero",
     "selectedCount": "Seleccionadas:",
     "totalCount": "Transacciones:",
     "clearSelection": "Quitar selección",
-    "reconcileSelected": "Conciliar selección",
+    "reconcileSelected": "Conciliar",
     "sameMethod": "Solo puede conciliar en lote transacciones que usen el mismo método de pago.",
     "empty": "No hay transacciones pendientes de conciliar en los cierres.",
     "emptyFiltered": "Ninguna transacción pendiente de conciliación coincide con su búsqueda.",
@@ -2236,7 +2255,7 @@
       }
     },
     "batchComplete": "Todas las transacciones seleccionadas están conciliadas.",
-    "batchUnconfirmed": "Hay resultados sin confirmar. Reintenta el lote original para recuperar el resultado. Una transacción omitida no se considera fallida.",
+    "batchUnconfirmed": "Hay resultados sin confirmar. Reintente la solicitud original para recuperar el resultado. Una transacción omitida no se considera fallida.",
     "confirmed": "Confirmada",
     "unconfirmed": "Sin confirmar",
     "confirmedCount": "{{count}} confirmadas",
@@ -2246,6 +2265,155 @@
       "invoiceOrExternalRef": "Factura / ref. externa",
       "digitizedBy": "Usuario que digitalizó",
       "employeeResponsible": "Empleado responsable"
+    },
+    "netByAccount": "Neto por cuenta",
+    "actions": {
+      "reconcile": "Conciliar"
+    },
+    "workflow": {
+      "typeSelector": {
+        "title": "Conciliar",
+        "description": "Elija cómo filtrar las transacciones pendientes antes de seleccionar y conciliar."
+      },
+      "steps": {
+        "selectMode": "Elegir filtro",
+        "criteria": "Criterios"
+      },
+      "methodSteps": {
+        "stepTitle": "Paso {{current}} de {{total}}: {{group}} · {{method}}",
+        "stepSummary": "{{stepCount}} de este método · {{selectedCount}} seleccionadas en total",
+        "chunkHint": "Lote {{current}} de {{total}} para este método ({{count}} transacciones).",
+        "footerCount": "{{stepCount}} en este paso · {{selectedCount}} seleccionadas",
+        "reconcileStep": "Conciliar {{method}}",
+        "stepComplete": "{{method}} conciliado. Continúe con el siguiente método de pago.",
+        "noMethod": "Sin método de pago",
+        "groups": {
+          "cash": "Efectivo",
+          "bank": "Banco",
+          "other": "Otros"
+        }
+      },
+      "modes": {
+        "supervisor": {
+          "label": "Por supervisor",
+          "description": "Filtrar por el supervisor o empleado responsable."
+        },
+        "dailyRoute": {
+          "label": "Por ruta diaria",
+          "description": "Usar el supervisor de la ruta diaria para filtrar la cola."
+        },
+        "date": {
+          "label": "Por fecha",
+          "description": "Antes, después, un día específico o un rango de fechas."
+        },
+        "paymentMethod": {
+          "label": "Por método de pago",
+          "description": "Efectivo, cheque, Zelle, depósito o tarjeta de crédito."
+        },
+        "accountName": {
+          "label": "Por nombre de cuenta",
+          "description": "Filtrar por un nombre del catálogo de cuentas."
+        },
+        "accountType": {
+          "label": "Por tipo de cuenta",
+          "description": "Filtrar por cuentas de activo, banco, gasto, ingreso o préstamo."
+        }
+      },
+      "criteria": {
+        "supervisor": {
+          "title": "Conciliar por supervisor",
+          "description": "Mostrar transacciones pendientes asignadas a este supervisor o empleado."
+        },
+        "dailyRoute": {
+          "title": "Conciliar por ruta diaria",
+          "description": "Mostrar transacciones pendientes del supervisor de esta ruta diaria."
+        },
+        "date": {
+          "title": "Conciliar por fecha",
+          "description": "Limitar la cola a transacciones en o relativas a las fechas que elija."
+        },
+        "paymentMethod": {
+          "title": "Conciliar por método de pago",
+          "description": "Mostrar transacciones pendientes con este método de pago."
+        },
+        "accountName": {
+          "title": "Conciliar por nombre de cuenta",
+          "description": "Mostrar transacciones pendientes registradas en esta cuenta."
+        },
+        "accountType": {
+          "title": "Conciliar por tipo de cuenta",
+          "description": "Mostrar transacciones pendientes registradas en cuentas de este tipo."
+        }
+      },
+      "fields": {
+        "supervisor": "Supervisor",
+        "dailyRoute": "Ruta diaria",
+        "dateMode": "Filtro de fecha",
+        "date": "Fecha",
+        "startDate": "Fecha de inicio",
+        "endDate": "Fecha de fin",
+        "paymentMethod": "Método de pago",
+        "accountName": "Nombre de cuenta",
+        "accountType": "Tipo de cuenta"
+      },
+      "placeholders": {
+        "supervisor": "Seleccione un supervisor",
+        "searchSupervisor": "Buscar supervisores…",
+        "dailyRoute": "Seleccione una ruta diaria",
+        "dateMode": "Seleccione un filtro de fecha",
+        "paymentMethod": "Seleccione un método de pago",
+        "accountName": "Seleccione una cuenta",
+        "accountType": "Seleccione un tipo de cuenta"
+      },
+      "dateModes": {
+        "before": "En esta fecha o antes",
+        "after": "En esta fecha o después",
+        "range": "Rango de fechas",
+        "specific": "Fecha específica"
+      },
+      "paymentMethods": {
+        "CASH": "Efectivo",
+        "CHECK": "Cheque",
+        "ZELLE": "Zelle",
+        "DEPOSIT": "Depósito",
+        "CREDIT-CARD": "Tarjeta de crédito"
+      },
+      "validation": {
+        "supervisorRequired": "Seleccione un supervisor.",
+        "dailyRouteRequired": "Seleccione una ruta diaria.",
+        "dailyRouteSupervisor": "Esta ruta diaria necesita exactamente un supervisor para poder usarla.",
+        "paymentMethodRequired": "Seleccione un método de pago.",
+        "accountNameRequired": "Seleccione una cuenta.",
+        "accountTypeRequired": "Seleccione un tipo de cuenta.",
+        "accountTypeEmpty": "No hay cuentas contables de este tipo disponibles.",
+        "dateRequired": "Seleccione una fecha.",
+        "dateRangeRequired": "Seleccione una fecha de inicio y una fecha de fin.",
+        "dateRangeOrder": "La fecha de inicio debe ser anterior o igual a la fecha de fin."
+      }
+    },
+    "statement": {
+      "subtitle": "Revise costo, pago y saldo antes de confirmar.",
+      "columns": {
+        "transaction": "Transacción",
+        "ref": "Ref"
+      },
+      "sections": {
+        "invoiceIncome": "Ingresos — Factura",
+        "receiptIncome": "Ingresos — Recibo",
+        "expenses": "Gastos",
+        "other": "Otras transacciones"
+      },
+      "sectionTotals": {
+        "invoiceIncome": "Total ingresos × Factura",
+        "receiptIncome": "Total ingresos × Recibo",
+        "expenses": "Total gastos",
+        "other": "Total otras"
+      },
+      "totals": {
+        "income": "Total ingresos",
+        "invoiced": "Total facturado",
+        "general": "Total general"
+      }
     }
   },
   "changeRequests": {
@@ -2281,7 +2449,7 @@
     "approved": "Aprobada",
     "rejected": "Rechazada",
     "review": "Revisar solicitud",
-    "reviewDescription": "La aprobación vuelve a comprobar permisos, acceso a la ruta, versión actual y reglas de negocio. Las correcciones financieras crean nuevas entradas cuando el historial está restringido. La autoaprobación solo está permitida para empleados que pueden editar directamente. La compensación y la conciliación siguen aplicando después de editar diarios.",
+    "reviewDescription": "La aprobación vuelve a verificar permisos, ruta, versión y reglas del negocio. Las correcciones financieras crean nuevos asientos cuando el historial está restringido. Los revisores autorizados pueden aprobar sus propias solicitudes.",
     "reviewReason": "Motivo de revisión (obligatorio para rechazar)",
     "approve": "Aprobar y aplicar",
     "reject": "Rechazar",

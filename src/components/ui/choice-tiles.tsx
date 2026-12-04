@@ -66,21 +66,29 @@ export function ChoiceTiles<T extends string>({ id, value, options, onValueChang
             onClick={() => onValueChange(option.value)}
             onKeyDown={(event) => handleKeyDown(event, index)}
             className={cn(
-              "group flex h-full w-full flex-col items-start gap-3 rounded-xl border bg-card p-4 text-left shadow-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+              "group flex h-full w-full items-center gap-3 rounded-xl border bg-card p-4 text-left shadow-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
               selected ? "border-primary bg-primary/5" : "border-border enabled:hover:border-foreground/20 enabled:hover:bg-accent/40",
             )}
           >
-            <span className="flex w-full items-start justify-between gap-2">
-              <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted", option.iconBackgroundClassName)}>
-                <Icon className={cn("size-5 text-muted-foreground", option.iconClassName)} aria-hidden="true" />
-              </span>
-              <span aria-hidden="true" className={cn("flex size-5 shrink-0 items-center justify-center rounded-full border", selected ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40")}>
-                {selected ? <Check className="size-3" /> : null}
-              </span>
+            <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted", option.iconBackgroundClassName)}>
+              <Icon className={cn("size-5 text-muted-foreground", option.iconClassName)} aria-hidden="true" />
             </span>
-            <span className="space-y-1">
+            <span className="min-w-0 flex-1 space-y-1">
               <span className="block text-sm font-semibold">{option.label}</span>
-              {option.description ? <span id={`${descriptionId}-${index}`} className="block text-xs leading-relaxed text-muted-foreground">{option.description}</span> : null}
+              {option.description ? (
+                <span id={`${descriptionId}-${index}`} className="block text-xs leading-relaxed text-muted-foreground">
+                  {option.description}
+                </span>
+              ) : null}
+            </span>
+            <span
+              aria-hidden="true"
+              className={cn(
+                "flex size-5 shrink-0 items-center justify-center rounded-full border",
+                selected ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40",
+              )}
+            >
+              {selected ? <Check className="size-3" /> : null}
             </span>
           </button>
         );
