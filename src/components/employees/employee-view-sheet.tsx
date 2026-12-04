@@ -1,6 +1,6 @@
-import { RelatedComplaintsSection } from "@/components/complaints/related-complaints-section";
 "use client";
 
+import { RelatedComplaintsSection } from "@/components/complaints/related-complaints-section";
 import {
   Building2,
   Info,

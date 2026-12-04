@@ -1,6 +1,6 @@
-import { RelatedComplaintsSection } from "@/components/complaints/related-complaints-section";
 "use client";
 
+import { RelatedComplaintsSection } from "@/components/complaints/related-complaints-section";
 import Link from "next/link";
 
 import { useMemo, useState } from "react";

@@ -74,6 +74,7 @@
     "subject": "Asunto",
     "description": "Descripción",
     "complainantType": "Tipo de quejoso",
+    "complainantMode": "Origen del reclamante",
     "complainantModeCustomer": "Cliente existente",
     "complainantModeName": "Solo nombre",
     "complainantCustomer": "Cliente",

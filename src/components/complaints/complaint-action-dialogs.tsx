@@ -67,9 +67,17 @@ export function ComplaintCloseDialog({ open, onOpenChange, complaint }: CloseDia
           />
           <CompactActionDialogBody className="space-y-2">
             <Label htmlFor="complaint-resolution">{t("complaints.form.resolution")}</Label>
-            <Textarea id="complaint-resolution" rows={4} {...form.register("resolution")} />
+            <Textarea
+              id="complaint-resolution"
+              rows={4}
+              aria-invalid={Boolean(form.formState.errors.resolution)}
+              aria-describedby={
+                form.formState.errors.resolution ? "complaint-resolution-error" : undefined
+              }
+              {...form.register("resolution")}
+            />
             {form.formState.errors.resolution ? (
-              <p className="text-sm text-destructive">
+              <p id="complaint-resolution-error" className="text-sm text-destructive">
                 {t(form.formState.errors.resolution.message!)}
               </p>
             ) : null}
@@ -180,9 +188,17 @@ export function ComplaintNoteDialog({ open, onOpenChange, complaint }: NoteDialo
           />
           <CompactActionDialogBody className="space-y-2">
             <Label htmlFor="complaint-note">{t("complaints.form.note")}</Label>
-            <Textarea id="complaint-note" rows={4} {...form.register("note")} />
+            <Textarea
+              id="complaint-note"
+              rows={4}
+              aria-invalid={Boolean(form.formState.errors.note)}
+              aria-describedby={form.formState.errors.note ? "complaint-note-error" : undefined}
+              {...form.register("note")}
+            />
             {form.formState.errors.note ? (
-              <p className="text-sm text-destructive">{t(form.formState.errors.note.message!)}</p>
+              <p id="complaint-note-error" className="text-sm text-destructive">
+                {t(form.formState.errors.note.message!)}
+              </p>
             ) : null}
           </CompactActionDialogBody>
           <CompactActionDialogFooter

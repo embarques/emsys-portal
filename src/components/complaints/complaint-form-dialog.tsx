@@ -104,23 +104,42 @@ export function ComplaintFormDialog({
           <CompactActionDialogBody className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="complaint-subject">{t("complaints.form.subject")}</Label>
-              <Input id="complaint-subject" {...form.register("subject")} />
+              <Input
+                id="complaint-subject"
+                aria-invalid={Boolean(form.formState.errors.subject)}
+                aria-describedby={form.formState.errors.subject ? "complaint-subject-error" : undefined}
+                {...form.register("subject")}
+              />
               {form.formState.errors.subject ? (
-                <p className="text-sm text-destructive">{t(form.formState.errors.subject.message!)}</p>
+                <p id="complaint-subject-error" className="text-sm text-destructive">
+                  {t(form.formState.errors.subject.message!)}
+                </p>
               ) : null}
             </div>
             <div className="space-y-2">
               <Label htmlFor="complaint-description">{t("complaints.form.description")}</Label>
-              <Textarea id="complaint-description" rows={4} {...form.register("description")} />
+              <Textarea
+                id="complaint-description"
+                rows={4}
+                aria-invalid={Boolean(form.formState.errors.description)}
+                aria-describedby={
+                  form.formState.errors.description ? "complaint-description-error" : undefined
+                }
+                {...form.register("description")}
+              />
               {form.formState.errors.description ? (
-                <p className="text-sm text-destructive">
+                <p id="complaint-description-error" className="text-sm text-destructive">
                   {t(form.formState.errors.description.message!)}
                 </p>
               ) : null}
             </div>
             <div className="space-y-2">
-              <Label>{t("complaints.form.complainantType")}</Label>
+              <Label id="complaint-type-label" htmlFor="complaint-type">
+                {t("complaints.form.complainantType")}
+              </Label>
               <SearchableSelect
+                id="complaint-type"
+                aria-labelledby="complaint-type-label"
                 options={(["sender", "receiver", "other"] as const).map((value) => ({
                   value,
                   label: t(`complaints.complainantType.${value}`),
@@ -134,7 +153,12 @@ export function ComplaintFormDialog({
               />
             </div>
             <div className="space-y-2">
+              <Label id="complaint-mode-label" htmlFor="complaint-mode">
+                {t("complaints.form.complainantMode")}
+              </Label>
               <SearchableSelect
+                id="complaint-mode"
+                aria-labelledby="complaint-mode-label"
                 options={[
                   { value: "customer", label: t("complaints.form.complainantModeCustomer") },
                   { value: "name", label: t("complaints.form.complainantModeName") },
@@ -150,9 +174,18 @@ export function ComplaintFormDialog({
             {mode === "customer" ? (
               <div className="space-y-2">
                 <Label htmlFor="complaint-customer-id">{t("complaints.form.complainantCustomer")}</Label>
-                <Input id="complaint-customer-id" {...form.register("complainantCustomerId")} />
+                <Input
+                  id="complaint-customer-id"
+                  aria-invalid={Boolean(form.formState.errors.complainantCustomerId)}
+                  aria-describedby={
+                    form.formState.errors.complainantCustomerId
+                      ? "complaint-customer-id-error"
+                      : undefined
+                  }
+                  {...form.register("complainantCustomerId")}
+                />
                 {form.formState.errors.complainantCustomerId ? (
-                  <p className="text-sm text-destructive">
+                  <p id="complaint-customer-id-error" className="text-sm text-destructive">
                     {t(form.formState.errors.complainantCustomerId.message!)}
                   </p>
                 ) : null}
@@ -160,9 +193,17 @@ export function ComplaintFormDialog({
             ) : (
               <div className="space-y-2">
                 <Label htmlFor="complaint-name">{t("complaints.form.complainantName")}</Label>
-                <Input id="complaint-name" {...form.register("complainantName")} />
+                <Input
+                  id="complaint-name"
+                  autoComplete="name"
+                  aria-invalid={Boolean(form.formState.errors.complainantName)}
+                  aria-describedby={
+                    form.formState.errors.complainantName ? "complaint-name-error" : undefined
+                  }
+                  {...form.register("complainantName")}
+                />
                 {form.formState.errors.complainantName ? (
-                  <p className="text-sm text-destructive">
+                  <p id="complaint-name-error" className="text-sm text-destructive">
                     {t(form.formState.errors.complainantName.message!)}
                   </p>
                 ) : null}
@@ -183,7 +224,12 @@ export function ComplaintFormDialog({
               </div>
               {references.fields.map((field, index) => (
                 <div key={field.id} className="flex items-start gap-2">
+                  <Label id={`complaint-reference-type-${index}-label`} className="sr-only">
+                    {t("complaints.form.entityType")}
+                  </Label>
                   <SearchableSelect
+                    id={`complaint-reference-type-${index}`}
+                    aria-labelledby={`complaint-reference-type-${index}-label`}
                     options={(
                       ["invoice", "appointment", "dailyRoute", "employee", "customer"] as const
                     ).map((value) => ({
@@ -200,8 +246,18 @@ export function ComplaintFormDialog({
                     placeholder={t("complaints.form.entityType")}
                     searchPlaceholder={t("common.table.search")}
                   />
+                  <Label htmlFor={`complaint-reference-id-${index}`} className="sr-only">
+                    {t("complaints.form.entityId")}
+                  </Label>
                   <Input
+                    id={`complaint-reference-id-${index}`}
                     placeholder={t("complaints.form.entityId")}
+                    aria-invalid={Boolean(form.formState.errors.references?.[index]?.entityId)}
+                    aria-describedby={
+                      form.formState.errors.references?.[index]?.entityId
+                        ? `complaint-reference-id-${index}-error`
+                        : undefined
+                    }
                     {...form.register(`references.${index}.entityId`)}
                   />
                   <Button
@@ -213,6 +269,14 @@ export function ComplaintFormDialog({
                   >
                     <Trash2 className="size-4" />
                   </Button>
+                  {form.formState.errors.references?.[index]?.entityId ? (
+                    <p
+                      id={`complaint-reference-id-${index}-error`}
+                      className="sr-only text-sm text-destructive"
+                    >
+                      {t(form.formState.errors.references[index]!.entityId!.message!)}
+                    </p>
+                  ) : null}
                 </div>
               ))}
             </div>

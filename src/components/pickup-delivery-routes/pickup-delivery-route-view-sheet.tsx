@@ -1,6 +1,6 @@
-import { RelatedComplaintsSection } from "@/components/complaints/related-complaints-section";
 "use client";
 
+import { RelatedComplaintsSection } from "@/components/complaints/related-complaints-section";
 import { CalendarDays, ClipboardList, Info, Route as RouteIcon, Users } from "lucide-react";
 
 import {

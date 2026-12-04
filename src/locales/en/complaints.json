@@ -74,6 +74,7 @@
     "subject": "Subject",
     "description": "Description",
     "complainantType": "Complainant type",
+    "complainantMode": "Complainant source",
     "complainantModeCustomer": "Existing customer",
     "complainantModeName": "Name only",
     "complainantCustomer": "Customer",

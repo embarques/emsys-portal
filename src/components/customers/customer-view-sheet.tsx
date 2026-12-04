@@ -1,6 +1,6 @@
-import { RelatedComplaintsSection } from "@/components/complaints/related-complaints-section";
 "use client";
 
+import { RelatedComplaintsSection } from "@/components/complaints/related-complaints-section";
 import { Info, Loader2, Phone as PhoneIcon, User, Wallet } from "lucide-react";
 
 import {
