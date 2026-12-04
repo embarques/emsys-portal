@@ -211,7 +211,9 @@
       "descriptionMany": "This will permanently remove {{count}} selected invoices. {{cannotBeUndone}}",
       "blockedOne": "This invoice has payments or other accounting entries, so it can't be deleted. Void the invoice instead.",
       "blockedSelection_one": "{{count}} selected invoice has payments or other accounting entries and can't be deleted. Void it instead.",
-      "blockedSelection_other": "{{count}} selected invoices have payments or other accounting entries and can't be deleted. Void them instead."
+      "blockedSelection_other": "{{count}} selected invoices have payments or other accounting entries and can't be deleted. Void them instead.",
+      "voidInvoice": "Void invoice",
+      "voidFirstInvoice": "Void first invoice"
     }
   },
   "print": {

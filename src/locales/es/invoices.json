@@ -211,7 +211,9 @@
       "descriptionMany": "Esto eliminará permanentemente {{count}} facturas seleccionadas. {{cannotBeUndone}}",
       "blockedOne": "Esta factura tiene pagos u otros movimientos contables, por lo que no se puede eliminar. Anule la factura en su lugar.",
       "blockedSelection_one": "{{count}} factura seleccionada tiene pagos u otros movimientos contables y no se puede eliminar. Anúlela en su lugar.",
-      "blockedSelection_other": "{{count}} facturas seleccionadas tienen pagos u otros movimientos contables y no se pueden eliminar. Anúlelas en su lugar."
+      "blockedSelection_other": "{{count}} facturas seleccionadas tienen pagos u otros movimientos contables y no se pueden eliminar. Anúlelas en su lugar.",
+      "voidInvoice": "Anular factura",
+      "voidFirstInvoice": "Anular primera factura"
     }
   },
   "print": {

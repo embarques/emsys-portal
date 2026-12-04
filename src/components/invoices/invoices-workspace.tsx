@@ -5,6 +5,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
+  Ban,
   Check,
   CircleAlert,
   FilePenLine,
@@ -18,6 +19,7 @@ import {
   Send,
   Loader2,
   Tags,
+  Trash2,
   UserRound,
   Wallet,
 } from "lucide-react";
@@ -64,10 +66,13 @@ import {
 import { changeRequestHref } from "@/lib/change-requests/utils/navigation";
 import { Card, CardHeader } from "@/components/ui/card";
 import {
+  CompactActionDialogContent,
+  CompactActionDialogFooter,
+  CompactActionDialogHeader,
+} from "@/components/forms/compact-action-dialog";
+import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -569,6 +574,20 @@ export function InvoicesWorkspace() {
         )}
       </p>
     ) : null;
+  const deleteTargets = deleteTarget
+    ? Array.isArray(deleteTarget)
+      ? deleteTarget
+      : [deleteTarget]
+    : [];
+  const deleteDialogBlockedTargets = deleteTargets.filter((invoice) => invoice.hasAccountingEntries);
+  const deleteDialogBlockedCount = deleteDialogBlockedTargets.length;
+  const deleteDialogIsBlocked = deleteDialogBlockedCount > 0;
+  const deleteVoidTarget = deleteDialogBlockedTargets[0] ?? null;
+  const deleteDialogBlockedMessage = deleteDialogIsBlocked
+    ? deleteDialogBlockedCount === 1
+      ? t("invoices.workspace.delete.blockedOne")
+      : t("invoices.workspace.delete.blockedSelection_other", { count: deleteDialogBlockedCount })
+    : null;
   const mobileInvoiceGroups = useMemo(() => groupInvoicesByMonth(invoices), [invoices]);
 
   const userFilterOptions = useMemo(
@@ -1568,32 +1587,61 @@ export function InvoicesWorkspace() {
       </Dialog>
 
       <Dialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <DialogContent className="z-[60]">
-          <DialogHeader>
-            <DialogTitle>
-              {Array.isArray(deleteTarget) && deleteTarget.length > 1
+        <CompactActionDialogContent className="sm:max-w-lg">
+          <CompactActionDialogHeader
+            icon={deleteDialogIsBlocked ? Ban : Trash2}
+            title={
+              deleteTargets.length > 1
                 ? t("invoices.workspace.delete.titleMany")
-                : t("invoices.workspace.delete.titleOne")}
-            </DialogTitle>
-            <DialogDescription>
-              {Array.isArray(deleteTarget)
-                ? t("invoices.workspace.delete.descriptionMany", {
-                    count: deleteTarget.length,
-                    cannotBeUndone: t("common.dialogs.cannotBeUndone"),
-                  })
-                : t("invoices.workspace.delete.descriptionOne", {
-                    number: deleteTarget?.invoiceNumber ?? "",
-                    cannotBeUndone: t("common.dialogs.cannotBeUndone"),
-                  })}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteTarget(null)} disabled={isDeleting}>
-              {t("common.actions.cancel")}
-            </Button>
-            <ConfirmDeleteButton isPending={isDeleting} onClick={confirmDelete} />
-          </DialogFooter>
-        </DialogContent>
+                : t("invoices.workspace.delete.titleOne")
+            }
+            description={
+              deleteDialogIsBlocked
+                ? deleteDialogBlockedMessage
+                : deleteTargets.length > 1
+                  ? t("invoices.workspace.delete.descriptionMany", {
+                      count: deleteTargets.length,
+                      cannotBeUndone: t("common.dialogs.cannotBeUndone"),
+                    })
+                  : t("invoices.workspace.delete.descriptionOne", {
+                      number: deleteTargets[0]?.invoiceNumber ?? "",
+                      cannotBeUndone: t("common.dialogs.cannotBeUndone"),
+                    })
+            }
+          />
+          {deleteDialogIsBlocked ? (
+            allowRequestChange && deleteVoidTarget ? (
+              <CompactActionDialogFooter>
+                <Button type="button" variant="outline" onClick={() => setDeleteTarget(null)}>
+                  {t("common.actions.close")}
+                </Button>
+                <Button asChild>
+                  <Link
+                    href={changeRequestHref("invoice", deleteVoidTarget.invoiceId, "VOID")}
+                    onClick={() => setDeleteTarget(null)}
+                  >
+                    <Ban className="size-4" />
+                    {deleteDialogBlockedCount > 1
+                      ? t("invoices.workspace.delete.voidFirstInvoice")
+                      : t("invoices.workspace.delete.voidInvoice")}
+                  </Link>
+                </Button>
+              </CompactActionDialogFooter>
+            ) : (
+              <CompactActionDialogFooter
+                onCancel={() => setDeleteTarget(null)}
+                cancelLabel={t("common.actions.close")}
+              />
+            )
+          ) : (
+            <CompactActionDialogFooter>
+              <Button type="button" variant="outline" onClick={() => setDeleteTarget(null)} disabled={isDeleting}>
+                {t("common.actions.cancel")}
+              </Button>
+              <ConfirmDeleteButton isPending={isDeleting} onClick={confirmDelete} />
+            </CompactActionDialogFooter>
+          )}
+        </CompactActionDialogContent>
       </Dialog>
     </div>
   );

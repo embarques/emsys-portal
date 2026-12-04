@@ -184,3 +184,15 @@ test("approval refreshes dependent balances including legacy keys; rejection ref
   await review.onSuccess({}, { approve: true, resourceType: "journal" }, { companyId: "old-company" });
   assert.deepEqual(invalidations.map(value => value.queryKey), [["change-requests", "old-company"]]);
 });
+
+test("change request deep links include the optional VOID action", () => {
+  const { changeRequestHref } = loader()("src/lib/change-requests/utils/navigation.ts");
+  assert.equal(
+    changeRequestHref("invoice", "inv-1"),
+    "/change-requests?resourceType=invoice&resourceId=inv-1",
+  );
+  assert.equal(
+    changeRequestHref("invoice", "inv-1", "VOID"),
+    "/change-requests?resourceType=invoice&resourceId=inv-1&action=VOID",
+  );
+});
