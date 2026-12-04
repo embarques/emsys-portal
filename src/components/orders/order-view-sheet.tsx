@@ -4,6 +4,7 @@ import { RelatedComplaintsSection } from "@/components/complaints/related-compla
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
+import { canSubmitChangeRequest } from "@/lib/change-requests/permissions";
 
 import {
   CalendarDays,
@@ -187,7 +188,7 @@ export function OrderViewSheet({
   const allowEdit = canEdit ?? hasPermission("canUpdatePickup", "pickup");
   const allowDelete = Boolean(onDelete) && hasPermission("canDeletePickup", "pickup");
   const allowCompletion = canManageCompletion ?? allowEdit;
-  const allowRequestChange = hasPermission("canCreateChangeRequest", "change_request");
+  const allowRequestChange = canSubmitChangeRequest(hasPermission);
   const hasRoute = Boolean(order.routeId?.trim());
   const canClearRoute = hasRoute && !order.completed;
   const showMarkComplete = Boolean(onMarkComplete) && allowCompletion && !order.completed;

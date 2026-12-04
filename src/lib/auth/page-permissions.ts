@@ -3,7 +3,13 @@ import type { Permission } from "@/lib/auth/types/permission";
 
 /** Maps portal routes to EMSYS API permissions (adapted from emsys-portal_v2). */
 export const PAGE_PERMISSIONS: Record<string, Permission | Permission[]> = {
- "/change-requests":{name:"canViewChangeRequest",resourceType:"change_request"},
+  "/change-requests": [
+    { name: "canApproveChange", resourceType: "change_request" },
+    { name: "canEditDirectly", resourceType: "change_request" },
+    { name: "canViewChangeRequest", resourceType: "change_request" },
+    { name: "canCreateChangeRequest", resourceType: "change_request" },
+    { name: "canApproveChangeRequest", resourceType: "change_request" },
+  ],
   "/": PERMISSIONS.dashboardView,
   "/customers": PERMISSIONS.clientsView,
   "/appointments": PERMISSIONS.pickupsView,

@@ -92,6 +92,8 @@ test("API commands use shared endpoints and never send direct resource updates o
   assert.equal(calls[0][2].signal, controller.signal);
   assert.deepEqual(calls[2], ["POST", "/change-requests", command]);
   assert.deepEqual(calls[3], ["POST", "/change-requests/a%2Fb/approve", { reason: "Approved" }]);
+  await api.cancelChange("a/b");
+  assert.deepEqual(calls[4], ["POST", "/change-requests/a%2Fb/cancel", {}]);
 });
 
 test("search text and filter rows use POST /change-requests/search with the API's field names", async () => {
@@ -132,7 +134,7 @@ test("table pages above the API's 100-row cap are read as consecutive capped pag
 function hookFixture({ company = "company-a", transportCompany = company, allowed = true } = {}) {
   const invalidations = [];
   const transport = { idToken: "test", companyId: transportCompany };
-  const auth = { companyId: company, loading: false, roleLoading: false, user: { uid: "employee-1" }, roleId: 3, permissions: [], hasPermission: () => allowed };
+  const auth = { companyId: company, loading: false, roleLoading: false, user: { uid: "employee-1" }, roleId: 3, permissions: [], hasPermission: (name) => allowed && ["canApproveChange", "canEditDirectly", "canViewChangeRequest", "canCreateChangeRequest", "canApproveChangeRequest"].includes(name) };
   const load = loader({
     "@tanstack/react-query": { useMutation: options => options, useQueryClient: () => ({ invalidateQueries: async options => invalidations.push(options) }) },
     "@/lib/auth/hooks/use-auth": { useAuth: () => auth },

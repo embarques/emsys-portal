@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "@/lib/auth/hooks/use-auth";
+import { canSubmitChangeRequest } from "@/lib/change-requests/permissions";
 import {
   TableSelectionActionsMenu,
   TableSelectionActionItem
@@ -117,7 +118,7 @@ export function BarcodeViewSheet({
 
   const statusName = barcode.status?.name ?? "";
   const dash = t("common.empty.dash");
-  const allowRequestChange = hasPermission("canCreateChangeRequest", "change_request");
+  const allowRequestChange = canSubmitChangeRequest(hasPermission);
   const showDeliver = Boolean(canDeliver && onDeliver);
   const showOpenInvoice = Boolean(canOpenInvoice && onOpenInvoice);
   const showChangeStatus = Boolean(canChangeStatus && onChangeStatus);

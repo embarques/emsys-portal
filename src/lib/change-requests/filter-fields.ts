@@ -4,7 +4,7 @@ import type { TableFilterFieldDefinition } from "@/lib/table/filter-builder";
 const TEXT_OPERATORS = ["contains", "startsWith", "eq", "neq"] as const;
 const DATE_OPERATORS = ["gte", "lte"] as const;
 
-export const CHANGE_REQUEST_STATUSES = ["PENDING", "APPROVED", "REJECTED"] as const;
+export const CHANGE_REQUEST_STATUSES = ["PENDING", "APPROVED", "REJECTED", "CANCELLED"] as const;
 export const CHANGE_REQUEST_ACTIONS = ["UPDATE", "VOID"] as const;
 
 /** Search box fields for POST /change-requests/search. */

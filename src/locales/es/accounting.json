@@ -2235,7 +2235,7 @@
     "approved": "Aprobada",
     "rejected": "Rechazada",
     "review": "Revisar solicitud",
-    "reviewDescription": "La aprobación vuelve a verificar permisos, ruta, versión y reglas del negocio. Las correcciones financieras crean nuevos asientos cuando el historial está restringido. Los revisores autorizados pueden aprobar sus propias solicitudes.",
+    "reviewDescription": "La aprobación vuelve a comprobar permisos, acceso a la ruta, versión actual y reglas de negocio. Las correcciones financieras crean nuevas entradas cuando el historial está restringido. La autoaprobación solo está permitida para empleados que pueden editar directamente. La compensación y la conciliación siguen aplicando después de editar diarios.",
     "reviewReason": "Motivo de revisión (obligatorio para rechazar)",
     "approve": "Aprobar y aplicar",
     "reject": "Rechazar",
@@ -2280,7 +2280,11 @@
           "placeholder": "AAAA-MM-DD"
         }
       }
-    }
+    },
+    "approvalNotice": "Sus cambios se enviarán para aprobación. El registro no cambia hasta que un empleado autorizado decida.",
+    "cancelled": "Cancelada",
+    "cancel": "Cancelar solicitud",
+    "supervisor": "Supervisor"
   },
   "journalLifecycle": {
     "void": "Anular",

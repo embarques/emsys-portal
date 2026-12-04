@@ -16,6 +16,7 @@ import {
   RecordViewSheetSection,
 } from "@/components/app-shell/record-view-sheet";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
+import { canSubmitChangeRequest } from "@/lib/change-requests/permissions";
 import { formatAuditDateTime } from "@/lib/audit/display";
 import { getTransactionAssigneeDisplayName } from "@/lib/accounting/daily-income/assignee";
 import { formatDailyIncomeMoney } from "@/lib/accounting/daily-income/display";
@@ -110,7 +111,7 @@ export function DailyIncomeTransactionViewSheet({
   const printReceiptDisabled = !/^[a-f0-9]{24}$/i.test(resolved.id);
   const actions = resolved.allowedActions;
   const showLifecycle = Boolean(actions && resolved.version);
-  const canRequest = hasPermission("canCreateChangeRequest", "change_request");
+  const canRequest = canSubmitChangeRequest(hasPermission);
   const showLifecycleMenu = showLifecycle || canRequest;
   const showFooter = canEdit || showPrintReceipt || showLifecycleMenu;
 
