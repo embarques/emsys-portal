@@ -2,7 +2,7 @@
 
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 
-import {useEffect, useMemo, useState, type ReactNode} from "react";
+import {useEffect, useMemo, useRef, useState, type ReactNode} from "react";
 import {AlertTriangle, CheckCircle2, Info, Printer} from "lucide-react";
 import {DataTable} from "@/components/app-shell/data-table";
 import {useApiTableColumns} from "@/components/app-shell/use-api-table-columns";
@@ -10,13 +10,11 @@ import {TableDirectoryToolbar} from "@/components/app-shell/table-directory-tool
 import {TableAdvancedFilterPanel} from "@/components/app-shell/table-advanced-filter-panel";
 import {TableSearchInput} from "@/components/app-shell/table-search-input";
 import {TablePaginationControls} from "@/components/app-shell/table-pagination-controls";
-import {
-  TableSelectionActionsMenu,
-  TableSelectionActionItem
-} from "@/components/app-shell/table-selection-actions-menu";
+import { TableSelectionActionsMenu } from "@/components/app-shell/table-selection-actions-menu";
 import {TableSelectionToolbar} from "@/components/app-shell/table-selection-toolbar";
 import {JournalLifecycleActions} from "@/components/accounting/journal-lifecycle-actions";
 import {JournalTotals} from "@/components/accounting/journal-totals";
+import {ReconcileWorkflowDialog} from "@/components/accounting/reconcile-workflow-dialog";
 import {Card, CardHeader, CardTitle} from "@/components/ui/card";
 import {Button} from "@/components/ui/button";
 
@@ -27,7 +25,7 @@ import {useAuth} from "@/lib/auth/hooks/use-auth";
 import {useTranslation} from "@/lib/i18n";
 import {normalizeApiError} from "@/lib/api/axios";
 import {useTablePageSize} from "@/lib/table/hooks/use-table-page-size";
-import {tableSelectionActionMenuStyles, tableSelectionActionStyles} from "@/lib/table/selection-action-styles";
+import {tableSelectionActionStyles} from "@/lib/table/selection-action-styles";
 import {cn} from "@/lib/utils";
 import {countCompleteFilterRows, type TableFilterRowState} from "@/lib/table/filter-builder";
 import {DAILY_INCOME_TABLE_FILTER_FIELDS, PENDING_JOURNAL_TABLE_FILTER_FIELDS} from "@/lib/accounting/daily-income/journal-search";
@@ -56,6 +54,8 @@ type JournalTransactionsTableProps = {
   pending?: boolean;
   clearance?: boolean;
   headerActions?: ReactNode;
+  reconcileModeOpen?: boolean;
+  onReconcileModeOpenChange?: (open: boolean) => void;
   isPrintingReceipt?: boolean;
   onView?: (row: DailyIncomeJournal) => void;
   onEdit?: (row: DailyIncomeJournal) => void;
@@ -65,17 +65,36 @@ type JournalTransactionsTableProps = {
 
 type SelectionBlockReason = JournalQueueBlockReason | "paymentMethod" | "limit";
 
+const EMPTY_JOURNALS: DailyIncomeJournal[] = [];
+
 export function JournalTransactionsTable(props: JournalTransactionsTableProps) {
   const {companyId,user,email,roleId} = useAuth();
   return <JournalTable key={`${companyId}:${user?.uid??email}:${roleId}:${props.clearance ? "clearance" : props.pending ? "reconciliation" : "closeout"}`} {...props}/>;
 }
-function JournalTable({incomeStatementId = 0, pending = false, clearance = false, headerActions, isPrintingReceipt = false, onView, onEdit, canEditRow, onPrintReceipt}: JournalTransactionsTableProps) {
+function JournalTable({
+  incomeStatementId = 0,
+  pending = false,
+  clearance = false,
+  headerActions,
+  reconcileModeOpen: reconcileModeOpenProp,
+  onReconcileModeOpenChange,
+  isPrintingReceipt = false,
+  onView,
+  onEdit,
+  canEditRow,
+  onPrintReceipt,
+}: JournalTransactionsTableProps) {
   const {t} = useTranslation();
   const {hasPermission} = useAuth();
   const {openFormTab} = useWorkspaceTabs();
   const text = (key: string) => t(`accounting.${clearance ? "journalClearance" : "journalReconciliation"}.${key}`);
   const queue = clearance ? "clearance" : "reconciliation";
   const isQueue = pending || clearance;
+  /**
+   * Clearance stays same-method only.
+   * Reconciliation allows mixed selection; confirm splits into cash → bank method steps.
+   */
+  const lockPaymentMethod = clearance;
   const actionLabel = text(clearance ? "clearSelected" : "reconcileSelected");
   const {page, setPage, pageSize, pageLimit, changePageSize} = useTablePageSize();
   const [query, setQuery] = useState("");
@@ -84,13 +103,18 @@ function JournalTable({incomeStatementId = 0, pending = false, clearance = false
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sort, setSort] = useState("createdAt:desc");
   const [selected, setSelected] = useState<Record<string, DailyIncomeJournal>>({});
+  const [uncontrolledReconcileModeOpen, setUncontrolledReconcileModeOpen] = useState(false);
+  const reconcileModeOpen = reconcileModeOpenProp ?? uncontrolledReconcileModeOpen;
+  const setReconcileModeOpen = onReconcileModeOpenChange ?? setUncontrolledReconcileModeOpen;
+  const autoSelectAfterReconcileFilterRef = useRef(false);
   const params = {incomeStatementId, pending: pending && !clearance, pendingClearance: clearance, page, limit: pageLimit, query: debouncedQuery, filterRows, sort};
   const rowsQuery = useJournalRows(params);
-  const rows = rowsQuery.data?.items ?? [];
+  const rows = rowsQuery.data?.items ?? EMPTY_JOURNALS;
   const total = rowsQuery.data?.total ?? 0;
   const ids = Object.keys(selected);
   const canProcess = isQueue && hasPermission(clearance ? "canClearJournal" : "canReconcileJournal", "journal");
-  const selectedTotals = useJournalSummary({ids}, ids.length > 0);
+  const showReconcileWorkflow = pending && !clearance && canProcess;
+  const selectedTotals = useJournalSummary({ids, groupByMoneyAccount: true}, ids.length > 0);
   useEffect(() => subscribeJournalBatchConfirmed((confirmedIds) => {
     if (confirmedIds.length === 0) return;
     setSelected((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !confirmedIds.includes(id))));
@@ -106,9 +130,9 @@ function JournalTable({incomeStatementId = 0, pending = false, clearance = false
   const tableVariant = clearance ? "clearance" : pending ? "reconciliation" : "closeout";
   const columnStorageKey =
     tableVariant === "clearance"
-      ? "journal-clearance-v2"
+      ? "journal-clearance-v3"
       : tableVariant === "reconciliation"
-        ? "journal-reconciliation-v2"
+        ? "journal-reconciliation-v3"
         : "journal-transactions-v2";
   const columns = useMemo(
     () => journalTableColumns(t, chartAccountsById, tableVariant).map((column) => ({
@@ -117,21 +141,31 @@ function JournalTable({incomeStatementId = 0, pending = false, clearance = false
     })),
     [t, chartAccountsById, tableVariant],
   );
-  const layout = useApiTableColumns(columnStorageKey, columns, DAILY_INCOME_JOURNAL_API_TABLE_FIELDS);
-  const batchKey = ids.length ? getJournalBatchSelectionKey(selected[ids[0]]) : undefined;
+  const apiTableFields = useMemo(
+    () =>
+      tableVariant === "reconciliation"
+        ? DAILY_INCOME_JOURNAL_API_TABLE_FIELDS.filter(
+            (field) => field.field !== "reconciliationStatus",
+          )
+        : DAILY_INCOME_JOURNAL_API_TABLE_FIELDS,
+    [tableVariant],
+  );
+  const layout = useApiTableColumns(columnStorageKey, columns, apiTableFields);
+  const batchKey = lockPaymentMethod && ids.length ? getJournalBatchSelectionKey(selected[ids[0]]) : undefined;
   function selectionBlockReason(row: DailyIncomeJournal): SelectionBlockReason | null {
     if (ids.includes(row.id)) return null;
-    if (ids.length >= 200) return "limit";
+    if (lockPaymentMethod && ids.length >= 200) return "limit";
     if (!canProcess) return null;
     const reason = getJournalQueueBlockReason(row, queue);
     if (reason) return reason;
+    if (!lockPaymentMethod) return null;
     return getJournalBatchSelectionBlockReason(batchKey, row);
   }
   const canSelect = (row: DailyIncomeJournal) => selectionBlockReason(row) === null;
   const selectablePageIds = rows.filter(canSelect).map(row => row.id);
   function applySelectedIds(nextIds: string[]) {
     const pageIdSet = new Set(rows.map(row => row.id));
-    const limitedIds = canProcess ? nextIds.slice(0, 200) : nextIds;
+    const limitedIds = lockPaymentMethod && canProcess ? nextIds.slice(0, 200) : nextIds;
     setSelected(current => {
       const next: Record<string, DailyIncomeJournal> = {};
       for (const id of limitedIds) {
@@ -159,30 +193,56 @@ function JournalTable({incomeStatementId = 0, pending = false, clearance = false
     const row = rows.find(item => item.id === id);
     if (checked && (!row || !canSelect(row))) return;
     setSelected(current => {
-      const next = {...current};
-      if (checked && row) next[id] = row; else delete next[id];
-      return next;
+      if (!checked) {
+        const next = {...current};
+        delete next[id];
+        return next;
+      }
+      if (!row) return current;
+      return {...current, [id]: row};
     });
   }
   function resetFilters(next: TableFilterRowState[]) {
     setFilterRows(next); setPage(1); setSelected({});
   }
+  function applyReconcileFilters(next: TableFilterRowState[]) {
+    setQuery("");
+    setFilterRows(next);
+    setPage(1);
+    setSelected({});
+    autoSelectAfterReconcileFilterRef.current = true;
+  }
+
+  // After a reconcile-workflow filter loads, auto-select every actionable row on the page.
+  useEffect(() => {
+    if (!autoSelectAfterReconcileFilterRef.current || clearance || rowsQuery.isFetching) return;
+    autoSelectAfterReconcileFilterRef.current = false;
+    const nextSelected: Record<string, DailyIncomeJournal> = {};
+    for (const row of rows) {
+      if (isJournalQueueActionable(row, queue)) nextSelected[row.id] = row;
+    }
+    setSelected(nextSelected);
+  }, [clearance, queue, rows, rowsQuery.isFetching]);
   function togglePage(checked: boolean) {
     setSelected(current => {
       const next = {...current};
       const pageKey =
-        batchKey ??
-        (canProcess
-          ? (() => {
-              const first = rows.find((row) => isJournalQueueActionable(row, queue));
-              return first ? getJournalBatchSelectionKey(first) : undefined;
-            })()
-          : undefined);
+        lockPaymentMethod
+          ? batchKey ??
+            (canProcess
+              ? (() => {
+                  const first = rows.find((row) => isJournalQueueActionable(row, queue));
+                  return first ? getJournalBatchSelectionKey(first) : undefined;
+                })()
+              : undefined)
+          : undefined;
       for (const row of rows) {
         if (!checked) delete next[row.id];
         else if (
-          Object.keys(next).length < 200 &&
-          (!canProcess || (isJournalQueueActionable(row, queue) && journalsShareBatchSelection(pageKey, row)))
+          (!lockPaymentMethod || Object.keys(next).length < 200) &&
+          (!canProcess ||
+            (isJournalQueueActionable(row, queue) &&
+              (!lockPaymentMethod || journalsShareBatchSelection(pageKey, row))))
         ) {
           next[row.id] = row;
         }
@@ -194,6 +254,7 @@ function JournalTable({incomeStatementId = 0, pending = false, clearance = false
     const requestId = createRandomId();
     const batchIds = [...ids];
     const batchRows = batchIds.map((id) => selected[id]);
+    if (batchIds.length === 0) return;
     stashJournalBatch({
       queue: clearance ? "clearance" : "reconciliation",
       requestId,
@@ -213,13 +274,28 @@ function JournalTable({incomeStatementId = 0, pending = false, clearance = false
       },
     });
   }
-  const ready = canProcess && !rowsQuery.isFetching && !selectedTotals.isFetching && selectedTotals.isSuccess && ids.length > 0 && ids.every(id => isJournalQueueActionable(selected[id], queue));
-  return <Card className="gap-0 py-0">
+  const ready =
+    canProcess &&
+    !rowsQuery.isFetching &&
+    !selectedTotals.isFetching &&
+    selectedTotals.isSuccess &&
+    ids.length > 0 &&
+    ids.every((id) => isJournalQueueActionable(selected[id], queue));
+  return <>
+  <Card className="gap-0 py-0">
     <CardHeader className="gap-3 border-b py-4 pb-3">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <CardTitle>{isQueue ? text("title") : t("accounting.dailyIncome.transactions.title")}</CardTitle>
-      {headerActions}
-    </div>
+    {!isQueue || headerActions ? (
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {!isQueue ? (
+          <CardTitle>{t("accounting.dailyIncome.transactions.title")}</CardTitle>
+        ) : null}
+        {headerActions ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {headerActions}
+          </div>
+        ) : null}
+      </div>
+    ) : null}
     <TableDirectoryToolbar columnLayout={layout}
       filtersOpen={filtersOpen} onFiltersOpenChange={setFiltersOpen}
       activeFilterCount={activeFilterCount}
@@ -252,28 +328,33 @@ function JournalTable({incomeStatementId = 0, pending = false, clearance = false
             {t("accounting.dailyIncome.actions.printReceipt")}
           </Button>
         ) : null}
-        {canProcess || ids.length === 1 ? (
-          <TableSelectionActionsMenu>
-            {canProcess ? (
-              <TableSelectionActionItem disabled={!ready} onSelect={openConfirm} className={tableSelectionActionMenuStyles.complete}>
-                <CheckCircle2 className="size-4" aria-hidden="true"/>
-                {actionLabel}
-              </TableSelectionActionItem>
-            ) : null}
-            {ids.length === 1 ? (
-              <JournalLifecycleActions
-                key={`selection-lifecycle:${ids[0]}:${selected[ids[0]]?.version ?? 0}`}
-                journal={selected[ids[0]]}
-                hasEditAction={Boolean(onEdit && canEditRow?.(selected[ids[0]]))}
-                variant="menu"
-                onCompleted={() => setSelected({})}
-              />
-            ) : null}
-          </TableSelectionActionsMenu>
+        {canProcess ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!ready}
+            onClick={openConfirm}
+            className={cn("whitespace-nowrap", tableSelectionActionStyles.complete)}
+          >
+            <CheckCircle2 className="size-4" aria-hidden="true"/>
+            {actionLabel}
+          </Button>
         ) : null}
+        <TableSelectionActionsMenu hidden={ids.length !== 1}>
+          {ids.length === 1 ? (
+            <JournalLifecycleActions
+              key={`selection-lifecycle:${ids[0]}:${selected[ids[0]]?.version ?? 0}`}
+              journal={selected[ids[0]]}
+              hasEditAction={Boolean(onEdit && canEditRow?.(selected[ids[0]]))}
+              variant="menu"
+              onCompleted={() => setSelected({})}
+            />
+          ) : null}
+        </TableSelectionActionsMenu>
       </>}
     />
-    {canProcess ? (
+    {canProcess && lockPaymentMethod ? (
       <div
         role="status"
         className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-6 py-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100"
@@ -288,6 +369,7 @@ function JournalTable({incomeStatementId = 0, pending = false, clearance = false
       isRowSelectable={row => canSelect(row)}
       renderSelectCellActions={isQueue ? renderBlockedHint : undefined}
       allPageSelected={rows.length > 0 && rows.every(row => ids.includes(row.id))}
+      selectAllDisabled={selectablePageIds.length === 0}
       onToggleSelect={toggle} onToggleSelectAll={togglePage} onRowClick={onView}
       sort={sort} onSortChange={(field, direction) => {setSort(`${field}:${direction}`); setPage(1);}}
       emptyState={
@@ -299,5 +381,14 @@ function JournalTable({incomeStatementId = 0, pending = false, clearance = false
       }
     />}
     <div className="flex flex-col gap-3 border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-muted-foreground">{listSummary}</p><TablePaginationControls allowAll={false} page={page} totalPages={Math.max(1, Math.ceil(total / pageLimit))} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={changePageSize} disabled={rowsQuery.isFetching}/></div>
-  </Card>;
+  </Card>
+  {showReconcileWorkflow ? (
+    <ReconcileWorkflowDialog
+      open={reconcileModeOpen}
+      chartAccounts={chartAccountsQuery.data?.items ?? []}
+      onOpenChange={setReconcileModeOpen}
+      onApply={applyReconcileFilters}
+    />
+  ) : null}
+  </>;
 }

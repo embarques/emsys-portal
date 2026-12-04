@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Route as RouteIcon } from "lucide-react";
 
 import { useFeedback } from "@/components/app-shell/feedback-provider";
@@ -19,8 +19,13 @@ import { formatFormMutationError } from "@/lib/errors";
 import { useTranslation } from "@/lib/i18n";
 import { useAssignBarcodesToRoute } from "@/lib/labels/hooks/use-barcodes";
 import type { AssignBarcodeToRouteTarget, RouteAssignmentProgress } from "@/lib/labels/api/barcodes-api";
+import { useApplyCreatedOnTabReturn } from "@/lib/layout/hooks/use-apply-created-on-tab-return";
 import { useWorkspaceTabs } from "@/lib/layout/hooks/use-workspace-tabs";
-import { DAILY_ROUTES_DIRECTORY_VARIANT, DELIVERY_BRANCH_CODE } from "@/lib/pickup-delivery-routes/directory-variant";
+import {
+  DELIVERY_BRANCH_CODE,
+  DELIVERY_ROUTE_FORM_FEATURE,
+  DELIVERY_ROUTES_DIRECTORY_VARIANT,
+} from "@/lib/pickup-delivery-routes/directory-variant";
 import {
   buildActiveRouteAssignmentOptions,
   formatActiveRouteReferenceLabel,
@@ -28,6 +33,7 @@ import {
 import { useDailyRoutePicker } from "@/lib/pickup-delivery-routes/hooks/use-pickup-delivery-routes";
 import { isAssignableRouteDate } from "@/lib/pickup-delivery-routes/assignment-policy";
 import { useAssignmentBusinessDate } from "@/lib/pickup-delivery-routes/hooks/use-assignment-today";
+import { isDeliveryBranchCode } from "@/lib/pickup-delivery-routes/types";
 
 export type AssignBarcodeRouteResult = {
   success: boolean;
@@ -54,17 +60,35 @@ export function AssignBarcodeRouteDialog({
   const [progress, setProgress] = useState<RouteAssignmentProgress | null>(null);
   const [routeId, setRouteId] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  /** Survives dialog close → create tab → reopen so setState isn't cleared by the open=false effect. */
+  const pendingSelectRouteIdRef = useRef<string | null>(null);
   const businessDate = useAssignmentBusinessDate(open);
   const today = businessDate.today;
 
   const dailyRoutesQuery = useDailyRoutePicker(200, {
     enabled: open,
     branchCode: DELIVERY_BRANCH_CODE,
+    routeType: "delivery",
     assignable: true,
   });
   const assignBarcodesMutation = useAssignBarcodesToRoute();
+  const { markPendingAdd } = useApplyCreatedOnTabReturn((feature, id) => {
+    if (feature !== DELIVERY_ROUTE_FORM_FEATURE) return;
+    pendingSelectRouteIdRef.current = id;
+    setFormError(null);
+    onOpenChange(true);
+  });
 
-  const dailyRoutes = useMemo(() => (dailyRoutesQuery.data?.items ?? []).filter(route => Boolean(today) && isAssignableRouteDate(route.date, today)), [dailyRoutesQuery.data?.items, today]);
+  const dailyRoutes = useMemo(
+    () =>
+      (dailyRoutesQuery.data?.items ?? []).filter(
+        (route) =>
+          Boolean(today) &&
+          isAssignableRouteDate(route.date, today) &&
+          isDeliveryBranchCode(route.branch?.code),
+      ),
+    [dailyRoutesQuery.data?.items, today],
+  );
   const routeOptions = useMemo(
     () => buildActiveRouteAssignmentOptions(dailyRoutes, t),
     [dailyRoutes, t],
@@ -73,9 +97,17 @@ export function AssignBarcodeRouteDialog({
 
   useEffect(() => {
     if (!open) {
-      setRouteId("");
+      if (!pendingSelectRouteIdRef.current) {
+        setRouteId("");
+      }
       setFormError(null);
+      return;
     }
+
+    const pendingId = pendingSelectRouteIdRef.current;
+    if (!pendingId) return;
+    pendingSelectRouteIdRef.current = null;
+    setRouteId(pendingId);
   }, [open]);
 
   const isSaving = assignBarcodesMutation.isPending;
@@ -88,12 +120,14 @@ export function AssignBarcodeRouteDialog({
 
   function openCreateDailyRoute() {
     if (isSaving) return;
+    markPendingAdd(DELIVERY_ROUTE_FORM_FEATURE);
     onOpenChange(false);
     openFormTab({
-      feature: DAILY_ROUTES_DIRECTORY_VARIANT.formFeature,
-      baseHref: DAILY_ROUTES_DIRECTORY_VARIANT.baseHref,
+      feature: DELIVERY_ROUTE_FORM_FEATURE,
+      baseHref: DELIVERY_ROUTES_DIRECTORY_VARIANT.baseHref,
       mode: "add",
-      label: t("routes.dailyRoutes.addTabLabel"),
+      label: t("routes.deliveryRoutes.addTabLabel"),
+      closeOnSave: true,
     });
   }
 

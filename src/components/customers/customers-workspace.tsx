@@ -452,15 +452,12 @@ export function CustomersWorkspace() {
           title={t("customers.title")}
           description={t("customers.pages.description")}
           actions={
-            <>
-              <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
-              {canCreateCustomers ? (
-                <Button onClick={openAddForm} disabled={isSaving}>
-                  <Plus className="h-4 w-4" />
-                  {t("customers.actions.add")}
-                </Button>
-              ) : null}
-            </>
+            canCreateCustomers ? (
+              <Button onClick={openAddForm} disabled={isSaving}>
+                <Plus className="h-4 w-4" />
+                {t("customers.actions.add")}
+              </Button>
+            ) : null
           }
         />
       </div>
@@ -533,6 +530,9 @@ export function CustomersWorkspace() {
             onFiltersOpenChange={setFiltersOpen}
             activeFilterCount={activeFilterCount}
             columnLayout={columnVisibility}
+            actions={
+              <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
+            }
             search={
               <TableSearchInput
                 value={filters.query}

@@ -25,6 +25,7 @@ import { useDeliveryAccess } from "@/lib/deliveries/hooks/use-deliver-invoice";
 import { canStartBarcodeDelivery } from "@/lib/deliveries/utils/can-start-barcode-delivery";
 import { InvoiceEditWizard } from "@/components/invoices/invoice-form-workspace";
 import { InvoiceViewSheet } from "@/components/invoices/invoice-view-sheet";
+import { InvoiceVoidDialog } from "@/components/invoices/invoice-void-dialog";
 import { InvoicePrintSignaturesDialog } from "@/components/invoices/invoice-print-signatures-dialog";
 import { DataTable } from "@/components/app-shell/data-table";
 import { TablePaginationControls } from "@/components/app-shell/table-pagination-controls";
@@ -101,15 +102,14 @@ import {
 import { formatContainerLabel } from "@/lib/containers/display";
 import { useContainerPicker } from "@/lib/containers/hooks/use-containers";
 import { formatInvoiceTabLabel } from "@/lib/invoices/display";
-import { buildInvoiceCommentActivity } from "@/lib/invoices/activity";
 import {
+  useAddInvoiceComment,
   useDeleteInvoices,
   useInvoice,
   useInvoiceJournals,
 } from "@/lib/invoices/hooks/use-invoices";
 import { mapInvoiceJournalsToPayments } from "@/lib/invoices/invoice-journals";
 import {
-  createInvoiceComment,
   getInvoiceRecordId,
   type Invoice,
 } from "@/lib/invoices/types";
@@ -177,11 +177,13 @@ export function BarcodesWorkspace() {
   const canDeleteInvoices = hasPermission(PERMISSIONS.invoicesDelete.name, PERMISSIONS.invoicesDelete.resourceType);
   const canPrintInvoices = hasPermission(PERMISSIONS.invoicesPrint.name, PERMISSIONS.invoicesPrint.resourceType);
   const canViewBarcodes = hasPermission(PERMISSIONS.packagesView.name, PERMISSIONS.packagesView.resourceType);
+  const allowRequestChange = hasPermission("canCreateChangeRequest", "change_request");
   const barcodeStatusOptions = useBarcodeStatusOptions();
   const { data: containersData } = useContainerPicker(200);
   const containers = useMemo(() => containersData?.items ?? [], [containersData?.items]);
   const updateBarcodesMutation = useUpdateBarcodes();
   const deleteInvoicesMutation = useDeleteInvoices();
+  const addInvoiceCommentMutation = useAddInvoiceComment();
   const { canPrint, isPrinting, printBarcodes } = usePrintBarcodes();
   const deliveryAccess = useDeliveryAccess();
   const deliveryScope = `${deliveryAccess.companyId}:${deliveryAccess.actorId}:${deliveryAccess.viewScope}`;
@@ -202,6 +204,7 @@ export function BarcodesWorkspace() {
   const [viewInvoiceNumberHint, setViewInvoiceNumberHint] = useState("");
   const [viewOverlay, setViewOverlay] = useState<Partial<Invoice> | null>(null);
   const [deleteInvoiceTarget, setDeleteInvoiceTarget] = useState<Invoice | null>(null);
+  const [voidInvoiceTarget, setVoidInvoiceTarget] = useState<Invoice | null>(null);
   const [printInvoiceIds, setPrintInvoiceIds] = useState<string[]>([]);
   const [editInvoiceId, setEditInvoiceId] = useState<string | null>(null);
   const [editInvoiceNumber, setEditInvoiceNumber] = useState("");
@@ -402,25 +405,23 @@ export function BarcodesWorkspace() {
     openTab(buildInvoiceBarcodesHref([invoice.invoiceNumber]), undefined, { forceNew: true });
   }
 
-  function addInvoiceComment(invoiceId: string, description: string) {
-    const comment = createInvoiceComment(description);
-    const timestamp = comment.createdAt;
-    const activityEntry = buildInvoiceCommentActivity(
-      invoiceId,
-      description,
-      comment.createdBy,
-      timestamp,
-      t,
-    );
-
-    setViewOverlay((current) => ({
-      ...current,
-      comments: [...(current?.comments ?? []), comment],
-      activity: [...(current?.activity ?? []), activityEntry],
-      updatedAt: timestamp,
-    }));
-
-    notifyAdded(t("invoices.view.comments.entity"));
+  async function addInvoiceComment(invoiceId: string, description: string) {
+    try {
+      await addInvoiceCommentMutation.mutateAsync({ invoiceId, description });
+      setViewOverlay((current) =>
+        current
+          ? {
+              ...current,
+              comments: [],
+              updatedAt: new Date().toISOString(),
+            }
+          : null,
+      );
+      notifyAdded(t("invoices.view.comments.entity"));
+    } catch (mutationError) {
+      notifyError(normalizeApiError(mutationError).message);
+      throw mutationError;
+    }
   }
 
   async function confirmDeleteInvoice() {
@@ -743,12 +744,7 @@ export function BarcodesWorkspace() {
       <PageHeader
         title={t("barcodes.title")}
         description={t("barcodes.pages.description")}
-        actions={
-          <>
-            <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
-            <BarcodeStatusesButton />
-          </>
-        }
+        actions={<BarcodeStatusesButton />}
       />
 
       <DirectoryInsightsFlip
@@ -765,6 +761,9 @@ export function BarcodesWorkspace() {
             onFiltersOpenChange={setFiltersOpen}
             activeFilterCount={activeFilterCount}
             columnLayout={columnVisibility}
+            actions={
+              <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
+            }
             search={
               <TableSearchInput
                 value={filters.query}
@@ -848,23 +847,66 @@ export function BarcodesWorkspace() {
                 <Printer className="h-4 w-4" />
                 {t(isPrinting ? "barcodes.print.preparing" : "barcodes.print.action")}
               </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className={cn("whitespace-nowrap", tableSelectionActionStyles.status)}
+                disabled={selectedIds.length === 0 || isUpdating || isFetching}
+                onClick={() => {
+                  setBulkError(null);
+                  setNewStatus(
+                    barcodeStatusOptions[0]?.name ??
+                      FALLBACK_BARCODE_STATUS_OPTIONS[0]?.name ??
+                      "CREATED",
+                  );
+                  setStatusDialogOpen(true);
+                }}
+              >
+                <Tag className="h-4 w-4" />
+                {t("barcodes.bulk.changeStatus")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className={cn("whitespace-nowrap", tableSelectionActionStyles.transfer)}
+                disabled={selectedIds.length === 0 || isUpdating || isFetching}
+                onClick={() => {
+                  setBulkError(null);
+                  setNewContainerId(containers[0] ? String(containers[0].id) : "");
+                  setContainerDialogOpen(true);
+                }}
+              >
+                <ContainerIcon className="h-4 w-4" />
+                {t("barcodes.bulk.changeContainer")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className={cn("whitespace-nowrap", tableSelectionActionStyles.assign)}
+                disabled={assignRouteBarcodes.length === 0 || isUpdating || isFetching}
+                onClick={() => setRouteDialogOpen(true)}
+              >
+                <RouteIcon className="h-4 w-4" />
+                {t("barcodes.bulk.assignRoute")}
+              </Button>
               <TableSelectionActionsMenu
                 disabled={isUpdating || isFetching}
                 hidden={
-                  !deliveryAccess.canDeliver &&
-                  !canViewInvoices &&
-                  !canUpdateInvoices &&
-                  selectedIds.length === 0
+                  !(
+                    deliveryAccess.canDeliver &&
+                    selectedBarcodes.length === 1 &&
+                    canStartBarcodeDelivery(selectedBarcodes[0])
+                  ) && !selectedInvoiceTarget
                 }
               >
-                {deliveryAccess.canDeliver ? (
+                {deliveryAccess.canDeliver &&
+                selectedBarcodes.length === 1 &&
+                canStartBarcodeDelivery(selectedBarcodes[0]) ? (
                   <TableSelectionActionItem
-                    disabled={
-                      selectedBarcodes.length !== 1 ||
-                      !canStartBarcodeDelivery(selectedBarcodes[0]) ||
-                      isUpdating ||
-                      isFetching
-                    }
+                    disabled={isUpdating || isFetching}
                     onSelect={() => {
                       const barcode = selectedBarcodes[0];
                       if (canStartBarcodeDelivery(barcode)) {
@@ -877,9 +919,9 @@ export function BarcodesWorkspace() {
                     {t("deliveries.deliver.action")}
                   </TableSelectionActionItem>
                 ) : null}
-                {canViewInvoices ? (
+                {selectedInvoiceTarget && canViewInvoices ? (
                   <TableSelectionActionItem
-                    disabled={!selectedInvoiceTarget || isUpdating}
+                    disabled={isUpdating}
                     onSelect={() => openSelectedInvoiceView()}
                     className={tableSelectionActionMenuStyles.view}
                   >
@@ -887,42 +929,6 @@ export function BarcodesWorkspace() {
                     {t("barcodes.bulk.openInvoice")}
                   </TableSelectionActionItem>
                 ) : null}
-                <TableSelectionActionItem
-                  disabled={selectedIds.length === 0 || isUpdating}
-                  onSelect={() => {
-                    setBulkError(null);
-                    setNewStatus(
-                      barcodeStatusOptions[0]?.name ??
-                        FALLBACK_BARCODE_STATUS_OPTIONS[0]?.name ??
-                        "CREATED",
-                    );
-                    setStatusDialogOpen(true);
-                  }}
-                  className={tableSelectionActionMenuStyles.status}
-                >
-                  <Tag className="size-4" />
-                  {t("barcodes.bulk.changeStatus")}
-                </TableSelectionActionItem>
-                <TableSelectionActionItem
-                  disabled={selectedIds.length === 0 || isUpdating}
-                  onSelect={() => {
-                    setBulkError(null);
-                    setNewContainerId(containers[0] ? String(containers[0].id) : "");
-                    setContainerDialogOpen(true);
-                  }}
-                  className={tableSelectionActionMenuStyles.transfer}
-                >
-                  <ContainerIcon className="size-4" />
-                  {t("barcodes.bulk.changeContainer")}
-                </TableSelectionActionItem>
-                <TableSelectionActionItem
-                  disabled={assignRouteBarcodes.length === 0 || isUpdating}
-                  onSelect={() => setRouteDialogOpen(true)}
-                  className={tableSelectionActionMenuStyles.assign}
-                >
-                  <RouteIcon className="size-4" />
-                  {t("barcodes.bulk.assignRoute")}
-                </TableSelectionActionItem>
               </TableSelectionActionsMenu>
             </>
           }
@@ -1204,10 +1210,32 @@ export function BarcodesWorkspace() {
             }
           />
           {deleteInvoiceTarget?.hasAccountingEntries ? (
-            <CompactActionDialogFooter
-              onCancel={() => setDeleteInvoiceTarget(null)}
-              cancelLabel={t("common.actions.close")}
-            />
+            deleteInvoiceTarget.invoiceId ? (
+              <CompactActionDialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setDeleteInvoiceTarget(null)}
+                >
+                  {t("common.actions.close")}
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setVoidInvoiceTarget(deleteInvoiceTarget);
+                    setDeleteInvoiceTarget(null);
+                  }}
+                >
+                  <Ban className="size-4" />
+                  {t("invoices.workspace.delete.voidInvoice")}
+                </Button>
+              </CompactActionDialogFooter>
+            ) : (
+              <CompactActionDialogFooter
+                onCancel={() => setDeleteInvoiceTarget(null)}
+                cancelLabel={t("common.actions.close")}
+              />
+            )
           ) : (
             <CompactActionDialogFooter>
               <Button
@@ -1245,6 +1273,15 @@ export function BarcodesWorkspace() {
           }}
         />
       ) : null}
+
+      <InvoiceVoidDialog
+        invoice={voidInvoiceTarget}
+        open={voidInvoiceTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setVoidInvoiceTarget(null);
+        }}
+        allowRequestChange={allowRequestChange}
+      />
     </div>
   );
 }

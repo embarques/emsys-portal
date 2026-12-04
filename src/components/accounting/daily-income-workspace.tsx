@@ -5,6 +5,7 @@ import {JournalTransactionsTable} from "@/components/accounting/journal-transact
 import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronUp, Lock, Plus, Printer } from "lucide-react";
 
+import { ChartOfAccountsButton } from "@/components/accounting/chart-of-accounts-button";
 import { TransactionCloseoutSetup } from "@/components/accounting/transaction-closeout-setup";
 import { useStartTransaction } from "@/lib/accounting/daily-income/use-start-transaction";
 import { AddTransactionWizard } from "@/components/accounting/add-transaction-wizard";
@@ -16,6 +17,7 @@ import {
   transactionEntryTabLabel,
   type TransactionEntryCategory,
 } from "@/lib/accounting/daily-income/transaction-type-config";
+import { isInvoiceFastEntryType } from "@/components/accounting/invoice-transaction-workflow-dialog";
 import { useFeedback } from "@/components/app-shell/feedback-provider";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { StatCards, type StatCardItem } from "@/components/app-shell/stat-cards-carousel";
@@ -602,8 +604,8 @@ export function DailyIncomeWorkspace() {
     const nextStatement = pendingAddStatement ?? transactionStatement;
     if (!nextStatement) return;
     setPendingAddStatement(null);
-    const label = transactionEntryTabLabel(type, t);
-    if (isDesktopTabs) {
+    // Payment / new invoice / surcharge / discount stay in a popup for fast entry.
+    if (isDesktopTabs && !isInvoiceFastEntryType(type)) {
       openFormTab({
         feature: "daily-income-transactions",
         baseHref: "/accounting/daily-income",
@@ -611,7 +613,7 @@ export function DailyIncomeWorkspace() {
         entityId: String(nextStatement.id),
         transactionEntryType: type,
         transactionTabGroup: transactionEntryTabGroup(type),
-        label,
+        label: transactionEntryTabLabel(type, t),
       });
       return;
     }
@@ -657,12 +659,8 @@ export function DailyIncomeWorkspace() {
     </Button>
   );
 
-  const canCreateCloseout =
-    !calendar.data?.current &&
-    hasPermission("canCreateIncomeStatement", "income_statement") &&
-    selectedBranch?.id === currentUser.data?.branch?.id;
   const emptyCloseoutDescription = t(
-    canCreateCloseout
+    startTransaction.canStart
       ? viewingToday
         ? "accounting.dailyIncome.emptyCloseout.descriptionCanCreate"
         : "accounting.dailyIncome.emptyCloseout.descriptionOtherDate"
@@ -717,8 +715,9 @@ export function DailyIncomeWorkspace() {
                     : t("accounting.dailyIncome.status.closed")
                 : t("accounting.dailyIncome.filters.noCloseout")}
             </Badge>
-            {statement ? (
-              <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2">
+              <ChartOfAccountsButton iconOnly />
+              {statement ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -731,8 +730,8 @@ export function DailyIncomeWorkspace() {
                 >
                   <Printer className="size-4" />
                 </Button>
-              </div>
-            ) : null}
+              ) : null}
+            </div>
           </div>
         </div>
 
@@ -770,6 +769,7 @@ export function DailyIncomeWorkspace() {
 
     <div className="hidden md:block">
     <PageHeader title={t("accounting.dailyIncome.title")} description={t("accounting.dailyIncome.description")} actions={<>
+      <ChartOfAccountsButton />
       {statement ? (
         <Button
           variant="outline"
@@ -780,7 +780,6 @@ export function DailyIncomeWorkspace() {
           {t("accounting.dailyIncome.actions.printReport")}
         </Button>
       ) : null}
-      {canCreateCloseout ? <Button onClick={() => setStatementDialog(true)} disabled={!serverToday}><Plus className="h-4 w-4" />{t("accounting.dailyIncome.actions.createCloseout")}</Button> : null}
       {addTransactionButton()}
     </>} />
 
@@ -802,34 +801,33 @@ export function DailyIncomeWorkspace() {
         </div>
         <div className="flex w-fit items-center gap-2">
           {statement ? (
-            <div className="flex items-center gap-2 whitespace-nowrap">
-              <Badge
-                className={cn(
-                  "gap-1.5 rounded-full font-medium",
-                  !viewingToday
-                    ? "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300"
-                    : statement.status === "OPEN"
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300"
-                      : "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300",
-                )}
-              >
-                <span className={cn("size-1.5 rounded-full", !viewingToday ? "bg-amber-500" : statement.status === "OPEN" ? "bg-emerald-500" : "bg-slate-400")} aria-hidden />
-                {t(
-                  !viewingToday
-                    ? "accounting.dailyIncome.status.viewOnly"
-                    : statement.status === "OPEN"
-                      ? "accounting.dailyIncome.status.open"
-                      : "accounting.dailyIncome.status.closed",
-                )}
-              </Badge>
-              <span className="text-sm text-muted-foreground" title={statementTimezone ? timezoneDisplayName(statementTimezone, locale, "long") || statementTimezone : undefined}>
+            <Badge
+              className={cn(
+                "max-w-full gap-1.5 rounded-full font-medium whitespace-nowrap",
+                !viewingToday
+                  ? "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300"
+                  : statement.status === "OPEN"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300"
+                    : "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300",
+              )}
+              title={statementTimezone ? timezoneDisplayName(statementTimezone, locale, "long") || statementTimezone : undefined}
+            >
+              <span className={cn("size-1.5 shrink-0 rounded-full", !viewingToday ? "bg-amber-500" : statement.status === "OPEN" ? "bg-emerald-500" : "bg-slate-400")} aria-hidden />
+              <span className="truncate">
                 {[
+                  t(
+                    !viewingToday
+                      ? "accounting.dailyIncome.status.viewOnly"
+                      : statement.status === "OPEN"
+                        ? "accounting.dailyIncome.status.open"
+                        : "accounting.dailyIncome.status.closed",
+                  ),
                   t("accounting.dailyIncome.status.closeoutNumber", { id: String(statement.id).padStart(5, "0") }),
                   statement.date.slice(0, 10) !== date ? formatAccountingDate(statement.date) : null,
                   statementTimezone ? timezoneDisplayName(statementTimezone, locale) || statementTimezone : null,
                 ].filter(Boolean).join(" · ")}
               </span>
-            </div>
+            </Badge>
           ) : (
             <Badge className="rounded-full border-amber-200 bg-amber-50 font-medium text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
               {t("accounting.dailyIncome.filters.noCloseout")}
@@ -874,20 +872,9 @@ export function DailyIncomeWorkspace() {
                 {t("accounting.dailyIncome.emptyCloseout.title")}
               </h2>
               <p className="mt-2 max-w-md text-sm text-muted-foreground">{emptyCloseoutDescription}</p>
-              <div className="mt-6 flex w-full max-w-sm flex-col gap-2 sm:max-w-none sm:flex-row sm:flex-wrap sm:items-center sm:justify-center">
-                {canCreateCloseout ? (
+              {startTransaction.canStart ? (
+                <div className="mt-6 flex w-full max-w-sm flex-col gap-2 sm:max-w-none sm:flex-row sm:flex-wrap sm:items-center sm:justify-center">
                   <Button
-                    className="h-11 w-full sm:h-9 sm:w-auto"
-                    onClick={() => setStatementDialog(true)}
-                    disabled={!serverToday}
-                  >
-                    <Plus className="size-4" />
-                    {t("accounting.dailyIncome.actions.createCloseout")}
-                  </Button>
-                ) : null}
-                {startTransaction.canStart ? (
-                  <Button
-                    variant={canCreateCloseout ? "outline" : "default"}
                     className="h-11 w-full sm:h-9 sm:w-auto"
                     onClick={() => void startTransaction.start()}
                     disabled={startTransaction.isPending}
@@ -895,8 +882,8 @@ export function DailyIncomeWorkspace() {
                     <Plus className="size-4" />
                     {t("accounting.dailyIncome.actions.addTransaction")}
                   </Button>
-                ) : null}
-              </div>
+                </div>
+              ) : null}
             </>
           )}
         </CardContent>

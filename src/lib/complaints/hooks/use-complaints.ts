@@ -44,9 +44,15 @@ export function useComplaintAccess() {
   const { hasPermission } = useAuth();
   const can = (permission: { name: string; resourceType: string }) =>
     hasPermission(permission.name, permission.resourceType);
+  const canViewCompany = can(PERMISSIONS.complaintsView);
+  const canViewOwn = can(PERMISSIONS.complaintsViewOwn);
   const canUpdate = can(PERMISSIONS.complaintsUpdate);
   return {
-    canView: can(PERMISSIONS.complaintsView),
+    /** Company-wide or own-logged directory access. */
+    canView: canViewCompany || canViewOwn,
+    /** Full tenant complaint browse / Insights — not own-only. */
+    canViewCompany,
+    canViewOwn,
     canCreate: can(PERMISSIONS.complaintsCreate),
     canUpdate,
     canReopen: canUpdate && can(PERMISSIONS.complaintsReopen),
@@ -152,11 +158,11 @@ export function useComplaintMutations() {
 export function useComplaintInsights(from: string, to: string, enabled = true) {
   const { companyId } = useAuth();
   const ready = useComplaintsQueryEnabled();
-  const { canView } = useComplaintAccess();
+  const { canViewCompany } = useComplaintAccess();
   return useWorkspaceQuery({
     queryKey: queryKeys.complaints.insights(companyId, from, to),
     queryFn: ({ signal }) => fetchComplaintInsights(from, to, signal),
-    enabled: enabled && ready && canView && Boolean(from && to),
+    enabled: enabled && ready && canViewCompany && Boolean(from && to),
     staleTime: 60_000,
   });
 }

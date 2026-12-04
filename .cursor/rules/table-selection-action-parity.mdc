@@ -20,45 +20,54 @@ act on records; the header must offer the same non-view set.
 ## Rules
 
 1. **Parity** — If a user can Edit / Delete / Print / Map / Sync / etc. from a
-   row, wire the same capability into `TableSelectionToolbar` (`onEdit`,
-   `onDelete`, and/or `actions`). Do **not** add a selection-header View button.
-2. **Selection validity** — Show only actions that make sense for the current
-   selection:
-   - **Single-select only** (Edit, “create from this record”, …): render when
-     `selectedCount === 1`; **hide** when multi-select (do not leave a
-     permanently disabled control cluttering the bar).
-   - **Multi-select capable** (Delete, Print, bulk status, …): show for
-     `selectedCount >= 1`.
-   - Shared standard Edit already disables when `selectedCount !== 1` inside
-     `TableSelectionBar`; feature `actions` should **hide** single-only buttons
-     instead of always rendering them disabled.
-3. **Permissions / feature gates** — Still honor `canEdit` / `canDelete` and
-   feature flags. Hide actions the user cannot use, same as the row.
-4. **Same handler semantics** — Selection actions should call the same open /
-   mutate helpers as the row (e.g. `openEditX(selected[0])`, bulk delete with
-   all selected ids). Do not invent a second code path with different behavior.
-5. **Mobile + desktop** — If the workspace has both a desktop table and a mobile
-   list, keep row actions and both selection toolbars in sync (still excluding
-   View from the selection header).
+ row, wire the same capability into `TableSelectionToolbar` (`onEdit`,
+ `onDelete`, and/or `actions`). Do **not** add a selection-header View button.
+2. **Group vs single placement** — On the selection bar:
+ - **Multi-select / bulk** actions (Print, Map, mark complete, change status,
+ assign route, export, manage items, mark cleared, …) render as **standalone
+ outline buttons** outside `TableSelectionActionsMenu`.
+ - **Single-select only** secondary actions (create invoice from appointment,
+ open documents, deliver one barcode, loan pay/adjust, …) live inside
+ `TableSelectionActionsMenu`. Hide the menu when nothing single-select applies.
+ - Standard Edit/Delete stay on the bar via toolbar props (not the overflow).
+3. **Selection validity** — Show only actions that make sense for the current
+ selection:
+ - **Single-select only** (Edit, “create from this record”, …): render when
+ `selectedCount === 1`; **hide** when multi-select (do not leave a
+ permanently disabled control cluttering the bar).
+ - **Multi-select capable** (Delete, Print, bulk status, …): show for
+ `selectedCount >= 1`.
+ - Shared standard Edit already disables when `selectedCount !== 1` inside
+ `TableSelectionBar`; feature `actions` should **hide** single-only buttons
+ instead of always rendering them disabled.
+4. **Permissions / feature gates** — Still honor `canEdit` / `canDelete` and
+ feature flags. Hide actions the user cannot use, same as the row.
+5. **Same handler semantics** — Selection actions should call the same open /
+ mutate helpers as the row (e.g. `openEditX(selected[0])`, bulk delete with
+ all selected ids). Do not invent a second code path with different behavior.
+6. **Mobile + desktop** — If the workspace has both a desktop table and a mobile
+ list, keep row actions and both selection toolbars in sync (still excluding
+ View from the selection header).
 
 ```tsx
-// ✅ GOOD — row action also on selection header; View omitted (row click opens view)
+// ✅ GOOD — bulk outside; single-select secondary in Actions menu; no View on bar
 <TableSelectionToolbar
-  selectedIds={selectedIds}
-  pageRowIds={pageIds}
-  onSelectedIdsChange={setSelectedIds}
-  onEdit={() => selected[0] && openEdit(selected[0])}
-  onDelete={() => requestDelete(selected)}
-  canEdit={canUpdate}
-  canDelete={canDelete}
-  actions={
-    <>
-      {selectedIds.length === 1 && canCreateInvoice ? (
-        <Button /* create invoice from selected[0] */ />
-      ) : null}
-      <Button /* print — valid for single and multi */ />
-    </>
-  }
+ selectedIds={selectedIds}
+ pageRowIds={pageIds}
+ onSelectedIdsChange={setSelectedIds}
+ onEdit={() => selected[0] && openEdit(selected[0])}
+ onDelete={() => requestDelete(selected)}
+ canEdit={canUpdate}
+ canDelete={canDelete}
+ actions={
+ <>
+ <Button /* print — multi */ />
+ <Button /* mark complete — multi */ />
+ <TableSelectionActionsMenu hidden={selectedIds.length !== 1}>
+ {/* create invoice / documents / … single-only */}
+ </TableSelectionActionsMenu>
+ </>
+ }
 />
 ```
 
@@ -68,10 +77,19 @@ act on records; the header must offer the same non-view set.
 // row still has Print / Retry sync / Map with no selection equivalents
 ```
 
+```tsx
+// ❌ BAD — bulk status buried in Actions while single-select create is a loose button
+<TableSelectionActionsMenu>
+ <TableSelectionActionItem /* change status — multi */ />
+</TableSelectionActionsMenu>
+```
+
 ## Checklist
 
 - [ ] Every non-view row action has a selection-header counterpart
 - [ ] Selection header has no View button (row click/tap opens view)
+- [ ] Multi/bulk actions are standalone buttons outside Actions
+- [ ] Single-select secondary actions are inside Actions (menu hidden when N≠1)
 - [ ] Single-only actions hidden when `selectedCount !== 1`
 - [ ] Multi actions work on the full selection
 - [ ] Permission gates match the row

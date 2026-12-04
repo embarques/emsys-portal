@@ -100,6 +100,17 @@ export function RecordViewSheet({ open, onOpenChange, children }: RecordViewShee
   );
 }
 
+function isPortaledFloatingUi(target: EventTarget | null) {
+  return (
+    target instanceof Element &&
+    Boolean(
+      target.closest(
+        "[data-radix-popper-content-wrapper], [data-radix-menu-content], [data-radix-select-content], [data-radix-popover-content]",
+      ),
+    )
+  );
+}
+
 export function RecordViewSheetContent({ children, className }: RecordViewSheetContentProps) {
   return (
     <SheetContent
@@ -116,6 +127,22 @@ export function RecordViewSheetContent({ children, className }: RecordViewSheetC
         const target = event.currentTarget;
         if (target instanceof HTMLElement) {
           target.focus();
+        }
+      }}
+      // Tab-scoped sheets are non-modal. Nested portaled menus/popovers can
+      // otherwise light-dismiss the whole record view when they close (focus
+      // moves outside the sheet layer, or the pointer lands on the menu).
+      onFocusOutside={(event) => {
+        event.preventDefault();
+      }}
+      onPointerDownOutside={(event) => {
+        if (isPortaledFloatingUi(event.detail.originalEvent.target)) {
+          event.preventDefault();
+        }
+      }}
+      onInteractOutside={(event) => {
+        if (isPortaledFloatingUi(event.target)) {
+          event.preventDefault();
         }
       }}
     >

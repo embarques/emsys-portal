@@ -7,7 +7,6 @@ import { useAuth } from "@/lib/auth/hooks/use-auth";
 import {
   CalendarDays,
   CheckCircle2,
-  Eye,
   FilePenLine,
   Info,
   Map as MapIcon,
@@ -82,7 +81,6 @@ type OrderViewSheetProps = {
   onMarkIncomplete?: (order: Order) => void;
   canManageCompletion?: boolean;
   onAssignRoute?: (order: Order) => void;
-  onViewRoute?: (order: Order) => void;
   onClearRoute?: (order: Order) => void;
   /** Hide route actions in route-appointments mode. */
   canManageRoutes?: boolean;
@@ -159,7 +157,6 @@ export function OrderViewSheet({
   onMarkIncomplete,
   canManageCompletion,
   onAssignRoute,
-  onViewRoute,
   onClearRoute,
   canManageRoutes = true,
   canEdit,
@@ -192,19 +189,17 @@ export function OrderViewSheet({
   const showMarkComplete = Boolean(onMarkComplete) && allowCompletion && !order.completed;
   const showMarkIncomplete = Boolean(onMarkIncomplete) && allowCompletion && order.completed;
   const showAssignRoute = canManageRoutes && Boolean(onAssignRoute);
-  const showViewRoute = canManageRoutes && Boolean(onViewRoute);
   const showClearRoute = canManageRoutes && Boolean(onClearRoute);
-  const showRouteActions = showAssignRoute || showViewRoute || showClearRoute;
+  const showRouteActions = showAssignRoute || showClearRoute;
   const showSecondaryActionsMenu = Boolean(
     onCreateInvoice ||
       showMarkComplete ||
       showMarkIncomplete ||
       showRouteActions ||
-      onMap ||
       allowRequestChange,
   );
   const showFooter = Boolean(
-    showSecondaryActionsMenu || onPrint || allowEdit || allowDelete,
+    showSecondaryActionsMenu || onPrint || onMap || allowEdit || allowDelete,
   );
   const viewTabs: ViewSheetTab[] = ["overview", "history"];
 
@@ -375,6 +370,19 @@ export function OrderViewSheet({
                     {isPrinting ? t("orders.actions.preparing") : t("orders.actions.print")}
                   </Button>
                 ) : null}
+                {onMap ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={actionsDisabled}
+                    onClick={() => onMap(order)}
+                    className={cn("whitespace-nowrap", tableSelectionActionStyles.map)}
+                  >
+                    <MapIcon className="size-4" />
+                    {t(canManageRoutes === false ? "orders.actions.viewInMap" : "orders.actions.map")}
+                  </Button>
+                ) : null}
                 <TableSelectionActionsMenu
                   hidden={!showSecondaryActionsMenu}
                   disabled={actionsDisabled}
@@ -426,16 +434,6 @@ export function OrderViewSheet({
                       {t("orders.actions.assignRoute")}
                     </TableSelectionActionItem>
                   ) : null}
-                  {showViewRoute && onViewRoute ? (
-                    <TableSelectionActionItem
-                      disabled={!hasRoute}
-                      onSelect={() => onViewRoute(order)}
-                      className={tableSelectionActionMenuStyles.view}
-                    >
-                      <Eye className="size-4" />
-                      {t("orders.actions.viewRoute")}
-                    </TableSelectionActionItem>
-                  ) : null}
                   {showClearRoute && onClearRoute ? (
                     <TableSelectionActionItem
                       disabled={actionsDisabled || !canClearRoute}
@@ -443,11 +441,11 @@ export function OrderViewSheet({
                       className={tableSelectionActionMenuStyles.caution}
                     >
                       <RouteOff className="size-4" />
-                      {t("orders.actions.clearRoute")}
+                      {t("orders.actions.unassignRoute")}
                     </TableSelectionActionItem>
                   ) : null}
 
-                  {(onMap || allowRequestChange) &&
+                  {allowRequestChange &&
                   (onCreateInvoice ||
                     showMarkComplete ||
                     showMarkIncomplete ||
@@ -455,16 +453,6 @@ export function OrderViewSheet({
                     <TableSelectionActionSeparator />
                   ) : null}
 
-                  {onMap ? (
-                    <TableSelectionActionItem
-                      disabled={actionsDisabled}
-                      onSelect={() => onMap(order)}
-                      className={tableSelectionActionMenuStyles.map}
-                    >
-                      <MapIcon className="size-4" />
-                      {t(canManageRoutes === false ? "orders.actions.viewInMap" : "orders.actions.map")}
-                    </TableSelectionActionItem>
-                  ) : null}
                   {allowRequestChange ? (
                     <TableSelectionActionItem asChild className={tableSelectionActionMenuStyles.request}>
                       <Link href={changeRequestHref("pickup", String(order.id))}>

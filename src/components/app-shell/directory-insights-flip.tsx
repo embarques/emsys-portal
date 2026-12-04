@@ -26,7 +26,7 @@ type DirectoryInsightsToggleProps = {
   className?: string;
 };
 
-/** Header control that flips the directory table to the insights face. */
+/** Table-toolbar control that flips the directory table to the insights face. */
 export function DirectoryInsightsToggle({
   open,
   onOpenChange,

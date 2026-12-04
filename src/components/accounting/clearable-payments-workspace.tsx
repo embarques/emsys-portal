@@ -8,10 +8,6 @@ import { DataTable } from "@/components/app-shell/data-table";
 import { TablePaginationControls } from "@/components/app-shell/table-pagination-controls";
 import { useFeedback } from "@/components/app-shell/feedback-provider";
 import { PageHeader } from "@/components/app-shell/page-header";
-import {
-  TableSelectionActionsMenu,
-  TableSelectionActionItem
-} from "@/components/app-shell/table-selection-actions-menu";
 import { TableSelectionToolbar } from "@/components/app-shell/table-selection-toolbar";
 import { TableDirectoryToolbar } from "@/components/app-shell/table-directory-toolbar";
 import { TableSearchInput } from "@/components/app-shell/table-search-input";
@@ -53,8 +49,9 @@ import { countCompleteFilterRows, type TableFilterRowState } from "@/lib/table/f
 import { useLocalizedFilterFields } from "@/lib/table/hooks/use-localized-filter-fields";
 import { useTablePageSize } from "@/lib/table/hooks/use-table-page-size";
 import { useTableSort } from "@/lib/table/use-table-sort";
-import { tableSelectionActionMenuStyles } from "@/lib/table/selection-action-styles";
+import { tableSelectionActionStyles } from "@/lib/table/selection-action-styles";
 import type { DataTableColumn } from "@/lib/table/types";
+import { cn } from "@/lib/utils";
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -300,19 +297,19 @@ export function ClearablePaymentsWorkspace({ config }: ClearablePaymentsWorkspac
           canEdit={false}
           canDelete={false}
           actions={
-            <TableSelectionActionsMenu
-              disabled={isSaving}
-              hidden={!(canUpdate && selectedOutstanding.length > 0)}
-            >
-              <TableSelectionActionItem
+            canUpdate && selectedOutstanding.length > 0 ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
                 disabled={isSaving}
-                onSelect={() => markPaymentsCleared(selectedOutstanding)}
-                className={tableSelectionActionMenuStyles.complete}
+                onClick={() => markPaymentsCleared(selectedOutstanding)}
+                className={cn("whitespace-nowrap", tableSelectionActionStyles.complete)}
               >
                 <CheckCircle2 className="size-4" />
                 {t(`${i18n}.actions.markCleared`)}
-              </TableSelectionActionItem>
-            </TableSelectionActionsMenu>
+              </Button>
+            ) : null
           }
         />
 

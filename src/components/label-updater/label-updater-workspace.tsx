@@ -26,7 +26,12 @@ import { useContainerPicker } from "@/lib/containers/hooks/use-containers";
 import { formatFormMutationError } from "@/lib/errors";
 import { useApplyBarcodeScan, useApplyBarcodeScanBulk } from "@/lib/labels/hooks/use-label-updater";
 import { useBarcodeStatusOptions } from "@/lib/labels/hooks/use-label-display";
-import { isProtectedBarcodeStatusId, type LabelUpdateResult } from "@/lib/labels/types";
+import { isConduceBarcode } from "@/lib/labels/route-assignment-policy";
+import {
+  CONDUCE_BARCODE_STATUS,
+  isProtectedBarcodeStatusId,
+  type LabelUpdateResult,
+} from "@/lib/labels/types";
 import { useTranslation } from "@/lib/i18n";
 import { useApplyCreatedOnTabReturn } from "@/lib/layout/hooks/use-apply-created-on-tab-return";
 import { useWorkspaceTabs } from "@/lib/layout/hooks/use-workspace-tabs";
@@ -35,8 +40,9 @@ import {
   WORKSPACE_TAB_SECTION_COLORS,
 } from "@/lib/layout/workspace-tab-colors";
 import {
-  DAILY_ROUTES_DIRECTORY_VARIANT,
   DELIVERY_BRANCH_CODE,
+  DELIVERY_ROUTE_FORM_FEATURE,
+  DELIVERY_ROUTES_DIRECTORY_VARIANT,
 } from "@/lib/pickup-delivery-routes/directory-variant";
 import { formatActiveRouteAssignmentLabel } from "@/lib/pickup-delivery-routes/display";
 import { useDailyRoutePicker } from "@/lib/pickup-delivery-routes/hooks/use-pickup-delivery-routes";
@@ -129,15 +135,53 @@ export function LabelUpdaterWorkspace() {
   const canEditSelectedStatus = Boolean(
     selectedStatus && !isProtectedBarcodeStatusId(selectedStatus.id),
   );
+  const conduceStatusId = useMemo(() => {
+    const fromCatalog = barcodeStatusOptions.find((entry) => isConduceBarcode(entry));
+    return String(fromCatalog?.id ?? CONDUCE_BARCODE_STATUS.id);
+  }, [barcodeStatusOptions]);
+
   const { markPendingAdd } = useApplyCreatedOnTabReturn((feature, id) => {
     if (feature === "containers") {
       setNewContainerId(id);
       return;
     }
-    if (feature === DAILY_ROUTES_DIRECTORY_VARIANT.formFeature) {
+    if (feature === DELIVERY_ROUTE_FORM_FEATURE) {
       setNewRouteRecordId(id);
+      setNewStatusId(conduceStatusId);
+      setFormError(null);
     }
   });
+
+  function handleStatusChange(value: string) {
+    const option = barcodeStatusOptions.find((entry) => String(entry.id) === value);
+    if (option && isConduceBarcode(option) && !newRouteRecordId.trim()) {
+      setNewStatusId(value);
+      setFormError(t("labels.errors.conduceRequiresRoute"));
+      return;
+    }
+    setFormError(null);
+    setNewStatusId(value);
+    // Free (non-CONDUCE) statuses cannot stay paired with a daily route selection.
+    if (value.trim() && !(option && isConduceBarcode(option)) && newRouteRecordId.trim()) {
+      setNewRouteRecordId("");
+    }
+    if (!value.trim() && newRouteRecordId.trim()) {
+      setNewRouteRecordId("");
+    }
+  }
+
+  function handleRouteChange(value: string) {
+    setNewRouteRecordId(value);
+    if (value.trim()) {
+      setNewStatusId(conduceStatusId);
+      setFormError(null);
+      return;
+    }
+    if (isConduceBarcode(selectedStatus)) {
+      setNewStatusId("");
+    }
+    setFormError(null);
+  }
 
   const isSubmitting = applyScanMutation.isPending || applyBulkMutation.isPending;
   const resultsTabEnabled = results.length > 0;
@@ -216,12 +260,12 @@ export function LabelUpdaterWorkspace() {
   }
 
   function openNewRoute() {
-    markPendingAdd(DAILY_ROUTES_DIRECTORY_VARIANT.formFeature);
+    markPendingAdd(DELIVERY_ROUTE_FORM_FEATURE);
     openFormTab({
-      feature: DAILY_ROUTES_DIRECTORY_VARIANT.formFeature,
-      baseHref: DAILY_ROUTES_DIRECTORY_VARIANT.baseHref,
+      feature: DELIVERY_ROUTE_FORM_FEATURE,
+      baseHref: DELIVERY_ROUTES_DIRECTORY_VARIANT.baseHref,
       mode: "add",
-      label: t("routes.dailyRoutes.addTabLabel"),
+      label: t("routes.deliveryRoutes.addTabLabel"),
       closeOnSave: true,
     });
   }
@@ -229,11 +273,11 @@ export function LabelUpdaterWorkspace() {
   function openEditRoute() {
     if (!selectedRoute) return;
     openFormTab({
-      feature: DAILY_ROUTES_DIRECTORY_VARIANT.formFeature,
-      baseHref: DAILY_ROUTES_DIRECTORY_VARIANT.baseHref,
+      feature: DELIVERY_ROUTE_FORM_FEATURE,
+      baseHref: DELIVERY_ROUTES_DIRECTORY_VARIANT.baseHref,
       mode: "edit",
       entityId: selectedRoute.id,
-      label: t("routes.dailyRoutes.editTabLabel", {
+      label: t("routes.deliveryRoutes.editTabLabel", {
         name: formatActiveRouteAssignmentLabel(selectedRoute, t),
       }),
     });
@@ -265,6 +309,12 @@ export function LabelUpdaterWorkspace() {
   async function applyBarcodes(rawValue: string) {
     const barcodes = parseBarcodeEntries(rawValue);
     if (barcodes.length === 0 || isSubmitting || submissionInFlight.current) return;
+
+    if (isConduceBarcode(selectedStatus) && !changeRoute) {
+      setFormError(t("labels.errors.conduceRequiresRoute"));
+      focusBarcodeField();
+      return;
+    }
 
     submissionInFlight.current = true;
     setFormError(null);
@@ -425,39 +475,6 @@ export function LabelUpdaterWorkspace() {
                   <FormSection
                     variant="card"
                     className="min-w-0"
-                    icon={Tag}
-                    title={t("labels.updater.options.newStatus")}
-                    action={(
-                      <FieldEntityActions
-                        onAdd={openNewStatus}
-                        onEdit={canEditSelectedStatus ? openEditStatus : undefined}
-                        hasSelection={Boolean(selectedStatus)}
-                        addIcon={Tag}
-                      />
-                    )}
-                  >
-                    <SearchableSelect
-                      id="newStatus"
-                      value={newStatusId}
-                      onValueChange={setNewStatusId}
-                      wrapLabels
-                      placeholder={t("labels.updater.options.statusPlaceholder")}
-                      searchPlaceholder={t("labels.updater.search.statuses")}
-                      aria-label={t("labels.updater.options.newStatus")}
-                      options={[
-                        { value: "", label: t("labels.updater.options.statusPlaceholder") },
-                        ...barcodeStatusOptions.map((option) => ({
-                          value: String(option.id),
-                          label: option.label,
-                          keywords: [option.name],
-                        })),
-                      ]}
-                    />
-                  </FormSection>
-
-                  <FormSection
-                    variant="card"
-                    className="min-w-0"
                     icon={ContainerIcon}
                     title={t("labels.updater.options.newContainer")}
                     action={(
@@ -491,6 +508,39 @@ export function LabelUpdaterWorkspace() {
                   <FormSection
                     variant="card"
                     className="min-w-0"
+                    icon={Tag}
+                    title={t("labels.updater.options.newStatus")}
+                    action={(
+                      <FieldEntityActions
+                        onAdd={openNewStatus}
+                        onEdit={canEditSelectedStatus ? openEditStatus : undefined}
+                        hasSelection={Boolean(selectedStatus)}
+                        addIcon={Tag}
+                      />
+                    )}
+                  >
+                    <SearchableSelect
+                      id="newStatus"
+                      value={newStatusId}
+                      onValueChange={handleStatusChange}
+                      wrapLabels
+                      placeholder={t("labels.updater.options.statusPlaceholder")}
+                      searchPlaceholder={t("labels.updater.search.statuses")}
+                      aria-label={t("labels.updater.options.newStatus")}
+                      options={[
+                        { value: "", label: t("labels.updater.options.statusPlaceholder") },
+                        ...barcodeStatusOptions.map((option) => ({
+                          value: String(option.id),
+                          label: option.label,
+                          keywords: [option.name],
+                        })),
+                      ]}
+                    />
+                  </FormSection>
+
+                  <FormSection
+                    variant="card"
+                    className="min-w-0"
                     icon={RouteIcon}
                     title={t("labels.updater.options.newRoute")}
                     action={(
@@ -505,7 +555,7 @@ export function LabelUpdaterWorkspace() {
                     <SearchableSelect
                       id="newRoute"
                       value={newRouteRecordId}
-                      onValueChange={setNewRouteRecordId}
+                      onValueChange={handleRouteChange}
                       wrapLabels
                       placeholder={t("labels.updater.options.routePlaceholder")}
                       searchPlaceholder={t("labels.updater.search.routes")}

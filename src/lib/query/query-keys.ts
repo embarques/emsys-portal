@@ -91,6 +91,8 @@ export const queryKeys = {
       [...queryKeys.insights.all, "histogram", resource] as const,
     invoiceSenders: (companyId: string | null) =>
       [...queryKeys.insights.all, "invoice-senders", companyId] as const,
+    pendingAppointmentsByCity: (companyId: string | null) =>
+      [...queryKeys.insights.all, "pending-appointments-by-city", companyId] as const,
   },
   reports: {
     all: ["reports"] as const,

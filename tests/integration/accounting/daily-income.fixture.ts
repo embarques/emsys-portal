@@ -136,7 +136,7 @@ async function logIncomeStatementResponse(response: Response, context: string) {
 }
 
 async function waitForCloseoutBadge(main: Locator) {
-  await expect(main.getByText(/No closeout for this date|(?:Active|Inactive) · #/)).toBeVisible({
+  await expect(main.getByText(/No closeout for this date|(?:Active|Inactive) · Closeout #/)).toBeVisible({
     timeout: 15_000,
   });
 }
@@ -228,7 +228,7 @@ type RegisterInvoiceTransactionOptions = {
 
 /** Wait until the closeout badge and transaction list have finished loading. */
 export async function waitForCloseoutTransactionsReady(main: Locator) {
-  await expect(main.getByText(/^Active · #/)).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByText(/^Active · Closeout #/)).toBeVisible({ timeout: 15_000 });
   await expect(main.getByText("Loading transactions")).toHaveCount(0, { timeout: 30_000 });
 }
 
@@ -277,8 +277,8 @@ export async function expectRegisterInvoiceSuccessToast(page: Page, invoiceNumbe
 
 /** After a successful save, the wizard stays open with employee and payment method retained. */
 export async function expectRegisterInvoiceWizardReadyForNextEntry(page: Page, wizard: Locator) {
-  // Batch continue returns to Payment discovery ("Register Invoice Payment"), not create-new.
-  await expect(page.getByRole("heading", { name: "Register Invoice Payment" })).toBeVisible();
+  // Batch continue returns to Payment discovery ("Register invoice payment"), not create-new.
+  await expect(page.getByRole("heading", { name: "Register invoice payment" })).toBeVisible();
   await expect(wizard.locator("#journal-employee")).not.toHaveValue("");
   await expect(wizard.locator("#journal-payment")).not.toHaveValue("");
   await expect(wizard.locator("#journal-invoice-number")).toHaveValue("");
@@ -368,7 +368,7 @@ export const DAILY_INCOME_TRANSACTION_SPECS: DailyIncomeTransactionSpec[] = [
   {
     slug: "register-invoice",
     label: "Payment",
-    headerTitle: "Register Invoice Payment",
+    headerTitle: "Register invoice payment",
     sectionTitle: "Invoice information",
     needsRegisterInvoice: true,
     needsPaymentMethod: true,
@@ -376,7 +376,7 @@ export const DAILY_INCOME_TRANSACTION_SPECS: DailyIncomeTransactionSpec[] = [
   {
     slug: "register-payment",
     label: "Payment",
-    headerTitle: "Register Invoice Payment",
+    headerTitle: "Register invoice payment",
     sectionTitle: "Payment information",
     needsInvoice: true,
     needsPaymentMethod: true,
@@ -486,7 +486,7 @@ export async function openAddTransactionWizard(
   const wizard = await resolveTransactionWizardSurface(page);
   const headerTitle =
     (spec?.slug ? DAILY_INCOME_TRANSACTION_SPECS.find((entry) => entry.slug === spec.slug)?.headerTitle : undefined) ??
-    "Register Invoice Payment";
+    "Register invoice payment";
   await expect(page.getByRole("heading", { name: headerTitle })).toBeVisible();
   if (spec?.needsRegisterInvoice) {
     await wizard.locator("#journal-invoice").click();

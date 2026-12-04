@@ -19,6 +19,11 @@
   "addresses": {
     "sheetTitle": "Customer addresses",
     "addAddress": "Add new address",
+    "addDialogTitle": "Add new address",
+    "addDialogDescription": "Add an address for {{name}}. It will be selected automatically after you save.",
+    "editDialogTitle": "Update address",
+    "editDialogDescription": "Update the address for {{name}}. Choose a Google suggestion to verify the location.",
+    "editDialogMissing": "This address could not be found on the customer record.",
     "matchedBadge": "Matched",
     "primaryPrefix": "Primary:",
     "countBadge": "{{count}} addresses",

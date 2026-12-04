@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useWorkspaceQuery } from "@/lib/query/use-workspace-query";
 
 import {
+  addInvoiceComment,
   createInvoice,
   deleteInvoice,
   deleteInvoices,
@@ -23,14 +24,49 @@ import {
 } from "@/lib/invoices/invoice-stats";
 import { useInsightsKpis } from "@/lib/insights/hooks/use-insights-kpis";
 import type { NewInvoiceStatPeriod } from "@/lib/invoices/new-invoice-stats";
+import type { PaginatedResult } from "@/lib/api/types";
 import {
   DEFAULT_INVOICE_LIST_PARAMS,
+  type Invoice,
   type InvoiceFormValues,
   type InvoiceListParams,
   type InvoiceSearchFilter,
   type LegacyInvoiceSyncRequest,
 } from "@/lib/invoices/types";
 import { queryKeys } from "@/lib/query/query-keys";
+
+function isInvoiceListResult(value: unknown): value is PaginatedResult<Invoice> {
+  return Boolean(
+    value &&
+      typeof value === "object" &&
+      Array.isArray((value as PaginatedResult<Invoice>).items),
+  );
+}
+
+/** Keep directory rows in sync with detail after merchandise / invoice updates. */
+function upsertInvoiceInCaches(
+  queryClient: ReturnType<typeof useQueryClient>,
+  invoice: Invoice,
+) {
+  queryClient.setQueryData(queryKeys.invoices.detail(invoice.invoiceId), invoice);
+  queryClient.setQueriesData({ queryKey: queryKeys.invoices.lists() }, (current) => {
+    if (!isInvoiceListResult(current)) return current;
+    const index = current.items.findIndex((row) => row.invoiceId === invoice.invoiceId);
+    if (index < 0) return current;
+    const items = current.items.slice();
+    const previous = items[index];
+    items[index] = {
+      ...previous,
+      ...invoice,
+      // List rows may omit nested collections; keep prior sparse data when empty.
+      lineItems: invoice.lineItems.length > 0 ? invoice.lineItems : previous.lineItems,
+      comments: invoice.comments.length > 0 ? invoice.comments : previous.comments,
+      payments: invoice.payments.length > 0 ? invoice.payments : previous.payments,
+      activity: invoice.activity.length > 0 ? invoice.activity : previous.activity,
+    };
+    return { ...current, items };
+  });
+}
 
 type InvoiceStatsOptions = {
   enabled?: boolean;
@@ -156,11 +192,30 @@ export function useUpdateInvoice() {
       updateInvoice(input.invoiceId, input.values, input.context, {
         removeBarcodeIdsByDetail: input.removeBarcodeIdsByDetail,
       }),
-    onSuccess: (invoice) =>
-      Promise.all([
+    onSuccess: async (invoice) => {
+      upsertInvoiceInCaches(queryClient, invoice);
+      // Refetch list/stats, then re-apply reconciled totals so a lagging GET
+      // cannot wipe the merchandise cost we just saved.
+      await invalidateInvoices(queryClient);
+      upsertInvoiceInCaches(queryClient, invoice);
+    },
+  });
+}
+
+export function useAddInvoiceComment() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: { invoiceId: string; description: string }) =>
+      addInvoiceComment(input.invoiceId, input.description),
+    onSuccess: async (invoice) => {
+      upsertInvoiceInCaches(queryClient, invoice);
+      await Promise.all([
         invalidateInvoices(queryClient),
-        queryClient.invalidateQueries({ queryKey: queryKeys.invoices.detail(invoice.invoiceId) }),
-      ]),
+        queryClient.invalidateQueries({ queryKey: queryKeys.orders.all }),
+      ]);
+      upsertInvoiceInCaches(queryClient, invoice);
+    },
   });
 }
 

@@ -43,14 +43,43 @@
   },
   "chartOfAccounts": {
     "title": "Chart of Accounts",
-    "description": "Define income, expense, bank, and other categories used to classify financial transactions.",
+    "description": "Define income, expense, bank, and other categories for new EMSYS postings. Legacy accounting history stays in the legacy system.",
     "noun": "accounts",
     "entity": "Account",
     "searchPlaceholder": "Search accounts",
     "empty": "No accounts match your search.",
     "emptyNone": "No accounts yet.",
+    "emptyTree": "No accounts in the hierarchy yet.",
     "addAccount": "New account",
+    "addChild": "Add child",
     "loading": "Loading accounts…",
+    "views": {
+      "tree": "Tree",
+      "list": "List",
+      "label": "View"
+    },
+    "postingKind": {
+      "group": "Group",
+      "ledger": "Ledger"
+    },
+    "roles": {
+      "cash": "Cash",
+      "bank": "Bank",
+      "receivable": "Receivable",
+      "revenue": "Revenue",
+      "contraRevenue": "Contra revenue",
+      "expense": "Expense",
+      "liability": "Liability",
+      "equity": "Equity",
+      "loan": "Loan",
+      "asset": "Asset"
+    },
+    "tree": {
+      "expand": "Expand",
+      "collapse": "Collapse"
+    },
+    "treeSummary": "Showing {{count}} accounts in hierarchy",
+    "treeSummaryFiltered": "Showing {{count}} matching accounts in hierarchy",
     "columns": {
       "id": "#",
       "type": "Type",
@@ -88,10 +117,15 @@
       "editTitle": "Edit account",
       "createDescription": "Add a new account to the accounting catalog.",
       "editDescription": "Update the selected chart account.",
+      "sections": {
+        "account": "Account"
+      },
       "fields": {
         "displayName": "Account name",
         "type": "Account type",
         "branch": "Branch",
+        "classification": "Classification",
+        "subType": "Subtype",
         "parent": "Parent account",
         "description": "Description",
         "code": "Account code (4 digits)"
@@ -100,6 +134,10 @@
         "type": "Select account type",
         "branch": "All branches",
         "branchSearch": "Search branches…",
+        "classification": "Select classification",
+        "classificationSearch": "Search classifications…",
+        "subType": "Select subtype",
+        "subTypeSearch": "Search subtypes…",
         "parent": "Not a sub-account",
         "parentSearch": "Search accounts…"
       },
@@ -110,7 +148,10 @@
       "hints": {
         "typeChange": "Changing the type can affect how this account is used in reports.",
         "bankParent": "Bank accounts sit under the general Bank account. Choose another bank as the parent to create a sub-bank account.",
-        "cashParent": "To create a cash account, choose Cash on hand (or another cash account) as the parent."
+        "cashParent": "To create a cash account, choose Cash on hand (or another cash account) as the parent.",
+        "parentFromTree": "Parent comes from the account you selected in the chart tree.",
+        "typeFromTree": "Account type is set from the parent in the chart tree.",
+        "nestedParentLocked": "This account is nested under a cash or bank parent. Change the parent in the chart hierarchy by recreating under a different parent if needed."
       },
       "validation": {
         "displayNameRequired": "Account name is required."
@@ -120,6 +161,11 @@
     "delete": {
       "title": "Delete account?",
       "description": "This removes \"{{name}}\" from the chart of accounts."
+    },
+    "errors": {
+      "deleteProtected": "System and master chart accounts cannot be deleted.",
+      "deleteHasChildren": "Remove or reparent child accounts before deleting this account.",
+      "deleteInUse": "This account is used by journal transactions and cannot be deleted."
     },
     "toasts": {
       "created": "Account created.",
@@ -673,9 +719,9 @@
     "emptyCloseout": {
       "title": "No active closeout",
       "loading": "Checking for a closeout…",
-      "descriptionCanCreate": "Open today’s closeout for this location to start recording transactions.",
-      "descriptionOtherDate": "Nothing was found for this date. Pick another day, or open today’s closeout if it is not open yet.",
-      "descriptionUnavailable": "There is no closeout for this location and date. Switch to your branch, or ask someone with permission to open today’s closeout."
+      "descriptionCanCreate": "Use New transaction to open today’s closeout for this location and start recording activity.",
+      "descriptionOtherDate": "Nothing was found for this date. Pick another day, or use New transaction to open today’s closeout if it is not open yet.",
+      "descriptionUnavailable": "There is no closeout for this location and date. Switch to your branch, or ask someone with permission to open today’s closeout with New transaction."
     },
     "status": {
       "open": "Active",
@@ -965,6 +1011,7 @@
           "loanDecrease": "Principal Decrease",
           "loanPayment": "Loan Payment",
           "transfers": "Transfer",
+          "invoice": "Invoice",
           "invoicePayment": "Invoice Payment",
           "invoiceSurcharge": "Invoice surcharge",
           "invoiceDiscount": "Invoice discount",
@@ -1012,7 +1059,7 @@
         "sectionTitle": "Invoice information"
       },
       "payment": {
-        "label": "Register Invoice Payment",
+        "label": "Register invoice payment",
         "shortLabel": "Payment",
         "description": "Record a payment for an existing invoice",
         "sectionTitle": "Payment information"
@@ -1131,6 +1178,8 @@
         "transferTo": "To account",
         "amount": "Amount",
         "paymentAmount": "Payment amount",
+        "discountAmount": "Discount amount",
+        "surchargeAmount": "Surcharge amount",
         "description": "Description",
         "cost": "Cost",
         "balance": "Balance",
@@ -1254,6 +1303,7 @@
         "balancePreview": "Balance: {{amount}}",
         "previousBalance": "Previous balance",
         "newBalance": "New balance",
+        "balanceImpact": "Balance impact",
         "sender": "Sender: {{name}}",
         "receiver": "Receiver: {{name}}"
       },
@@ -2068,12 +2118,137 @@
     "loanIssued": "Issued / increased",
     "loanPayments": "Payments received",
     "net": "Net income",
+    "netByAccount": "Net by account",
     "summaryTitle": "Reconciliation summary",
-    "summarySubtitle": "{{count}} selected · main and sub-account totals",
+    "summarySubtitle": "{{count}} selected · main, sub-account, and money-account totals",
     "selectedCount": "Selected:",
     "totalCount": "Transactions:",
     "clearSelection": "Clear selection",
-    "reconcileSelected": "Reconcile selected",
+    "reconcileSelected": "Reconcile",
+    "actions": {
+      "reconcile": "Reconcile"
+    },
+    "workflow": {
+      "typeSelector": {
+        "title": "Reconcile",
+        "description": "Choose how to narrow pending transactions before you select and reconcile."
+      },
+      "steps": {
+        "selectMode": "Choose filter",
+        "criteria": "Criteria"
+      },
+      "methodSteps": {
+        "stepTitle": "Step {{current}} of {{total}}: {{group}} · {{method}}",
+        "stepSummary": "{{stepCount}} in this method · {{selectedCount}} selected total",
+        "chunkHint": "Batch {{current}} of {{total}} for this method ({{count}} transactions).",
+        "footerCount": "{{stepCount}} in this step · {{selectedCount}} selected",
+        "reconcileStep": "Reconcile {{method}}",
+        "stepComplete": "{{method}} reconciled. Continue with the next payment method.",
+        "noMethod": "No payment method",
+        "groups": {
+          "cash": "Cash",
+          "bank": "Bank",
+          "other": "Other"
+        }
+      },
+      "modes": {
+        "supervisor": {
+          "label": "By supervisor",
+          "description": "Filter by the responsible supervisor or employee."
+        },
+        "dailyRoute": {
+          "label": "By daily route",
+          "description": "Use the daily route’s supervisor to filter the queue."
+        },
+        "date": {
+          "label": "By date",
+          "description": "Before, after, a specific day, or a date range."
+        },
+        "paymentMethod": {
+          "label": "By payment method",
+          "description": "Cash, check, Zelle, deposit, or credit card."
+        },
+        "accountName": {
+          "label": "By account name",
+          "description": "Filter by a chart of accounts name."
+        },
+        "accountType": {
+          "label": "By account type",
+          "description": "Filter by asset, bank, expense, revenue, or loan accounts."
+        }
+      },
+      "criteria": {
+        "supervisor": {
+          "title": "Reconcile by supervisor",
+          "description": "Show pending transactions assigned to this supervisor or employee."
+        },
+        "dailyRoute": {
+          "title": "Reconcile by daily route",
+          "description": "Show pending transactions for the supervisor on this daily route."
+        },
+        "date": {
+          "title": "Reconcile by date",
+          "description": "Limit the queue to transactions on or relative to the dates you choose."
+        },
+        "paymentMethod": {
+          "title": "Reconcile by payment method",
+          "description": "Show pending transactions that use this payment method."
+        },
+        "accountName": {
+          "title": "Reconcile by account name",
+          "description": "Show pending transactions posted to this account."
+        },
+        "accountType": {
+          "title": "Reconcile by account type",
+          "description": "Show pending transactions posted to accounts of this type."
+        }
+      },
+      "fields": {
+        "supervisor": "Supervisor",
+        "dailyRoute": "Daily route",
+        "dateMode": "Date filter",
+        "date": "Date",
+        "startDate": "Start date",
+        "endDate": "End date",
+        "paymentMethod": "Payment method",
+        "accountName": "Account name",
+        "accountType": "Account type"
+      },
+      "placeholders": {
+        "supervisor": "Select a supervisor",
+        "searchSupervisor": "Search supervisors…",
+        "dailyRoute": "Select a daily route",
+        "dateMode": "Select a date filter",
+        "paymentMethod": "Select a payment method",
+        "accountName": "Select an account",
+        "accountType": "Select an account type"
+      },
+      "dateModes": {
+        "before": "On or before date",
+        "after": "On or after date",
+        "range": "Date range",
+        "specific": "Specific date"
+      },
+      "paymentMethods": {
+        "CASH": "Cash",
+        "CHECK": "Check",
+        "ZELLE": "Zelle",
+        "DEPOSIT": "Deposit",
+        "CREDIT-CARD": "Credit card"
+      },
+      "validation": {
+        "supervisorRequired": "Select a supervisor.",
+        "dailyRouteRequired": "Select a daily route.",
+        "dailyRouteSupervisor": "This daily route needs exactly one supervisor before it can be used.",
+        "paymentMethodRequired": "Select a payment method.",
+        "accountNameRequired": "Select an account.",
+        "accountTypeRequired": "Select an account type.",
+        "accountTypeEmpty": "No posting accounts of this type are available.",
+        "dateRequired": "Select a date.",
+        "dateRangeRequired": "Select a start and end date.",
+        "dateRangeOrder": "The start date must be on or before the end date."
+      }
+    },
     "sameMethod": "You are only able to batch reconcile transactions using the same payment method.",
     "empty": "No pending transactions to reconcile across closeouts.",
     "emptyFiltered": "No pending reconciliation transactions match your search.",
@@ -2190,7 +2365,7 @@
       }
     },
     "batchComplete": "All selected transactions are reconciled.",
-    "batchUnconfirmed": "Some results are unconfirmed. Retry the original batch to retrieve its result; no omitted transaction is labeled as failed.",
+    "batchUnconfirmed": "Some results are unconfirmed. Retry the original request to retrieve its result; an omitted transaction is not labeled as failed.",
     "confirmed": "Confirmed",
     "unconfirmed": "Not confirmed",
     "confirmedCount": "{{count}} confirmed",
@@ -2200,6 +2375,30 @@
       "invoiceOrExternalRef": "Invoice / external ref",
       "digitizedBy": "User digitized",
       "employeeResponsible": "Employee responsible"
+    },
+    "statement": {
+      "subtitle": "Review cost, payment, and balance before confirming.",
+      "columns": {
+        "transaction": "Transaction",
+        "ref": "Ref"
+      },
+      "sections": {
+        "invoiceIncome": "Income — Invoice",
+        "receiptIncome": "Income — Receipt",
+        "expenses": "Expenses",
+        "other": "Other transactions"
+      },
+      "sectionTotals": {
+        "invoiceIncome": "Total income × Invoice",
+        "receiptIncome": "Total income × Receipt",
+        "expenses": "Total expenses",
+        "other": "Total other"
+      },
+      "totals": {
+        "income": "Total income",
+        "invoiced": "Total invoiced",
+        "general": "Grand total"
+      }
     }
   },
   "changeRequests": {

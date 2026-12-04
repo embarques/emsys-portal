@@ -97,6 +97,8 @@ type Props = {
    * `invoiceId`, so callers must not use truthy `invoiceId` to detect edit mode.
    */
   isEditing?: boolean;
+  /** When editing, only manual `numberSource` invoices may change the number. */
+  invoiceNumberEditable?: boolean;
   /** Print is only available when editing a saved invoice in the database. */
   allowPrint?: boolean;
   isSubmitting?: boolean;
@@ -143,6 +145,7 @@ export function InvoiceFormWizard({
   submitLabel,
   externalError = null,
   isEditing = false,
+  invoiceNumberEditable,
   allowPrint = false,
   isSubmitting = false,
   resetAfterSave = true,
@@ -778,6 +781,7 @@ export function InvoiceFormWizard({
         key={`invoice-wizard-form-${formSessionKey}-${values.generatedInvoiceNumber ?? ""}`}
         appearance={isMobileLayout ? "phoneWizard" : "wizard"}
         isEditing={isEditing}
+        invoiceNumberEditable={invoiceNumberEditable}
         wizardStep={(step <= 3 ? step : 3) as InvoiceWizardFormStep}
         wizardTotalSteps={previewStep}
         showFooter={false}

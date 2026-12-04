@@ -10,6 +10,8 @@ import {
   FilePenLine,
   FileText,
   Filter,
+  Hash,
+  MessageSquarePlus,
   Plus,
   Printer,
   Receipt,
@@ -25,6 +27,10 @@ import {
 
 import { InvoiceCreateWizard, InvoiceEditWizard } from "@/components/invoices/invoice-form-workspace";
 import {
+  InvoiceQuickEditDialog,
+  type InvoiceQuickEditMode,
+} from "@/components/invoices/invoice-quick-edit-dialog";
+import {
   TableSelectionActionsMenu,
   TableSelectionActionItem,
   TableSelectionActionSeparator,
@@ -34,9 +40,15 @@ import {
   InvoiceFinancialActionItems,
   type InvoiceFinancialActionType,
 } from "@/components/invoices/invoice-financial-action-items";
+import {
+  InvoiceTransactionWorkflowDialog,
+  type InvoiceFastEntryType,
+} from "@/components/accounting/invoice-transaction-workflow-dialog";
 import { TransactionCloseoutSetup } from "@/components/accounting/transaction-closeout-setup";
+import type { DailyIncomeStatement } from "@/lib/accounting/daily-income/types";
 import { InvoiceLineItemsCell } from "@/components/invoices/invoice-line-items-cell";
 import { InvoiceViewSheet } from "@/components/invoices/invoice-view-sheet";
+import { InvoiceVoidDialog } from "@/components/invoices/invoice-void-dialog";
 import { DataTable } from "@/components/app-shell/data-table";
 import {
   DirectoryInsightsFlip,
@@ -103,8 +115,8 @@ import {
   getPaymentLocationLabel,
   resolveInvoicePaidStatus,
 } from "@/lib/invoices/display";
-import { buildInvoiceCommentActivity } from "@/lib/invoices/activity";
 import {
+  useAddInvoiceComment,
   useDeleteInvoices,
   useInvoice,
   useInvoiceJournals,
@@ -118,10 +130,6 @@ import { buildOrderCreatedByFilterOptions } from "@/lib/orders/display";
 import { useCurrentUser, useUserPicker } from "@/lib/users/hooks/use-users";
 import { useBranchPicker } from "@/lib/branches/hooks/use-branches";
 import { useStartTransaction } from "@/lib/accounting/daily-income/use-start-transaction";
-import {
-  transactionEntryTabGroup,
-  transactionEntryTabLabel,
-} from "@/lib/accounting/daily-income/transaction-type-config";
 import { countCompleteFilterRows } from "@/lib/table/filter-builder";
 import {
   buildTableSelectionResetKey,
@@ -133,7 +141,7 @@ import { buildInvoiceBarcodesHref } from "@/lib/barcodes/invoice-search";
 import { mapInvoiceJournalsToPayments } from "@/lib/invoices/invoice-journals";
 import {
   buildInvoiceListParams,
-  createInvoiceComment,
+  canEditInvoiceNumber,
   DEFAULT_INVOICE_LIST_PARAMS,
   getInvoiceRecordId,
   getInvoicePrimaryReceiver,
@@ -429,11 +437,15 @@ export function InvoicesWorkspace() {
   const { sort, onSortChange } = useTableSort(DEFAULT_INVOICE_LIST_PARAMS.sort, () => setPage(1));
   const [viewInvoiceId, setViewInvoiceId] = useState<string | null>(null);
   const [viewDocuments, setViewDocuments] = useState(false);
+  const [viewScrollToComments, setViewScrollToComments] = useState(false);
   const [viewOverlay, setViewOverlay] = useState<Partial<Invoice> | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Invoice | Invoice[] | null>(null);
+  const [voidInvoiceTarget, setVoidInvoiceTarget] = useState<Invoice | null>(null);
   const [addFormOpen, setAddFormOpen] = useState(false);
   const [editInvoiceId, setEditInvoiceId] = useState<string | null>(null);
   const [editWizardStep, setEditWizardStep] = useState<number | undefined>(undefined);
+  const [quickEditInvoice, setQuickEditInvoice] = useState<Invoice | null>(null);
+  const [quickEditMode, setQuickEditMode] = useState<InvoiceQuickEditMode | null>(null);
 
   const { openTab, openFormTab, isDesktopTabs } = useWorkspaceTabs();
   const canCreateInvoiceTransactions = hasPermission(
@@ -454,21 +466,22 @@ export function InvoicesWorkspace() {
     invoice: Invoice;
     type: InvoiceFinancialActionType;
   } | null>(null);
+  const [invoiceTransactionOpen, setInvoiceTransactionOpen] = useState(false);
+  const [invoiceTransactionStatement, setInvoiceTransactionStatement] =
+    useState<DailyIncomeStatement | null>(null);
+  const [invoiceTransactionType, setInvoiceTransactionType] =
+    useState<InvoiceFastEntryType | null>(null);
+  const [invoiceTransactionInvoice, setInvoiceTransactionInvoice] = useState<Invoice | null>(null);
   const startInvoiceTransaction = useStartTransaction(transactionBranch, (statement) => {
     const pending = pendingInvoiceTransaction.current;
     if (!pending) return;
     pendingInvoiceTransaction.current = null;
     closeView();
-    openFormTab({
-      feature: "daily-income-transactions",
-      baseHref: "/accounting/daily-income",
-      mode: "add",
-      entityId: String(statement.id),
-      transactionEntryType: pending.type,
-      transactionTabGroup: transactionEntryTabGroup(pending.type),
-      transactionInvoiceId: pending.invoice.invoiceId,
-      label: transactionEntryTabLabel(pending.type, t),
-    });
+    // Fast invoice entries stay in a popup with the selected invoice prefilled.
+    setInvoiceTransactionStatement(statement);
+    setInvoiceTransactionType(pending.type);
+    setInvoiceTransactionInvoice(pending.invoice);
+    setInvoiceTransactionOpen(true);
   });
   useEffect(() => {
     if (startInvoiceTransaction.error && !startInvoiceTransaction.setupOpen) {
@@ -505,10 +518,24 @@ export function InvoicesWorkspace() {
     setAddFormOpen(true);
   }
 
+  function openQuickEdit(invoice: Invoice, mode: InvoiceQuickEditMode) {
+    closeView();
+    setQuickEditInvoice(invoice);
+    setQuickEditMode(mode);
+  }
+
   function openEditForm(
     invoice: Invoice,
-    options?: { initialWizardStep?: number },
+    options?: {
+      initialWizardStep?: number;
+      quickEdit?: InvoiceQuickEditMode;
+    },
   ) {
+    if (options?.quickEdit) {
+      openQuickEdit(invoice, options.quickEdit);
+      return;
+    }
+
     closeView();
     if (isDesktopTabs) {
       openFormTab({
@@ -551,6 +578,7 @@ export function InvoicesWorkspace() {
     active: "all",
   });
   const deleteInvoicesMutation = useDeleteInvoices();
+  const addInvoiceCommentMutation = useAddInvoiceComment();
   const [printInvoiceIds, setPrintInvoiceIds] = useState<string[]>([]);
   const isPrinting = printInvoiceIds.length > 0;
   const canPrintInvoices = hasPermission(PERMISSIONS.invoicesPrint.name, PERMISSIONS.invoicesPrint.resourceType);
@@ -559,6 +587,10 @@ export function InvoicesWorkspace() {
     hasPermission(PERMISSIONS.invoicesCreateAssigned.name, PERMISSIONS.invoicesCreateAssigned.resourceType);
   const canUpdateInvoices = hasPermission(PERMISSIONS.invoicesUpdate.name, PERMISSIONS.invoicesUpdate.resourceType);
   const canDeleteInvoices = hasPermission(PERMISSIONS.invoicesDelete.name, PERMISSIONS.invoicesDelete.resourceType);
+  const canUseManualNumber = hasPermission(
+    PERMISSIONS.invoicesManualNumber.name,
+    PERMISSIONS.invoicesManualNumber.resourceType,
+  );
   const { data: detailInvoice } = useInvoice(viewInvoiceId, Boolean(viewInvoiceId));
   const invoices = useResolvedPaginatedItems(data?.items, data?.total, isFetching);
   const viewedInvoiceNumber =
@@ -619,8 +651,10 @@ export function InvoicesWorkspace() {
       ? deleteTarget
       : [deleteTarget]
     : [];
-  const deleteBlockedCount = deleteTargets.filter((invoice) => invoice.hasAccountingEntries).length;
+  const deleteBlockedTargets = deleteTargets.filter((invoice) => invoice.hasAccountingEntries);
+  const deleteBlockedCount = deleteBlockedTargets.length;
   const deleteIsBlocked = deleteBlockedCount > 0;
+  const deleteVoidTarget = deleteBlockedTargets[0] ?? null;
   const deleteBlockedMessage = deleteIsBlocked
     ? deleteBlockedCount === 1
       ? t("invoices.workspace.delete.blockedOne")
@@ -649,8 +683,12 @@ export function InvoicesWorkspace() {
     setSelectedIds((current) => (checked ? [...current, invoiceId] : current.filter((entry) => entry !== invoiceId)));
   }
 
-  function openView(invoice: Invoice, options?: { documents?: boolean }) {
+  function openView(
+    invoice: Invoice,
+    options?: { documents?: boolean; comments?: boolean },
+  ) {
     setViewDocuments(Boolean(options?.documents));
+    setViewScrollToComments(Boolean(options?.comments) && !options?.documents);
     setViewInvoiceId(invoice.invoiceId);
     setViewOverlay(null);
   }
@@ -658,6 +696,7 @@ export function InvoicesWorkspace() {
   function closeView() {
     setViewInvoiceId(null);
     setViewDocuments(false);
+    setViewScrollToComments(false);
     setViewOverlay(null);
   }
 
@@ -670,6 +709,7 @@ export function InvoicesWorkspace() {
     const singleSelected = selectedCount === 1 ? selectedInvoice : undefined;
     const showEditActions = Boolean(singleSelected && canUpdateInvoices);
     const showManageDocuments = Boolean(singleSelected && canViewInvoices);
+    const showAddComment = Boolean(singleSelected && canViewInvoices);
     const showManageItems =
       canViewBarcodes &&
       selectedCount > 0 &&
@@ -677,7 +717,11 @@ export function InvoicesWorkspace() {
     const showRequestChange = Boolean(allowRequestChange && singleSelected);
     const showInvoiceTransactions = Boolean(canCreateInvoiceTransactions && singleSelected);
     const showActionsMenu =
-      showEditActions || showInvoiceTransactions || showManageDocuments || showManageItems || showRequestChange;
+      showEditActions ||
+      showInvoiceTransactions ||
+      showManageDocuments ||
+      showAddComment ||
+      showRequestChange;
 
     return (
       <>
@@ -706,40 +750,59 @@ export function InvoicesWorkspace() {
               : t("invoices.wizard.actions.print")}
           </Button>
         ) : null}
+        {showManageItems ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className={cn("whitespace-nowrap", tableSelectionActionStyles.documents)}
+            onClick={() => openManageItemsFor(selectedInvoices)}
+          >
+            <Tags className="size-4" />
+            {t("invoices.staging.tableAction")}
+          </Button>
+        ) : null}
         <TableSelectionActionsMenu hidden={!showActionsMenu}>
           {showEditActions && singleSelected ? (
             <>
               <TableSelectionActionItem
-                onSelect={() => openEditForm(singleSelected, { initialWizardStep: 3 })}
+                onSelect={() => openQuickEdit(singleSelected, "lineItems")}
                 className={tableSelectionActionMenuStyles.edit}
               >
                 <Wallet className="size-4" />
                 {t("invoices.view.actions.editTotals")}
               </TableSelectionActionItem>
               <TableSelectionActionItem
-                onSelect={() => openEditForm(singleSelected, { initialWizardStep: 1 })}
+                onSelect={() => openQuickEdit(singleSelected, "details")}
                 className={tableSelectionActionMenuStyles.edit}
               >
                 <Receipt className="size-4" />
                 {t("invoices.view.actions.editInvoiceDetails")}
               </TableSelectionActionItem>
               <TableSelectionActionItem
-                onSelect={() => openEditForm(singleSelected, { initialWizardStep: 2 })}
+                onSelect={() => openQuickEdit(singleSelected, "sender")}
                 className={tableSelectionActionMenuStyles.edit}
               >
                 <Send className="size-4" />
-                {t("invoices.form.partyActions.editSender")}
+                {t("invoices.view.actions.editSender")}
               </TableSelectionActionItem>
-              {singleSelected.receiver ? (
+              <TableSelectionActionItem
+                onSelect={() => openQuickEdit(singleSelected, "receiver")}
+                className={tableSelectionActionMenuStyles.edit}
+              >
+                <UserRound className="size-4" />
+                {t("invoices.view.actions.editReceiver")}
+              </TableSelectionActionItem>
+              {canEditInvoiceNumber(singleSelected, canUseManualNumber) ? (
                 <TableSelectionActionItem
-                  onSelect={() => openEditForm(singleSelected, { initialWizardStep: 2 })}
+                  onSelect={() => openQuickEdit(singleSelected, "number")}
                   className={tableSelectionActionMenuStyles.edit}
                 >
-                  <UserRound className="size-4" />
-                  {t("invoices.form.partyActions.editReceiver")}
+                  <Hash className="size-4" />
+                  {t("invoices.view.actions.editInvoiceNumber")}
                 </TableSelectionActionItem>
               ) : null}
-              {showInvoiceTransactions || showManageDocuments || showManageItems || showRequestChange ? (
+              {showInvoiceTransactions || showManageDocuments || showAddComment ? (
                 <TableSelectionActionSeparator />
               ) : null}
             </>
@@ -748,7 +811,7 @@ export function InvoicesWorkspace() {
             <InvoiceFinancialActionItems
               invoice={singleSelected}
               disabled={!startInvoiceTransaction.canStart || startInvoiceTransaction.isPending}
-              trailingSeparator={showManageDocuments || showManageItems || showRequestChange}
+              trailingSeparator={showManageDocuments || showAddComment}
               onSelect={openInvoiceTransaction}
             />
           ) : null}
@@ -761,50 +824,56 @@ export function InvoicesWorkspace() {
               {t("invoices.view.actions.manageDocuments")}
             </TableSelectionActionItem>
           ) : null}
-          {showManageItems ? (
+          {showAddComment && singleSelected ? (
             <TableSelectionActionItem
-              onSelect={() => openManageItemsFor(selectedInvoices)}
-              className={tableSelectionActionMenuStyles.documents}
+              onSelect={() => openView(singleSelected, { comments: true })}
+              className={tableSelectionActionMenuStyles.note}
             >
-              <Tags className="size-4" />
-              {t("invoices.staging.tableAction")}
+              <MessageSquarePlus className="size-4" />
+              {t("invoices.view.actions.addComment")}
             </TableSelectionActionItem>
           ) : null}
           {showRequestChange && singleSelected ? (
-            <TableSelectionActionItem
-              asChild
-              className={tableSelectionActionMenuStyles.request}
-            >
-              <Link href={changeRequestHref("invoice", singleSelected.invoiceId)}>
-                <FilePenLine className="size-4" />
-                {t("accounting.journalLifecycle.request")}
-              </Link>
-            </TableSelectionActionItem>
+            <>
+              {showEditActions ||
+              showInvoiceTransactions ||
+              showManageDocuments ||
+              showAddComment ? (
+                <TableSelectionActionSeparator />
+              ) : null}
+              <TableSelectionActionItem
+                asChild
+                className={tableSelectionActionMenuStyles.request}
+              >
+                <Link href={changeRequestHref("invoice", singleSelected.invoiceId)}>
+                  <FilePenLine className="size-4" />
+                  {t("accounting.journalLifecycle.request")}
+                </Link>
+              </TableSelectionActionItem>
+            </>
           ) : null}
         </TableSelectionActionsMenu>
       </>
     );
   }
 
-  function addInvoiceComment(invoiceId: string, description: string) {
-    const comment = createInvoiceComment(description);
-    const timestamp = comment.createdAt;
-    const activityEntry = buildInvoiceCommentActivity(
-      invoiceId,
-      description,
-      comment.createdBy,
-      timestamp,
-      t,
-    );
-
-    setViewOverlay((current) => ({
-      ...current,
-      comments: [...(current?.comments ?? []), comment],
-      activity: [...(current?.activity ?? []), activityEntry],
-      updatedAt: timestamp,
-    }));
-
-    notifyAdded(t("invoices.view.comments.entity"));
+  async function addInvoiceComment(invoiceId: string, description: string) {
+    try {
+      await addInvoiceCommentMutation.mutateAsync({ invoiceId, description });
+      setViewOverlay((current) =>
+        current
+          ? {
+              ...current,
+              comments: [],
+              updatedAt: new Date().toISOString(),
+            }
+          : null,
+      );
+      notifyAdded(t("invoices.view.comments.entity"));
+    } catch (mutationError) {
+      notifyError(normalizeApiError(mutationError).message);
+      throw mutationError;
+    }
   }
 
   async function confirmDelete() {
@@ -1111,11 +1180,6 @@ export function InvoicesWorkspace() {
             <div className="flex flex-wrap items-center gap-2">
               <InvoicePoliciesButton />
               <ReservedInvoicesButton />
-              <DirectoryInsightsToggle
-                open={insightsOpen}
-                onOpenChange={setInsightsOpen}
-                className="hidden md:inline-flex"
-              />
               {canCreateInvoices ? (
                 <Button onClick={openAddForm} disabled={isSaving}>
                   <Plus className="h-4 w-4" />
@@ -1321,6 +1385,9 @@ export function InvoicesWorkspace() {
             onFiltersOpenChange={setDesktopFiltersOpen}
             activeFilterCount={activeFilterCount}
             columnLayout={columnVisibility}
+            actions={
+              <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
+            }
             search={
               <div className="min-w-0 flex-1 space-y-2">
                 <TableSearchInput
@@ -1457,8 +1524,9 @@ export function InvoicesWorkspace() {
       {printInvoiceIds.length > 0 && <InvoicePrintSignaturesDialog invoiceIds={printInvoiceIds} onClose={() => setPrintInvoiceIds([])} />}
 
       <InvoiceViewSheet
-        key={`${viewInvoiceId}-${viewDocuments}`}
+        key={`${viewInvoiceId}-${viewDocuments}-${viewScrollToComments}`}
         initialTab={viewDocuments ? "documents" : "overview"}
+        scrollToComments={viewScrollToComments}
         invoice={viewInvoice}
         open={Boolean(viewInvoiceId)}
         onOpenChange={(open) => {
@@ -1492,6 +1560,21 @@ export function InvoicesWorkspace() {
           }}
         />
       ) : null}
+
+      <InvoiceTransactionWorkflowDialog
+        open={invoiceTransactionOpen}
+        onOpenChange={(open) => {
+          setInvoiceTransactionOpen(open);
+          if (!open) {
+            setInvoiceTransactionStatement(null);
+            setInvoiceTransactionType(null);
+            setInvoiceTransactionInvoice(null);
+          }
+        }}
+        statement={invoiceTransactionStatement}
+        entryType={invoiceTransactionType}
+        initialInvoice={invoiceTransactionInvoice}
+      />
 
       <Dialog
         open={addFormOpen}
@@ -1586,10 +1669,30 @@ export function InvoicesWorkspace() {
             }
           />
           {deleteIsBlocked ? (
-            <CompactActionDialogFooter
-              onCancel={() => setDeleteTarget(null)}
-              cancelLabel={t("common.actions.close")}
-            />
+            deleteVoidTarget ? (
+              <CompactActionDialogFooter>
+                <Button type="button" variant="outline" onClick={() => setDeleteTarget(null)}>
+                  {t("common.actions.close")}
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setVoidInvoiceTarget(deleteVoidTarget);
+                    setDeleteTarget(null);
+                  }}
+                >
+                  <Ban className="size-4" />
+                  {deleteBlockedCount > 1
+                    ? t("invoices.workspace.delete.voidFirstInvoice")
+                    : t("invoices.workspace.delete.voidInvoice")}
+                </Button>
+              </CompactActionDialogFooter>
+            ) : (
+              <CompactActionDialogFooter
+                onCancel={() => setDeleteTarget(null)}
+                cancelLabel={t("common.actions.close")}
+              />
+            )
           ) : (
             <CompactActionDialogFooter>
               <Button type="button" variant="outline" onClick={() => setDeleteTarget(null)} disabled={isDeleting}>
@@ -1600,6 +1703,27 @@ export function InvoicesWorkspace() {
           )}
         </CompactActionDialogContent>
       </Dialog>
+
+      <InvoiceQuickEditDialog
+        open={quickEditInvoice !== null && quickEditMode !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setQuickEditInvoice(null);
+            setQuickEditMode(null);
+          }
+        }}
+        invoice={quickEditInvoice}
+        mode={quickEditMode}
+      />
+
+      <InvoiceVoidDialog
+        invoice={voidInvoiceTarget}
+        open={voidInvoiceTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setVoidInvoiceTarget(null);
+        }}
+        allowRequestChange={allowRequestChange}
+      />
     </div>
   );
 }

@@ -102,18 +102,12 @@ export function ComplaintsWorkspace() {
         title={t("complaints.title")}
         description={t("complaints.description")}
         actions={
-          <>
-            <Button variant="outline" onClick={() => setInsightsOpen(true)}>
-              <BarChart3 className="size-4" />
-              {t("complaints.insights.open")}
+          access.canCreate ? (
+            <Button onClick={intake.start}>
+              <Plus className="size-4" />
+              {t("complaints.add")}
             </Button>
-            {access.canCreate ? (
-              <Button onClick={intake.start}>
-                <Plus className="size-4" />
-                {t("complaints.add")}
-              </Button>
-            ) : null}
-          </>
+          ) : null
         }
       />
 
@@ -148,6 +142,14 @@ export function ComplaintsWorkspace() {
             presetScope="complaints"
             searchPlaceholder={t("complaints.searchPlaceholder")}
             columnLayout={columnLayout}
+            actions={
+              access.canViewCompany ? (
+                <Button variant="outline" onClick={() => setInsightsOpen(true)}>
+                  <BarChart3 className="size-4" />
+                  {t("complaints.insights.open")}
+                </Button>
+              ) : null
+            }
           />
         </CardHeader>
 
@@ -174,7 +176,9 @@ export function ComplaintsWorkspace() {
         categories={categories}
         people={people}
       />
-      <ComplaintInsightsDialog open={insightsOpen} onOpenChange={setInsightsOpen} categories={categories} people={people} />
+      {access.canViewCompany ? (
+        <ComplaintInsightsDialog open={insightsOpen} onOpenChange={setInsightsOpen} categories={categories} people={people} />
+      ) : null}
       <ComplaintIntakeDialog
         state={intake}
         categories={categories}

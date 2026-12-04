@@ -2,6 +2,7 @@ import type { ChartAccount } from "@/lib/accounting/chart-accounts/types";
 import type { TranslateFn } from "@/lib/feedback/messages";
 import { readApiUserUsername } from "@/lib/table/api-table-fields";
 import { getTransactionAssigneeDisplayName } from "./assignee";
+import { resolveJournalMoneyAccount } from "./journal-batch-selection";
 import { resolveJournalRowAccount } from "./journal-account";
 import type { DailyIncomeJournal } from "./types";
 
@@ -88,6 +89,16 @@ export type JournalBreakdownNode = {
   entries: JournalBreakdownEntry[];
 };
 
+/** Cash/bank money-account slice of income, expenses, and net for one currency. */
+export type JournalMoneyAccountNet = {
+  accountId: number;
+  accountName: string;
+  income: number;
+  expenses: number;
+  net: number;
+  count: number;
+};
+
 export type JournalCurrencyBreakdown = {
   currency: string;
   income: JournalBreakdownNode;
@@ -95,6 +106,8 @@ export type JournalCurrencyBreakdown = {
   /** Surcharges, discounts, transfers, loans, and other non-revenue selections. */
   other: JournalBreakdownNode;
   net: number;
+  /** Net income split by cash/bank money account (`sourceAccount`, else `paymentAccount`). */
+  netByAccount: JournalMoneyAccountNet[];
   count: number;
 };
 
@@ -378,13 +391,48 @@ export function summarizeJournalTotals(
  * surcharges, discounts, transfers, loans, and any selected journal that does
  * not affect income/expense/net but still needs reconciliation approval.
  */
+function moneyAccountBucketKey(accountId: number, accountName: string) {
+  return accountId > 0 ? `id:${accountId}` : `name:${accountName.trim().toUpperCase() || "UNSPECIFIED"}`;
+}
+
+function addMoneyAccountAmounts(
+  buckets: Map<string, JournalMoneyAccountNet>,
+  item: ClassifiableJournal,
+  income: number,
+  expenses: number,
+) {
+  if (income === 0 && expenses === 0) return;
+  const money = resolveJournalMoneyAccount(item);
+  const accountId = money?.id && money.id > 0 ? money.id : 0;
+  const accountName = money?.displayName?.trim() || money?.name?.trim() || "";
+  const key = moneyAccountBucketKey(accountId, accountName);
+  const bucket =
+    buckets.get(key) ??
+    ({
+      accountId,
+      accountName,
+      income: 0,
+      expenses: 0,
+      net: 0,
+      count: 0,
+    } satisfies JournalMoneyAccountNet);
+  bucket.income = cents(bucket.income + income);
+  bucket.expenses = cents(bucket.expenses + expenses);
+  bucket.net = cents(bucket.income - bucket.expenses);
+  bucket.count += 1;
+  buckets.set(key, bucket);
+}
+
 export function summarizeJournalBreakdown(
   items: Array<ClassifiableJournal & Pick<DailyIncomeJournal, "currency">>,
   t: TranslateFn,
   chartAccounts: readonly ChartAccountNode[] = [],
 ): JournalCurrencyBreakdown[] {
   const chartById = new Map(chartAccounts.map((account) => [account.id, account]));
-  const byCurrency = new Map<string, JournalCurrencyBreakdown>();
+  const byCurrency = new Map<
+    string,
+    JournalCurrencyBreakdown & { moneyAccounts: Map<string, JournalMoneyAccountNet> }
+  >();
 
   for (const item of items) {
     const currency = item.currency?.trim().toUpperCase() ?? "";
@@ -396,8 +444,10 @@ export function summarizeJournalBreakdown(
         expenses: emptyNode("expenses", t("accounting.journalReconciliation.expenses")),
         other: emptyNode("other", t("accounting.journalReconciliation.otherTransactions")),
         net: 0,
+        netByAccount: [],
         count: 0,
-      } satisfies JournalCurrencyBreakdown);
+        moneyAccounts: new Map<string, JournalMoneyAccountNet>(),
+      });
     row.count += 1;
 
     if (!journalContributesAmounts(item)) {
@@ -410,8 +460,11 @@ export function summarizeJournalBreakdown(
     }
 
     let placedInRevenue = false;
+    let incomeAmount = 0;
+    let expenseAmount = 0;
 
     if (journalCountsAsIncome(item)) {
+      incomeAmount = item.amount;
       addAlongPath(
         row.income,
         incomePath(item, t),
@@ -426,6 +479,7 @@ export function summarizeJournalBreakdown(
     );
     if (expenseLines.length > 0) {
       for (const line of expenseLines) {
+        expenseAmount = cents(expenseAmount + line.debit);
         addAlongPath(
           row.expenses,
           expenseAccountPath(line.id, line.name, chartById),
@@ -437,6 +491,7 @@ export function summarizeJournalBreakdown(
     } else {
       const amount = journalExpenseAmount(item);
       if (amount > 0) {
+        expenseAmount = amount;
         addAlongPath(
           row.expenses,
           expenseFallbackPath(item, t),
@@ -454,6 +509,8 @@ export function summarizeJournalBreakdown(
         item.amount,
         buildJournalBreakdownEntry(item, item.amount, chartById),
       );
+    } else {
+      addMoneyAccountAmounts(row.moneyAccounts, item, incomeAmount, expenseAmount);
     }
 
     byCurrency.set(currency, row);
@@ -463,12 +520,18 @@ export function summarizeJournalBreakdown(
     const income = pruneZeroNodes(row.income);
     const expenses = pruneZeroNodes(row.expenses);
     const other = pruneZeroNodes(row.other);
+    const netByAccount = [...row.moneyAccounts.values()].sort((left, right) => {
+      const byName = left.accountName.localeCompare(right.accountName);
+      if (byName !== 0) return byName;
+      return left.accountId - right.accountId;
+    });
     return {
       currency: row.currency,
       income,
       expenses,
       other,
       net: cents(income.amount - expenses.amount),
+      netByAccount,
       count: row.count,
     };
   });

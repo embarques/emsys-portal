@@ -19,6 +19,11 @@
   "addresses": {
     "sheetTitle": "Direcciones del cliente",
     "addAddress": "Agregar nueva dirección",
+    "addDialogTitle": "Agregar nueva dirección",
+    "addDialogDescription": "Agregue una dirección para {{name}}. Se seleccionará automáticamente después de guardar.",
+    "editDialogTitle": "Actualizar dirección",
+    "editDialogDescription": "Actualice la dirección de {{name}}. Elija una sugerencia de Google para verificar la ubicación.",
+    "editDialogMissing": "No se pudo encontrar esta dirección en el registro del cliente.",
     "matchedBadge": "Coincidencia",
     "primaryPrefix": "Principal:",
     "countBadge": "{{count}} direcciones",

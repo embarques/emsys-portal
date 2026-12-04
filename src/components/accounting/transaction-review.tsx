@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { getInvoiceBalanceTextClassName } from "@/components/accounting/invoice-balance-tone";
 import { FormSection } from "@/components/forms/form-shell";
 import { Button } from "@/components/ui/button";
 import { transactionTypeLabel } from "@/lib/accounting/daily-income/journal-form";
@@ -8,41 +9,75 @@ import { formatDailyIncomeMoney } from "@/lib/accounting/daily-income/display";
 import { formatAccountingMoney } from "@/lib/accounting/display";
 import { isAutoClearEligible } from "@/lib/accounting/daily-income/auto-clear";
 import { isAutoReconcileEligible } from "@/lib/accounting/daily-income/auto-reconcile";
+import type { OriginalInvoiceAdjustment } from "@/lib/accounting/daily-income/invoice-adjustment-presets";
+import {
+  getInvoiceBalanceAmountLabelKey,
+  getInvoiceTransactionBalancePreview,
+  isInvoiceBalanceTransactionType,
+} from "@/lib/accounting/daily-income/invoice-balance-preview";
 import { inventoryHoldersFromValues } from "@/lib/accounting/daily-income/inventory-change";
 import { isCashPaymentMethod, isCheckPaymentMethod, requiresBankAccountSelection, type DailyIncomeJournalValues } from "@/lib/accounting/daily-income/types";
 import { isCashAccountSelectable } from "@/lib/accounting/daily-income/payment-accounts";
 import { getTransactionStepLabelKey, hasPartiesStep, hasPaymentDetailsStep, isExpensePaidByMethod, type TransactionFormStep } from "@/lib/accounting/daily-income/transaction-workflow";
 import { useTranslation } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 type Props = {
   values: DailyIncomeJournalValues;
   compact?: boolean;
   currency?: string;
+  /** Restores the saved amount when reviewing an edit of payment / discount / surcharge. */
+  originalAdjustment?: OriginalInvoiceAdjustment;
   onEdit?: (step: TransactionFormStep) => void;
 };
 
-export function TransactionReview({ values: v, onEdit, compact = false, currency }: Props) {
+export function TransactionReview({ values: v, onEdit, compact = false, currency, originalAdjustment }: Props) {
   const { t } = useTranslation();
   const inventory = v.transactionType === "INVENTORY";
   const registerInvoice = v.transactionType === "INITIAL-PAYMENT";
+  const invoiceBalanceTxn = isInvoiceBalanceTransactionType(v.transactionType);
   const paymentDetails = hasPaymentDetailsStep(v.transactionType, v.amount);
   const expensePaidByMethod = isExpensePaidByMethod(v.transactionType);
-  const money = (value: number | undefined) => value == null || !Number.isFinite(value) ? undefined : currency ? formatDailyIncomeMoney(value, currency) : formatAccountingMoney(value);
+  const money = (value: number | null | undefined) => value == null || !Number.isFinite(value) ? undefined : currency ? formatDailyIncomeMoney(value, currency) : formatAccountingMoney(value);
+  const moneyOrDash = (value: number | null | undefined) => money(value) ?? t("common.empty.dash");
   const dispatched = inventory && v.inventoryDirection === "dispatched";
   const holders = dispatched ? inventoryHoldersFromValues(v) : null;
   const holderNames = holders ? [holders.vehicle?.name, ...holders.employees.map((employee) => employee.name)].filter(Boolean).join(", ") : undefined;
+  const balancePreview = invoiceBalanceTxn
+    ? getInvoiceTransactionBalancePreview(v.transactionType, v.invoiceBalance, v.amount, v.invoiceId, originalAdjustment)
+    : null;
+  const balanceAmountLabelKey = invoiceBalanceTxn ? getInvoiceBalanceAmountLabelKey(v.transactionType) : null;
   const invoiceDetailRows: [string, string | undefined][] = [
     ["accounting.dailyIncome.form.fields.invoice", v.autoGenerateInvoiceNumber ? t("invoices.form.autoNumber.assignedOnSave") : v.invoiceNumber],
     ["accounting.dailyIncome.form.fields.senderClient", v.includeSender ? v.senderName : undefined],
     ["accounting.dailyIncome.form.fields.receiverClient", v.includeReceiver ? v.receiverName : undefined],
   ];
-  const amountRows: [string, string | undefined][] = [
-    [registerInvoice ? "accounting.dailyIncome.form.invoiceSummary.total" : "accounting.dailyIncome.form.fields.cost", money(v.invoiceCost)],
-    ["accounting.dailyIncome.form.invoiceSummary.discount", registerInvoice ? money(compact ? v.invoiceDiscount : v.invoiceDiscount ?? 0) : undefined],
-    [registerInvoice ? "accounting.dailyIncome.form.invoiceSummary.paid" : "accounting.dailyIncome.form.fields.amount", inventory ? undefined : money(v.amount)],
-    ["accounting.dailyIncome.form.fields.balance", registerInvoice && v.invoiceCost != null ? money(v.invoiceCost - (v.invoiceDiscount ?? 0) - (v.amount ?? 0)) : undefined],
-  ];
-  const groups: { step: TransactionFormStep; rows: [string, string | number | undefined][]; invoiceSummary?: { invoice: [string, string | undefined]; payment: [string, string | undefined][] } }[] = [
+  const amountRows: [string, string | undefined][] = registerInvoice
+    ? [
+      ["accounting.dailyIncome.form.invoiceSummary.total", money(v.invoiceCost)],
+      ["accounting.dailyIncome.form.invoiceSummary.discount", money(compact ? v.invoiceDiscount : v.invoiceDiscount ?? 0)],
+      ["accounting.dailyIncome.form.invoiceSummary.paid", money(v.amount)],
+      ["accounting.dailyIncome.form.fields.balance", v.invoiceCost != null ? money(v.invoiceCost - (v.invoiceDiscount ?? 0) - (v.amount ?? 0)) : undefined],
+    ]
+    : [
+      ["accounting.dailyIncome.form.fields.cost", money(v.invoiceCost)],
+      ["accounting.dailyIncome.form.fields.amount", inventory || invoiceBalanceTxn ? undefined : money(v.amount)],
+    ];
+  const balanceImpact = invoiceBalanceTxn && balanceAmountLabelKey
+    ? {
+      previous: moneyOrDash(balancePreview?.previousBalance),
+      previousTone: getInvoiceBalanceTextClassName(balancePreview?.previousBalance),
+      change: moneyOrDash(v.amount),
+      changeLabel: t(balanceAmountLabelKey),
+      next: moneyOrDash(balancePreview?.newBalance),
+    }
+    : undefined;
+  const groups: {
+    step: TransactionFormStep;
+    rows: [string, string | number | undefined][];
+    invoiceSummary?: { invoice: [string, string | undefined]; payment: [string, string | undefined][] };
+    balanceImpact?: typeof balanceImpact;
+  }[] = [
     {
       step: "assignment", rows: [
         [v.invoiceResponsibility?.dailyRouteId ? "invoices.form.fields.pickupRoute" : "invoices.form.fields.supervisorEmployee", registerInvoice ? v.invoiceResponsibility?.employee?.name || v.invoiceResponsibility?.employee?.id || v.invoiceResponsibility?.dailyRouteId || t("accounting.dailyIncome.form.creatorAssignee") : undefined],
@@ -57,6 +92,7 @@ export function TransactionReview({ values: v, onEdit, compact = false, currency
     {
       step: "amounts",
       invoiceSummary: registerInvoice ? { invoice: invoiceDetailRows[0], payment: amountRows } : undefined,
+      balanceImpact: registerInvoice ? undefined : balanceImpact,
       rows: [
         ...(registerInvoice ? [] : [invoiceDetailRows[0]]),
         ...(v.transactionType === "TRANSFER"
@@ -68,7 +104,8 @@ export function TransactionReview({ values: v, onEdit, compact = false, currency
             ["accounting.dailyIncome.form.fields.account", v.accountName],
             ["accounting.dailyIncome.form.fields.sourceAccount", expensePaidByMethod ? undefined : v.sourceAccountName],
           ] as [string, string | undefined][]),
-        ...(registerInvoice ? [] : [...amountRows, ...invoiceDetailRows.slice(1)]),
+        ...(registerInvoice || invoiceBalanceTxn ? [] : [...amountRows, ...invoiceDetailRows.slice(1)]),
+        ...(invoiceBalanceTxn ? invoiceDetailRows.slice(1) : []),
         ["inventory.form.fields.item", inventory ? v.inventoryItemName : undefined],
         ["inventory.form.fields.quantity", inventory ? v.inventoryQuantity : undefined],
         ["accounting.dailyIncome.form.fields.unitPrice", inventory ? money(v.inventoryUnitPrice) : undefined],
@@ -100,6 +137,13 @@ export function TransactionReview({ values: v, onEdit, compact = false, currency
   if (compact) {
     const rows = groups.flatMap((group) => [
       ...(group.invoiceSummary ? [group.invoiceSummary.invoice, ...group.invoiceSummary.payment] : []),
+      ...(group.balanceImpact && balanceAmountLabelKey
+        ? [
+          ["accounting.dailyIncome.form.invoiceSummary.previousBalance", group.balanceImpact.previous] as [string, string],
+          [balanceAmountLabelKey, group.balanceImpact.change] as [string, string],
+          ["accounting.dailyIncome.form.invoiceSummary.newBalance", group.balanceImpact.next] as [string, string],
+        ]
+        : []),
       ...group.rows,
     ]).filter(([, value]) => value != null && (typeof value !== "string" || value.trim() !== "") && (typeof value !== "number" || Number.isFinite(value)));
     // Sender/receiver can also occur in the parties section of the full review.
@@ -108,7 +152,7 @@ export function TransactionReview({ values: v, onEdit, compact = false, currency
   }
   return (
     <div className="space-y-4">
-      {groups.map(({ step, rows, invoiceSummary }) => {
+      {groups.map(({ step, rows, invoiceSummary, balanceImpact: impact }) => {
         const visibleRows = rows.filter(([, value]) => value !== undefined && value !== "");
         return (
           <FormSection key={step} variant="card" title={t(getTransactionStepLabelKey(step, v.transactionType))} action={onEdit ? <Button type="button" size="sm" variant="outline" aria-label={`${t("common.actions.edit")}: ${t(getTransactionStepLabelKey(step, v.transactionType))}`} onClick={() => onEdit(step)}>{t("common.actions.edit")}</Button> : undefined}>
@@ -126,6 +170,25 @@ export function TransactionReview({ values: v, onEdit, compact = false, currency
               {visibleRows.length > 0 ? (
                 <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {visibleRows.map(([label, value]) => <ReviewField key={label} label={t(label)} value={value} />)}
+                </dl>
+              ) : null}
+              {impact ? (
+                <dl
+                  className="grid grid-cols-3 gap-2 rounded-xl border border-border bg-muted/35 p-3"
+                  aria-label={t("accounting.dailyIncome.form.invoiceSummary.balanceImpact")}
+                >
+                  <div className="min-w-0 space-y-1">
+                    <dt className="text-[11px] font-medium leading-4 text-muted-foreground">{t("accounting.dailyIncome.form.invoiceSummary.previousBalance")}</dt>
+                    <dd className={cn("text-sm font-semibold tabular-nums", impact.previousTone)}>{impact.previous}</dd>
+                  </div>
+                  <div className="min-w-0 space-y-1 text-center">
+                    <dt className="text-[11px] font-medium leading-4 text-muted-foreground">{impact.changeLabel}</dt>
+                    <dd className="text-sm font-semibold tabular-nums">{impact.change}</dd>
+                  </div>
+                  <div className="min-w-0 space-y-1 text-right">
+                    <dt className="text-[11px] font-medium leading-4 text-muted-foreground">{t("accounting.dailyIncome.form.invoiceSummary.newBalance")}</dt>
+                    <dd className="text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">{impact.next}</dd>
+                  </div>
                 </dl>
               ) : null}
             </div>

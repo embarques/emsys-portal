@@ -37,9 +37,11 @@ import { INVOICE_TABLE_FILTER_FIELDS } from "@/lib/invoices/filter-fields";
 import { expandInvoiceFilterNode } from "@/lib/invoices/invoice-filters";
 import { createInvoiceBarSearchFilterGroup } from "@/lib/invoices/search-fields";
 import type { InvoiceRemoveBarcodeIdsByDetail } from "@/lib/invoices/barcode-sync";
+import { translateCurrent } from "@/lib/i18n/translate-current";
 import { isCompleteFilterRow } from "@/lib/table/filter-builder";
 import { parseLastSyncedAt } from "@/lib/legacy-sync/last-synced";
 import { formatPickupCommentSummary } from "@/lib/orders/display";
+import { appendPickupComment, fetchPickupApiRecord } from "@/lib/orders/api/orders-api";
 import {
   createEmptyOrderParty,
   type OrderParty,
@@ -49,10 +51,12 @@ import {
   createInvoiceSearchFilter,
   DEFAULT_INVOICE_LIST_PARAMS,
   getInvoiceBalanceAmount,
+  hasInvoiceLineItemContent,
   mapPaidRegionToPaymentLocation,
   mapPaymentLocationToPaidRegion,
   normalizeApiInvoiceMoney,
   normalizeApiInvoicePaymentSummary,
+  reconcileInvoicePostedTotalsAfterWrite,
   resolveLineLabelCount,
   resolveLineTotal,
   type Invoice,
@@ -200,6 +204,7 @@ type ApiInvoice = {
   id?: string;
   oldID?: number;
   number?: string;
+  numberSource?: string;
   date?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -652,11 +657,18 @@ function normalizeInvoice(raw: unknown): Invoice | null {
   const supervisorRaw = item.supervisor ?? item.driver ?? item.dailyRoute?.supervisor;
   const supervisorId = Number(supervisorRaw?.id ?? receivedBy.pickupEmployeeId);
 
+  const numberSourceRaw = String(item.numberSource ?? "").trim().toLowerCase();
+  const numberSource =
+    numberSourceRaw === "manual" || numberSourceRaw === "system"
+      ? numberSourceRaw
+      : "system";
+
   return {
     ...captureApiTableFields(raw, INVOICE_API_TABLE_FIELDS),
     version: item.version,
     invoiceId,
     invoiceNumber: String(item.number ?? "").trim(),
+    numberSource,
     date: toInvoiceDateValue(String(item.date ?? "")),
     containerId: item.container?.id != null ? String(item.container.id) : "",
     containerName: String(item.container?.name ?? "").trim() || undefined,
@@ -1009,7 +1021,27 @@ export async function fetchInvoiceById(invoiceId: string, signal?: AbortSignal, 
     });
   }
 
-  return invoice;
+  return mergeLivePickupComments(invoice, apiRecord);
+}
+
+/** Prefer live appointment comments when the invoice embeds a stale pickup snapshot. */
+async function mergeLivePickupComments(
+  invoice: Invoice,
+  apiRecord: ApiInvoice,
+): Promise<Invoice> {
+  const pickupId =
+    invoice.pickupId?.trim() ||
+    (apiRecord.pickup?.id != null ? String(apiRecord.pickup.id).trim() : "");
+  if (!pickupId) return invoice;
+
+  try {
+    const pickup = await fetchPickupApiRecord(pickupId);
+    const liveComments = normalizeInvoiceComments(pickup.comments);
+    if (liveComments.length === 0) return invoice;
+    return { ...invoice, comments: liveComments };
+  } catch {
+    return invoice;
+  }
 }
 
 export type InvoiceBarcodeLookup = {
@@ -1175,6 +1207,52 @@ export async function fetchInvoiceApiRecord(invoiceId: string): Promise<ApiInvoi
   );
 
   return unwrapInvoiceApiRecord(response);
+}
+
+/**
+ * Persist a free-text invoice comment on the linked appointment.
+ * The API has no `/invoices/{id}/comments`; invoice views read comments from
+ * the linked pickup (`pickup.comments`).
+ */
+export async function addInvoiceComment(
+  invoiceId: string,
+  description: string,
+): Promise<Invoice> {
+  const text = description.trim();
+  if (!text) {
+    throw new Error(translateCurrent("invoices.view.comments.validationRequired"));
+  }
+
+  const record = await fetchInvoiceApiRecord(invoiceId);
+  const pickupId =
+    record.pickup?.id != null ? String(record.pickup.id).trim() : "";
+  if (!pickupId) {
+    throw new Error(translateCurrent("invoices.view.comments.requiresAppointment"));
+  }
+
+  await appendPickupComment(pickupId, text);
+
+  const existingComments = Array.isArray(record.pickup?.comments)
+    ? record.pickup.comments
+    : Array.isArray(record.comments)
+      ? record.comments
+      : [];
+  const nextComments = [
+    ...existingComments,
+    { purpose: "comment", unit: "", quantity: 0, description: text },
+  ];
+  record.pickup = { ...(record.pickup ?? {}), id: record.pickup?.id ?? pickupId, comments: nextComments };
+  record.comments = nextComments;
+
+  const id = parseInvoicePathId(invoiceId);
+  const response = await apiClient.put<ApiMutationEnvelope<unknown>>(
+    `${API_ENDPOINTS.INVOICES}/${id}`,
+    record,
+    { headers: mutationVersionHeaders(record.version) },
+  );
+  assertMutationSuccess(response, translateCurrent("invoices.view.comments.saveFailed"));
+
+  return fetchInvoiceById(invoiceId);
 }
 
 export type InvoiceEmbeddedBarcodePatch = {
@@ -1362,6 +1440,11 @@ export type InvoiceWriteContext = {
     payment: number;
     balance: number;
   };
+  /**
+   * Posted Daily Income surcharge to keep on invoice updates. Merchandise
+   * line-item edits must not zero this out; cost = merchandise + surcharge.
+   */
+  existingSurcharge?: number;
   pickupAssignment?: {
     source: InvoiceFormValues["pickupSource"];
     dailyRoute?: InvoiceWriteRouteRef;
@@ -1624,6 +1707,11 @@ function buildInvoiceWritePayload(
   const lineItemCost = Math.round(invoiceDetails.reduce((sum, item) => sum + item.total, 0) * 100) / 100;
   const discount = Number(values.discount);
   const registered = context.registeredInvoiceTotals;
+  const existingSurcharge = Number(context.existingSurcharge);
+  const surcharge =
+    options.isUpdate && Number.isFinite(existingSurcharge) && existingSurcharge > 0
+      ? Math.round(existingSurcharge * 100) / 100
+      : 0;
   if (registered && Number.isFinite(registered.cost)) {
     const registeredCost = Math.round(registered.cost * 100) / 100;
     if (Math.round(Math.abs(lineItemCost - registeredCost) * 100) / 100 >= 0.01) {
@@ -1632,10 +1720,12 @@ function buildInvoiceWritePayload(
       );
     }
   }
+  // Posted cost includes Daily Income surcharges. Merchandise edits change
+  // line items only; keep surcharge and fold it into cost so payment/balance stay valid.
   const cost =
     registered && Number.isFinite(registered.cost)
       ? Math.round(registered.cost * 100) / 100
-      : lineItemCost;
+      : Math.round((lineItemCost + surcharge) * 100) / 100;
   const payment =
     registered && Number.isFinite(registered.payment)
       ? Math.round(registered.payment * 100) / 100
@@ -1653,7 +1743,13 @@ function buildInvoiceWritePayload(
 
   const balance = computeInvoiceBalance(cost, discount, payment);
   if (balance < 0) {
-    throw new Error("Balance cannot be negative.");
+    throw new Error(
+      translateCurrent(
+        options.isUpdate
+          ? "invoices.quickEdit.lineItems.negativeBalance"
+          : "invoices.wizard.validation.negativeBalance",
+      ),
+    );
   }
   const roundedDiscount = Math.round(discount * 100) / 100;
 
@@ -1665,7 +1761,7 @@ function buildInvoiceWritePayload(
     cost,
     payment: Math.round(payment * 100) / 100,
     balance,
-    surcharge: 0,
+    surcharge,
     ...(values.paymentLocation.startsWith("BRANCH:")
       ? { paymentBranch: { id: Number(values.paymentLocation.slice("BRANCH:".length)) } }
       : { paidRegion: mapPaymentLocationToPaidRegion(values.paymentLocation) }),
@@ -1719,6 +1815,15 @@ async function resolveSavedInvoice(
   invoiceId: string | null,
   response: ApiMutationEnvelope<unknown>,
 ): Promise<Invoice> {
+  // Prefer a fresh GET: PUT bodies often omit or lag posted cost/paymentSummary.
+  if (invoiceId) {
+    try {
+      return await fetchInvoiceById(invoiceId);
+    } catch {
+      // Fall through to the mutation body when the follow-up read fails.
+    }
+  }
+
   const fromResponse = extractInvoiceFromMutationResponse(response.data ?? response);
   if (fromResponse) return fromResponse;
 
@@ -1728,6 +1833,65 @@ async function resolveSavedInvoice(
 
   const message = response.message || response.error;
   throw new Error(message?.trim() || "Unable to save invoice.");
+}
+
+/** Line items from the write, keeping barcodes already on the saved invoice. */
+function lineItemsFromInvoiceWrite(
+  values: InvoiceFormValues,
+  saved: Invoice,
+): InvoiceLineItem[] {
+  const previousById = new Map(saved.lineItems.map((item) => [item.id, item]));
+  return values.lineItems.filter(hasInvoiceLineItemContent).map((item, index) => {
+    const quantity = Number(item.quantity);
+    const unitPrice = Number(item.unitPrice);
+    const labelCount = resolveLineLabelCount(item);
+    const normalized: InvoiceLineItem = {
+      id: item.id,
+      itemId: item.itemId.trim() || undefined,
+      itemName: item.itemName.trim(),
+      quantity: Number.isFinite(quantity) ? quantity : 0,
+      labelCount: Number.isFinite(labelCount) ? labelCount : 0,
+      unitPrice: Number.isFinite(unitPrice) ? unitPrice : 0,
+      lineTotal: resolveLineTotal(item),
+    };
+    const previous = previousById.get(normalized.id);
+    return previous?.barcodes?.length
+      ? { ...normalized, barcodes: previous.barcodes }
+      : normalized;
+  });
+}
+
+function reconcileUpdatedInvoiceWithWrite(
+  saved: Invoice,
+  values: InvoiceFormValues,
+  context: InvoiceWriteContext,
+): Invoice {
+  const lineItems = lineItemsFromInvoiceWrite(values, saved);
+  const merchandiseTotal =
+    Math.round(lineItems.reduce((sum, item) => sum + item.lineTotal, 0) * 100) / 100;
+  const registered = context.registeredInvoiceTotals;
+  const existingSurcharge = Number(context.existingSurcharge);
+  const surcharge =
+    Number.isFinite(existingSurcharge) && existingSurcharge > 0
+      ? Math.round(existingSurcharge * 100) / 100
+      : 0;
+  const discount = Number(values.discount) || 0;
+  const amountPaid =
+    registered && Number.isFinite(registered.payment)
+      ? Math.round(registered.payment * 100) / 100
+      : Number(values.amountPaid) || 0;
+
+  return reconcileInvoicePostedTotalsAfterWrite(saved, {
+    merchandiseTotal,
+    surcharge,
+    discount,
+    amountPaid,
+    registeredCost:
+      registered && Number.isFinite(registered.cost)
+        ? Math.round(registered.cost * 100) / 100
+        : undefined,
+    lineItems,
+  });
 }
 
 export async function createInvoice(
@@ -1809,7 +1973,8 @@ export async function updateInvoice(
 
   assertMutationSuccess(response, "Unable to update invoice.");
 
-  return resolveSavedInvoice(id, response);
+  const saved = await resolveSavedInvoice(id, response);
+  return reconcileUpdatedInvoiceWithWrite(saved, values, context);
 }
 
 export async function deleteInvoice(invoiceId: string, version?: string): Promise<void> {

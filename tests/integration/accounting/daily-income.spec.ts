@@ -30,9 +30,9 @@ test("renders closeout totals and transaction directory only when a closeout exi
   const main = workspaceMain(page);
 
   await expect(main.getByRole("heading", { name: "Daily Income" })).toBeVisible();
-  await expect(main.getByText(/No closeout for this date|(?:Active|Inactive) · #/)).toBeVisible();
+  await expect(main.getByText(/No closeout for this date|(?:Active|Inactive) · Closeout #/)).toBeVisible();
 
-  const hasCloseout = (await main.getByText(/(?:Active|Inactive) · #/).count()) > 0;
+  const hasCloseout = (await main.getByText(/(?:Active|Inactive) · Closeout #/).count()) > 0;
   if (!hasCloseout) {
     await expect(main.getByText("Total income")).toHaveCount(0);
     await expect(main.getByText("Transactions", { exact: true })).toHaveCount(0);

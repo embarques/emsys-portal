@@ -132,6 +132,8 @@ export const PERMISSIONS = {
   accountsView: { name: "canViewChartAccount", resourceType: "chart_account" },
   reportsView: { name: "canViewReport", resourceType: "report" },
   complaintsView: { name: "canViewComplaint", resourceType: "complaint" },
+  /** Own logged complaints only (`loggedBy` = self). Not company-wide browse. */
+  complaintsViewOwn: { name: "canViewOwnComplaint", resourceType: "complaint" },
   complaintsCreate: { name: "canCreateComplaint", resourceType: "complaint" },
   complaintsUpdate: { name: "canUpdateComplaint", resourceType: "complaint" },
   /** Also requires complaint update. */

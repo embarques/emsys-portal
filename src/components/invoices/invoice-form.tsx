@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardList, Container as ContainerIcon, Receipt, Route, UserCheck, UserPlus, UserRound, Users, Wallet } from "lucide-react";
+import { ArrowRight, ClipboardList, Container as ContainerIcon, Receipt, Route, UserCheck, UserPlus, UserRound, Users, Wallet } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useResponsibilityAccess } from "@/lib/accounting/daily-income/use-responsibility-access";
@@ -11,6 +11,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useFormEnterNavigation, selectFormFieldTextOnFocus } from "@/hooks/use-form-enter-navigation";
 import { ContainerForm } from "@/components/containers/container-form";
 
+import { CustomerAddAddressDialog } from "@/components/customers/customer-add-address-dialog";
 import { CustomerPartySelect } from "@/components/customers/customer-party-select";
 import { EmployeeForm } from "@/components/employees/employee-form";
 import { FieldEntityActions } from "@/components/forms/field-entity-actions";
@@ -114,7 +115,9 @@ type InvoiceFormProps = {
   updatedAt?: string;
   submitLabel: string;
   externalError?: string | null;
-  onSubmit: (values: InvoiceFormValues) => InvoiceFormSubmitResult;
+  onSubmit: (
+    values: InvoiceFormValues,
+  ) => InvoiceFormSubmitResult | Promise<InvoiceFormSubmitResult>;
   onFormErrorChange?: (error: string | null) => void;
   onCancel: () => void;
   /** When set, only the matching section is rendered (wizard mode). */
@@ -122,6 +125,20 @@ type InvoiceFormProps = {
   wizardTotalSteps?: number;
   appearance?: "default" | "wizard" | "phoneWizard";
   showFooter?: boolean;
+  /**
+   * Focused quick-edit surface: only that slice of the form is shown.
+   * Dialog hosts own CompactActionDialog footer (`showFooter={false}`).
+   */
+  quickEdit?: "details" | "sender" | "receiver" | "lineItems" | "number";
+  /** Edit: allow changing invoice number only for API `numberSource: manual`. */
+  invoiceNumberEditable?: boolean;
+  /**
+   * Posted Daily Income surcharge kept when editing merchandise prices.
+   * Included in the quick-edit balance reference; not editable here.
+   */
+  postedSurcharge?: number;
+  /** Optional form element id so an external dialog footer can submit. */
+  formId?: string;
   /**
    * Ask where the invoice will be paid on the invoice-details step (step 1 /
    * details section). Daily-income wizards may still show the same field on
@@ -154,6 +171,10 @@ function ReadOnlyField({ label, children }: { label: string; children: React.Rea
 }
 
 type PartySide = "sender" | "receiver";
+type AddAddressTarget = {
+  side: PartySide;
+  customer: Customer;
+};
 
 /** Sender name, phone, and street let users find a pickup without knowing the order id. */
 function buildPickupSearchKeywords(order: Order): string[] {
@@ -239,6 +260,10 @@ export function InvoiceForm({
   wizardStep,
   appearance = "default",
   showFooter = true,
+  quickEdit,
+  invoiceNumberEditable,
+  postedSurcharge = 0,
+  formId,
   showPaymentLocation = true,
   onValuesChange,
   onContinue,
@@ -295,6 +320,7 @@ export function InvoiceForm({
     },
   );
   const [formError, setFormError] = useState<string | null>(null);
+  const [addAddressTarget, setAddAddressTarget] = useState<AddAddressTarget | null>(null);
   const [entityDialog, setEntityDialog] = useState<"container" | "employee" | "route" | null>(null);
   const [entityError, setEntityError] = useState<string | null>(null);
   const [pickupQuery, setPickupQuery] = useState("");
@@ -414,11 +440,32 @@ export function InvoiceForm({
     onValuesChange?.(values);
   }, [onValuesChange, values]);
 
-  const showAllSections = wizardStep == null;
-  const showDetailsSection = showAllSections || wizardStep === 1;
-  const showPartiesSection = showAllSections || wizardStep === 2;
-  const showLineItemsSection = showAllSections || wizardStep === 3;
-  const showTotalsSection = (showAllSections || wizardStep === 3) && !isWizard;
+  const showAllSections = wizardStep == null && quickEdit == null;
+  const showDetailsSection =
+    quickEdit === "details" || quickEdit === "number"
+      ? true
+      : quickEdit
+        ? false
+        : showAllSections || wizardStep === 1;
+  const showPartiesSection =
+    quickEdit === "sender" || quickEdit === "receiver"
+      ? true
+      : quickEdit
+        ? false
+        : showAllSections || wizardStep === 2;
+  const showLineItemsSection =
+    quickEdit === "lineItems"
+      ? true
+      : quickEdit
+        ? false
+        : showAllSections || wizardStep === 3;
+  const showTotalsSection =
+    !quickEdit && (showAllSections || wizardStep === 3) && !isWizard;
+  const showInvoiceNumberField = quickEdit !== "details";
+  const partyFocus =
+    quickEdit === "sender" || quickEdit === "receiver" ? quickEdit : "both";
+  const canEditInvoiceNumberField =
+    invoiceNumberEditable ?? (isEditing ? canUseManualNumber : true);
 
   const debouncedPickupQuery = useDebouncedValue(pickupQuery, 300).trim();
   const pickupSearch = useOrderSearch(
@@ -770,16 +817,18 @@ export function InvoiceForm({
 
   function openAddAddress(side: PartySide, customer: Customer) {
     if (!customer.id) return;
-    markPendingPartyEdit(side, customer.id);
-    openFormTab({
-      feature: "customers",
-      baseHref: "/customers",
-      mode: "edit",
-      entityId: customer.id,
-      customerType: side === "receiver" ? CUSTOMER_TYPE_RECEIVER : CUSTOMER_TYPE_SENDER,
-      customerFormIntent: "address",
-      label: t("customers.actions.editNamed", { name: customer.name }),
-    });
+    setAddAddressTarget({ side, customer });
+  }
+
+  function handleAddressAdded(customer: Customer) {
+    const target = addAddressTarget;
+    setAddAddressTarget(null);
+    if (!target) return;
+    if (target.side === "sender") {
+      updateSender(customer.id, customer);
+      return;
+    }
+    updateReceiver(customer.id, customer);
   }
 
   const subtotal = useMemo(
@@ -788,7 +837,20 @@ export function InvoiceForm({
   );
   const discount = Number(values.discount) || 0;
   const amountPaid = Number(values.amountPaid) || 0;
-  const balance = computeInvoiceBalance(subtotal, discount, amountPaid);
+  const surcharge = Math.max(0, Math.round(postedSurcharge * 100) / 100);
+  const invoiceTotal = Math.round((subtotal + surcharge) * 100) / 100;
+  const balance = computeInvoiceBalance(invoiceTotal, discount, amountPaid);
+  const baselineSubtotal = useMemo(() => {
+    if (quickEdit !== "lineItems" || !initialValues) return null;
+    return initialValues.lineItems.reduce((sum, item) => sum + resolveLineTotal(item), 0);
+  }, [initialValues, quickEdit]);
+  const baselineBalance = useMemo(() => {
+    if (baselineSubtotal == null || !initialValues) return null;
+    const baselineDiscount = Number(initialValues.discount) || 0;
+    const baselinePaid = Number(initialValues.amountPaid) || 0;
+    const baselineTotal = Math.round((baselineSubtotal + surcharge) * 100) / 100;
+    return computeInvoiceBalance(baselineTotal, baselineDiscount, baselinePaid);
+  }, [baselineSubtotal, initialValues, surcharge]);
 
   const unverifiedPartyMessage = t("invoices.wizard.validation.unverifiedSenderAddress");
   // Only senders use Google verification; receivers use a predetermined city list.
@@ -796,7 +858,7 @@ export function InvoiceForm({
     googleMapsConfigured &&
     Boolean(values.sender && customerHasUnverifiedPrimaryAddress(values.sender));
 
-  function handleSubmit(event: React.FormEvent) {
+  async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
 
     if (onContinue) {
@@ -811,7 +873,7 @@ export function InvoiceForm({
       return;
     }
 
-    const result = onSubmit(values);
+    const result = await onSubmit(values);
     setFormError(result.error);
     onFormErrorChange?.(result.error);
     if (!result.error && !isEditing) {
@@ -894,7 +956,7 @@ export function InvoiceForm({
         id="invoiceNumber"
         value={values.invoiceNumber}
         onChange={(event) => updateField("invoiceNumber", event.target.value)}
-        disabled={!canUseManualNumber}
+        disabled={!canEditInvoiceNumberField}
         placeholder={t("invoices.form.placeholders.invoiceNumber")}
         required
       />,
@@ -911,7 +973,6 @@ export function InvoiceForm({
         autoGenerate={Boolean(values.autoGenerateNumber)}
         invoiceNumber={values.invoiceNumber}
         generatedInvoiceNumber={initialValues?.generatedInvoiceNumber ?? values.generatedInvoiceNumber}
-        systemHint={isWizard ? t("invoices.form.autoNumber.onContinue") : undefined}
         canUseManualNumber={canUseManualNumber}
         onModeChange={(nextAutoGenerate) => {
           updateField("autoGenerateNumber", nextAutoGenerate);
@@ -974,30 +1035,27 @@ export function InvoiceForm({
           onValueChange={updatePickupSource}
           options={[
             {
-              value: "creator" as const,
-              label: t("invoices.form.fields.pickupSourceCreator"),
-              description: t("invoices.form.hints.pickupSourceCreator"),
-              icon: UserCheck,
-              iconClassName: "text-emerald-700",
-              iconBackgroundClassName: "bg-emerald-50 dark:bg-muted",
+              value: "route" as const,
+              label: t("invoices.form.fields.pickupSourceRoute"),
+              icon: Route,
+              iconClassName: "text-indigo-700",
+              iconBackgroundClassName: "bg-indigo-50 dark:bg-muted",
+              disabled: !canChooseRoute,
             },
             {
               value: "supervisor" as const,
               label: t("invoices.form.fields.pickupSourceSupervisor"),
-              description: t("invoices.form.hints.pickupSourceSupervisor"),
               icon: UserRound,
               iconClassName: "text-blue-600",
               iconBackgroundClassName: "bg-blue-50 dark:bg-muted",
               disabled: !responsibility.canAssign,
             },
             {
-              value: "route" as const,
-              label: t("invoices.form.fields.pickupSourceRoute"),
-              description: t("invoices.form.hints.pickupSourceRoute"),
-              icon: Route,
-              iconClassName: "text-indigo-700",
-              iconBackgroundClassName: "bg-indigo-50 dark:bg-muted",
-              disabled: !canChooseRoute,
+              value: "creator" as const,
+              label: t("invoices.form.fields.pickupSourceCreator"),
+              icon: UserCheck,
+              iconClassName: "text-emerald-700",
+              iconBackgroundClassName: "bg-emerald-50 dark:bg-muted",
             },
           ].filter((option) =>
             option.value === "creator" ||
@@ -1032,7 +1090,7 @@ export function InvoiceForm({
             <FieldEntityActions onAdd={openAddRoute} addIcon={Route} />,
           )
         : null}
-      {showRoutePicker ? (
+      {showRoutePicker && values.routeId ? (
         <div className="space-y-2 rounded-xl border border-border bg-card p-4 shadow-xs">
           <p className="text-sm font-semibold text-foreground">
             {t("invoices.form.fields.responsibleSupervisor")}
@@ -1096,10 +1154,11 @@ export function InvoiceForm({
       )
     : null;
 
-  const detailsFields = (
+  const detailsFields =
+    quickEdit === "number" ? (
+      <div className="grid min-w-0 grid-cols-1 gap-4">{invoiceNumberField}</div>
+    ) : (
     <div className="grid min-w-0 grid-cols-1 gap-4">
-      {invoiceNumberField}
-      {responsibilityFields}
       <div
         className={cn(
           "grid min-w-0 gap-4",
@@ -1143,6 +1202,8 @@ export function InvoiceForm({
         )}
         {paymentLocationField}
       </div>
+      {showInvoiceNumberField ? invoiceNumberField : null}
+      {responsibilityFields}
     </div>
   );
 
@@ -1152,7 +1213,6 @@ export function InvoiceForm({
     <div className="min-w-0 space-y-3">
       <p className="text-sm text-muted-foreground">{t("invoices.assigned.detailsHint")}</p>
       <div className="grid min-w-0 grid-cols-1 gap-3">
-        {invoiceNumberField}
         <div
           className={cn(
             "grid min-w-0 gap-3",
@@ -1171,6 +1231,7 @@ export function InvoiceForm({
           </ReadOnlyField>
           {paymentLocationField}
         </div>
+        {invoiceNumberField}
         {responsibilityFields}
       </div>
     </div>
@@ -1303,11 +1364,15 @@ export function InvoiceForm({
         isPhoneWizard ? "gap-4" : "gap-4 @2xl:grid-cols-2",
       )}
     >
-      <div className={isPhoneWizard ? undefined : "@2xl:col-span-2"}>{pickupReferenceField}</div>
+      {partyFocus === "both" ? (
+        <div className={isPhoneWizard ? undefined : "@2xl:col-span-2"}>{pickupReferenceField}</div>
+      ) : null}
+      {partyFocus === "receiver" ? null : (
       <div
         className={cn(
           "space-y-2",
           isPhoneWizard ? "border-b border-border/70 px-1 pb-4" : "min-w-0 rounded-lg border border-border bg-muted/20 p-4",
+          partyFocus === "sender" && !isPhoneWizard ? "@2xl:col-span-2" : null,
         )}
       >
         <div className="flex items-center justify-between gap-2">
@@ -1351,14 +1416,20 @@ export function InvoiceForm({
           </>
         ) : null}
       </div>
+      )}
 
-      {receiverField}
+      {partyFocus === "sender" ? null : receiverField}
     </div>
   );
 
   return (
     <>
-      <form onSubmit={handleSubmit} onKeyDown={handleEnterNavigation} className="flex min-h-0 flex-1 flex-col">
+      <form
+        id={formId}
+        onSubmit={handleSubmit}
+        onKeyDown={handleEnterNavigation}
+        className="flex min-h-0 flex-1 flex-col"
+      >
         <FormBody
           workflow={!isPhoneWizard}
           className={
@@ -1370,7 +1441,7 @@ export function InvoiceForm({
           }
         >
           {showDetailsSection ? (
-            isPhoneWizard ? (
+            isPhoneWizard || quickEdit ? (
               <section className="min-w-0 space-y-5">
                 {assignedMode ? assignedDetailsFields : detailsFields}
               </section>
@@ -1382,7 +1453,7 @@ export function InvoiceForm({
           ) : null}
 
           {showPartiesSection ? (
-            isPhoneWizard ? (
+            isPhoneWizard || quickEdit ? (
               <section className="min-w-0 space-y-4">
                 {partiesFields}
               </section>
@@ -1410,6 +1481,88 @@ export function InvoiceForm({
                   />
                 </div>
               </>
+            ) : quickEdit === "lineItems" ? (
+              <section className="min-w-0 space-y-4">
+                <InvoiceLineItemsEditor
+                  lineItems={values.lineItems}
+                  catalogItems={catalogItems}
+                  compareSubtotal={baselineSubtotal}
+                  onChange={(lineItems) => updateField("lineItems", lineItems)}
+                />
+                <div className="space-y-2 rounded-lg border bg-muted/20 p-4 text-sm">
+                  <div className="flex justify-between gap-3">
+                    <span className="text-muted-foreground">
+                      {t("invoices.quickEdit.lineItems.merchandise")}
+                    </span>
+                    <span className="font-medium tabular-nums">{formatInvoiceMoney(subtotal)}</span>
+                  </div>
+                  {surcharge > 0 ? (
+                    <div className="flex justify-between gap-3">
+                      <span className="text-muted-foreground">
+                        {t("invoices.view.payment.surcharge")}
+                      </span>
+                      <span className="font-medium tabular-nums">{formatInvoiceMoney(surcharge)}</span>
+                    </div>
+                  ) : null}
+                  {discount > 0 ? (
+                    <div className="flex justify-between gap-3">
+                      <span className="text-muted-foreground">
+                        {t("invoices.form.totals.discount")}
+                      </span>
+                      <span className="font-medium tabular-nums">−{formatInvoiceMoney(discount)}</span>
+                    </div>
+                  ) : null}
+                  <div className="flex justify-between gap-3">
+                    <span className="text-muted-foreground">
+                      {t("invoices.form.totals.paid")}
+                    </span>
+                    <span className="font-medium tabular-nums">−{formatInvoiceMoney(amountPaid)}</span>
+                  </div>
+                  {baselineBalance != null ? (
+                    <div
+                      className="space-y-2 border-t pt-2"
+                      aria-live="polite"
+                    >
+                      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
+                        <div className="min-w-0 space-y-1">
+                          <p className="text-xs font-medium text-muted-foreground">
+                            {t("invoices.quickEdit.lineItems.currentBalance")}
+                          </p>
+                          <p className="text-base font-semibold tabular-nums">
+                            {formatInvoiceMoney(baselineBalance)}
+                          </p>
+                        </div>
+                        <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                        <div className="min-w-0 space-y-1 text-right">
+                          <p className="text-xs font-medium text-muted-foreground">
+                            {t("invoices.quickEdit.lineItems.newBalance")}
+                          </p>
+                          <p
+                            className={cn(
+                              "text-base font-semibold tabular-nums",
+                              balance < 0
+                                ? "text-destructive"
+                                : "text-emerald-700 dark:text-emerald-400",
+                            )}
+                          >
+                            {formatInvoiceMoney(balance)}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      className={cn(
+                        "flex justify-between gap-3 border-t pt-2 text-base font-semibold",
+                        balance < 0 ? "text-destructive" : null,
+                      )}
+                    >
+                      <span>{t("invoices.form.totals.balance")}</span>
+                      <span className="tabular-nums">{formatInvoiceMoney(balance)}</span>
+                    </div>
+                  )}
+                </div>
+              </section>
             ) : (
               <FormSection variant="card" description={t("invoices.form.design.itemsHint")} icon={ClipboardList} title={t("invoices.form.sections.description")}>
                 <InvoiceLineItemsEditor
@@ -1521,6 +1674,15 @@ export function InvoiceForm({
           </div>
         </CompactActionDialogContent>
       </Dialog>
+
+      <CustomerAddAddressDialog
+        customer={addAddressTarget?.customer ?? null}
+        open={Boolean(addAddressTarget)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setAddAddressTarget(null);
+        }}
+        onAddressAdded={handleAddressAdded}
+      />
     </>
   );
 }

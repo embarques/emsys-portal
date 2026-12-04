@@ -4,7 +4,11 @@ import { getCustomerPrimaryCoreAddress } from "@/lib/customers/types";
 import type { TranslateFn } from "@/lib/feedback/messages";
 import { getOrderRecordId, type Order } from "@/lib/orders/types";
 import { isOrderMappable } from "@/lib/orders/utils/pickup-map";
-import { assignOptimizedStopNumbers } from "@/lib/route-optimizer/stop-numbers";
+import {
+  assignOptimizedStopNumbers,
+  sortKeysByOrderNumber,
+  stopNumbersFromOrder,
+} from "@/lib/route-optimizer/stop-numbers";
 import type { OptimizeRouteResult } from "@/lib/route-optimizer/types";
 
 const METERS_PER_MILE = 1609.344;
@@ -149,4 +153,33 @@ export function formatRouteDistance(meters: number, locale: string): string {
     unit: "mile",
     maximumFractionDigits: 1,
   }).format(meters / METERS_PER_MILE);
+}
+
+/**
+ * Seed a draft visit order from the appointments table sequence (`orderNumber`,
+ * then record id). Used when opening Daily Routes Map.
+ */
+export function buildStopOrderFromTableSequence(
+  routeId: string,
+  orders: readonly Order[],
+): AppointmentRouteStopOrder | null {
+  const trimmedRouteId = routeId.trim();
+  if (!trimmedRouteId) return null;
+
+  const orderNumberByKey = new Map<string, number | undefined>();
+  const keys: string[] = [];
+  for (const order of orders) {
+    if (!isOrderMappable(order)) continue;
+    if (order.routeId?.trim() !== trimmedRouteId) continue;
+    const key = getOrderRecordId(order);
+    keys.push(key);
+    orderNumberByKey.set(key, order.orderNumber);
+  }
+  if (keys.length === 0) return null;
+
+  return {
+    routeId: trimmedRouteId,
+    stopNumbers: stopNumbersFromOrder(sortKeysByOrderNumber(keys, orderNumberByKey)),
+    totalDistanceMeters: null,
+  };
 }

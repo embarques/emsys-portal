@@ -5,6 +5,8 @@
     "pieceIdsDuplicate": "Seleccione IDs de piezas distintos; no se permiten duplicados.",
 
     "deliveredRouteLocked": "Los códigos entregados deben conservar la ruta diaria que los entregó. No se pueden reasignar ni desasignar.",
+    "conduceRequiresRoute": "CONDUCE requiere una ruta diaria. Seleccione una ruta diaria; eso también establece CONDUCE.",
+    "routeRequiresConduce": "Asignar una ruta diaria siempre establece el estado en CONDUCE.",
     "createFailed": "No se pudo crear el código de barras.",
     "updateFailed": "No se pudo actualizar el código de barras.",
     "numberRequiredToUpdate": "El número de código de barras es obligatorio para actualizar esta etiqueta.",

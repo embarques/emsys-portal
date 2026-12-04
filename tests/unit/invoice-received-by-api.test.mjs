@@ -216,6 +216,15 @@ test("new invoices default to automatic and manual numbering requires its own gr
  assert.equal(permissionIsGranted(permission,new Set(["invoice_manual_number:candisableautomaticinvoicenumber"])),true);
 });
 
+test("only API-classified manual invoice numbers are editable", () => {
+ const {canEditInvoiceNumber}=loadFeature("src/lib/invoices/types.ts",{});
+ assert.equal(canEditInvoiceNumber({numberSource:"manual"},true),true);
+ assert.equal(canEditInvoiceNumber({numberSource:"manual"},false),false);
+ assert.equal(canEditInvoiceNumber({numberSource:"system"},true),false);
+ assert.equal(canEditInvoiceNumber({},true),false);
+ assert.equal(canEditInvoiceNumber(null,true),false);
+});
+
 for (const automatic of [true, false]) {
  test(`Daily Income invoice creation ${automatic ? "omits number and sends automatic flag" : "sends manual number"}`, async () => {
   let payload;

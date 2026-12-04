@@ -158,10 +158,18 @@ export type InvoicePaymentInput = {
   referenceNumber: string;
 };
 
+/** Whether the invoice number was entered manually or allocated by the server. */
+export type InvoiceNumberSource = "manual" | "system";
+
 export type Invoice = ApiTableRecord & {
   version?: string;
   invoiceId: string;
   invoiceNumber: string;
+  /**
+   * Server-owned: `manual` numbers may be edited with permission; missing or
+   * `system` numbers are immutable (legacy rows without the field count as system).
+   */
+  numberSource?: InvoiceNumberSource;
   date: string;
   /** Linked pickup/order id from the pickups (orders) table. */
   pickupId?: string;
@@ -412,6 +420,18 @@ export function getInvoiceTotal(invoice: Pick<Invoice, "cost"> & Partial<Pick<In
   return 0;
 }
 
+/**
+ * Accumulated Daily Income surcharges from the API table payload.
+ * Merchandise edits must preserve this and include it in posted `cost`.
+ */
+export function getInvoiceSurcharge(
+  invoice: Pick<Invoice, "apiTableValues"> | null | undefined,
+): number {
+  const amount = Number(invoice?.apiTableValues?.surcharge);
+  if (!Number.isFinite(amount) || amount <= 0) return 0;
+  return Math.round(amount * 100) / 100;
+}
+
 function readApiMoney(value: unknown): number | undefined {
   if (value == null || value === "") return undefined;
   const amount = Number(value);
@@ -460,10 +480,20 @@ export function normalizeApiInvoiceMoney(input: {
 }
 
 export function getInvoiceBalanceAmount(invoice: Pick<Invoice, "cost" | "balance" | "discount" | "amountPaid"> & Partial<Pick<Invoice, "lineItems">>): number {
-  if (invoice.balance != null && Number.isFinite(invoice.balance)) {
-    return Math.max(0, Math.round(invoice.balance * 100) / 100);
+  const computed = Math.max(
+    0,
+    computeInvoiceBalance(getInvoiceTotal(invoice), invoice.discount, invoice.amountPaid),
+  );
+  if (invoice.balance == null || !Number.isFinite(invoice.balance)) {
+    return computed;
   }
-  return Math.max(0, computeInvoiceBalance(getInvoiceTotal(invoice), invoice.discount, invoice.amountPaid));
+  const stored = Math.max(0, Math.round(invoice.balance * 100) / 100);
+  // Merchandise / cost edits can update `cost` before `balance` catches up on
+  // the same read; prefer the charge-derived amount when they disagree.
+  if (Math.abs(stored - computed) >= 0.01) {
+    return computed;
+  }
+  return stored;
 }
 
 /** Did the client pay? Independent of whether the money settled. */
@@ -528,11 +558,43 @@ export function normalizeApiInvoicePaymentSummary(input: unknown): InvoicePaymen
 export function resolveInvoicePaymentSummary(
   invoice: Pick<Invoice, "cost" | "balance" | "discount" | "amountPaid" | "paidStatus" | "paymentSummary"> & Partial<Pick<Invoice, "lineItems">>,
 ): InvoicePaymentSummary {
-  if (invoice.paymentSummary) return invoice.paymentSummary;
-
   const invoiceTotal = getInvoiceTotal(invoice);
   const discount = Math.round(invoice.discount * 100) / 100;
   const cleared = Math.round(invoice.amountPaid * 100) / 100;
+
+  if (invoice.paymentSummary) {
+    const summary = invoice.paymentSummary;
+    const total =
+      Math.abs(summary.invoiceTotal - invoiceTotal) >= 0.01 ? invoiceTotal : summary.invoiceTotal;
+    const expectedOutstanding = computeInvoiceBalance(total, summary.discount, summary.totalPaid);
+    const needsHeal =
+      Math.abs(summary.invoiceTotal - total) >= 0.01 ||
+      Math.abs(summary.outstandingBalance - expectedOutstanding) >= 0.01;
+
+    if (!needsHeal) return summary;
+
+    const outstandingBalance = expectedOutstanding;
+    const balanceAfterClearance = Math.max(
+      0,
+      Math.round((outstandingBalance - summary.pendingClearance) * 100) / 100,
+    );
+    const charged = Math.round((total - summary.discount) * 100) / 100;
+    let customerStatus = summary.customerStatus;
+    if (customerStatus !== "VOID") {
+      if (charged <= 0 || summary.totalPaid >= charged) customerStatus = "PAID";
+      else if (summary.totalPaid <= 0) customerStatus = "UNPAID";
+      else customerStatus = "PARTIALLY_PAID";
+    }
+
+    return {
+      ...summary,
+      invoiceTotal: total,
+      outstandingBalance,
+      balanceAfterClearance,
+      customerStatus,
+    };
+  }
+
   const balance = getInvoiceBalanceAmount(invoice);
   const charged = Math.round((invoiceTotal - discount) * 100) / 100;
 
@@ -1089,6 +1151,97 @@ export function formValuesToInvoice(
     createdAt: createdAt ?? new Date().toISOString(),
     createdBy: createdBy ?? (values.createdBy.trim() || DEFAULT_CREATED_BY),
     updatedAt: updatedAt ?? new Date().toISOString(),
+  };
+}
+
+/** True when the API marked the number as manual and the user may edit numbers. */
+export function canEditInvoiceNumber(
+  invoice: Pick<Invoice, "numberSource"> | null | undefined,
+  canUseManualNumber: boolean,
+): boolean {
+  return Boolean(canUseManualNumber && invoice?.numberSource === "manual");
+}
+
+/**
+ * After merchandise / invoice updates, PUT or follow-up GET can lag on posted
+ * `cost` / `balance` / `paymentSummary` while line items already match the write.
+ * Align money fields to the totals we just sent so directory + view sheets update.
+ */
+export function reconcileInvoicePostedTotalsAfterWrite(
+  invoice: Invoice,
+  input: {
+    merchandiseTotal: number;
+    surcharge?: number;
+    discount: number;
+    amountPaid: number;
+    registeredCost?: number;
+    lineItems?: InvoiceLineItem[];
+  },
+): Invoice {
+  const surcharge = Math.max(0, Math.round((input.surcharge ?? 0) * 100) / 100);
+  const merchandiseTotal = Math.round(input.merchandiseTotal * 100) / 100;
+  const cost =
+    input.registeredCost != null && Number.isFinite(input.registeredCost)
+      ? Math.round(input.registeredCost * 100) / 100
+      : Math.round((merchandiseTotal + surcharge) * 100) / 100;
+  const discount = Math.round(input.discount * 100) / 100;
+  const amountPaid = Math.round(input.amountPaid * 100) / 100;
+  const balance = Math.max(0, computeInvoiceBalance(cost, discount, amountPaid));
+
+  const nextLineItems = input.lineItems ?? invoice.lineItems;
+  const linesChanged =
+    input.lineItems != null &&
+    (input.lineItems.length !== invoice.lineItems.length ||
+      Math.abs(computeInvoiceSubtotal(input.lineItems) - computeInvoiceSubtotal(invoice.lineItems)) >=
+        0.01);
+
+  const moneyChanged =
+    Math.abs((invoice.cost ?? 0) - cost) >= 0.01 ||
+    Math.abs((invoice.balance ?? 0) - balance) >= 0.01 ||
+    Math.abs(invoice.amountPaid - amountPaid) >= 0.01 ||
+    Math.abs(invoice.discount - discount) >= 0.01;
+
+  if (!moneyChanged && !linesChanged) {
+    if (!invoice.paymentSummary) return invoice;
+    const healedSummary = resolveInvoicePaymentSummary({
+      ...invoice,
+      cost,
+      discount,
+      amountPaid,
+      balance,
+    });
+    if (
+      Math.abs(healedSummary.invoiceTotal - invoice.paymentSummary.invoiceTotal) < 0.01 &&
+      Math.abs(healedSummary.outstandingBalance - invoice.paymentSummary.outstandingBalance) < 0.01
+    ) {
+      return invoice;
+    }
+    return { ...invoice, paymentSummary: healedSummary };
+  }
+
+  const next: Invoice = {
+    ...invoice,
+    cost,
+    discount,
+    amountPaid,
+    balance,
+    lineItems: nextLineItems,
+    itemCount: nextLineItems.length > 0 ? nextLineItems.length : invoice.itemCount,
+    apiTableValues: {
+      ...invoice.apiTableValues,
+      cost,
+      discount,
+      payment: amountPaid,
+      balance,
+      surcharge,
+    },
+  };
+
+  return {
+    ...next,
+    paymentSummary: next.paymentSummary
+      ? resolveInvoicePaymentSummary(next)
+      : next.paymentSummary,
   };
 }
 

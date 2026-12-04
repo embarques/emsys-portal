@@ -5,6 +5,8 @@
     "pieceIdsDuplicate": "Select distinct piece IDs; duplicate IDs are not allowed.",
 
     "deliveredRouteLocked": "Delivered barcodes must keep the daily route that delivered them. They cannot be reassigned or unassigned.",
+    "conduceRequiresRoute": "CONDUCE requires a daily route. Select a daily route — that also sets CONDUCE.",
+    "routeRequiresConduce": "Assigning a daily route always sets status to CONDUCE.",
     "createFailed": "Unable to create barcode.",
     "updateFailed": "Unable to update barcode.",
     "numberRequiredToUpdate": "Barcode number is required to update this label.",

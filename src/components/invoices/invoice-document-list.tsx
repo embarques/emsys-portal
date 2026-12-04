@@ -68,7 +68,10 @@ export function InvoiceDocumentList({
   }
   function actions(document: InvoiceDocument) {
     return (
-      <DropdownMenu>
+      // Non-modal: a modal menu disables pointer events on the parent
+      // record-view sheet, so dismissing the menu (click-away / Esc) can also
+      // light-dismiss the whole invoice view via focus-outside.
+      <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"

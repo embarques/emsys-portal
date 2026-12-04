@@ -3,14 +3,12 @@
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { branchFormSchema } from "@/lib/branches/schemas/branch.schema";
-import { ArrowLeft, Building2, MapPin, Phone, Settings } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Building2, MapPin, Phone, Settings } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { useFormEnterNavigation } from "@/hooks/use-form-enter-navigation";
 import { AddressAutocompleteInput } from "@/components/addresses/address-autocomplete-input";
-import { BranchReview } from "@/components/branches/branch-review";
 import { FormBody, FormFooter, FormSection } from "@/components/forms/form-shell";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SwitchField } from "@/components/ui/switch-field";
 import { Label } from "@/components/ui/label";
@@ -18,53 +16,28 @@ import { PhoneListEditor } from "@/components/phones/phone-list-editor";
 import { useTranslation } from "@/lib/i18n";
 import { useIsGoogleMapsConfigured } from "@/lib/company/hooks/use-current-company";
 import {
-  getBranchStepFields,
-  getBranchStepHintKey,
-  getBranchStepLabelKey,
-  type BranchFormStep,
-} from "@/lib/branches/branch-workflow";
-import {
   type BranchAddress,
   type BranchFormValues,
   type BranchSettings,
   createEmptyBranchForm,
 } from "@/lib/branches/types";
 import type { ParsedPlaceAddress } from "@/lib/customers/types";
-import { cn } from "@/lib/utils";
 
 type BranchFormProps = {
-  formId?: string;
   initialValues?: BranchFormValues;
   isEditing?: boolean;
   submitLabel: string;
   isSubmitting?: boolean;
   externalError?: string | null;
-  /** When set, the form runs as a guided wizard (one step visible). */
-  activeStep?: BranchFormStep;
-  onContinue?: () => void;
-  onStepChange?: (step: BranchFormStep) => void;
-  onStepBack?: () => void;
-  stepBackDisabled?: boolean;
-  onStepErrorChange?: (error: string | null) => void;
-  /** Hide the built-in footer when the host renders GuidedEntryFooter. */
-  hideFooter?: boolean;
   onSubmit: (values: BranchFormValues) => void | Promise<void>;
   onCancel: () => void;
 };
 
 export function BranchForm({
-  formId,
   initialValues,
   submitLabel,
   isSubmitting = false,
   externalError = null,
-  activeStep,
-  onContinue,
-  onStepChange,
-  onStepBack,
-  stepBackDisabled = false,
-  onStepErrorChange,
-  hideFooter = false,
   onSubmit,
   onCancel,
 }: BranchFormProps) {
@@ -76,37 +49,19 @@ export function BranchForm({
     setValue,
     getValues,
     handleSubmit,
-    trigger,
-    getFieldState,
     formState: { errors },
   } = useForm<BranchFormValues>({
     defaultValues: initialValues ?? createEmptyBranchForm(),
     resolver: zodResolver(branchFormSchema),
-    shouldFocusError: !activeStep,
   });
   const values = useWatch({ control }) as BranchFormValues;
   const [manualAddressEntry, setManualAddressEntry] = useState(false);
-  const [stepError, setStepError] = useState<string | null>(null);
   const handleEnterNavigation = useFormEnterNavigation();
-  const advancingStepRef = useRef<BranchFormStep | null>(null);
-  const savingRef = useRef(false);
-  const guided = Boolean(activeStep);
 
   useEffect(() => {
     reset(initialValues ?? createEmptyBranchForm());
     setManualAddressEntry(false);
-    setStepError(null);
-    onStepErrorChange?.(null);
-  }, [initialValues, onStepErrorChange, reset]);
-
-  useEffect(() => {
-    advancingStepRef.current = null;
-    setStepError(null);
-    onStepErrorChange?.(null);
-    if (!activeStep) return;
-    const heading = document.querySelector<HTMLElement>("[data-step-heading]");
-    heading?.focus();
-  }, [activeStep, onStepErrorChange]);
+  }, [initialValues, reset]);
 
   function updateField<K extends keyof BranchFormValues>(key: K, value: BranchFormValues[K]) {
     setValue<keyof BranchFormValues>(key, value, { shouldDirty: true, shouldValidate: true });
@@ -141,115 +96,22 @@ export function BranchForm({
       .find(Boolean);
 
   const footerError =
-    externalError ||
-    stepError ||
-    (validationError && !guided ? t(validationError) : undefined);
-
-  function sectionVisible(step: Exclude<BranchFormStep, "review">) {
-    return !activeStep || activeStep === step;
-  }
+    externalError || (validationError ? t(validationError) : undefined);
 
   return (
     <form
-      id={formId}
-      noValidate={guided}
-      onSubmit={async (event) => {
-        event.preventDefault();
-        if (activeStep && activeStep !== "review") {
-          if (advancingStepRef.current === activeStep) return;
-          advancingStepRef.current = activeStep;
-          const fields = getBranchStepFields(activeStep);
-          const valid = await trigger(fields, { shouldFocus: true });
-          if (valid) {
-            setStepError(null);
-            onStepErrorChange?.(null);
-            onContinue?.();
-          } else {
-            advancingStepRef.current = null;
-            const firstError = fields
-              .map((field) => getFieldState(field).error)
-              .find(Boolean);
-            const message = firstError?.message ? t(firstError.message) : null;
-            setStepError(message);
-            onStepErrorChange?.(message);
-          }
-          return;
-        }
-        if (savingRef.current) return;
-        savingRef.current = true;
-        try {
-          await handleSubmit(onSubmit, (formErrors) => {
-            const messageKey =
-              formErrors.name?.message ||
-              (Object.keys(formErrors.settings ?? {}) as Array<keyof BranchSettings>)
-                .map((key) => formErrors.settings?.[key]?.message)
-                .find(Boolean);
-            const message = messageKey ? t(messageKey) : t("branches.form.validation.nameRequired");
-            setStepError(message);
-            onStepErrorChange?.(message);
-          })(event);
-        } finally {
-          savingRef.current = false;
-        }
-      }}
+      noValidate
+      onSubmit={handleSubmit(onSubmit)}
       onKeyDown={handleEnterNavigation}
       className="flex min-h-0 flex-1 flex-col"
     >
-      <FormBody
-        workflow={guided ? activeStep !== "review" : true}
-        isBusy={isSubmitting}
-        className={cn(
-          guided &&
-            "[&_[data-form-section]>div>div>h3]:normal-case [&_[data-form-section]>div>div>h3]:tracking-normal [&_[data-form-section]>div>div>h3]:text-sm [&_[data-form-section]_label]:text-sm [&_[data-form-section]_label]:text-foreground",
-          guided && "lg:p-8",
-        )}
-      >
-        {activeStep ? (
-          <header className="max-w-2xl space-y-2">
-            <div className={cn("flex min-w-0 items-center gap-1", onStepBack && "-ml-2")}>
-              {onStepBack ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t("common.actions.previous")}
-                  disabled={stepBackDisabled || isSubmitting}
-                  onClick={onStepBack}
-                >
-                  <ArrowLeft className="size-4" />
-                </Button>
-              ) : null}
-              <h2
-                data-step-heading
-                tabIndex={-1}
-                className="text-2xl font-semibold tracking-tight outline-none"
-              >
-                {t(getBranchStepLabelKey(activeStep))}
-              </h2>
-            </div>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {t(getBranchStepHintKey(activeStep))}
-            </p>
-          </header>
-        ) : null}
-
-        {activeStep === "review" ? (
-          <BranchReview values={values} onEdit={onStepChange} />
-        ) : null}
-
-        <div
-          className={cn(
-            !guided &&
-              "grid items-start gap-5 @4xl:grid-cols-2 @6xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)]",
-            guided && activeStep !== "review" && "max-w-2xl",
-          )}
-        >
+      <FormBody workflow isBusy={isSubmitting}>
+        <div className="grid items-start gap-5 @4xl:grid-cols-2 @6xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)]">
           <FormSection
-            className={cn(!sectionVisible("branch") && "hidden")}
-            variant={guided ? "plain" : "card"}
-            icon={guided ? undefined : Building2}
-            title={guided ? undefined : `01 · ${t("branches.form.sections.branch")}`}
-            description={guided ? undefined : t("branches.form.design.branch")}
+            variant="card"
+            icon={Building2}
+            title={`01 · ${t("branches.form.sections.branch")}`}
+            description={t("branches.form.design.branch")}
           >
             <div className="space-y-4">
               <div className="grid gap-4 @4xl:grid-cols-2">
@@ -317,14 +179,11 @@ export function BranchForm({
           </FormSection>
 
           <FormSection
-            className={cn(
-              !guided && "@6xl:col-start-2 @6xl:row-span-2 @6xl:row-start-1",
-              !sectionVisible("address") && "hidden",
-            )}
-            variant={guided ? "plain" : "card"}
-            icon={guided ? undefined : MapPin}
-            title={guided ? undefined : `02 · ${t("branches.form.sections.address")}`}
-            description={guided ? undefined : t("branches.form.design.address")}
+            className="@6xl:col-start-2 @6xl:row-span-2 @6xl:row-start-1"
+            variant="card"
+            icon={MapPin}
+            title={`02 · ${t("branches.form.sections.address")}`}
+            description={t("branches.form.design.address")}
             action={
               <button
                 type="button"
@@ -446,14 +305,11 @@ export function BranchForm({
           </FormSection>
 
           <FormSection
-            className={cn(
-              !guided && "@4xl:col-start-1 @4xl:row-start-2",
-              !sectionVisible("contact") && "hidden",
-            )}
-            variant={guided ? "plain" : "card"}
-            icon={guided ? undefined : Phone}
-            title={guided ? undefined : `03 · ${t("branches.form.sections.contact")}`}
-            description={guided ? undefined : t("branches.form.design.contact")}
+            className="@4xl:col-start-1 @4xl:row-start-2"
+            variant="card"
+            icon={Phone}
+            title={`03 · ${t("branches.form.sections.contact")}`}
+            description={t("branches.form.design.contact")}
           >
             <div className="space-y-1">
               <PhoneListEditor
@@ -467,14 +323,11 @@ export function BranchForm({
           </FormSection>
 
           <FormSection
-            className={cn(
-              !guided && "@6xl:col-start-3 @6xl:row-span-2 @6xl:row-start-1",
-              !sectionVisible("settings") && "hidden",
-            )}
-            variant={guided ? "plain" : "card"}
-            icon={guided ? undefined : Settings}
-            title={guided ? undefined : `04 · ${t("branches.form.sections.settings")}`}
-            description={guided ? undefined : t("branches.form.design.settings")}
+            className="@6xl:col-start-3 @6xl:row-span-2 @6xl:row-start-1"
+            variant="card"
+            icon={Settings}
+            title={`04 · ${t("branches.form.sections.settings")}`}
+            description={t("branches.form.design.settings")}
           >
             <div className="space-y-3">
               <div className="grid gap-4 @4xl:grid-cols-2">
@@ -634,14 +487,12 @@ export function BranchForm({
         </div>
       </FormBody>
 
-      {!hideFooter ? (
-        <FormFooter
-          error={footerError || undefined}
-          submitLabel={submitLabel}
-          isSubmitting={isSubmitting}
-          onCancel={onCancel}
-        />
-      ) : null}
+      <FormFooter
+        error={footerError || undefined}
+        submitLabel={submitLabel}
+        isSubmitting={isSubmitting}
+        onCancel={onCancel}
+      />
     </form>
   );
 }

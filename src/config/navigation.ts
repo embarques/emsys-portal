@@ -14,7 +14,6 @@ import {
   CreditCard,
   FileChartColumn,
   HandCoins,
-  History,
   Home,
   IdCard,
   KeyRound,
@@ -150,23 +149,19 @@ const containersItem: NavigationItem = {
   permission: PERMISSIONS.containersView,
 };
 
+/** Flat top-level entries — different roles use these frequently. */
 const barcodesItem: NavigationItem = {
-  labelKey: "navigation.submenus.barcodeManager",
+  labelKey: "navigation.items.barcodes",
+  href: "/barcodes",
   icon: Barcode,
-  children: [
-    {
-      labelKey: "navigation.items.barcodes",
-      href: "/barcodes",
-      icon: Barcode,
-      permission: PERMISSIONS.packagesView,
-    },
-    {
-      labelKey: "navigation.items.labelManager",
-      href: "/label-updater",
-      icon: ScanBarcode,
-      permission: PERMISSIONS.packagesView,
-    },
-  ],
+  permission: PERMISSIONS.packagesView,
+};
+
+const barcodeScannerItem: NavigationItem = {
+  labelKey: "navigation.items.labelManager",
+  href: "/label-updater",
+  icon: ScanBarcode,
+  permission: PERMISSIONS.packagesView,
 };
 
 /** Opened from Barcodes and Barcode Scanner; retained for workspace labels and colors. */
@@ -239,16 +234,10 @@ const routesItem: NavigationItem = {
       icon: CalendarClock,
       permission: PERMISSIONS.routeAppointmentsView,
     },
-    {
-      labelKey: "navigation.items.predefinedRoutes",
-      href: "/predefined-routes",
-      icon: History,
-      permission: PERMISSIONS.predefinedRoutesView,
-    },
   ],
 };
 
-/** Crew templates are managed from daily routes and crew selectors. */
+/** Opened from route/appointment workspaces; retained for workspace labels and colors. */
 export const routeNavigationItems: NavigationItem[] = [
   {
     labelKey: "orders.map.title",
@@ -261,6 +250,12 @@ export const routeNavigationItems: NavigationItem[] = [
     href: "/routes",
     icon: Users,
     permission: PERMISSIONS.dispatchView,
+  },
+  {
+    labelKey: "navigation.items.predefinedRoutes",
+    href: "/predefined-routes",
+    icon: MapPinned,
+    permission: PERMISSIONS.predefinedRoutesView,
   },
 ];
 
@@ -305,7 +300,7 @@ const complaintsItem: NavigationItem = {
   labelKey: "navigation.items.complaints",
   href: "/complaints",
   icon: MessageSquareWarning,
-  permission: PERMISSIONS.complaintsView,
+  anyPermissions: [PERMISSIONS.complaintsView, PERMISSIONS.complaintsViewOwn],
 };
 
 const userActivitiesItem: NavigationItem = {
@@ -315,13 +310,30 @@ const userActivitiesItem: NavigationItem = {
   permission: PERMISSIONS.userActivitiesView,
 };
 
+/** Cross-cutting — not only financial; kept outside the Accounting submenu. */
+const changeRequestsItem: NavigationItem = {
+  labelKey: "navigation.items.changeRequests",
+  href: "/change-requests",
+  icon: ClipboardList,
+  permission: { name: "canViewChangeRequest", resourceType: "change_request" },
+};
+
 const accountingGroup: NavigationGroup = {
   titleKey: "navigation.groups.accounting",
   icon: Calculator,
   items: [
- {labelKey:"navigation.items.changeRequests",href:"/change-requests",icon:ClipboardList,permission:{name:"canViewChangeRequest",resourceType:"change_request"}},
- {labelKey:"navigation.items.pendingFinancialActivity",href:"/accounting/pending-financial-activity",icon:HandCoins,permission:PERMISSIONS.journalsView},
-    {labelKey: "navigation.items.pendingClearance", href: "/accounting/pending-clearance", icon: Landmark, permission: PERMISSIONS.journalsView},
+    {
+      labelKey: "navigation.items.pendingFinancialActivity",
+      href: "/accounting/pending-financial-activity",
+      icon: HandCoins,
+      permission: PERMISSIONS.journalsView,
+    },
+    {
+      labelKey: "navigation.items.pendingClearance",
+      href: "/accounting/pending-clearance",
+      icon: Landmark,
+      permission: PERMISSIONS.journalsView,
+    },
     {
       labelKey: "navigation.items.dailyIncome",
       href: "/accounting/daily-income",
@@ -334,20 +346,20 @@ const accountingGroup: NavigationGroup = {
       icon: Banknote,
       permission: PERMISSIONS.loansList,
     },
-    {
-      labelKey: "navigation.items.chartOfAccounts",
-      href: "/accounting/accounts",
-      icon: BookOpenText,
-      permission: PERMISSIONS.accountsView,
-    },
   ],
 };
 
 /**
- * Payment clearing workspaces opened from Pending Transactions.
+ * Accounting workspaces opened from Daily Transactions / Pending Transactions.
  * Not shown in the sidebar, but still used for workspace tab labels and accents.
  */
 export const accountingClearingNavigationItems: NavigationItem[] = [
+  {
+    labelKey: "navigation.items.chartOfAccounts",
+    href: "/accounting/accounts",
+    icon: BookOpenText,
+    permission: PERMISSIONS.accountsView,
+  },
   {
     labelKey: "navigation.items.checks",
     href: "/accounting/checks",
@@ -376,7 +388,7 @@ export const accountingClearingNavigationItems: NavigationItem[] = [
 
 /**
  * Sidebar sections in usage order (contents are sorted alphabetically at render).
- * Dashboard stays in `topNavigationItems` above these bands.
+ * Dashboard stays in `topNavigationItems` above these bands (brand header also links to `/`).
  * Analytics is omitted — Dashboard already covers those insights.
  */
 export const navigationSections: NavigationSection[] = [
@@ -385,8 +397,15 @@ export const navigationSections: NavigationSection[] = [
     groups: [
       navigationItemToGroup(appointmentsItem),
       navigationItemToGroup(invoicesItem),
+      ...[barcodesItem, barcodeScannerItem].map(navigationItemToGroup),
+    ],
+  },
+  {
+    id: "accounting-routes",
+    groups: [
       accountingGroup,
-      ...[routesItem, barcodesItem].map(navigationItemToGroup),
+      navigationItemToGroup(routesItem),
+      navigationItemToGroup(changeRequestsItem),
     ],
   },
   {

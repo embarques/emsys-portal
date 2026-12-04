@@ -43,14 +43,43 @@
   },
   "chartOfAccounts": {
     "title": "Catálogo de cuentas",
-    "description": "Defina las categorías de ingresos, gastos, bancos y otras usadas para clasificar transacciones.",
+    "description": "Defina categorías de ingresos, gastos, bancos y otras para los nuevos asientos de EMSYS. El historial contable legado permanece en el sistema legado.",
     "noun": "cuentas",
     "entity": "Cuenta",
     "searchPlaceholder": "Buscar cuentas",
     "empty": "Ninguna cuenta coincide con su búsqueda.",
     "emptyNone": "Aún no hay cuentas.",
+    "emptyTree": "Aún no hay cuentas en la jerarquía.",
     "addAccount": "Nueva cuenta",
+    "addChild": "Agregar hija",
     "loading": "Cargando cuentas…",
+    "views": {
+      "tree": "Árbol",
+      "list": "Lista",
+      "label": "Vista"
+    },
+    "postingKind": {
+      "group": "Grupo",
+      "ledger": "Mayor"
+    },
+    "roles": {
+      "cash": "Efectivo",
+      "bank": "Banco",
+      "receivable": "Por cobrar",
+      "revenue": "Ingreso",
+      "contraRevenue": "Contra ingreso",
+      "expense": "Gasto",
+      "liability": "Pasivo",
+      "equity": "Patrimonio",
+      "loan": "Préstamo",
+      "asset": "Activo"
+    },
+    "tree": {
+      "expand": "Expandir",
+      "collapse": "Contraer"
+    },
+    "treeSummary": "Mostrando {{count}} cuentas en la jerarquía",
+    "treeSummaryFiltered": "Mostrando {{count}} cuentas coincidentes en la jerarquía",
     "columns": {
       "id": "#",
       "type": "Tipo",
@@ -88,10 +117,15 @@
       "editTitle": "Editar cuenta",
       "createDescription": "Agregue una nueva cuenta al catálogo contable.",
       "editDescription": "Actualice la cuenta del catálogo seleccionada.",
+      "sections": {
+        "account": "Cuenta"
+      },
       "fields": {
         "displayName": "Nombre de cuenta",
         "type": "Tipo de cuenta",
         "branch": "Sucursal",
+        "classification": "Clasificación",
+        "subType": "Subtipo",
         "parent": "Cuenta padre",
         "description": "Descripción",
         "code": "Código de cuenta (4 dígitos)"
@@ -100,6 +134,10 @@
         "type": "Seleccione el tipo de cuenta",
         "branch": "Todas las sucursales",
         "branchSearch": "Buscar sucursales…",
+        "classification": "Seleccione la clasificación",
+        "classificationSearch": "Buscar clasificaciones…",
+        "subType": "Seleccione el subtipo",
+        "subTypeSearch": "Buscar subtipos…",
         "parent": "No es subcuenta",
         "parentSearch": "Buscar cuentas…"
       },
@@ -110,7 +148,10 @@
       "hints": {
         "typeChange": "Cambiar el tipo puede afectar cómo se usa esta cuenta en los informes.",
         "bankParent": "Las cuentas bancarias van bajo la cuenta general Banco. Elige otro banco como cuenta principal para crear una subcuenta bancaria.",
-        "cashParent": "Para crear una cuenta de efectivo, elige Efectivo en caja (u otra cuenta de efectivo) como cuenta principal."
+        "cashParent": "Para crear una cuenta de efectivo, elige Efectivo en caja (u otra cuenta de efectivo) como cuenta principal.",
+        "parentFromTree": "La cuenta padre proviene de la cuenta que seleccionó en el árbol del catálogo.",
+        "typeFromTree": "El tipo de cuenta se define a partir de la cuenta padre en el árbol del catálogo.",
+        "nestedParentLocked": "Esta cuenta está anidada bajo una cuenta de efectivo o banco. Para cambiar el padre, créela de nuevo bajo otra cuenta en la jerarquía."
       },
       "validation": {
         "displayNameRequired": "El nombre de la cuenta es obligatorio."
@@ -120,6 +161,11 @@
     "delete": {
       "title": "¿Eliminar cuenta?",
       "description": "Esto elimina \"{{name}}\" del catálogo de cuentas."
+    },
+    "errors": {
+      "deleteProtected": "Las cuentas del sistema y del catálogo maestro no se pueden eliminar.",
+      "deleteHasChildren": "Elimine o reasigne las cuentas hijas antes de eliminar esta cuenta.",
+      "deleteInUse": "Esta cuenta se usa en asientos del diario y no se puede eliminar."
     },
     "toasts": {
       "created": "Cuenta creada.",
@@ -673,9 +719,9 @@
     "emptyCloseout": {
       "title": "Sin cierre activo",
       "loading": "Buscando un cierre…",
-      "descriptionCanCreate": "Abra el cuadre de hoy para esta ubicación y empiece a registrar transacciones.",
-      "descriptionOtherDate": "No hay un cierre para esta fecha. Elija otro día, o abra el cuadre de hoy si aún no está abierto.",
-      "descriptionUnavailable": "No hay un cierre para esta ubicación y fecha. Cambie a su sucursal, o pida a alguien con permiso que abra el cuadre de hoy."
+      "descriptionCanCreate": "Use Nueva transacción para abrir el cuadre de hoy de esta ubicación y empezar a registrar actividad.",
+      "descriptionOtherDate": "No hay un cierre para esta fecha. Elija otro día, o use Nueva transacción para abrir el cuadre de hoy si aún no está abierto.",
+      "descriptionUnavailable": "No hay un cierre para esta ubicación y fecha. Cambie a su sucursal, o pida a alguien con permiso que abra el cuadre de hoy con Nueva transacción."
     },
     "status": {
       "open": "Activo",
@@ -965,6 +1011,7 @@
           "loanDecrease": "Disminución de capital",
           "loanPayment": "Pago de préstamo",
           "transfers": "Transferencia",
+          "invoice": "Factura",
           "invoicePayment": "Pago de factura",
           "invoiceSurcharge": "Recargo de factura",
           "invoiceDiscount": "Descuento de factura",
@@ -1131,6 +1178,8 @@
         "transferTo": "Cuenta de destino",
         "amount": "Monto",
         "paymentAmount": "Monto del pago",
+        "discountAmount": "Monto del descuento",
+        "surchargeAmount": "Monto del recargo",
         "description": "Descripción",
         "cost": "Costo",
         "balance": "Saldo",
@@ -1254,6 +1303,7 @@
         "balancePreview": "Saldo: {{amount}}",
         "previousBalance": "Saldo anterior",
         "newBalance": "Nuevo saldo",
+        "balanceImpact": "Impacto en el saldo",
         "sender": "Remitente: {{name}}",
         "receiver": "Destinatario: {{name}}"
       },
@@ -2068,12 +2118,137 @@
     "loanIssued": "Otorgados / aumentados",
     "loanPayments": "Pagos recibidos",
     "net": "Ingreso neto",
+    "netByAccount": "Neto por cuenta",
     "summaryTitle": "Resumen de conciliación",
-    "summarySubtitle": "{{count}} seleccionadas · totales de cuentas principales y subcuentas",
+    "summarySubtitle": "{{count}} seleccionadas · totales de cuentas principales, subcuentas y cuentas de dinero",
     "selectedCount": "Seleccionadas:",
     "totalCount": "Transacciones:",
     "clearSelection": "Quitar selección",
-    "reconcileSelected": "Conciliar selección",
+    "reconcileSelected": "Conciliar",
+    "actions": {
+      "reconcile": "Conciliar"
+    },
+    "workflow": {
+      "typeSelector": {
+        "title": "Conciliar",
+        "description": "Elija cómo filtrar las transacciones pendientes antes de seleccionar y conciliar."
+      },
+      "steps": {
+        "selectMode": "Elegir filtro",
+        "criteria": "Criterios"
+      },
+      "methodSteps": {
+        "stepTitle": "Paso {{current}} de {{total}}: {{group}} · {{method}}",
+        "stepSummary": "{{stepCount}} de este método · {{selectedCount}} seleccionadas en total",
+        "chunkHint": "Lote {{current}} de {{total}} para este método ({{count}} transacciones).",
+        "footerCount": "{{stepCount}} en este paso · {{selectedCount}} seleccionadas",
+        "reconcileStep": "Conciliar {{method}}",
+        "stepComplete": "{{method}} conciliado. Continúe con el siguiente método de pago.",
+        "noMethod": "Sin método de pago",
+        "groups": {
+          "cash": "Efectivo",
+          "bank": "Banco",
+          "other": "Otros"
+        }
+      },
+      "modes": {
+        "supervisor": {
+          "label": "Por supervisor",
+          "description": "Filtrar por el supervisor o empleado responsable."
+        },
+        "dailyRoute": {
+          "label": "Por ruta diaria",
+          "description": "Usar el supervisor de la ruta diaria para filtrar la cola."
+        },
+        "date": {
+          "label": "Por fecha",
+          "description": "Antes, después, un día específico o un rango de fechas."
+        },
+        "paymentMethod": {
+          "label": "Por método de pago",
+          "description": "Efectivo, cheque, Zelle, depósito o tarjeta de crédito."
+        },
+        "accountName": {
+          "label": "Por nombre de cuenta",
+          "description": "Filtrar por un nombre del catálogo de cuentas."
+        },
+        "accountType": {
+          "label": "Por tipo de cuenta",
+          "description": "Filtrar por cuentas de activo, banco, gasto, ingreso o préstamo."
+        }
+      },
+      "criteria": {
+        "supervisor": {
+          "title": "Conciliar por supervisor",
+          "description": "Mostrar transacciones pendientes asignadas a este supervisor o empleado."
+        },
+        "dailyRoute": {
+          "title": "Conciliar por ruta diaria",
+          "description": "Mostrar transacciones pendientes del supervisor de esta ruta diaria."
+        },
+        "date": {
+          "title": "Conciliar por fecha",
+          "description": "Limitar la cola a transacciones en o relativas a las fechas que elija."
+        },
+        "paymentMethod": {
+          "title": "Conciliar por método de pago",
+          "description": "Mostrar transacciones pendientes con este método de pago."
+        },
+        "accountName": {
+          "title": "Conciliar por nombre de cuenta",
+          "description": "Mostrar transacciones pendientes registradas en esta cuenta."
+        },
+        "accountType": {
+          "title": "Conciliar por tipo de cuenta",
+          "description": "Mostrar transacciones pendientes registradas en cuentas de este tipo."
+        }
+      },
+      "fields": {
+        "supervisor": "Supervisor",
+        "dailyRoute": "Ruta diaria",
+        "dateMode": "Filtro de fecha",
+        "date": "Fecha",
+        "startDate": "Fecha de inicio",
+        "endDate": "Fecha de fin",
+        "paymentMethod": "Método de pago",
+        "accountName": "Nombre de cuenta",
+        "accountType": "Tipo de cuenta"
+      },
+      "placeholders": {
+        "supervisor": "Seleccione un supervisor",
+        "searchSupervisor": "Buscar supervisores…",
+        "dailyRoute": "Seleccione una ruta diaria",
+        "dateMode": "Seleccione un filtro de fecha",
+        "paymentMethod": "Seleccione un método de pago",
+        "accountName": "Seleccione una cuenta",
+        "accountType": "Seleccione un tipo de cuenta"
+      },
+      "dateModes": {
+        "before": "En esta fecha o antes",
+        "after": "En esta fecha o después",
+        "range": "Rango de fechas",
+        "specific": "Fecha específica"
+      },
+      "paymentMethods": {
+        "CASH": "Efectivo",
+        "CHECK": "Cheque",
+        "ZELLE": "Zelle",
+        "DEPOSIT": "Depósito",
+        "CREDIT-CARD": "Tarjeta de crédito"
+      },
+      "validation": {
+        "supervisorRequired": "Seleccione un supervisor.",
+        "dailyRouteRequired": "Seleccione una ruta diaria.",
+        "dailyRouteSupervisor": "Esta ruta diaria necesita exactamente un supervisor para poder usarla.",
+        "paymentMethodRequired": "Seleccione un método de pago.",
+        "accountNameRequired": "Seleccione una cuenta.",
+        "accountTypeRequired": "Seleccione un tipo de cuenta.",
+        "accountTypeEmpty": "No hay cuentas contables de este tipo disponibles.",
+        "dateRequired": "Seleccione una fecha.",
+        "dateRangeRequired": "Seleccione una fecha de inicio y una fecha de fin.",
+        "dateRangeOrder": "La fecha de inicio debe ser anterior o igual a la fecha de fin."
+      }
+    },
     "sameMethod": "Solo puede conciliar en lote transacciones que usen el mismo método de pago.",
     "empty": "No hay transacciones pendientes de conciliar en los cierres.",
     "emptyFiltered": "Ninguna transacción pendiente de conciliación coincide con su búsqueda.",
@@ -2190,7 +2365,7 @@
       }
     },
     "batchComplete": "Todas las transacciones seleccionadas están conciliadas.",
-    "batchUnconfirmed": "Hay resultados sin confirmar. Reintenta el lote original para recuperar el resultado. Una transacción omitida no se considera fallida.",
+    "batchUnconfirmed": "Hay resultados sin confirmar. Reintente la solicitud original para recuperar el resultado. Una transacción omitida no se considera fallida.",
     "confirmed": "Confirmada",
     "unconfirmed": "Sin confirmar",
     "confirmedCount": "{{count}} confirmadas",
@@ -2200,6 +2375,30 @@
       "invoiceOrExternalRef": "Factura / ref. externa",
       "digitizedBy": "Usuario que digitalizó",
       "employeeResponsible": "Empleado responsable"
+    },
+    "statement": {
+      "subtitle": "Revise costo, pago y saldo antes de confirmar.",
+      "columns": {
+        "transaction": "Transacción",
+        "ref": "Ref"
+      },
+      "sections": {
+        "invoiceIncome": "Ingresos — Factura",
+        "receiptIncome": "Ingresos — Recibo",
+        "expenses": "Gastos",
+        "other": "Otras transacciones"
+      },
+      "sectionTotals": {
+        "invoiceIncome": "Total ingresos × Factura",
+        "receiptIncome": "Total ingresos × Recibo",
+        "expenses": "Total gastos",
+        "other": "Total otras"
+      },
+      "totals": {
+        "income": "Total ingresos",
+        "invoiced": "Total facturado",
+        "general": "Total general"
+      }
     }
   },
   "changeRequests": {

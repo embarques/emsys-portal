@@ -22,22 +22,28 @@
     "routeManager": "Defina cuadrillas de ruta reutilizables con estado, sucursal y miembros de cuadrilla para citas y entregas.",
     "pickupRoutes": "Defina la ruta de citas de trabajo para una fecha: sucursal, vehículo, cuadrilla de ruta y roles de la cuadrilla.",
     "deliveryRoutes": "Defina la ruta de entrega de trabajo: contenedor, tasa de cambio, cuadrilla de ruta, roles de la cuadrilla y fecha.",
-    "dailyRoutes": "Defina una ruta de trabajo para una fecha: sucursal, vehículo, cuadrilla de ruta y un rol para cada miembro. Las sucursales RD también requieren contenedor y tasa de cambio."
+    "dailyRoutes": "Vea las rutas de hoy por defecto, o elija otro día para revisar rutas anteriores. Las sucursales RD también requieren contenedor."
+  },
+  "dateNavigation": {
+    "date": "Fecha",
+    "previousDay": "Día anterior",
+    "nextDay": "Día siguiente",
+    "today": "Hoy"
   },
   "routeManager": {
     "title": "Cuadrillas de ruta"
   },
   "dailyRoutes": {
-    "title": "Rutas de hoy",
+    "title": "Rutas diarias",
     "editTitle": "Editar ruta diaria",
     "addTabLabel": "Agregar ruta diaria",
     "editTabLabel": "Editar {{name}}",
     "loading": "Cargando ruta diaria…",
     "notFound": "No se encontró esta ruta diaria.",
-    "description": "Defina la ruta de trabajo de hoy: elija sucursal, fecha y una configuración opcional, luego confirme vehículo, cuadrilla y roles. Las sucursales RD también requieren contenedor y tasa de cambio.",
+    "description": "Vea las rutas de trabajo de hoy por defecto, o elija otro día para revisar rutas anteriores. Defina sucursal, fecha, vehículo, cuadrilla y roles. Las sucursales RD también requieren contenedor y tasa de cambio.",
     "searchPlaceholder": "Buscar rutas diarias…",
     "searchNoun": "rutas diarias",
-    "empty": "Aún no hay rutas diarias.",
+    "empty": "No hay rutas diarias para esta fecha.",
     "emptyFiltered": "Ninguna ruta diaria coincide con su búsqueda o filtros.",
     "setActiveRoute": "Nueva ruta diaria",
     "pagination": "Mostrando {{shown}} de {{total}} rutas diarias",
@@ -87,7 +93,7 @@
     "description": "Defina la ruta de citas de trabajo para esta fecha. Elija la sucursal, el vehículo, la cuadrilla de ruta y los roles de la cuadrilla.",
     "searchPlaceholder": "Buscar rutas de citas…",
     "searchNoun": "rutas de citas",
-    "empty": "Aún no hay rutas de citas.",
+    "empty": "No hay rutas de citas para esta fecha.",
     "emptyFiltered": "Ninguna ruta de citas coincide con su búsqueda o filtros.",
     "setActiveRoute": "Nueva ruta de citas",
     "pagination": "Mostrando {{shown}} de {{total}} rutas de citas",
@@ -154,7 +160,7 @@
     "description": "Defina la ruta de entrega de trabajo. Elija el contenedor, la tasa de cambio, la cuadrilla de ruta, los roles de la cuadrilla y la fecha.",
     "searchPlaceholder": "Buscar rutas de entrega…",
     "searchNoun": "rutas de entrega",
-    "empty": "Aún no hay rutas de entrega.",
+    "empty": "No hay rutas de entrega para esta fecha.",
     "emptyFiltered": "Ninguna ruta de entrega coincide con su búsqueda o filtros.",
     "setActiveRoute": "Nueva ruta de entrega",
     "pagination": "Mostrando {{shown}} de {{total}} rutas de entrega",

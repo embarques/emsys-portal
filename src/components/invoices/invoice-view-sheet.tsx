@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   FilePenLine,
   FileText,
+  Hash,
   Info,
+  MessageSquarePlus,
   Printer,
   Receipt,
   Send,
@@ -65,24 +67,37 @@ import {
   resolveInvoicePaidStatus,
 } from "@/lib/invoices/display";
 import {
-  computeInvoiceSubtotal,
+  canEditInvoiceNumber,
+  getInvoiceSurcharge,
   resolveInvoicePaymentSummary,
   type Invoice,
 } from "@/lib/invoices/types";
+import { PERMISSIONS } from "@/lib/auth/permissions";
 import { useTranslation } from "@/lib/i18n";
 import { RECORD_PHONE_TYPE_OPTIONS, type RecordPhoneType } from "@/lib/phones/types";
 import { cn } from "@/lib/utils";
 
 type InvoiceViewTab = "overview" | "documents" | "tracking";
 
+export type InvoiceViewQuickEdit =
+  | "details"
+  | "sender"
+  | "receiver"
+  | "lineItems"
+  | "number";
+
 type InvoiceViewEditOptions = {
   /** Land on this invoice wizard step (1 = details, 2 = parties, 3 = line items / totals). */
   initialWizardStep?: number;
+  /** Open a focused quick-edit dialog instead of the full wizard. */
+  quickEdit?: InvoiceViewQuickEdit;
 };
 
 type InvoiceViewSheetProps = {
   invoice: Invoice | null;
   initialTab?: InvoiceViewTab;
+  /** When true, open on overview and scroll/focus the comments composer. */
+  scrollToComments?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onEdit: (invoice: Invoice, options?: InvoiceViewEditOptions) => void;
@@ -94,7 +109,7 @@ type InvoiceViewSheetProps = {
   onPrint: (invoice: Invoice) => void;
   printDisabled?: boolean;
   isPrinting?: boolean;
-  onAddComment: (invoiceId: string, description: string) => void;
+  onAddComment: (invoiceId: string, description: string) => void | Promise<void>;
   onRegisterTransaction?: (
     invoice: Invoice,
     type: InvoiceFinancialActionType,
@@ -191,28 +206,15 @@ function formatInvoiceDeduction(amount: number): string {
   return `−${formatInvoiceMoney(Math.abs(amount))}`;
 }
 
-/** Accumulated Daily Income surcharges from the API table payload. */
-function getInvoiceSurcharge(invoice: Invoice): number {
-  const amount = Number(invoice.apiTableValues?.surcharge);
-  if (!Number.isFinite(amount) || amount <= 0) return 0;
-  return Math.round(amount * 100) / 100;
-}
-
-/** Line-items total when present; otherwise posted cost minus surcharge. */
-function getInvoiceCostLineTotal(
-  invoice: Invoice,
-  postedTotal: number,
-  surcharge: number,
-): number {
-  if (invoice.lineItems.length > 0) {
-    return computeInvoiceSubtotal(invoice.lineItems);
-  }
+/** Merchandise portion of posted total (cost − surcharge), aligned with balance. */
+function getInvoiceCostLineTotal(postedTotal: number, surcharge: number): number {
   return Math.max(0, Math.round((postedTotal - surcharge) * 100) / 100);
 }
 
 export function InvoiceViewSheet({
   invoice,
   initialTab = "overview",
+  scrollToComments = false,
   open,
   onOpenChange,
   onEdit,
@@ -234,14 +236,31 @@ export function InvoiceViewSheet({
   const [activeTab, setActiveTab] = useState<InvoiceViewTab>(
     initialTab ?? "overview",
   );
+  const [focusComposerRequest, setFocusComposerRequest] = useState(0);
   const allowRequestChange = hasPermission("canCreateChangeRequest", "change_request");
   const payment = useMemo(
     () => (invoice ? resolveInvoicePaymentSummary(invoice) : null),
     [invoice],
   );
 
+  useEffect(() => {
+    if (!scrollToComments) return;
+    setActiveTab("overview");
+    setFocusComposerRequest((current) => current + 1);
+  }, [scrollToComments]);
+
+  function openCommentsComposer() {
+    setActiveTab("overview");
+    setFocusComposerRequest((current) => current + 1);
+  }
+
   if (!invoice || !payment) return null;
 
+  const canUseManualNumber = hasPermission(
+    PERMISSIONS.invoicesManualNumber.name,
+    PERMISSIONS.invoicesManualNumber.resourceType,
+  );
+  const showEditInvoiceNumber = canEdit && canEditInvoiceNumber(invoice, canUseManualNumber);
   const paidStatus = resolveInvoicePaidStatus(invoice);
   const openTone = paidStatus === "open" ? "text-red-700 dark:text-red-300" : undefined;
   const empty = t("common.empty.dash");
@@ -250,7 +269,7 @@ export function InvoiceViewSheet({
     ? `#${invoice.pickupId.trim()}`
     : empty;
   const surcharge = getInvoiceSurcharge(invoice);
-  const costLineTotal = getInvoiceCostLineTotal(invoice, payment.invoiceTotal, surcharge);
+  const costLineTotal = getInvoiceCostLineTotal(payment.invoiceTotal, surcharge);
 
   return (
     <RecordViewSheet open={open} onOpenChange={onOpenChange}>
@@ -435,6 +454,7 @@ export function InvoiceViewSheet({
 
             <InvoiceCommentsSection
               comments={invoice.comments}
+              focusComposerRequest={focusComposerRequest}
               onAddComment={(description) =>
                 onAddComment(invoice.invoiceId, description)
               }
@@ -479,33 +499,40 @@ export function InvoiceViewSheet({
                 {canEdit ? (
                   <>
                     <TableSelectionActionItem
-                      onSelect={() => onEdit(invoice, { initialWizardStep: 3 })}
+                      onSelect={() => onEdit(invoice, { quickEdit: "lineItems" })}
                       className={tableSelectionActionMenuStyles.edit}
                     >
                       <Wallet className="size-4" />
                       {t("invoices.view.actions.editTotals")}
                     </TableSelectionActionItem>
                     <TableSelectionActionItem
-                      onSelect={() => onEdit(invoice, { initialWizardStep: 1 })}
+                      onSelect={() => onEdit(invoice, { quickEdit: "details" })}
                       className={tableSelectionActionMenuStyles.edit}
                     >
                       <Receipt className="size-4" />
                       {t("invoices.view.actions.editInvoiceDetails")}
                     </TableSelectionActionItem>
                     <TableSelectionActionItem
-                      onSelect={() => onEdit(invoice, { initialWizardStep: 2 })}
+                      onSelect={() => onEdit(invoice, { quickEdit: "sender" })}
                       className={tableSelectionActionMenuStyles.edit}
                     >
                       <Send className="size-4" />
-                      {t("invoices.form.partyActions.editSender")}
+                      {t("invoices.view.actions.editSender")}
                     </TableSelectionActionItem>
-                    {invoice.receiver ? (
+                    <TableSelectionActionItem
+                      onSelect={() => onEdit(invoice, { quickEdit: "receiver" })}
+                      className={tableSelectionActionMenuStyles.edit}
+                    >
+                      <UserRound className="size-4" />
+                      {t("invoices.view.actions.editReceiver")}
+                    </TableSelectionActionItem>
+                    {showEditInvoiceNumber ? (
                       <TableSelectionActionItem
-                        onSelect={() => onEdit(invoice, { initialWizardStep: 2 })}
+                        onSelect={() => onEdit(invoice, { quickEdit: "number" })}
                         className={tableSelectionActionMenuStyles.edit}
                       >
-                        <UserRound className="size-4" />
-                        {t("invoices.form.partyActions.editReceiver")}
+                        <Hash className="size-4" />
+                        {t("invoices.view.actions.editInvoiceNumber")}
                       </TableSelectionActionItem>
                     ) : null}
                     <TableSelectionActionSeparator />
@@ -527,6 +554,13 @@ export function InvoiceViewSheet({
                   {t("invoices.view.actions.manageDocuments")}
                 </TableSelectionActionItem>
                 <TableSelectionActionItem
+                  onSelect={openCommentsComposer}
+                  className={tableSelectionActionMenuStyles.note}
+                >
+                  <MessageSquarePlus className="size-4" />
+                  {t("invoices.view.actions.addComment")}
+                </TableSelectionActionItem>
+                <TableSelectionActionItem
                   disabled={manageItemsDisabled}
                   onSelect={() => onManageItems(invoice)}
                   className={tableSelectionActionMenuStyles.documents}
@@ -535,12 +569,15 @@ export function InvoiceViewSheet({
                   {t("invoices.staging.tableAction")}
                 </TableSelectionActionItem>
                 {allowRequestChange ? (
-                  <TableSelectionActionItem asChild className={tableSelectionActionMenuStyles.request}>
-                    <Link href={changeRequestHref("invoice", invoice.invoiceId)}>
-                      <FilePenLine className="size-4" />
-                      {t("accounting.journalLifecycle.request")}
-                    </Link>
-                  </TableSelectionActionItem>
+                  <>
+                    <TableSelectionActionSeparator />
+                    <TableSelectionActionItem asChild className={tableSelectionActionMenuStyles.request}>
+                      <Link href={changeRequestHref("invoice", invoice.invoiceId)}>
+                        <FilePenLine className="size-4" />
+                        {t("accounting.journalLifecycle.request")}
+                      </Link>
+                    </TableSelectionActionItem>
+                  </>
                 ) : null}
               </TableSelectionActionsMenu>
             </>

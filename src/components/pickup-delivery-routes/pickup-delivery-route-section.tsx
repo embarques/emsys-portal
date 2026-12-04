@@ -98,6 +98,8 @@ export function ActiveRouteSection({
 }: ActiveRouteSectionProps) {
   const { t } = useTranslation();
   const copyPrefix = variant?.copyPrefix ?? "dailyRoutes";
+  const fixedBranchCode = variant?.fixedBranchCode?.trim() ?? "";
+  const isBranchFixed = Boolean(fixedBranchCode);
   const { displayName } = useAuth();
   const { canSelectAnyBranch } = useCanSelectAnyBranch();
   const { notifySuccess } = useFeedback();
@@ -109,14 +111,19 @@ export function ActiveRouteSection({
   const currentUserQuery = useCurrentUser();
   const isEditing = Boolean(initialRecord);
 
-  const [values, setValues] = useState<ActiveRouteFormValues>(() =>
-    initialRecord
-      ? activeRouteToFormValues(initialRecord)
-      : {
-          ...createEmptyActiveRouteForm("pickup"),
-          ...(defaultDate?.trim() ? { date: defaultDate.trim() } : {}),
-        },
-  );
+  const [values, setValues] = useState<ActiveRouteFormValues>(() => {
+    if (initialRecord) return activeRouteToFormValues(initialRecord);
+    const initialRouteType = fixedBranchCode
+      ? routeTypeForBranchCode(fixedBranchCode)
+      : "pickup";
+    return {
+      ...createEmptyActiveRouteForm(initialRouteType),
+      ...(fixedBranchCode
+        ? { branch: { id: 0, code: fixedBranchCode, name: "" } }
+        : {}),
+      ...(defaultDate?.trim() ? { date: defaultDate.trim() } : {}),
+    };
+  });
   const [previousRouteId, setPreviousRouteId] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -143,8 +150,31 @@ export function ActiveRouteSection({
   });
 
   useEffect(() => {
+    if (!isBranchFixed || isEditing) return;
+    const match = findBranchByCodeOrId(branches, { id: 0, code: fixedBranchCode });
+    const nextBranch = match
+      ? { id: match.id, code: match.code, name: match.name?.trim() || match.code }
+      : { id: 0, code: fixedBranchCode, name: "" };
+    setValues((current) => {
+      if (
+        current.branch.id === nextBranch.id &&
+        sameBranchCode(current.branch.code, nextBranch.code) &&
+        (current.branch.name?.trim() ?? "") === nextBranch.name
+      ) {
+        return current;
+      }
+      return {
+        ...current,
+        branch: nextBranch,
+        routeType: routeTypeForBranchCode(nextBranch.code),
+      };
+    });
+  }, [branches, fixedBranchCode, isBranchFixed, isEditing]);
+
+  useEffect(() => {
     // Wait until the branch catalog can resolve a real code. Applying a
     // code-less user branch keeps failing the "already set" guard and loops.
+    if (isBranchFixed) return;
     const resolved = resolveUserBranchRef(currentUserQuery.data?.branch, branches);
     if (!resolved?.code.trim()) return;
     setValues((current) => {
@@ -162,7 +192,7 @@ export function ActiveRouteSection({
         routeType: routeTypeForBranchCode(resolved.code),
       };
     });
-  }, [branches, currentUserQuery.data?.branch]);
+  }, [branches, currentUserQuery.data?.branch, isBranchFixed]);
 
   useEffect(() => {
     const code = values.branch.code.trim();
@@ -252,6 +282,35 @@ export function ActiveRouteSection({
   }, [selectedRoute, selectedRouteQuery.isLoading, values.routeRecordId]);
 
   const branchOptions = useMemo(() => {
+    if (isBranchFixed) {
+      const locked =
+        findBranchByCodeOrId(branches, {
+          id: values.branch.id,
+          code: fixedBranchCode || values.branch.code,
+          name: values.branch.name,
+        }) ??
+        (values.branch.code.trim()
+          ? {
+              id: values.branch.id,
+              code: values.branch.code,
+              name: values.branch.name ?? "",
+            }
+          : null);
+      return locked?.code.trim()
+        ? [
+            {
+              value: locked.code,
+              label: formatBranchFilterLabel({
+                id: locked.id,
+                code: locked.code,
+                name: locked.name ?? "",
+              }),
+              keywords: [locked.code, locked.name ?? ""],
+            },
+          ]
+        : [];
+    }
+
     if (canSelectAnyBranch) {
       return buildFormBranchOptions(branches, values.branch.code.trim() ? values.branch : null);
     }
@@ -275,7 +334,14 @@ export function ActiveRouteSection({
           },
         ]
       : [];
-  }, [branches, canSelectAnyBranch, currentUserQuery.data?.branch, values.branch]);
+  }, [
+    branches,
+    canSelectAnyBranch,
+    currentUserQuery.data?.branch,
+    fixedBranchCode,
+    isBranchFixed,
+    values.branch,
+  ]);
   const selectBranchCode =
     findBranchByCodeOrId(branches, values.branch)?.code || values.branch.code;
 
@@ -364,7 +430,7 @@ export function ActiveRouteSection({
   }
 
   function handleBranchChange(nextBranchCode: string) {
-    if (!canSelectAnyBranch) return;
+    if (isBranchFixed || !canSelectAnyBranch) return;
     const normalized = nextBranchCode.trim().toLowerCase();
     const branch = branches.find((entry) => entry.code.trim().toLowerCase() === normalized);
     const nextIsDelivery = isDeliveryBranchCode(branch?.code ?? nextBranchCode);
@@ -392,8 +458,21 @@ export function ActiveRouteSection({
       return;
     }
 
-    const resolved = resolveUserBranchRef(currentUserQuery.data?.branch, branches);
-    const empty = createEmptyActiveRouteForm("pickup");
+    const fixedMatch = isBranchFixed
+      ? findBranchByCodeOrId(branches, { id: 0, code: fixedBranchCode })
+      : null;
+    const resolved = isBranchFixed
+      ? fixedMatch
+        ? {
+            id: fixedMatch.id,
+            code: fixedMatch.code,
+            name: fixedMatch.name?.trim() || fixedMatch.code,
+          }
+        : { id: 0, code: fixedBranchCode, name: "" }
+      : resolveUserBranchRef(currentUserQuery.data?.branch, branches);
+    const empty = createEmptyActiveRouteForm(
+      resolved?.code.trim() ? routeTypeForBranchCode(resolved.code) : "pickup",
+    );
     setValues((current) => ({
       ...empty,
       date: current.date.trim() || defaultDate?.trim() || empty.date,
@@ -595,7 +674,7 @@ export function ActiveRouteSection({
         previousRouteOptions={previousRouteOptions}
         previousRouteId={previousRouteId}
         branchCode={selectBranchCode}
-        branchSelectDisabled={!canSelectAnyBranch}
+        branchSelectDisabled={!canSelectAnyBranch || isBranchFixed}
         branchesLoading={branchesQuery.isLoading}
         vehiclesLoading={vehiclesQuery.isLoading}
         routesLoading={routesQuery.isLoading}

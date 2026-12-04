@@ -53,7 +53,8 @@ test("offsets reconcile on desktop and mobile but never enter pending clearance"
       await page.keyboard.press("Space");
       await page.getByRole("button",{name:"common.actions.actions",exact:true}).click();
       await page.getByRole("menuitem",{name:"accounting.journalReconciliation.reconcileSelected",exact:true}).click();
-      await page.getByText("accounting.journalReconciliation.reversal",{exact:true}).first().waitFor();
+      await page.getByText("accounting.journalReconciliation.statement.sections.other",{exact:true}).first().waitFor();
+      await page.getByRole("cell",{name:"OFFSET-1",exact:true}).waitFor();
       await page.getByRole("button",{name:"accounting.journalReconciliation.reconcileSelected",exact:true}).click();
       await page.getByText("accounting.journalReconciliation.batchComplete",{exact:true}).waitFor();
       const commands=await page.evaluate(()=>window.journalCalls.filter(call=>call.url==="/journals/reconcile"));

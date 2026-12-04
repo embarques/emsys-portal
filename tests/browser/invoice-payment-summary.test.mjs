@@ -89,7 +89,7 @@ test("invoice footer groups payment, surcharge, and discount actions", async () 
   const page = await fixture({ paymentSummary: PARTIALLY_CLEARED });
   try {
     const menu = page.getByLabel("Actions menu");
-    const payment = menu.getByRole("button", { name: "Register Invoice Payment", exact: true });
+    const payment = menu.getByRole("button", { name: "Register invoice payment", exact: true });
     const surcharge = menu.getByRole("button", { name: "Register invoice surcharge", exact: true });
     const discount = menu.getByRole("button", { name: "Register invoice discount", exact: true });
     assert.equal(await payment.count(), 1);

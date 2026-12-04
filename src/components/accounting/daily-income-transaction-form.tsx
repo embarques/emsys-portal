@@ -341,21 +341,59 @@ export function DailyIncomeTransactionForm({
     const firstStep = !autofocusEffectRanRef.current;
     autofocusEffectRanRef.current = true;
     if (!autoFocusOnMount && firstStep) return;
-    const timer = window.setTimeout(() => {
+    const timers: number[] = [];
+    const focusPrefillAmount = () => {
       const form = formRef.current;
-      if (!form) return;
-      // Review: first editable field (e.g. notes) or Save so Enter can finish the transaction.
-      if (activeStep === "review") {
-        focusReviewStepEntry(form, focusTransactionField);
-        return;
+      if (!form) return false;
+      // Payment / surcharge / discount with a selected invoice: land on amount, never the invoice picker.
+      const amountField = form.querySelector<HTMLElement>("#journal-amount");
+      if (!amountField || amountField.closest('[aria-hidden="true"], [inert], .hidden')) {
+        return false;
       }
-      const field = skipStepAutofocus
-        ? form.querySelector<HTMLElement>("[data-step-heading]")
-        : getNavigableFormFields(form)[0];
-      if (field) focusTransactionField(field);
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [activeStep, initialTransactionType, skipStepAutofocus, autoFocusOnMount]);
+      focusTransactionField(amountField);
+      if (amountField instanceof HTMLInputElement) amountField.select();
+      return true;
+    };
+    timers.push(
+      window.setTimeout(() => {
+        const form = formRef.current;
+        if (!form) return;
+        // Review: first editable field (e.g. notes) or Save so Enter can finish the transaction.
+        if (activeStep === "review") {
+          focusReviewStepEntry(form, focusTransactionField);
+          return;
+        }
+        const invoiceAlreadySelected = Boolean(
+          (getValues("invoiceId") || initialValues.invoiceId)?.trim(),
+        );
+        const isInvoiceAmountsStep =
+          activeStep === "amounts" &&
+          invoiceAlreadySelected &&
+          (initialTransactionType === "PAYMENT" ||
+            initialTransactionType === "SURCHARGE" ||
+            initialTransactionType === "DISCOUNT");
+        if (isInvoiceAmountsStep) {
+          if (focusPrefillAmount()) return;
+          // Adjustment amount mounts under the invoice card; retry once before falling back.
+          timers.push(
+            window.setTimeout(() => {
+              if (!focusPrefillAmount()) {
+                formRef.current?.querySelector<HTMLElement>("[data-step-heading]")?.focus();
+              }
+            }, 50),
+          );
+          return;
+        }
+        const field = skipStepAutofocus
+          ? form.querySelector<HTMLElement>("[data-step-heading]")
+          : getNavigableFormFields(form)[0];
+        if (field) focusTransactionField(field);
+      }, 0),
+    );
+    return () => {
+      for (const timer of timers) window.clearTimeout(timer);
+    };
+  }, [activeStep, getValues, initialTransactionType, initialValues.invoiceId, skipStepAutofocus, autoFocusOnMount]);
 
   useEffect(() => {
     if (!invalidField || !isDesktopFormNavigation()) return;
@@ -609,7 +647,9 @@ export function DailyIncomeTransactionForm({
             "invoiceBalance",
             invoice ? getInvoiceBalanceAmount(invoice) : undefined,
           );
-          if (!invoice) setValue("amount", 0, { shouldDirty: true });
+          if (!invoice) {
+            setValue("amount", type === "DISCOUNT" ? undefined : 0, { shouldDirty: true });
+          }
           void trigger(["invoiceId", "invoiceBalance", "amount"]);
         }}
         onSearchChange={setInvoiceQuery}
@@ -1150,7 +1190,15 @@ export function DailyIncomeTransactionForm({
 
   return (
     <>
-    {summaryContainer ? createPortal(<TransactionReview values={watch()} compact currency={summaryCurrency} />, summaryContainer) : null}
+    {summaryContainer ? createPortal(
+      <TransactionReview
+        values={watch()}
+        compact
+        currency={summaryCurrency}
+        originalAdjustment={type === "DISCOUNT" ? originalDiscount : type === "SURCHARGE" ? originalSurcharge : type === "PAYMENT" ? originalPayment : undefined}
+      />,
+      summaryContainer,
+    ) : null}
     <form
       id={formId}
       ref={formRef}
@@ -1241,7 +1289,13 @@ export function DailyIncomeTransactionForm({
           <TransactionTypeSummary type={transactionType} />
         ) : null}
 
-        {activeStep === "review" ? <TransactionReview values={watch()} onEdit={onStepChange} /> : null}
+        {activeStep === "review" ? (
+          <TransactionReview
+            values={watch()}
+            onEdit={onStepChange}
+            originalAdjustment={type === "DISCOUNT" ? originalDiscount : type === "SURCHARGE" ? originalSurcharge : type === "PAYMENT" ? originalPayment : undefined}
+          />
+        ) : null}
         {isRegisterInvoice ? (
           <>
             {allowInvoiceDiscovery && (!activeStep || activeStep === "amounts") ? (

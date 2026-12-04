@@ -46,7 +46,7 @@ async function fixture(options = {}) {
   await page.locator("td p[title]").waitFor();
   return page;
 }
-const trigger = page => page.getByRole("button", { name: "View line items for invoice INV-123", exact: true });
+const trigger = page => page.getByRole("button", { name: "View packages for invoice INV-123", exact: true });
 
 test("line items load on demand, show details/barcodes and reuse the cache without opening the invoice row", async () => {
   const page = await fixture();
@@ -124,7 +124,7 @@ test("line-item sheet fits a mobile viewport", async () => {
 test("line-item action and sheet are localized in Spanish", async () => {
   const page = await fixture({ locale: "es" });
   try {
-    await page.getByRole("button", { name: "Ver artículos de la factura INV-123", exact: true }).click();
+    await page.getByRole("button", { name: "Ver paquetes de la factura INV-123", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Artículos de la factura", exact: true });
     await dialog.getByText("Kitchen supplies and clothing", { exact: true }).waitFor();
     assert.equal(await dialog.getByText("Factura INV-123", { exact: true }).count(), 1);

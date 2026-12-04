@@ -86,6 +86,11 @@ type SharedProps = {
   onRetryLookups?: () => void;
   onSubmit: SubmitJournal;
   onCancel: () => void;
+  /**
+   * Invoice-directory payments: close after one save instead of batch-continue.
+   * Daily Income tabs keep saving another entry of the same type.
+   */
+  closeOnSave?: boolean;
 };
 
 type AddModeProps = SharedProps & {
@@ -302,6 +307,11 @@ export function AddTransactionWizard(props: Props) {
     try {
       const saved = await confirmation.submit(values, props.onSubmit);
       if (!saved) return;
+      // Invoice table/sheet: one payment / surcharge / discount for the selected invoice, then close.
+      if (!isEdit && props.closeOnSave) {
+        props.onCancel();
+        return;
+      }
       if (!isEdit && selectedType) {
         // Payment discovery always restarts on search (PAYMENT); create-new is chosen again if needed.
         const continueType = selectedType === "INITIAL-PAYMENT" ? "PAYMENT" : selectedType;
