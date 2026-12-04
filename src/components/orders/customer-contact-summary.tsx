@@ -1,8 +1,17 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { IdCard, Mail, MapPin, NotebookPen, Phone, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, IdCard, Mail, MapPin, NotebookPen, Phone, type LucideIcon } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { getOrderedRecordPhones } from "@/lib/phones/phones";
 import { formatCoreAddressLines } from "@/lib/customers/display";
 import {
@@ -10,7 +19,7 @@ import {
   getCustomerPrimaryCoreAddress,
   type Customer,
 } from "@/lib/customers/types";
-import { getOrderPartyAddressAtIndex } from "@/lib/orders/types";
+import { getCustomerContentAddresses, getOrderPartyAddressAtIndex } from "@/lib/orders/types";
 import { resolvePhoneDisplayValue } from "@/lib/utils/phone";
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -31,6 +40,8 @@ type CustomerContactSummaryProps = {
   customer: Customer;
   /** When set, shows this address instead of the customer's primary address. */
   addressIndex?: number;
+  /** When the customer has multiple addresses, opens a picker to choose another. */
+  onAddressIndexChange?: (index: number) => void;
   /** When set, empty phone/address show as yellow optional-missing warnings. */
   missingPhoneLabel?: string;
   missingAddressLabel?: string;
@@ -39,29 +50,26 @@ type CustomerContactSummaryProps = {
   className?: string;
 };
 
-type DetailTileProps = {
+type DetailRowProps = {
   icon: LucideIcon;
   iconClassName: string;
   label: string;
   children: ReactNode;
-  className?: string;
+  trailing?: ReactNode;
 };
 
-function DetailTile({ icon: Icon, iconClassName, label, children, className }: DetailTileProps) {
+function DetailRow({ icon: Icon, iconClassName, label, children, trailing }: DetailRowProps) {
   return (
-    <div
-      className={cn(
-        "flex min-h-0 min-w-0 flex-1 flex-col gap-2 rounded-md border border-border/60 bg-muted/35 p-3",
-        className,
-      )}
-    >
-      <div className="flex shrink-0 items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-        <Icon className={cn("size-3.5 shrink-0", iconClassName)} aria-hidden="true" />
-        <span>{label}</span>
-      </div>
-      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain text-sm leading-relaxed text-foreground">
+    <div className="flex min-w-0 items-start gap-3">
+      <Icon
+        className={cn("mt-0.5 size-4 shrink-0", iconClassName)}
+        aria-hidden="true"
+      />
+      <div className="min-w-0 flex-1 text-sm leading-relaxed text-foreground">
+        <span className="sr-only">{label}</span>
         {children}
       </div>
+      {trailing ? <div className="flex shrink-0 items-center gap-2 self-center">{trailing}</div> : null}
     </div>
   );
 }
@@ -69,12 +77,20 @@ function DetailTile({ icon: Icon, iconClassName, label, children, className }: D
 export function CustomerContactSummary({
   customer,
   addressIndex,
+  onAddressIndexChange,
   missingPhoneLabel,
   missingAddressLabel,
   detailed = false,
   className,
 }: CustomerContactSummaryProps) {
   const { t } = useTranslation();
+  const addresses = getCustomerContentAddresses(customer);
+  const resolvedAddressIndex =
+    addressIndex == null
+      ? 0
+      : addressIndex >= 0 && addressIndex < addresses.length
+        ? addressIndex
+        : 0;
   const address =
     addressIndex == null
       ? getCustomerPrimaryCoreAddress(customer)
@@ -97,84 +113,148 @@ export function CustomerContactSummary({
   const warnMissing = Boolean(missingPhoneLabel || missingAddressLabel);
   const showMissingPhone = phoneEntries.length === 0 && warnMissing && Boolean(missingPhoneLabel);
   const showMissingAddress = !hasAddress && warnMissing && Boolean(missingAddressLabel);
+  const canSwitchAddress = Boolean(onAddressIndexChange) && addresses.length > 1;
 
-  if (detailed) {
-    const addressBody = hasAddress ? (
-      <div className="space-y-0.5">
-        {addressLines.map((line) => (
-          <p key={line} className="break-words">
-            {line}
-          </p>
+  const addressSwitcher = canSwitchAddress ? (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-8 gap-1.5 px-2.5 text-xs"
+        >
+          <ArrowLeftRight className="size-3.5" aria-hidden="true" />
+          {t("orders.view.switchAddress")}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-64 max-w-sm">
+        <DropdownMenuLabel>{t("orders.view.switchAddressMenu")}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={String(resolvedAddressIndex)}
+          onValueChange={(value) => {
+            const index = Number(value);
+            if (!Number.isFinite(index) || !onAddressIndexChange) return;
+            onAddressIndexChange(index);
+          }}
+        >
+          {addresses.map((item, index) => {
+            const lines = formatCoreAddressLines(item);
+            const summary = lines.join(", ") || t("common.empty.dash");
+            const optionLabel =
+              index === 0
+                ? t("orders.view.primaryAddress")
+                : t("orders.view.additionalAddress", { index });
+            return (
+              <DropdownMenuRadioItem
+                key={item.id?.trim() || `address-${index}`}
+                value={String(index)}
+                className="items-start py-2"
+              >
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-xs font-medium text-muted-foreground">{optionLabel}</span>
+                  <span className="whitespace-normal break-words leading-snug">{summary}</span>
+                </span>
+              </DropdownMenuRadioItem>
+            );
+          })}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  ) : null;
+
+  const addressBody = hasAddress ? (
+    <div className="space-y-0.5">
+      {addressLines.map((line) => (
+        <p key={line} className="break-words">
+          {line}
+        </p>
+      ))}
+    </div>
+  ) : showMissingAddress ? (
+    <p className={cn("text-sm", optionalMissingClassName)}>{missingAddressLabel}</p>
+  ) : (
+    <p className="text-sm text-foreground/70">{t("common.empty.dash")}</p>
+  );
+
+  const phoneBody =
+    phoneEntries.length > 0 ? (
+      <span className="flex min-w-0 flex-wrap content-start gap-x-2 gap-y-1">
+        {phoneEntries.map(({ phone, display }, index) => (
+          <span
+            key={`${phone.number}-${index}`}
+            className="inline-flex max-w-full items-baseline gap-2"
+          >
+            {index > 0 ? (
+              <span className="text-muted-foreground" aria-hidden="true">
+                ·
+              </span>
+            ) : null}
+            {/* Keep each number intact; wrap onto the next line as a whole unit. */}
+            <span className="max-w-full whitespace-nowrap font-medium">{display}</span>
+          </span>
         ))}
-      </div>
-    ) : showMissingAddress ? (
-      <p className={cn("text-sm", optionalMissingClassName)}>{missingAddressLabel}</p>
+      </span>
+    ) : showMissingPhone ? (
+      <p className={cn("text-sm", optionalMissingClassName)}>{missingPhoneLabel}</p>
     ) : (
       <p className="text-sm text-foreground/70">{t("common.empty.dash")}</p>
     );
 
-    const phoneBody =
-      phoneEntries.length > 0 ? (
-        <span className="flex min-w-0 flex-wrap content-start gap-x-2 gap-y-1">
-          {phoneEntries.map(({ phone, display }, index) => (
-            <span
-              key={`${phone.number}-${index}`}
-              className="inline-flex max-w-full items-baseline gap-2"
-            >
-              {index > 0 ? (
-                <span className="text-muted-foreground" aria-hidden="true">
-                  ·
-                </span>
-              ) : null}
-              {/* Keep each number intact; wrap onto the next line as a whole unit. */}
-              <span className="max-w-full whitespace-nowrap font-medium">{display}</span>
-            </span>
-          ))}
-        </span>
-      ) : showMissingPhone ? (
-        <p className={cn("text-sm", optionalMissingClassName)}>{missingPhoneLabel}</p>
-      ) : (
-        <p className="text-sm text-foreground/70">{t("common.empty.dash")}</p>
-      );
-
+  if (detailed) {
     return (
       <div
         className={cn(
-          // Scroll the whole panel when stacked tiles exceed the available height.
-          "min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-lg border border-primary/15 bg-card p-3 shadow-sm",
+          "min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-lg border border-primary/15 bg-muted/35 p-3 shadow-sm sm:p-4",
           className,
         )}
       >
-        {/* min-h-full: fill leftover height when few fields; grow past parent → parent scrolls. */}
         <div className="flex min-h-full flex-col gap-3">
-          <DetailTile icon={MapPin} iconClassName={iconClass.address} label={t("orders.view.address")}>
+          <DetailRow
+            icon={MapPin}
+            iconClassName={iconClass.address}
+            label={t("orders.view.address")}
+            trailing={addressSwitcher}
+          >
             {addressBody}
-          </DetailTile>
+          </DetailRow>
 
-          <DetailTile icon={Phone} iconClassName={iconClass.phone} label={t("orders.view.phones")}>
+          <DetailRow
+            icon={Phone}
+            iconClassName={iconClass.phone}
+            label={t("orders.view.phones")}
+          >
             {phoneBody}
-          </DetailTile>
+          </DetailRow>
 
           {idNumber ? (
-            <DetailTile icon={IdCard} iconClassName={iconClass.id} label={t("orders.view.idNumber")}>
+            <DetailRow
+              icon={IdCard}
+              iconClassName={iconClass.id}
+              label={t("orders.view.idNumber")}
+            >
               <p className="break-words font-medium">{idNumber}</p>
-            </DetailTile>
+            </DetailRow>
           ) : null}
 
           {email ? (
-            <DetailTile icon={Mail} iconClassName={iconClass.mail} label={t("orders.view.email")}>
+            <DetailRow
+              icon={Mail}
+              iconClassName={iconClass.mail}
+              label={t("orders.view.email")}
+            >
               <p className="break-words">{email}</p>
-            </DetailTile>
+            </DetailRow>
           ) : null}
 
           {notes ? (
-            <DetailTile
+            <DetailRow
               icon={NotebookPen}
               iconClassName={iconClass.notes}
               label={t("customers.form.fields.notes")}
             >
               <p className="whitespace-pre-wrap break-words">{notes}</p>
-            </DetailTile>
+            </DetailRow>
           ) : null}
         </div>
       </div>
@@ -194,10 +274,11 @@ export function CustomerContactSummary({
               <p className="flex items-start gap-1.5">
                 <MapPin className={cn("mt-px size-3.5 shrink-0", iconClass.address)} aria-hidden="true" />
                 {hasAddress ? (
-                  <span className="min-w-0 break-words">{addressLine}</span>
+                  <span className="min-w-0 flex-1 break-words">{addressLine}</span>
                 ) : (
                   <span className={optionalMissingClassName}>{missingAddressLabel}</span>
                 )}
+                {addressSwitcher}
               </p>
             ) : null}
             {phoneEntries.length > 0 || showMissingPhone ? (

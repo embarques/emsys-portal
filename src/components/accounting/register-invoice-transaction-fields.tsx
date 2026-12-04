@@ -25,7 +25,7 @@ import { applyMoneyAccount, findDefaultCashAccount, isCashAccountSelectable, lis
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { selectFormFieldTextOnFocus, submitFormOnEnterKeyDown } from "@/hooks/use-form-enter-navigation";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
-import { canChooseInvoiceNumber, PERMISSIONS } from "@/lib/auth/permissions";
+import { PERMISSIONS } from "@/lib/auth/permissions";
 import { InvoiceNumberModeFields } from "@/components/invoices/invoice-number-switch";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -186,7 +186,10 @@ export function RegisterInvoiceTransactionFields({
   const invoiceResponsibility = watch("invoiceResponsibility");
   const { openFormTab } = useWorkspaceTabs();
   const { hasPermission } = useAuth();
-  const canUseManualNumber = canChooseInvoiceNumber(hasPermission);
+  const canUseManualNumber = hasPermission(
+    PERMISSIONS.invoicesManualNumber.name,
+    PERMISSIONS.invoicesManualNumber.resourceType,
+  );
   const automaticNumber = watch("autoGenerateInvoiceNumber") ?? true;
   useEffect(() => {
     // Hidden numbering is managed by the invoice wizard that owns these fields.

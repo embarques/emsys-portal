@@ -20,12 +20,14 @@ and compact density.
 ## Shell
 
 ```tsx
-<PageHeader … />
+<PageHeader … /> {/* create/other page actions stay here — not Insights */}
 {/* optional DirectoryInsightsFlip with className="mt-6" */}
 <Card className="gap-0"> {/* mt-6 on Card OR on insights wrapper — not both */}
-  <CardHeader className="gap-3 border-b py-4 pb-3">
-    <TableDirectoryToolbar /* or CatalogTableToolbar */ … />
-  </CardHeader>
+ <CardHeader className="gap-3 border-b py-4 pb-3">
+ <TableDirectoryToolbar /* or CatalogTableToolbar */
+   actions={<DirectoryInsightsToggle … />} /* Insights lives in the table toolbar */
+ />
+ </CardHeader>
   {/* errors: border-b px-6 py-3 */}
   <TableSelectionToolbar /* no View; selection parity */ … />
   <DirectoryTableLoader … /> {/* initial load */}

@@ -135,6 +135,8 @@ export function buildActiveRouteListParams(input: {
   routeType?: RouteType;
   sort?: ApiListSortInput;
   branchCode?: string;
+  /** When set (`YYYY-MM-DD`), scopes the list to that calendar day. */
+  date?: string;
 }): ActiveRouteListParams {
   const params: ActiveRouteListParams = {
     ...DEFAULT_ACTIVE_ROUTE_LIST_PARAMS,
@@ -150,6 +152,11 @@ export function buildActiveRouteListParams(input: {
   const branchCode = input.branchCode?.trim();
   if (branchCode) {
     params.branchCode = branchCode;
+  }
+
+  const date = input.date?.trim().slice(0, 10);
+  if (date) {
+    params.date = date;
   }
 
   const search = createApiListTextSearch(input.query);

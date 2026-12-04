@@ -52,18 +52,41 @@ export function GuidedEntryStepper({ typeStep, labels, step, busy, onStepChange,
   );
 }
 
-export function GuidedStepHeading({ title, hint, focusKey }: {
+export function GuidedStepHeading({ title, hint, focusKey, autoFocus = true, onBack, backDisabled = false }: {
   title: string;
   hint: string;
   /** Focus moves to the heading whenever this changes. */
   focusKey: unknown;
   appearance?: "default" | "phone";
+  /** Set false when the step focuses a field instead (e.g. review notes). */
+  autoFocus?: boolean;
+  /** Same heading back control as journal transaction steps. */
+  onBack?: () => void;
+  backDisabled?: boolean;
 }) {
+  const { t } = useTranslation();
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { heading.current?.focus(); }, [focusKey]);
+  useEffect(() => {
+    if (!autoFocus) return;
+    heading.current?.focus();
+  }, [focusKey, autoFocus]);
   return (
     <header className="max-w-2xl space-y-2">
-      <h2 ref={heading} data-step-heading tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">{title}</h2>
+      <div className={cn("flex min-w-0 items-center gap-1", onBack && "-ml-2")}>
+        {onBack ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={t("common.actions.previous")}
+            disabled={backDisabled}
+            onClick={onBack}
+          >
+            <ArrowLeft className="size-4" />
+          </Button>
+        ) : null}
+        <h2 ref={heading} data-step-heading tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">{title}</h2>
+      </div>
       {hint ? <p className="text-sm leading-relaxed text-muted-foreground">{hint}</p> : null}
     </header>
   );

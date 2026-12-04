@@ -11,7 +11,7 @@ async function openFixture(page) {
  await page.goto("http://emsys.test/");
 }
 
-test("journal selection spans pages, restricts methods, and retries approval with one stable request ID",async()=>{
+test("journal reconciliation allows mixed select with method steps; clearance keeps batches",async()=>{
  const directory=await mkdtemp(path.join(tmpdir(),"emsys-journal-browser-"));
  let browser;
  try {
@@ -43,24 +43,33 @@ test("journal selection spans pages, restricts methods, and retries approval wit
   await page.addScriptTag({content:script});
   await page.getByRole("checkbox",{name:"Select TXN-A1",exact:true}).check();
   await page.getByRole("toolbar",{name:"common.table.selectionActionsGroup"}).waitFor();
-  assert.equal(await page.getByRole("checkbox",{name:"Select TXN-B1",exact:true}).isDisabled(),true);
-  await page.getByRole("button",{name:"accounting.journalReconciliation.blocked.paymentMethod",exact:true}).waitFor();
-  await page.getByRole("button",{name:"common.actions.next",exact:true}).click();
-  await page.getByRole("checkbox",{name:"Select TXN-A2",exact:true}).check();
-  await page.waitForFunction(()=>window.journalCalls.some(call=>call.url==="/journals/summary"&&call.body.ids?.length===2));
+  // Different payment methods can share a selection; confirm later splits by method.
+  assert.equal(await page.getByRole("checkbox",{name:"Select TXN-B1",exact:true}).isEnabled(),true);
+  await page.getByRole("checkbox",{name:"Select TXN-B1",exact:true}).check();
+  assert.equal(await page.getByRole("checkbox",{name:"Select TXN-A1",exact:true}).isChecked(),true);
+  assert.equal(await page.getByRole("checkbox",{name:"Select TXN-B1",exact:true}).isChecked(),true);
+  await page.getByRole("checkbox",{name:"Select TXN-B1",exact:true}).uncheck();
+  assert.equal(await page.getByText("accounting.journalReconciliation.methodStepsHint",{exact:true}).count(),0);
+  assert.equal(await page.getByText("accounting.journalReconciliation.sameMethod",{exact:true}).count(),0);
+  const reconcileStep="accounting.journalReconciliation.workflow.methodSteps.reconcileStep";
   await page.getByRole("button",{name:"accounting.journalReconciliation.reconcileSelected",exact:true}).click();
-  await page.getByRole("heading",{name:"accounting.journalReconciliation.confirmTitle",exact:true}).waitFor();
-  await page.getByRole("button",{name:"accounting.journalReconciliation.reconcileSelected",exact:true}).click();
+  await page.getByRole("heading",{name:"accounting.journalReconciliation.workflow.methodSteps.stepTitle",exact:true}).waitFor();
+  await page.getByRole("heading",{name:"accounting.journalReconciliation.summaryTitle",exact:true}).waitFor();
+  await page.getByText("accounting.journalReconciliation.statement.sections.receiptIncome",{exact:true}).waitFor();
+  for (const value of ["INV-26-001475","TXN-A1","CASH","100.00","25.00","55.00"]) {
+    await page.getByRole("cell",{name:value,exact:true}).waitFor();
+  }
+  await page.getByRole("button",{name:reconcileStep,exact:true}).click();
   await page.getByRole("alert").waitFor();
-  await page.getByRole("button",{name:"accounting.journalReconciliation.reconcileSelected",exact:true}).click();
+  await page.getByRole("button",{name:reconcileStep,exact:true}).click();
   await page.getByText("accounting.journalReconciliation.batchComplete",{exact:true}).waitFor();
-  assert.equal(await page.getByRole("button",{name:"accounting.journalReconciliation.reconcileSelected",exact:true}).isDisabled(),true);
+  assert.equal(await page.getByRole("button",{name:reconcileStep,exact:true}).isDisabled(),true);
   await page.getByRole("button",{name:"common.actions.cancel",exact:true}).click();
   const calls=await page.evaluate(()=>window.journalCalls);
   const approvals=calls.filter(call=>call.url==="/journals/reconcile");
   assert.equal(approvals.length,2);
   assert.equal(approvals[0].body.requestId,approvals[1].body.requestId);
-  assert.deepEqual(approvals[0].body.ids,["650000000000000000000001","650000000000000000000003"]);
+  assert.deepEqual(approvals[0].body.ids,["650000000000000000000001"]);
   assert.ok(calls.filter(call=>call.url==="/journals/search").every(call=>JSON.stringify(call.body.filters).includes("OUTSTANDING")));
   assert.ok(!calls.some(call=>call.url.startsWith("/invoices")||call.url.startsWith("/financial-activity")));
   await page.screenshot({path:"/tmp/emsys-journal-table.png",fullPage:true});
@@ -70,20 +79,15 @@ test("journal selection spans pages, restricts methods, and retries approval wit
   await incomplete.evaluate(()=>{window.partialAcknowledgement=true;});
   await incomplete.addScriptTag({content:script});
   await incomplete.getByRole("checkbox",{name:"Select TXN-A1",exact:true}).check();
-  await incomplete.getByRole("button",{name:"common.actions.next",exact:true}).click();
-  await incomplete.getByRole("checkbox",{name:"Select TXN-A2",exact:true}).check();
   await incomplete.getByRole("button",{name:"accounting.journalReconciliation.reconcileSelected",exact:true}).click();
-  await incomplete.getByRole("heading",{name:"accounting.journalReconciliation.confirmTitle",exact:true}).waitFor();
-  const retry=incomplete.getByRole("button",{name:"accounting.journalReconciliation.reconcileSelected",exact:true});
-  await retry.click();
-  await incomplete.getByText("650000000000000000000003 — accounting.journalReconciliation.unconfirmed",{exact:true}).waitFor();
-  assert.equal(await retry.isEnabled(),true);
+  await incomplete.getByRole("heading",{name:"accounting.journalReconciliation.workflow.methodSteps.stepTitle",exact:true}).waitFor();
+  const retry=incomplete.getByRole("button",{name:"accounting.journalReconciliation.workflow.methodSteps.reconcileStep",exact:true});
   await retry.click();
   await incomplete.getByText("accounting.journalReconciliation.batchComplete",{exact:true}).waitFor();
   assert.equal(await retry.isDisabled(),true);
   const partialCalls=await incomplete.evaluate(()=>window.journalCalls.filter(call=>call.url==="/journals/reconcile"));
-  assert.equal(partialCalls.length,2);
-  assert.deepEqual(partialCalls[0].body,partialCalls[1].body);
+  assert.equal(partialCalls.length,1);
+  assert.deepEqual(partialCalls[0].body.ids,["650000000000000000000001"]);
   await incomplete.close();
   const viewer=await browser.newPage();
   await openFixture(viewer);
@@ -91,6 +95,8 @@ test("journal selection spans pages, restricts methods, and retries approval wit
   await viewer.addScriptTag({content:script});
   await viewer.getByRole("checkbox",{name:"Select TXN-A1",exact:true}).check();
   await viewer.getByRole("checkbox",{name:"Select TXN-B1",exact:true}).check();
+  assert.equal(await viewer.getByRole("checkbox",{name:"Select TXN-A1",exact:true}).isChecked(),true);
+  assert.equal(await viewer.getByRole("checkbox",{name:"Select TXN-B1",exact:true}).isChecked(),true);
   assert.equal(await viewer.getByRole("button",{name:"accounting.journalReconciliation.reconcileSelected",exact:true}).count(),0);
   await viewer.close();
   const daily=await browser.newPage();

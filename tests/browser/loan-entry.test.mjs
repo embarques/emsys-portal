@@ -40,7 +40,7 @@ test("loan entry uses dedicated create/payment mutations and retains failed paym
     await page.getByRole("option", { name: "Cash", exact: true }).click();
     await dialog.getByLabel("Principal amount", { exact: false }).fill("250");
     await dialog.getByRole("button", { name: "Next", exact: true }).click();
-    await dialog.getByRole("button", { name: "Create loan", exact: true }).click();
+    await dialog.getByRole("button", { name: "Register loan", exact: true }).click();
     await dialog.waitFor({ state: "detached" });
     await page.evaluate(() => { window.loanEntryFailure = true; });
     await page.getByRole("button", { name: "Register loan payment", exact: true }).click();

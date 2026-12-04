@@ -48,7 +48,7 @@ import {
   OpenEmployeesRecoveryAction,
 } from "@/components/accounting/open-employees-recovery-action";
 import { isResponsibilityRequiredErrorMessage } from "@/lib/accounting/daily-income/journal-api-error";
-import { canChooseInvoiceNumber, PERMISSIONS } from "@/lib/auth/permissions";
+import { PERMISSIONS } from "@/lib/auth/permissions";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { useActiveInvoicePolicies } from "@/lib/invoice-policies/hooks/use-invoice-policies";
 import { buildCustomerSignature } from "@/lib/invoices/schemas/customer-signature.schema";
@@ -97,6 +97,8 @@ type Props = {
    * `invoiceId`, so callers must not use truthy `invoiceId` to detect edit mode.
    */
   isEditing?: boolean;
+  /** When editing, only manual `numberSource` invoices may change the number. */
+  invoiceNumberEditable?: boolean;
   /** Print is only available when editing a saved invoice in the database. */
   allowPrint?: boolean;
   isSubmitting?: boolean;
@@ -143,6 +145,7 @@ export function InvoiceFormWizard({
   submitLabel,
   externalError = null,
   isEditing = false,
+  invoiceNumberEditable,
   allowPrint = false,
   isSubmitting = false,
   resetAfterSave = true,
@@ -163,7 +166,10 @@ export function InvoiceFormWizard({
   const numbering = useInvoiceDraftNumber();
   const numberingBusy = useRef(false);
   const numberPending = numbering.reserve.isPending || numbering.release.isPending;
-  const canUseManualNumber = canChooseInvoiceNumber(hasPermission);
+  const canUseManualNumber = hasPermission(
+    PERMISSIONS.invoicesManualNumber.name,
+    PERMISSIONS.invoicesManualNumber.resourceType,
+  );
   const isMobileLayout = useIsMobileViewport();
   const currentUserQuery = useCurrentUser();
   const activePoliciesQuery = useActiveInvoicePolicies(requirePolicySignature);
@@ -775,6 +781,7 @@ export function InvoiceFormWizard({
         key={`invoice-wizard-form-${formSessionKey}-${values.generatedInvoiceNumber ?? ""}`}
         appearance={isMobileLayout ? "phoneWizard" : "wizard"}
         isEditing={isEditing}
+        invoiceNumberEditable={invoiceNumberEditable}
         wizardStep={(step <= 3 ? step : 3) as InvoiceWizardFormStep}
         wizardTotalSteps={previewStep}
         showFooter={false}

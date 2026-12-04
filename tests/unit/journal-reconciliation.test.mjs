@@ -338,6 +338,7 @@ test("reconciliation breakdown splits loan issues and loan payments under other"
  assert.equal(rows[0].income.amount, 0);
  assert.equal(rows[0].expenses.amount, 0);
  assert.equal(rows[0].other.amount, 140);
+ assert.deepEqual(rows[0].netByAccount, []);
  const loans = rows[0].other.children.find((child) => child.id === "group:loans");
  assert.ok(loans);
  assert.deepEqual(
@@ -345,6 +346,63 @@ test("reconciliation breakdown splits loan issues and loan payments under other"
   [
    ["loan:issued", 100, "Cash drawer A"],
    ["loan:payment", 40, "Cash drawer A"],
+  ],
+ );
+});
+
+test("reconciliation breakdown nets income by money account within a payment method", () => {
+ const { summarizeJournalBreakdown } = loader()("src/lib/accounting/daily-income/journal-classification.ts");
+ const { rollupJournalSummary } = loader()("src/lib/accounting/daily-income/reconciliation-api.ts");
+ const t = (key) => key;
+ const rows = summarizeJournalBreakdown([
+  {
+   id: "pay-a",
+   transactionType: "PAYMENT",
+   amount: 80,
+   currency: "USD",
+   paymentMethod: { id: 1, name: "CASH" },
+   paymentAccount: { id: 10, name: "Cash drawer A", type: "ASSET" },
+   accounts: [{ id: 10, name: "Cash drawer A", type: "ASSET", debit: 80, credit: 0 }],
+  },
+  {
+   id: "pay-b",
+   transactionType: "PAYMENT",
+   amount: 40,
+   currency: "USD",
+   paymentMethod: { id: 1, name: "CASH" },
+   paymentAccount: { id: 11, name: "Cash drawer B", type: "ASSET" },
+   accounts: [{ id: 11, name: "Cash drawer B", type: "ASSET", debit: 40, credit: 0 }],
+  },
+  {
+   id: "exp-a",
+   transactionType: "EXPENSE",
+   amount: 15,
+   currency: "USD",
+   paymentMethod: { id: 1, name: "CASH" },
+   sourceAccount: { id: 10, name: "Cash drawer A", type: "ASSET" },
+   accounts: [{ id: 33, name: "Supplies", type: "EXPENSE", debit: 15, credit: 0 }],
+  },
+ ], t);
+ assert.equal(rows[0].net, 105);
+ assert.deepEqual(
+  rows[0].netByAccount.map((row) => [row.accountId, row.accountName, row.income, row.expenses, row.net]),
+  [
+   [10, "Cash drawer A", 80, 15, 65],
+   [11, "Cash drawer B", 40, 0, 40],
+  ],
+ );
+
+ const rolled = rollupJournalSummary([
+  { currency: "USD", accountId: 10, accountName: "Cash drawer A", income: 80, expenses: 15, net: 65, count: 2 },
+  { currency: "USD", accountId: 10, accountName: "Renamed drawer A", income: 20, expenses: 0, net: 20, count: 1 },
+  { currency: "USD", accountId: 11, accountName: "Cash drawer B", income: 40, expenses: 0, net: 40, count: 1 },
+ ]);
+ assert.deepEqual(rolled.totals, [{ currency: "USD", income: 140, expenses: 15, net: 125, count: 4 }]);
+ assert.deepEqual(
+  rolled.accountsByCurrency.get("USD").map((row) => [row.accountId, row.accountName, row.net]),
+  [
+   [10, "Cash drawer A", 85],
+   [11, "Cash drawer B", 40],
   ],
  );
 });
@@ -442,4 +500,80 @@ test("active offsets stay actionable for reconciliation but never bank clearance
  assert.equal(breakdown.other.amount,-80);
  assert.equal(breakdown.income.amount,0);
  assert.equal(breakdown.expenses.amount,0);
+});
+
+test("reconciliation statement groups invoice, receipt, and expense rows", () => {
+ const { buildReconciliationStatement } = loader()("src/lib/accounting/daily-income/reconciliation-statement.ts");
+ const [statement] = buildReconciliationStatement([
+  {
+   id: "inv-1",
+   date: "2026-12-01",
+   transactionType: "INITIAL-PAYMENT",
+   amount: 130,
+   currency: "USD",
+   refNumber: "R-1",
+   paymentMethod: { id: 1, name: "CASH" },
+   invoice: { number: "491061", cost: 130, payment: 130, balance: 0 },
+   accounts: [],
+  },
+  {
+   id: "pay-1",
+   date: "2026-12-01",
+   transactionType: "PAYMENT",
+   amount: 200,
+   currency: "USD",
+   refNumber: "R-2",
+   paymentMethod: { id: 1, name: "CASH" },
+   invoice: {
+    number: "490474",
+    balance: 120,
+    sender: { id: "c1", name: "JOSE ARIAS MECANICO (90-26)" },
+   },
+   accounts: [],
+  },
+  {
+   id: "exp-1",
+   date: "2026-12-01",
+   transactionType: "EXPENSE",
+   amount: 40,
+   currency: "USD",
+   refNumber: "R-3",
+   paymentMethod: { id: 1, name: "CASH" },
+   accounts: [{ id: 9, name: "OFFICE", type: "EXPENSE", debit: 40, credit: 0 }],
+  },
+ ]);
+ assert.deepEqual(statement.sections.map((section) => section.id), [
+  "invoiceIncome",
+  "receiptIncome",
+  "expenses",
+ ]);
+ assert.equal(statement.sections[0].rows[0].invoiceNumber, "491061");
+ assert.equal(statement.sections[0].totalCost, 130);
+ assert.equal(statement.sections[0].totalPayment, 130);
+ assert.equal(statement.sections[1].rows[0].account, "JOSE ARIAS MECANICO (90-26)");
+ assert.equal(statement.sections[1].totalPayment, 200);
+ assert.equal(statement.sections[1].totalBalance, 120);
+ assert.equal(statement.totalIncome, 330);
+ assert.equal(statement.totalInvoiced, 130);
+ assert.equal(statement.totalExpenses, 40);
+ assert.equal(statement.net, 290);
+ assert.ok(Array.isArray(statement.netByAccount));
+});
+
+test("reconcile method steps order cash then bank methods and chunk at 200", () => {
+ const { buildReconcileMethodSteps, chunkReconcileIds, RECONCILE_BATCH_LIMIT } = loader()(
+  "src/lib/accounting/daily-income/reconcile-method-steps.ts",
+ );
+ const steps = buildReconcileMethodSteps([
+  { id: "z1", paymentMethod: { name: "ZELLE" } },
+  { id: "c1", paymentMethod: { name: "CASH" } },
+  { id: "k1", paymentMethod: { name: "CHECK" } },
+  { id: "n1", paymentMethod: null },
+  { id: "c2", paymentMethod: { name: "CASH" } },
+ ]);
+ assert.deepEqual(steps.map((step) => step.methodKey), ["CASH", "CHECK", "ZELLE", ""]);
+ assert.deepEqual(steps.map((step) => step.group), ["cash", "bank", "bank", "other"]);
+ assert.deepEqual(steps[0].ids, ["c1", "c2"]);
+ assert.equal(RECONCILE_BATCH_LIMIT, 200);
+ assert.deepEqual(chunkReconcileIds(Array.from({ length: 201 }, (_, index) => String(index))).map((chunk) => chunk.length), [200, 1]);
 });

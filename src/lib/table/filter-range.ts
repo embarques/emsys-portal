@@ -1,5 +1,10 @@
 export type TableFilterRange = { start: string; end: string };
 
+/** Serializes a range for table filter rows (`dateRange` values). */
+export function formatTableFilterRange(start: string, end: string): string {
+  return `${start.trim()} to ${end.trim()}`;
+}
+
 /** Parses "2026-01-01 to 2026-06-30" (also `..`, en/em dash, `-`, or comma separators). */
 export function parseTableFilterRange(raw: string): TableFilterRange | null {
   const trimmed = raw.trim();

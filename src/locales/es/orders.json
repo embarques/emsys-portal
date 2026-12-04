@@ -65,7 +65,8 @@
     "completionGroup": "Estado de completado",
     "routeGroup": "Asignación de ruta",
     "createInvoice": "Crear factura",
-    "createInvoiceTab": "Factura de #{{id}}"
+    "createInvoiceTab": "Factura de #{{id}}",
+    "unassigningRoute": "Desasignando…"
   },
   "stats": {
     "pendingOrders": {
@@ -97,7 +98,7 @@
     }
   },
   "insights": {
-    "description": "Composición de pendientes y citas nuevas según el periodo seleccionado.",
+    "description": "Composición de pendientes, citas pendientes por ciudad y citas nuevas según el periodo seleccionado.",
     "pending": {
       "title": "Pendientes por propósito",
       "description": "Cada propósito como proporción de todas las citas pendientes. Seleccione una porción para ver detalles.",
@@ -111,6 +112,20 @@
       "shareColumn": "Proporción de pendientes",
       "other": "Otras pendientes",
       "empty": "No hay citas pendientes en este momento."
+    },
+    "pendingByCity": {
+      "title": "Citas pendientes por ciudad",
+      "description": "Citas pendientes actuales agrupadas por la ciudad de la dirección del remitente guardada en cada cita.",
+      "loadError": "No se pudieron cargar las citas pendientes por ciudad.",
+      "empty": "No hay citas pendientes en este momento.",
+      "caption": "{{count}} citas pendientes agrupadas por ciudad",
+      "unspecified": "Ciudad no especificada",
+      "other": "Otras ciudades",
+      "columns": {
+        "city": "Ciudad",
+        "pending": "Pendientes",
+        "share": "Proporción de pendientes"
+      }
     }
   },
   "status": {
@@ -334,7 +349,9 @@
     "receiversCount": "Destinatarios ({{count}})",
     "primaryAddress": "Dirección principal",
     "additionalAddress": "Dirección adicional {{index}}",
-    "idNumber": "Número de ID"
+    "idNumber": "Número de ID",
+    "switchAddress": "Cambiar dirección",
+    "switchAddressMenu": "Elija una dirección"
   },
   "history": {
     "sectionTitle": "Historial de citas",
@@ -380,8 +397,8 @@
     "chooseInvoiceReceiverTitle": "Elegir destinatario",
     "chooseInvoiceReceiverDescription": "Esta cita tiene {{count}} destinatarios. Elija el destinatario de esta factura.",
     "assignRouteTitle": "Asignar ruta",
-    "assignRouteDescription": "Elija una ruta diaria para {{count}} cita seleccionada, o cree una nueva ruta diaria.",
-    "assignRouteDescription_plural": "Elija una ruta diaria para {{count}} citas seleccionadas, o cree una nueva ruta diaria.",
+    "assignRouteDescription": "Elija una ruta diaria para {{count}} cita seleccionada, o cree una nueva ruta diaria. Si ya tiene una ruta, esta la reemplaza.",
+    "assignRouteDescription_plural": "Elija una ruta diaria para {{count}} citas seleccionadas, o cree una nueva ruta diaria. Cualquier asignación de ruta existente se reemplaza.",
     "clearRouteTitle": "¿Limpiar ruta?",
     "clearRouteDescription": "Esto quitará la asignación de ruta de {{count}} cita seleccionada. {{cannotBeUndone}}",
     "clearRouteDescription_plural": "Esto quitará la asignación de ruta de {{count}} citas seleccionadas. {{cannotBeUndone}}",
@@ -416,7 +433,10 @@
     "deleteTitle": "¿Eliminar cita?",
     "deleteTitlePlural": "¿Eliminar citas?",
     "deleteOne": "Esto eliminará permanentemente esta cita. {{cannotBeUndone}}",
-    "deleteMany": "Esto eliminará permanentemente {{count}} citas seleccionadas. {{cannotBeUndone}}"
+    "deleteMany": "Esto eliminará permanentemente {{count}} citas seleccionadas. {{cannotBeUndone}}",
+    "unassignRouteTitle": "¿Desasignar ruta?",
+    "unassignRouteDescription": "Esto desasignará {{count}} cita seleccionada de su ruta. {{cannotBeUndone}}",
+    "unassignRouteDescription_plural": "Esto desasignará {{count}} citas seleccionadas de sus rutas. {{cannotBeUndone}}"
   },
   "duplicatePending": {
     "title": "Ya existe una cita pendiente",
@@ -456,7 +476,7 @@
     "description": "Visualice las citas seleccionadas en un mapa para facilitar la asignación de rutas.",
     "dailyRouteTitle": "Mapa de rutas diarias",
     "dailyRouteDescription": "Visualice las paradas de la ruta y organice su orden de visita.",
-    "dailyRouteSelectionHint": "Ingrese números de parada para reordenar, o seleccione paradas para optimizar su orden de visita",
+    "dailyRouteSelectionHint": "Optimice toda la ruta; luego arrastre paradas o edite Orden # para ajustar",
     "loading": "Cargando paradas de recogida verificadas…",
     "empty": "No hay paradas de recogida verificadas que coincidan con los filtros actuales.",
     "stopsShown": "{{count}} en el mapa",
@@ -472,14 +492,16 @@
       "unassigned": "Sin asignar",
       "assigned": "Asignada",
       "selected": "Seleccionada",
-      "stopOrder": "Orden de paradas"
+      "stopOrder": "Orden #"
     },
     "errors": {
       "notConfigured": "Google Maps no está configurado para esta empresa.",
       "missingApiKey": "Falta la clave de API de Google Maps. Pida a un administrador que la configure.",
       "loadFailed": "No se pudo cargar Google Maps.",
       "loadOrdersFailed": "No se pudieron cargar las recogidas para el mapa."
-    }
+    },
+    "dragToReorder": "Arrastrar para reordenar {{name}}",
+    "reorderAnnouncement": "Se movió {{name}} a Orden #{{number}}"
   },
   "optimize": {
     "endpoints": {
@@ -498,18 +520,18 @@
     "success": "Ruta optimizada: {{count}} parada ordenada ({{distance}}).",
     "success_plural": "Ruta optimizada: {{count}} paradas ordenadas ({{distance}}).",
     "totalDistance": "Optimizada · {{distance}}",
-    "stopTitle": "Parada {{number}}: {{name}}",
-    "stopNumber": "Parada {{number}}",
-    "stopNumberShort": "Parada #",
-    "stopNumberInput": "Número de parada para {{name}}",
+    "stopTitle": "Orden #{{number}}: {{name}}",
+    "stopNumber": "Orden #{{number}}",
+    "stopNumberShort": "Orden #",
+    "stopNumberInput": "Número de orden para {{name}}",
     "manualOrder": "Orden manual",
-    "clearOrder": "Limpiar orden",
+    "clearOrder": "Restablecer orden",
     "finalizeOrder": "Finalizar orden de ruta",
     "finalizingOrder": "Guardando orden de ruta…",
     "finalizeSuccess": "Orden de ruta guardado para {{count}} parada.",
     "finalizeSuccess_plural": "Orden de ruta guardado para {{count}} paradas.",
     "errors": {
-      "notEnoughStops": "Seleccione al menos dos citas con dirección verificada para optimizar una ruta.",
+      "notEnoughStops": "Se necesitan al menos dos citas con dirección verificada para optimizar una ruta.",
       "routeRequired": "Asigne las citas seleccionadas a una ruta antes de optimizar.",
       "multipleRoutes": "Las citas seleccionadas pertenecen a rutas diferentes. Seleccione citas de una sola ruta para optimizar.",
       "multipleBranches": "Las citas seleccionadas pertenecen a sucursales diferentes. Seleccione citas de una sola sucursal para optimizar.",
@@ -517,7 +539,9 @@
       "stopCoordinatesMissing": "Una parada seleccionada no tiene coordenadas válidas. Verifique su dirección antes de optimizar.",
       "branchAddressMissing": "La sucursal necesita una dirección con coordenadas guardadas. Seleccione la dirección en Google, guarde y optimice otra vez. Si no tiene permiso para editar sucursales, solicite la actualización a un administrador.",
       "emptyResult": "El optimizador de rutas no devolvió un orden de paradas para las citas seleccionadas."
-    }
+    },
+    "orderNumberShort": "Orden #",
+    "resetToTableOrder": "Restablecer al orden de la tabla"
   },
   "filters": {
     "fields": {

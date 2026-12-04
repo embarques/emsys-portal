@@ -28,6 +28,8 @@ const OPTIONS_WITH_HINT = new Set<TransactionEntryCategory>([
 const SEMANTIC_ICON_CLASS: Record<string, string> = {
   income: "text-emerald-600 dark:text-emerald-400",
   expenses: "text-red-600 dark:text-red-400",
+  invoiceSurcharge: "text-orange-600 dark:text-orange-400",
+  invoiceDiscount: "text-violet-600 dark:text-violet-400",
 };
 
 function visibleOptionButtons(container: HTMLElement) {
@@ -219,11 +221,8 @@ export function TransactionTypePicker({
     }
     return undefined;
   };
-  const spansFullGridRow = (item: { value?: TransactionEntryCategory; id?: string }) =>
-    item.value === "PAYMENT" || item.id === "invoicePayment";
-
   const optionTile = (option: TransactionEntryOption) => (
-    <li key={option.value} className={spansFullGridRow(option) ? "col-span-2" : undefined}>
+    <li key={option.value}>
       <PickerTile
         icon={option.icon}
         iconClassName={option.iconClassName}
@@ -240,7 +239,7 @@ export function TransactionTypePicker({
   const groupTile = (group: TransactionEntryGroup) => {
     const leaf = firstLeafOption(group);
     return (
-      <li key={group.id} className={spansFullGridRow(group) ? "col-span-2" : undefined}>
+      <li key={group.id}>
         <PickerTile
           icon={group.icon}
           iconClassName={leaf?.iconClassName ?? "text-foreground"}
@@ -257,7 +256,7 @@ export function TransactionTypePicker({
     );
   };
 
-  // Popup and wide layouts use a 2-col tile grid; Payment spans the full row above Discount/Surcharge.
+  // Popup and wide layouts use an even 2-col tile grid.
   const forceGrid = layout === "grid";
   const showHeading = Boolean(openGroup) || !hideRootPrompt;
 

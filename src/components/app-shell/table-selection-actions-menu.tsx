@@ -54,10 +54,14 @@ type TableSelectionActionsMenuProps = {
 };
 
 /**
- * Overflow "Actions" menu for selection-header / view-sheet secondary commands.
- * Keep Add / Edit / Delete / Print as standalone toolbar buttons; put
- * everything else (map, complete, documents, bulk status, …) in here.
- * When Print and this menu share a row, render Print before the Actions menu.
+ * Overflow "Actions" menu for selection-header / view-sheet **single-select**
+ * secondary commands (create-from-record, open documents, deliver one row, …).
+ *
+ * Multi-select / bulk commands (print, map, mark complete, change status,
+ * assign route, export, manage items, mark cleared, …) stay as standalone
+ * outline buttons on the selection bar — outside this menu. Edit/Delete stay
+ * on the bar via `TableSelectionBar` props. When bulk buttons and this menu
+ * share a row, render bulk actions before the Actions menu.
  *
  * When only one action registers, it is flattened to a standalone outline
  * button instead of an "Actions" dropdown.

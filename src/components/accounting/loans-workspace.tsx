@@ -21,10 +21,7 @@ import {
 } from "@/components/app-shell/table-directory-toolbar";
 import { TablePaginationControls } from "@/components/app-shell/table-pagination-controls";
 import { TableSearchInput } from "@/components/app-shell/table-search-input";
-import {
-  TableSelectionActionsMenu,
-  TableSelectionActionItem,
-} from "@/components/app-shell/table-selection-actions-menu";
+import { TableSelectionActionsMenu } from "@/components/app-shell/table-selection-actions-menu";
 import { TableSelectionToolbar } from "@/components/app-shell/table-selection-toolbar";
 import { useColumnVisibility } from "@/components/app-shell/use-column-visibility";
 import { useFeedback } from "@/components/app-shell/feedback-provider";
@@ -76,10 +73,7 @@ import { useLocalizedFilterFields } from "@/lib/table/hooks/use-localized-filter
 import { buildTableSelectionResetKey, useTableSelectionReset } from "@/lib/table/directory-table-state";
 import { formatPaginatedListSummary } from "@/lib/table/list-summary";
 import { useTablePageSize } from "@/lib/table/hooks/use-table-page-size";
-import {
-  tableSelectionActionMenuStyles,
-  tableSelectionActionStyles,
-} from "@/lib/table/selection-action-styles";
+import { tableSelectionActionStyles } from "@/lib/table/selection-action-styles";
 import { useTableSort } from "@/lib/table/use-table-sort";
 import type { DataTableColumn } from "@/lib/table/types";
 import type { TableFilterRowState } from "@/lib/table/filter-builder";
@@ -462,7 +456,6 @@ export function LoansWorkspace() {
   }
 
   function renderLoanSelectionActions() {
-    const showActionsMenu = selectionResolved || showLoanRecordActions;
     return (
       <>
         <Button
@@ -478,19 +471,25 @@ export function LoansWorkspace() {
             ? t("accounting.loans.payments.printPreparing")
             : t("accounting.loans.payments.print")}
         </Button>
-        <TableSelectionActionsMenu hidden={!showActionsMenu} disabled={isPrintingSelection}>
-          {selectionResolved ? (
-            <TableSelectionActionItem
-              disabled={isPrintingSelection}
-              onSelect={() => void handleExportExcelLoans(selectedLoans)}
-              className={tableSelectionActionMenuStyles.export}
-            >
-              <FileSpreadsheet className="size-4" />
-              {isPrintingSelection
-                ? t("accounting.loans.payments.excelPreparing")
-                : t("accounting.loans.payments.excel")}
-            </TableSelectionActionItem>
-          ) : null}
+        {selectionResolved ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className={cn("whitespace-nowrap", tableSelectionActionStyles.export)}
+            disabled={isPrintingSelection}
+            onClick={() => void handleExportExcelLoans(selectedLoans)}
+          >
+            <FileSpreadsheet className="size-4" />
+            {isPrintingSelection
+              ? t("accounting.loans.payments.excelPreparing")
+              : t("accounting.loans.payments.excel")}
+          </Button>
+        ) : null}
+        <TableSelectionActionsMenu
+          hidden={!showLoanRecordActions || !selectedLoan}
+          disabled={isPrintingSelection}
+        >
           {selectedLoan && showLoanRecordActions ? (
             <LoanRecordActions
               variant="menu"
@@ -532,13 +531,10 @@ export function LoansWorkspace() {
           title={t("accounting.loans.page.title")}
           description={t("accounting.loans.page.description")}
           actions={
-            <>
-              <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
-              <Button disabled={!loanEntry.openCreate} onClick={openNewLoan}>
-                <Plus className="h-4 w-4" />
-                {t("accounting.loans.actions.newLoan")}
-              </Button>
-            </>
+            <Button disabled={!loanEntry.openCreate} onClick={openNewLoan}>
+              <Plus className="h-4 w-4" />
+              {t("accounting.loans.actions.newLoan")}
+            </Button>
           }
         />
 
@@ -556,6 +552,9 @@ export function LoansWorkspace() {
               onFiltersOpenChange={setFiltersOpen}
               activeFilterCount={activeFilterCount}
               columnLayout={columnVisibility}
+              actions={
+                <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
+              }
               search={
                 <TableSearchInput
                   value={filters.query}

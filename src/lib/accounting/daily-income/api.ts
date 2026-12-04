@@ -548,9 +548,14 @@ export async function fetchDailyIncomeJournals(params: DailyIncomeJournalListPar
   return {items, summary: EMPTY_DAILY_INCOME_SUMMARY, page: params.page ?? 1, resultsPerPage: params.limit ?? 20, total: numberValue(objectValue(payload).total, items.length)};
 }
 
-const INVOICE_PAYMENT_TRANSACTION_TYPES = new Set(["INITIAL-PAYMENT", "PAYMENT"]);
+const INVOICE_LEDGER_TRANSACTION_TYPES = new Set([
+  "INITIAL-PAYMENT",
+  "PAYMENT",
+  "DISCOUNT",
+  "SURCHARGE",
+]);
 
-/** Journals posted against an invoice (`PAYMENT` / `INITIAL-PAYMENT`). */
+/** Journals posted against an invoice (payments, registration, discount, surcharge). */
 export async function fetchJournalsForInvoice(params: {
   invoiceId?: string;
   invoiceNumber?: string;
@@ -580,7 +585,7 @@ export async function fetchJournalsForInvoice(params: {
   return parseJournalSearchRows(payload)
     .map(normalizeJournal)
     .filter((item): item is DailyIncomeJournal => item != null)
-    .filter((item) => INVOICE_PAYMENT_TRANSACTION_TYPES.has(item.transactionType));
+    .filter((item) => INVOICE_LEDGER_TRANSACTION_TYPES.has(item.transactionType));
 }
 
 /** Find the initial Daily Income registration that authorizes a new invoice. */

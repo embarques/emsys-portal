@@ -21,7 +21,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getInlineSelectOptions, QUICK_SELECT_OPTIONS_LIMIT, SearchableSelect } from "@/components/ui/searchable-select";
-import { useFormEnterNavigation } from "@/hooks/use-form-enter-navigation";
+import { focusReviewStepEntry, useFormEnterNavigation } from "@/hooks/use-form-enter-navigation";
 import { LoanEmployeeField } from "@/components/accounting/loan-employee-field";
 import { FieldLabelRow } from "@/components/forms/field-label-row";
 import { FieldMessage } from "@/components/forms/field-message";
@@ -81,7 +81,17 @@ export function CreateLoanForm({ employees = [], initialBranchCode, loanAccounts
   const heading = useRef<HTMLHeadingElement>(null);
   const handleEnterNavigation = useFormEnterNavigation();
   const stepLabels = [text("steps.employee"), text("steps.details"), text("steps.review")];
-  useEffect(() => { heading.current?.focus(); }, [step]);
+  // Review & save: first notes field (or Save) so Enter walks fields then creates the loan.
+  useEffect(() => {
+    if (step === 3) {
+      const timer = window.setTimeout(() => {
+        const form = document.getElementById("loan-reference")?.closest("form");
+        if (form instanceof HTMLFormElement) focusReviewStepEntry(form);
+      }, 0);
+      return () => window.clearTimeout(timer);
+    }
+    heading.current?.focus();
+  }, [step]);
   const fieldError = (name: keyof LoanCreateValues) => errors[name] ? <p role="alert" className="text-sm text-destructive">{errors[name]?.message}</p> : null;
   const requiredLabel = (id: string, label: string) => <Label htmlFor={id}>{label}<span className="text-destructive" aria-hidden="true"> *</span></Label>;
   const accountRoleBadge = (role: "debit" | "credit") => (
@@ -102,8 +112,17 @@ export function CreateLoanForm({ employees = [], initialBranchCode, loanAccounts
     {guided ? <LoanEntryStepNavigation kind="issue" step={step} onStepChange={state.setStep} busy={busy} typeStep={typeStep} />
       : !singlePage ? <div className="shrink-0 border-b px-5 py-4"><TransactionWizardStepper step={step} labels={stepLabels} disabled={busy} onSelectStep={state.setStep} /></div> : null}
     <FormBody workflow className={guided ? "lg:p-8" : undefined} isBusy={busy}>
-      {guided ? <LoanEntryStepHeading kind="issue" step={step} appearance={typeStep?.appearance} />
-        : !singlePage ? <header className="max-w-2xl space-y-2"><h2 ref={heading} tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">{stepLabels[step - 1]}</h2></header> : null}
+      {guided ? (
+        <LoanEntryStepHeading
+          kind="issue"
+          step={step}
+          appearance={typeStep?.appearance}
+          autoFocus={step !== 3}
+          typeStep={typeStep}
+          busy={busy}
+          onStepChange={state.setStep}
+        />
+      ) : !singlePage ? <header className="max-w-2xl space-y-2"><h2 ref={heading} tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">{stepLabels[step - 1]}</h2></header> : null}
       <fieldset disabled={busy} className="min-w-0 space-y-4">
         <div className={singlePage || step === 1 ? "space-y-4" : "hidden"}>
           <FormSection variant="card" icon={User} title={text("steps.employee")} description={text("employeeHint")}>
@@ -260,7 +279,6 @@ export function CreateLoanForm({ employees = [], initialBranchCode, loanAccounts
             rows: [
               [text("debitRole"), <JournalSummaryLine key="debit" account={values.loanAccountName} amount={values.principalAmount} />],
               [text("creditRole"), <JournalSummaryLine key="credit" account={values.sourceAccountName} amount={values.principalAmount} />],
-              [text("principal"), formatLoanMoney(values.principalAmount)],
               [text("date"), values.transactionDate || t("common.empty.dash")],
             ],
           },
@@ -273,6 +291,10 @@ export function CreateLoanForm({ employees = [], initialBranchCode, loanAccounts
             ],
           }] : []),
         ]}
+        featuredAmount={{
+          label: t("accounting.loans.summaryImpact.principal"),
+          value: formatLoanMoney(values.principalAmount),
+        }}
       />,
       summaryContainer,
     ) : null}

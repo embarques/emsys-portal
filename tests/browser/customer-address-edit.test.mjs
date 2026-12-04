@@ -13,6 +13,8 @@ before(async () => {
   directory = await mkdtemp(path.join(tmpdir(), "emsys-address-edit-"));
   const state = path.resolve("tests/browser/fixtures/customer-address-edit-state.ts");
   const i18n = path.resolve("tests/browser/fixtures/customer-address-edit-i18n.ts");
+  const maps = path.resolve("tests/browser/fixtures/appointment-hooks.ts");
+  const autocomplete = path.resolve("tests/browser/fixtures/address-autocomplete.ts");
   const compiler = webpackPackage.webpack({
     mode: "development", devtool: false,
     entry: path.resolve("tests/browser/fixtures/customer-address-edit.tsx"),
@@ -20,7 +22,8 @@ before(async () => {
     resolve: { extensions: [".tsx", ".ts", ".js"], alias: {
       "@/lib/auth/hooks/use-auth$": state,
       "@/lib/customers/hooks/use-customers$": state,
-      "@/lib/layout/hooks/use-workspace-tabs$": state,
+      "@/lib/company/hooks/use-current-company$": maps,
+      "@/hooks/use-address-autocomplete$": autocomplete,
       "@/components/app-shell/feedback-provider$": state,
       "@/lib/i18n$": i18n,
       "@/lib/i18n/translate-current$": i18n,
@@ -40,7 +43,7 @@ async function fixture(options = {}) {
   const page = await browser.newPage({ viewport: { width: options.width ?? 1280, height: 800 } });
   await page.setContent('<html><body><div id="root"></div></body></html>');
   await page.evaluate(options => {
-    window.customerAddressFixture = { denied: false, verified: false, receiver: false, empty: false, locale: "en", rowClicks: 0, rowDoubleClicks: 0, opened: [], ...options };
+    window.customerAddressFixture = { denied: false, verified: false, receiver: false, empty: false, locale: "en", rowClicks: 0, rowDoubleClicks: 0, ...options };
     window.process = { env: { NODE_ENV: "development" } };
   }, options);
   await page.addStyleTag({ content: css });
@@ -49,41 +52,38 @@ async function fixture(options = {}) {
   return page;
 }
 const trigger = page => page.getByRole("button", { name: "Edit unverified address: Primary for Fixture Client", exact: true });
+const editDialog = page => page.getByRole("dialog", { name: /Update address|Actualizar dirección/ });
 
-test("primary shortcut uses the content index in API order and stops row clicks and double clicks", async () => {
+test("primary shortcut opens the address dialog for the primary street and stops row clicks and double clicks", async () => {
   const page = await fixture();
   try {
     await trigger(page).dblclick();
+    const dialog = editDialog(page);
+    await dialog.waitFor();
+    assert.equal(await dialog.locator("#edit-customer-address-address1").inputValue(), "2 Primary Street");
     const state = await page.evaluate(() => window.customerAddressFixture);
-    assert.ok(state.opened.length > 0);
-    for (const opened of state.opened) {
-      assert.equal(opened.entityId, "customer-1");
-      assert.equal(opened.focusAddressIndex, 1, "Skip empty address and preserve API order despite primary-first display");
-      assert.equal(opened.customerFormIntent, undefined, "Never append an address when editing an existing one");
-    }
     assert.equal(state.rowClicks, 0);
     assert.equal(state.rowDoubleClicks, 0);
     await page.screenshot({ path: path.join(tmpdir(), "emsys-customer-address-edit-desktop.png"), fullPage: true });
   } finally { await page.close(); }
 });
 
-test("secondary address shortcut in the sheet focuses that address and closes the sheet", async () => {
+test("secondary address shortcut in the sheet opens that address without closing the sheet", async () => {
   const page = await fixture();
   try {
     await page.getByRole("button", { name: "2 addresses", exact: true }).click();
-    const dialog = page.getByRole("dialog");
-    const action = dialog.getByRole("button", { name: "Edit unverified address: Other for Fixture Client", exact: true });
+    const sheet = page.getByRole("dialog").filter({ hasText: "Customer addresses" });
+    const action = sheet.getByRole("button", { name: "Edit unverified address: Other for Fixture Client", exact: true });
     await action.focus();
     await page.keyboard.press("Enter");
-    await dialog.waitFor({ state: "hidden" });
-    const opened = await page.evaluate(() => window.customerAddressFixture.opened);
-    assert.equal(opened.length, 1);
-    assert.equal(opened[0].focusAddressIndex, 0);
-    assert.equal(opened[0].customerFormIntent, undefined);
+    const dialog = editDialog(page);
+    await dialog.waitFor();
+    assert.equal(await dialog.locator("#edit-customer-address-address1").inputValue(), "1 Other Street");
+    await sheet.waitFor({ state: "visible" });
   } finally { await page.close(); }
 });
 
-test("read-only customers show status without offering edit navigation", async () => {
+test("read-only customers show status without offering edit", async () => {
   const page = await fixture({ denied: true });
   try {
     assert.equal(await trigger(page).count(), 0);
@@ -92,25 +92,22 @@ test("read-only customers show status without offering edit navigation", async (
     const dialog = page.getByRole("dialog");
     assert.equal(await dialog.getByRole("img", { name: "Unverified", exact: true }).count(), 2);
     assert.equal(await dialog.getByRole("button", { name: /Edit unverified/ }).count(), 0);
-    assert.equal(await page.evaluate(() => window.customerAddressFixture.opened.length), 0);
   } finally { await page.close(); }
 });
 
-test("customer details address list opens the exact selected address and closes the view", async () => {
-  for (const [label, index] of [["Primary", 1], ["Other", 0]]) {
+test("customer details address list opens the exact selected address and keeps the view open", async () => {
+  for (const [label, street] of [["Primary", "2 Primary Street"], ["Other", "1 Other Street"]]) {
     const page = await fixture();
     try {
       await page.getByRole("button", { name: "View customer", exact: true }).click();
-      const dialog = page.getByRole("dialog");
-      const action = dialog.getByRole("button", { name: `Edit unverified address: ${label} for Fixture Client`, exact: true });
+      const sheet = page.getByRole("dialog").filter({ hasText: "Fixture Client" });
+      const action = sheet.getByRole("button", { name: `Edit unverified address: ${label} for Fixture Client`, exact: true });
       await action.focus();
       await page.keyboard.press("Enter");
-      await dialog.waitFor({ state: "hidden" });
-      const opened = await page.evaluate(() => window.customerAddressFixture.opened);
-      assert.equal(opened.length, 1);
-      assert.equal(opened[0].entityId, "customer-1");
-      assert.equal(opened[0].focusAddressIndex, index);
-      assert.equal(opened[0].customerFormIntent, undefined);
+      const dialog = editDialog(page);
+      await dialog.waitFor();
+      assert.equal(await dialog.locator("#edit-customer-address-address1").inputValue(), street);
+      await sheet.waitFor({ state: "visible" });
     } finally { await page.close(); }
   }
 });
@@ -125,7 +122,6 @@ test("customer details address list respects edit permission and verification st
       assert.equal(await dialog.getByRole("button", { name: /Edit unverified address: Primary/ }).count(), 0);
       assert.equal(await dialog.getByRole("button", { name: /Edit unverified/ }).count(), options.verified ? 1 : 0);
       assert.equal(await dialog.getByRole("img", { name: "Unverified", exact: true }).count(), options.denied ? 2 : 0);
-      assert.equal(await page.evaluate(() => window.customerAddressFixture.opened.length), 0);
     } finally { await page.close(); }
   }
 });
@@ -140,14 +136,15 @@ test("verified primary, receivers, and empty addresses do not show an unverified
   }
 });
 
-test("Spanish shortcut supports keyboard navigation on mobile", async () => {
+test("Spanish shortcut opens the address dialog on mobile", async () => {
   const page = await fixture({ locale: "es", width: 390 });
   try {
     const action = page.getByRole("button", { name: "Editar dirección no verificada: Principal de Fixture Client", exact: true });
     await action.focus();
     await page.keyboard.press("Enter");
-    assert.equal(await page.evaluate(() => window.customerAddressFixture.opened[0].focusAddressIndex), 1);
+    const dialog = editDialog(page);
+    await dialog.waitFor();
+    assert.equal(await dialog.locator("#edit-customer-address-address1").inputValue(), "2 Primary Street");
     assert.equal(await page.locator("main").evaluate(node => node.scrollWidth > node.clientWidth), false);
   } finally { await page.close(); }
 });
-

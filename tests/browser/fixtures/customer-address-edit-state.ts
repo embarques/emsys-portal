@@ -11,7 +11,6 @@ declare global {
       locale: "en" | "es";
       rowClicks: number;
       rowDoubleClicks: number;
-      opened: Array<{ entityId: string; focusAddressIndex?: number; customerFormIntent?: string }>;
     };
   }
 }
@@ -34,8 +33,9 @@ export function customer(): Customer {
 }
 
 export function useAuth() { return { hasPermission: () => !window.customerAddressFixture.denied }; }
-export function useCustomer() { return { data: customer(), isFetching: false }; }
-export function useWorkspaceTabs() {
-  return { openFormTab: (params: Window["customerAddressFixture"]["opened"][number]) => window.customerAddressFixture.opened.push(params) };
+export function useCustomer() { return { data: customer(), isLoading: false, isFetching: false }; }
+export function useUpdateCustomer() {
+  return { mutateAsync: async () => customer(), isPending: false };
 }
+export function useIsGoogleMapsConfigured() { return false; }
 export function useFeedback() { return { notifySuccess: () => {}, notifyError: () => {} }; }

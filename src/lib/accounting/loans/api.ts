@@ -315,9 +315,14 @@ export async function createLoan(values: LoanCreateValues): Promise<Loan | null>
   return normalizeLoan(firstDefined(data.loan, unwrapArray(payload)[0], data));
 }
 
-/** Build the exact payload used both for submission and retry identity. The stored loan owns employee identity. */
+/**
+ * Build the exact payload used both for submission and retry identity.
+ * Always send the loan's employee: older APIs still require it (`binding:"required"`),
+ * and current APIs accept it only when it matches the stored loan borrower.
+ */
 export function buildLoanIncreasePayload(values: LoanIncreaseValues) {
   return {
+    employee: { id: values.employeeId, name: values.employeeName ?? "" },
     sourceAccount: values.sourceAccountId
       ? { id: values.sourceAccountId, name: values.sourceAccountName ?? "", type: values.sourceAccountType }
       : undefined,
@@ -346,9 +351,13 @@ export async function increaseLoan(requestId: string, values: LoanIncreaseValues
   return loan;
 }
 
-/** Explicit non-cash command shape, also used for retry identity. The stored loan owns employee identity. */
+/**
+ * Explicit non-cash command shape, also used for retry identity.
+ * Same employee rule as increases: required by older APIs; must match the loan on current ones.
+ */
 export function buildLoanDecreasePayload(values: LoanDecreaseValues) {
   return {
+    employee: { id: values.employeeId, name: values.employeeName ?? "" },
     amount: values.amount,
     transactionDate: values.transactionDate,
     referenceNumber: values.referenceNumber,

@@ -20,6 +20,8 @@ export type ActiveRoutesDirectoryVariant = {
 
 /** Form tab feature for the pickup-only schedule form (invoice "New" appointment route). */
 export const PICKUP_ROUTE_FORM_FEATURE = "pickup-routes";
+/** Form tab feature for the DR delivery schedule form (barcode route assign / scanner). */
+export const DELIVERY_ROUTE_FORM_FEATURE = "delivery-routes";
 
 export const DAILY_ROUTES_DIRECTORY_VARIANT: ActiveRoutesDirectoryVariant = {
   id: "daily",
@@ -47,7 +49,7 @@ export const DELIVERY_ROUTES_DIRECTORY_VARIANT: ActiveRoutesDirectoryVariant = {
   routeType: "delivery",
   showRouteTypeField: false,
   showContainerField: true,
-  formFeature: "daily-routes",
+  formFeature: DELIVERY_ROUTE_FORM_FEATURE,
   baseHref: "/daily-routes",
   columnVisibilityKey: "delivery-routes-v1",
   copyPrefix: "deliveryRoutes",

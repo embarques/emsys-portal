@@ -17,7 +17,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowDown, ArrowUp, ArrowUpDown, Pencil, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useFeedback } from "@/components/app-shell/feedback-provider";
@@ -63,6 +63,11 @@ type InvoiceLineItemsEditorProps = {
   requestFocusKey?: number;
   /** Open this committed line item in the edit draft when set. */
   requestEditLineItemId?: string | null;
+  /**
+   * When set (merchandise quick-edit), show current → new items subtotal
+   * instead of a single live total.
+   */
+  compareSubtotal?: number | null;
 };
 
 type LineItemFieldHandlers = {
@@ -1246,7 +1251,9 @@ export function InvoiceLineItemsEditor({
   onChange,
   requestFocusKey = 0,
   requestEditLineItemId = null,
+  compareSubtotal = null,
 }: InvoiceLineItemsEditorProps) {
+  const { t } = useTranslation();
   const labels = useLineItemLabels();
   const isPhoneWizard = appearance === "phoneWizard";
   const isWizard = appearance === "wizard" || isPhoneWizard;
@@ -1393,9 +1400,36 @@ export function InvoiceLineItemsEditor({
         </SortableContext>
       </DndContext>
 
-      <div className="rounded-xl border bg-muted/20 px-4 py-3 text-right">
-        <p className="text-sm text-muted-foreground">{labels.itemsSubtotal}</p>
-        <p className="text-lg font-semibold">{formatInvoiceMoney(subtotal)}</p>
+      <div className="rounded-xl border bg-muted/20 px-4 py-3" aria-live="polite">
+        {compareSubtotal != null ? (
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground">{labels.itemsSubtotal}</p>
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
+              <div className="min-w-0 space-y-1">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {t("invoices.quickEdit.lineItems.currentItemsSubtotal")}
+                </p>
+                <p className="text-base font-semibold tabular-nums">
+                  {formatInvoiceMoney(compareSubtotal)}
+                </p>
+              </div>
+              <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+              <div className="min-w-0 space-y-1 text-right">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {t("invoices.quickEdit.lineItems.newItemsSubtotal")}
+                </p>
+                <p className="text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+                  {formatInvoiceMoney(subtotal)}
+                </p>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="text-right">
+            <p className="text-sm text-muted-foreground">{labels.itemsSubtotal}</p>
+            <p className="text-lg font-semibold tabular-nums">{formatInvoiceMoney(subtotal)}</p>
+          </div>
+        )}
       </div>
     </div>
   );

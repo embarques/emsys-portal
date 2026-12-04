@@ -65,7 +65,8 @@
     "completionGroup": "Completion status",
     "routeGroup": "Route assignment",
     "createInvoice": "Create invoice",
-    "createInvoiceTab": "Invoice for #{{id}}"
+    "createInvoiceTab": "Invoice for #{{id}}",
+    "unassigningRoute": "Unassigning…"
   },
   "stats": {
     "pendingOrders": {
@@ -97,7 +98,7 @@
     }
   },
   "insights": {
-    "description": "Pending mix and new appointments for the selected timeframe.",
+    "description": "Pending mix, pending appointments by city, and new appointments for the selected timeframe.",
     "pending": {
       "title": "Pending by purpose",
       "description": "Each purpose as a share of all pending appointments. Select a slice for details.",
@@ -111,6 +112,20 @@
       "shareColumn": "Share of pending",
       "other": "Other pending",
       "empty": "There are no pending appointments right now."
+    },
+    "pendingByCity": {
+      "title": "Pending appointments by city",
+      "description": "Current pending appointments grouped by the sender address city saved on each appointment.",
+      "loadError": "Unable to load pending appointments by city.",
+      "empty": "There are no pending appointments right now.",
+      "caption": "{{count}} pending appointments grouped by city",
+      "unspecified": "City not specified",
+      "other": "Other cities",
+      "columns": {
+        "city": "City",
+        "pending": "Pending",
+        "share": "Share of pending"
+      }
     }
   },
   "status": {
@@ -334,7 +349,9 @@
     "receiversCount": "Receivers ({{count}})",
     "primaryAddress": "Primary address",
     "additionalAddress": "Additional address {{index}}",
-    "idNumber": "ID number"
+    "idNumber": "ID number",
+    "switchAddress": "Switch address",
+    "switchAddressMenu": "Choose an address"
   },
   "history": {
     "sectionTitle": "Appointment history",
@@ -380,8 +397,8 @@
     "chooseInvoiceReceiverTitle": "Choose receiver",
     "chooseInvoiceReceiverDescription": "This appointment has {{count}} receivers. Choose the receiver for this invoice.",
     "assignRouteTitle": "Assign route",
-    "assignRouteDescription": "Choose a daily route for {{count}} selected appointment, or create a new daily route.",
-    "assignRouteDescription_plural": "Choose a daily route for {{count}} selected appointments, or create a new daily route.",
+    "assignRouteDescription": "Choose a daily route for {{count}} selected appointment, or create a new daily route. If it already has a route, this replaces it.",
+    "assignRouteDescription_plural": "Choose a daily route for {{count}} selected appointments, or create a new daily route. Any existing route assignments are replaced.",
     "clearRouteTitle": "Clear route?",
     "clearRouteDescription": "This will remove the route assignment from {{count}} selected appointment. {{cannotBeUndone}}",
     "clearRouteDescription_plural": "This will remove the route assignment from {{count}} selected appointments. {{cannotBeUndone}}",
@@ -416,7 +433,10 @@
     "deleteTitle": "Delete appointment?",
     "deleteTitlePlural": "Delete appointments?",
     "deleteOne": "This will permanently remove this appointment. {{cannotBeUndone}}",
-    "deleteMany": "This will permanently remove {{count}} selected appointments. {{cannotBeUndone}}"
+    "deleteMany": "This will permanently remove {{count}} selected appointments. {{cannotBeUndone}}",
+    "unassignRouteTitle": "Unassign route?",
+    "unassignRouteDescription": "This will unassign {{count}} selected appointment from its route. {{cannotBeUndone}}",
+    "unassignRouteDescription_plural": "This will unassign {{count}} selected appointments from their routes. {{cannotBeUndone}}"
   },
   "duplicatePending": {
     "title": "Pending appointment already exists",
@@ -454,9 +474,9 @@
   "map": {
     "title": "Appointments map view",
     "description": "Visualize the selected appointments on a map to make route assignment easier.",
-    "dailyRouteTitle": "Today’s Routes Map",
+    "dailyRouteTitle": "Daily Routes Map",
     "dailyRouteDescription": "Visualize route stops and arrange their visit order.",
-    "dailyRouteSelectionHint": "Enter stop numbers to reorder, or select stops to optimize their visit order",
+    "dailyRouteSelectionHint": "Optimize the full route, then drag stops or edit Order # to adjust",
     "loading": "Loading verified pickup stops…",
     "empty": "No verified pickup stops match the current filters.",
     "stopsShown": "{{count}} on map",
@@ -472,14 +492,16 @@
       "unassigned": "Unassigned",
       "assigned": "Assigned",
       "selected": "Selected",
-      "stopOrder": "Stop order"
+      "stopOrder": "Order #"
     },
     "errors": {
       "notConfigured": "Google Maps is not configured for this company.",
       "missingApiKey": "Google Maps API key is missing. Ask an administrator to configure it.",
       "loadFailed": "Failed to load Google Maps.",
       "loadOrdersFailed": "Failed to load pickups for the map."
-    }
+    },
+    "dragToReorder": "Drag to reorder {{name}}",
+    "reorderAnnouncement": "Moved {{name}} to Order #{{number}}"
   },
   "optimize": {
     "endpoints": {
@@ -498,18 +520,18 @@
     "success": "Route optimized: {{count}} stop in order ({{distance}}).",
     "success_plural": "Route optimized: {{count}} stops in order ({{distance}}).",
     "totalDistance": "Optimized · {{distance}}",
-    "stopTitle": "Stop {{number}}: {{name}}",
-    "stopNumber": "Stop {{number}}",
-    "stopNumberShort": "Stop #",
-    "stopNumberInput": "Stop number for {{name}}",
+    "stopTitle": "Order #{{number}}: {{name}}",
+    "stopNumber": "Order #{{number}}",
+    "stopNumberShort": "Order #",
+    "stopNumberInput": "Order number for {{name}}",
     "manualOrder": "Manual order",
-    "clearOrder": "Clear order",
+    "clearOrder": "Reset order",
     "finalizeOrder": "Finalize route order",
     "finalizingOrder": "Saving route order…",
     "finalizeSuccess": "Route order saved for {{count}} stop.",
     "finalizeSuccess_plural": "Route order saved for {{count}} stops.",
     "errors": {
-      "notEnoughStops": "Select at least two appointments with a verified address to optimize a route.",
+      "notEnoughStops": "At least two appointments with a verified address are required to optimize a route.",
       "routeRequired": "Assign the selected appointments to a route before optimizing.",
       "multipleRoutes": "The selected appointments belong to different routes. Select appointments from one route to optimize.",
       "multipleBranches": "The selected appointments belong to different branches. Select appointments from one branch to optimize.",
@@ -517,7 +539,9 @@
       "stopCoordinatesMissing": "A selected stop is missing valid map coordinates. Verify its address before optimizing.",
       "branchAddressMissing": "The branch needs an address with saved map coordinates. Select its address from Google suggestions, save, then optimize again. Users without branch edit access must ask an administrator to update it.",
       "emptyResult": "The route optimizer did not return a stop order for the selected appointments."
-    }
+    },
+    "orderNumberShort": "Order #",
+    "resetToTableOrder": "Reset to table order"
   },
   "filters": {
     "fields": {

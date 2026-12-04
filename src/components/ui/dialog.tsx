@@ -39,7 +39,8 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "z-50 bg-black/50 backdrop-blur-[1px] data-[state=open]:animate-in data-[state=closed]:animate-out",
+      // Dark pages need a stronger scrim; light pages stay moderate so content isn't crushed.
+      "z-50 bg-black/55 backdrop-blur-[2px] dark:bg-black/75 dark:backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out",
       tabScoped ? "absolute inset-0" : "fixed inset-0",
       className,
     )}
@@ -135,7 +136,8 @@ const DialogContent = React.forwardRef<
           // Always viewport-fixed so confirm/action dialogs stay on screen even
           // when the tab content is taller than the viewport. Overlay stays
           // absolute when tab-scoped so dimming remains inside the workspace tab.
-          "fixed left-1/2 top-1/2 z-50 flex max-h-[90dvh] w-full max-w-lg flex-col overflow-y-auto -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl border bg-background p-6 shadow-xl outline-none",
+          // popover/card surface + ring lifts the panel off page background in dark mode.
+          "fixed left-1/2 top-1/2 z-50 flex max-h-[90dvh] w-full max-w-lg flex-col overflow-y-auto -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl border border-border bg-popover p-6 text-popover-foreground shadow-2xl outline-none ring-1 ring-black/5 dark:ring-white/10",
           className,
           centeredInBody &&
             "left-[var(--workspace-body-center-x,50%)] top-[var(--workspace-body-center-y,50%)] max-h-[calc(var(--workspace-body-height,100dvh)-2rem)] max-w-[calc(var(--workspace-body-width,100vw)-2rem)]",
@@ -180,7 +182,7 @@ const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
   <div
     className={cn(
       // flex-wrap + min-w-0 keep long action labels from clipping sibling buttons.
-      "sticky bottom-0 z-10 flex shrink-0 flex-col-reverse gap-2 bg-background py-2 sm:flex-row sm:flex-wrap sm:justify-end [&>*]:min-w-0",
+      "sticky bottom-0 z-10 flex shrink-0 flex-col-reverse gap-2 bg-popover py-2 sm:flex-row sm:flex-wrap sm:justify-end [&>*]:min-w-0",
       className,
     )}
     {...props}

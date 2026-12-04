@@ -319,13 +319,10 @@ export function ItemsWorkspace() {
         title={t("items.title")}
         description={t("items.pages.description")}
         actions={
-          <>
-            <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
-            <Button onClick={openAddForm} disabled={isSaving}>
-              <Plus className="h-4 w-4" />
-              {t("items.actions.add")}
-            </Button>
-          </>
+          <Button onClick={openAddForm} disabled={isSaving}>
+            <Plus className="h-4 w-4" />
+            {t("items.actions.add")}
+          </Button>
         }
       />
 
@@ -343,6 +340,9 @@ export function ItemsWorkspace() {
             onFiltersOpenChange={setFiltersOpen}
             activeFilterCount={advancedFilterCount}
             columnLayout={columnVisibility}
+            actions={
+              <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
+            }
             search={
               <TableSearchInput
                 value={filters.query}

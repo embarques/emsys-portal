@@ -215,3 +215,39 @@ test("open dropdowns, IME composition and ignored fields keep their Enter handli
     assert.deepEqual(results, [false, false, false]);
   } finally { await page.close(); }
 });
+
+test("review heading Enter focuses the first field, then submits after the last field", async () => {
+  const page = await fixture(`<form>
+    <h2 id="heading" data-step-heading tabindex="-1">Review</h2>
+    <input id="reference"><textarea id="notes"></textarea>
+    <button id="save" type="submit">Save</button>
+  </form>`);
+  try {
+    await page.locator("#heading").focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await page.evaluate(() => document.activeElement.id), "reference");
+    await page.keyboard.press("Enter");
+    assert.equal(await page.evaluate(() => document.activeElement.id), "notes");
+    await page.keyboard.press("Enter");
+    assert.equal(await page.evaluate(() => window.submits), 1);
+  } finally { await page.close(); }
+});
+
+test("review with no fields focuses Save, and Enter on the heading submits", async () => {
+  const page = await fixture(`<form id="form">
+    <h2 id="heading" data-step-heading tabindex="-1">Review</h2>
+  </form>
+  <button id="save" form="form" type="submit">Save</button>`);
+  try {
+    assert.equal(await page.evaluate(() => {
+      const form = document.getElementById("form");
+      return window.navigation.focusReviewStepEntry(form);
+    }), true);
+    assert.equal(await page.evaluate(() => document.activeElement.id), "save");
+    await page.keyboard.press("Enter");
+    assert.equal(await page.evaluate(() => window.submits), 1);
+    await page.locator("#heading").focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await page.evaluate(() => window.submits), 2);
+  } finally { await page.close(); }
+});

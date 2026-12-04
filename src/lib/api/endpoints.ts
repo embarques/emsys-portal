@@ -104,6 +104,7 @@ export const API_ENDPOINTS = {
   INSIGHTS_KPIS: "/insights/kpis",
   INSIGHTS_HISTOGRAMS: "/insights/histograms",
   INSIGHTS_INVOICE_SENDERS: "/insights/invoices/senders",
+  INSIGHTS_PENDING_APPOINTMENTS_BY_CITY: "/insights/appointments/pending-by-city",
   INVENTORY_ITEMS: "/inventory/items",
   INVENTORY_STOCK: "/inventory/stock",
   INVENTORY_RECEIPTS: "/inventory/receipts",

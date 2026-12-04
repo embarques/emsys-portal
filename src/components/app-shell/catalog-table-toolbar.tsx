@@ -19,6 +19,8 @@ type CatalogTableToolbarProps<T> = {
   presetScope: string;
   searchPlaceholder: string;
   columnLayout?: TableColumnLayout;
+  /** Optional actions rendered beside the column menu (e.g. Insights). */
+  actions?: ReactNode;
   /** Extra filter controls rendered below the advanced filter builder. */
   filterExtras?: ReactNode;
   /** Active filters outside advanced rows (e.g. route employee scope). */
@@ -33,6 +35,7 @@ export function CatalogTableToolbar<T>({
   presetScope,
   searchPlaceholder,
   columnLayout,
+  actions,
   filterExtras,
   extraActiveFilterCount = 0,
   onExtraClear,
@@ -48,6 +51,7 @@ export function CatalogTableToolbar<T>({
       onFiltersOpenChange={state.setOpen}
       activeFilterCount={activeFilterCount}
       columnLayout={columnLayout}
+      actions={actions}
       filterPanel={
         <TableAdvancedFilterPanel
           isLoading={state.isSearching}

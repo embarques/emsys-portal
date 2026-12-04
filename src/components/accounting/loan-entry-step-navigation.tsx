@@ -4,7 +4,6 @@ import {
   GuidedEntryFooter,
   GuidedEntryStepper,
   GuidedStepHeading,
-  typeStepCountsInStepper,
   type GuidedTypeStep,
 } from "@/components/accounting/guided-entry-chrome";
 import { useTranslation } from "@/lib/i18n";
@@ -24,13 +23,6 @@ type Props = {
 const FULL_STEP_KEYS = ["assignment", "details", "review"] as const;
 const DETAILS_REVIEW_STEP_KEYS = ["details", "review"] as const;
 
-const ASSIGNMENT_LABEL_KEY: Record<LoanEntryFlowKind, string> = {
-  issue: "issueAssignment",
-  payment: "assignment",
-  increase: "assignment",
-  decrease: "assignment",
-};
-
 const HINT_PREFIX: Record<LoanEntryFlowKind, string> = {
   issue: "loanIssue",
   payment: "loanPayment",
@@ -38,12 +30,14 @@ const HINT_PREFIX: Record<LoanEntryFlowKind, string> = {
   decrease: "loanDecrease",
 };
 
-function useLoanStepLabels(kind: LoanEntryFlowKind = "payment", skipAssignment = false) {
+function useLoanStepLabels(skipAssignment = false) {
   const { t } = useTranslation();
   const keys = skipAssignment ? DETAILS_REVIEW_STEP_KEYS : FULL_STEP_KEYS;
-  return keys.map((key) =>
-    t(`accounting.dailyIncome.wizard.quickFlow.${key === "assignment" ? ASSIGNMENT_LABEL_KEY[kind] : key}`),
-  );
+  return keys.map((key) => {
+    // Same step title as journal workflows; hints describe employee vs employee + existing loan.
+    if (key === "assignment") return t("accounting.dailyIncome.wizard.workflow.assignment");
+    return t(`accounting.dailyIncome.wizard.quickFlow.${key}`);
+  });
 }
 
 function useLoanStepHints(kind: LoanEntryFlowKind = "payment", skipAssignment = false) {
@@ -61,13 +55,12 @@ export function LoanEntryStepNavigation({
   onStepChange,
   busy,
   typeStep,
-  kind = "payment",
   skipAssignment = false,
 }: Props) {
   return (
     <GuidedEntryStepper
       typeStep={typeStep}
-      labels={useLoanStepLabels(kind, skipAssignment)}
+      labels={useLoanStepLabels(skipAssignment)}
       step={step}
       busy={busy}
       onStepChange={onStepChange}
@@ -80,15 +73,40 @@ export function LoanEntryStepHeading({
   appearance,
   kind = "payment",
   skipAssignment = false,
+  autoFocus = true,
+  typeStep,
+  busy = false,
+  onStepChange,
 }: {
   step: number;
   appearance?: GuidedTypeStep["appearance"];
   kind?: LoanEntryFlowKind;
   skipAssignment?: boolean;
+  /** Set false when the step focuses a field instead of the heading. */
+  autoFocus?: boolean;
+  typeStep?: GuidedTypeStep;
+  busy?: boolean;
+  onStepChange?: (step: number) => void;
 }) {
-  const labels = useLoanStepLabels(kind, skipAssignment);
+  const labels = useLoanStepLabels(skipAssignment);
   const hints = useLoanStepHints(kind, skipAssignment);
-  return <GuidedStepHeading title={labels[step - 1]} hint={hints[step - 1]} focusKey={step} appearance={appearance} />;
+  const onBack =
+    step > 1 && onStepChange
+      ? () => onStepChange(step - 1)
+      : step === 1
+        ? typeStep?.onBack
+        : undefined;
+  return (
+    <GuidedStepHeading
+      title={labels[step - 1]}
+      hint={hints[step - 1]}
+      focusKey={step}
+      appearance={appearance}
+      autoFocus={autoFocus}
+      onBack={onBack}
+      backDisabled={busy}
+    />
+  );
 }
 
 export function LoanEntryStepFooter({
@@ -101,7 +119,6 @@ export function LoanEntryStepFooter({
   warning,
   submitDisabled,
   typeStep,
-  kind = "payment",
   skipAssignment = false,
 }: Props & {
   onCancel: () => void;
@@ -111,9 +128,10 @@ export function LoanEntryStepFooter({
   submitDisabled?: boolean;
 }) {
   const { t } = useTranslation();
-  const labels = useLoanStepLabels(kind, skipAssignment);
+  const labels = useLoanStepLabels(skipAssignment);
   const final = step === labels.length;
-  const previousFromType = typeStepCountsInStepper(typeStep) ? typeStep?.onBack : undefined;
+  // Host-locked type omits the type step from progress, but onBack still exits the workflow.
+  const previousFromType = typeStep?.onBack;
   return (
     <GuidedEntryFooter
       busy={busy}

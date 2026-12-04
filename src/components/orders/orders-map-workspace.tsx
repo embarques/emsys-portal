@@ -35,6 +35,7 @@ export function OrdersMapWorkspace({ routeMode = false }: { routeMode?: boolean 
   const [selectedIds, setSelectedIds] = useState<string[]>(DEFAULT_ORDERS_MAP_CONTEXT.selectedIds);
   const [stopOrder, setStopOrder] = useState<AppointmentRouteStopOrder | null>(null);
   const [dailyRouteId, setDailyRouteId] = useState<string | null>(null);
+  const [autoOptimize, setAutoOptimize] = useState(false);
 
   useEffect(() => {
     if (!mapActive) return;
@@ -52,6 +53,7 @@ export function OrdersMapWorkspace({ routeMode = false }: { routeMode?: boolean 
     setSelectedIds(context.selectedIds);
     setStopOrder(context.stopOrder ?? null);
     setDailyRouteId(context.dailyRouteId ?? null);
+    setAutoOptimize(context.autoOptimize === true);
   }, [mapActive, tabScope?.tabId, scopeKey, canViewAll]);
 
   const mapTitle = dailyRouteId ? t("orders.map.dailyRouteTitle") : t("orders.map.title");
@@ -71,7 +73,30 @@ export function OrdersMapWorkspace({ routeMode = false }: { routeMode?: boolean 
 
   function handleStopOrderChange(nextStopOrder: AppointmentRouteStopOrder | null) {
     setStopOrder(nextStopOrder);
-    writeOrdersMapContext({ routeEmployee, routeScopeKey: scopeKey, filters, sort, selectedIds, stopOrder: nextStopOrder, dailyRouteId });
+    writeOrdersMapContext({
+      routeEmployee,
+      routeScopeKey: scopeKey,
+      filters,
+      sort,
+      selectedIds,
+      stopOrder: nextStopOrder,
+      dailyRouteId,
+      autoOptimize: false,
+    });
+  }
+
+  function handleAutoOptimizeConsumed() {
+    setAutoOptimize(false);
+    writeOrdersMapContext({
+      routeEmployee,
+      routeScopeKey: scopeKey,
+      filters,
+      sort,
+      selectedIds,
+      stopOrder,
+      dailyRouteId,
+      autoOptimize: false,
+    });
   }
 
   async function handleUnassignRoute(ordersToClear: Order[]) {
@@ -110,6 +135,8 @@ export function OrdersMapWorkspace({ routeMode = false }: { routeMode?: boolean 
         baseSelectedIds={selectedIds}
         initialStopOrder={stopOrder}
         dailyRouteId={dailyRouteId}
+        autoOptimize={autoOptimize}
+        onAutoOptimizeConsumed={handleAutoOptimizeConsumed}
         onStopOrderChange={handleStopOrderChange}
         getRouteByKey={pickupRouteLookup.getByKey}
         onUnassignRoute={handleUnassignRoute}

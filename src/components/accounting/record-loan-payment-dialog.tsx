@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { Banknote, Landmark, ReceiptText, User } from "lucide-react";
+import { Banknote, ReceiptText, User } from "lucide-react";
 import { TransactionSectionNavigation } from "@/components/accounting/transaction-section-navigation";
 import { useScrollFocusedSectionToTop } from "@/hooks/use-scroll-focused-section-to-top";
 import { FormBody, FormFooter, FormSection } from "@/components/forms/form-shell";
@@ -23,10 +23,10 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getInlineSelectOptions, QUICK_SELECT_OPTIONS_LIMIT, SearchableSelect } from "@/components/ui/searchable-select";
-import { useFormEnterNavigation } from "@/hooks/use-form-enter-navigation";
+import { focusReviewStepEntry, useFormEnterNavigation } from "@/hooks/use-form-enter-navigation";
 import { useEmployeeActiveLoans } from "@/lib/accounting/loans/hooks";
 import { formatLoanDate, formatLoanMoney } from "@/lib/accounting/loans/display";
-import { allocateLoanPayment, sortLoansOldestFirst, type LoanPaymentAllocation } from "@/lib/accounting/loans/payment-allocation";
+import { allocateLoanPayment, sortLoansOldestFirst } from "@/lib/accounting/loans/payment-allocation";
 import { createLoanPaymentSchema } from "@/lib/accounting/loans/schemas";
 import type { Loan, LoanPaymentValues } from "@/lib/accounting/loans/types";
 import type { ChartAccount } from "@/lib/accounting/chart-accounts/types";
@@ -105,7 +105,7 @@ export function RecordLoanPaymentForm({ employees = [], initialBranchCode, loans
   const { register, setValue, watch, formState: { errors } } = form;
   const busy = pending || form.formState.isSubmitting;
   const loanLocked = Boolean(initialLoan?.id);
-  /** Make payment from a selected loan: employee/loan live in the right summary only. */
+  /** Register payment from a selected loan: employee/loan live in the right summary only. */
   const skipAssignment = guided && loanLocked;
   const flow = useLoanEntrySteps(
     form,
@@ -116,6 +116,14 @@ export function RecordLoanPaymentForm({ employees = [], initialBranchCode, loans
   const detailsStep = skipAssignment ? 1 : 2;
   const reviewStep = skipAssignment ? 2 : 3;
   const stageClass = (stage: number) => (guided && flow.step !== stage ? "hidden" : undefined);
+  // Review & save: first notes field (or Save) so Enter walks fields then saves.
+  useEffect(() => {
+    if (!guided || flow.step !== reviewStep) return;
+    const timer = window.setTimeout(() => {
+      if (formRef.current) focusReviewStepEntry(formRef.current);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [guided, flow.step, reviewStep]);
   const selectedEmployeeId = watch("employeeId");
   const selectedLoanId = watch("loanId");
   const receivedAccountId = watch("receivedAccountId");
@@ -197,6 +205,10 @@ export function RecordLoanPaymentForm({ employees = [], initialBranchCode, loans
             step={flow.step}
             appearance={typeStep?.appearance}
             skipAssignment={skipAssignment}
+            autoFocus={flow.step !== reviewStep}
+            typeStep={typeStep}
+            busy={busy}
+            onStepChange={flow.setStep}
           />
         ) : null}
         <fieldset disabled={busy} className="min-w-0 space-y-4">
@@ -300,21 +312,6 @@ export function RecordLoanPaymentForm({ employees = [], initialBranchCode, loans
           )}
 
           <FormSection
-            className={guided && flow.step !== detailsStep ? "hidden" : undefined}
-            variant="card"
-            icon={Landmark}
-            title={text("sections.balances")}
-          >
-            <LoanBalancesSummary
-              allocation={allocation}
-              employeeSelected={selectedEmployeeId > 0}
-              loanSelected={Boolean(selectedLoan)}
-              loading={selectedEmployeeId > 0 && employeeLoansQuery.isPending && allocationLoans.length === 0}
-              error={employeeLoansQuery.isError}
-            />
-          </FormSection>
-
-          <FormSection
             variant="card"
             className={cn(
               "p-4 [&_label]:min-h-0 [&_label]:text-xs [&_label]:font-medium [&_label]:leading-4 [&_label]:text-muted-foreground",
@@ -370,17 +367,17 @@ export function RecordLoanPaymentForm({ employees = [], initialBranchCode, loans
               </div>
               <div className="grid min-w-0 grid-cols-3 items-center gap-x-3 gap-y-1 rounded-xl border border-border bg-muted/35 p-3 sm:gap-x-4">
                 <dl className="contents">
-                  <dt className="col-start-1 row-start-1 self-start text-xs font-medium leading-4 text-muted-foreground">{t("accounting.dailyIncome.form.invoiceSummary.previousBalance")}</dt>
+                  <dt className="col-start-1 row-start-1 self-start text-xs font-medium leading-4 text-muted-foreground">{t("accounting.loans.balanceStrip.current")}</dt>
                   <dd id="loan-payment-previous-balance" className="col-start-1 row-start-2 min-w-0 break-words text-lg font-semibold text-orange-700 tabular-nums md:text-2xl dark:text-orange-400">
                     {previewReady ? formatLoanMoney(allocation.totals.balance) : t("common.empty.dash")}
                   </dd>
-                  <dt className="col-start-3 row-start-1 self-start text-right text-xs font-medium leading-4 text-muted-foreground">{t("accounting.dailyIncome.form.invoiceSummary.newBalance")}</dt>
+                  <dt className="col-start-3 row-start-1 self-start text-right text-xs font-medium leading-4 text-muted-foreground">{t("accounting.loans.balanceStrip.new")}</dt>
                   <dd id="loan-payment-new-balance" className="col-start-3 row-start-2 min-w-0 break-words text-right text-lg font-semibold text-emerald-700 tabular-nums md:text-2xl dark:text-emerald-400">
                     {previewReady ? formatLoanMoney(allocation.totals.balanceAfter) : t("common.empty.dash")}
                   </dd>
                 </dl>
                 <div className="col-start-2 row-start-1 min-w-0 self-start text-center [&>label]:block">
-                  {requiredLabel("loan-payment-amount", t("accounting.dailyIncome.form.fields.paymentAmount"))}
+                  {requiredLabel("loan-payment-amount", text("amount"))}
                 </div>
                 <Input
                   id="loan-payment-amount"
@@ -490,6 +487,12 @@ export function RecordLoanPaymentForm({ employees = [], initialBranchCode, loans
               ],
             },
           ]}
+          balanceImpact={{
+            changeLabel: t("accounting.loans.summaryImpact.payment"),
+            current: previewReady ? formatLoanMoney(allocation.totals.balance) : t("common.empty.dash"),
+            change: formatLoanMoney(amount),
+            next: previewReady ? formatLoanMoney(allocation.totals.balanceAfter) : t("common.empty.dash"),
+          }}
         />,
         summaryContainer,
       ) : null}
@@ -537,43 +540,6 @@ export function BalanceTile({ label, value, emphasis = false }: { label: string;
     <div className={cn("rounded-lg border bg-muted/20 p-3", emphasis && "border-primary/30 bg-primary/5")}>
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className={cn("mt-1 text-lg font-semibold tabular-nums", emphasis && "text-primary")}>{formatLoanMoney(value)}</p>
-    </div>
-  );
-}
-
-function LoanBalancesSummary({
-  allocation,
-  employeeSelected,
-  loanSelected,
-  loading,
-  error,
-}: {
-  allocation: LoanPaymentAllocation;
-  employeeSelected: boolean;
-  loanSelected: boolean;
-  loading: boolean;
-  error: boolean;
-}) {
-  const { t } = useTranslation();
-  const text = (key: string, values?: Record<string, string | number>) => t(`accounting.loans.paymentForm.balances.${key}`, values);
-  const { rows, totals } = allocation;
-
-  if (error && rows.length === 0) return <p role="alert" className="text-sm text-destructive">{text("loadError")}</p>;
-  if (loading) return <p className="text-sm text-muted-foreground">{text("loading")}</p>;
-  if (rows.length === 0) {
-    const message = !employeeSelected
-      ? text("selectEmployee")
-      : loanSelected
-        ? text("empty")
-        : text("selectLoan");
-    return <p className="text-sm text-muted-foreground">{message}</p>;
-  }
-
-  return (
-    <div className="grid gap-3 sm:grid-cols-3">
-      <BalanceTile label={text("originalAmount")} value={totals.principalAmount} />
-      <BalanceTile label={text("paidSoFar")} value={totals.paidAmount} />
-      <BalanceTile label={text("currentBalance")} value={totals.balance} emphasis />
     </div>
   );
 }

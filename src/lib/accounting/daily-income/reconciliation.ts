@@ -9,6 +9,7 @@ import type { DailyIncomeJournalListParams } from "./types";
 
 import {clearJournals, fetchJournalSummary, reconcileJournals, type JournalSummaryInput} from "./reconciliation-api";
 export type {JournalCurrencySummary} from "./reconciliation-api";
+export {rollupJournalSummary} from "./reconciliation-api";
 export function useJournalRows(params: DailyIncomeJournalListParams) {
   const {companyId, user, email, roleId, hasPermission} = useAuth();
   const enabled = useAccountingQueryEnabled() && hasPermission("canViewJournal", "journal");

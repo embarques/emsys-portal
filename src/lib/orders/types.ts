@@ -266,6 +266,9 @@ export type OrderListParams = {
 /** Optional sort for pickups list/search when explicitly requested. */
 export const DEFAULT_ORDER_LIST_SORT = "date:desc" as const;
 
+/** Route Appointments / Daily Routes Map — match the table’s Order # sequence. */
+export const ROUTE_APPOINTMENTS_LIST_SORT = "route.id:asc,orderNumber:asc,id:asc" as const;
+
 export const DEFAULT_ORDER_LIST_PARAMS = {
   page: 1,
   limit: 50,

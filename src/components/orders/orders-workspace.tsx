@@ -7,7 +7,6 @@ import {
   Check,
   CheckCircle2,
   Edit,
-  Eye,
   FileText,
   Filter,
   ListOrdered,
@@ -60,7 +59,6 @@ import { AppointmentDirectoryInsights } from "@/components/orders/appointment-di
 import {
   TableSelectionActionsMenu,
   TableSelectionActionItem,
-  TableSelectionActionSeparator
 } from "@/components/app-shell/table-selection-actions-menu";
 import { TableSelectionToolbar } from "@/components/app-shell/table-selection-toolbar";
 import { useApiTableColumns } from "@/components/app-shell/use-api-table-columns";
@@ -132,10 +130,10 @@ import {
 } from "@/lib/orders/api/orders-api";
 import {
   DEFAULT_ORDER_LIST_PARAMS,
-  DEFAULT_ORDER_LIST_SORT,
   buildOrderListParams,
   createEmptyOrderForm,
   getOrderRecordId,
+  ROUTE_APPOINTMENTS_LIST_SORT,
   orderToFormValues,
   type Order,
   type OrderFilterState,
@@ -143,10 +141,12 @@ import {
   areOrderFormValuesEquivalent,
 } from "@/lib/orders/types";
 import { isOrderMappable } from "@/lib/orders/utils/pickup-map";
+import { buildStopOrderFromTableSequence } from "@/lib/orders/utils/appointment-route-optimization";
 import { buildPickupRouteFilterRows } from "@/lib/orders/pickup-route-filter";
 import { PREDEFINED_ROUTE_FILTER_FIELD } from "@/lib/orders/predefined-route-filter";
 import { PredefinedRouteFilterRow } from "@/components/orders/predefined-route-filter-row";
 import { PredefinedRouteDialog } from "@/components/predefined-routes/predefined-route-dialog";
+import { PredefinedRoutesButton } from "@/components/predefined-routes/predefined-routes-button";
 import { usePredefinedRouteWorkspace } from "@/lib/predefined-routes/hooks/use-predefined-route-workspace";
 import { usePredefinedRouteFilterOptions } from "@/lib/predefined-routes/hooks/use-predefined-routes";
 import { useUserPicker } from "@/lib/users/hooks/use-users";
@@ -396,7 +396,7 @@ export function OrdersWorkspace({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const { page, setPage, pageSize, pageLimit, changePageSize, rememberTotal } = useTablePageSize();
   const { sort, onSortChange } = useTableSort(
-    routeMode ? "route.id:asc,orderNumber:asc,id:asc" : DEFAULT_ORDER_LIST_PARAMS.sort,
+    routeMode ? ROUTE_APPOINTMENTS_LIST_SORT : DEFAULT_ORDER_LIST_PARAMS.sort,
     () => setPage(1),
   );
   const [viewOrder, setViewOrder] = useState<Order | null>(null);
@@ -565,14 +565,6 @@ export function OrdersWorkspace({
     [orders, selectedIds],
   );
   const selectedCount = selectedOrders.length;
-  /** Uniform selection → offer the opposite status; mixed → manage both. */
-  const selectedCompletionState = useMemo(() => {
-    if (selectedOrders.length === 0) return null;
-    const completedCount = selectedOrders.filter((order) => order.completed).length;
-    if (completedCount === 0) return "incomplete" as const;
-    if (completedCount === selectedOrders.length) return "complete" as const;
-    return "mixed" as const;
-  }, [selectedOrders]);
   const actionOrders = bulkActionOrders ?? selectedOrders;
   const selectedOrdersWithRoute = useMemo(
     () => selectedOrders.filter((order) => Boolean(order.routeId?.trim())),
@@ -860,16 +852,19 @@ export function OrdersWorkspace({
       selectedIds: mappableSelected.map((order) => getOrderRecordId(order)),
       stopOrder: null,
       dailyRouteId: scopedRouteId,
+      autoOptimize: false,
     });
     openTab(routeMode ? "/route-appointments/map" : "/appointments/map", t("orders.map.title"));
   }
 
   /**
-   * Opens the map with manual stop ordering (and optimize) for one scheduled route.
+   * Opens Daily Routes Map for one scheduled route from Route Appointments.
    * Prefers an active daily-route / supervisor scope so users do not have to
    * select every stop when the list is already limited to a single route.
+   * When `autoOptimize` is true (Optimize route), the map starts optimizing
+   * that whole route; drag / Order # edits remain available afterward.
    */
-  async function openReorderViaMap() {
+  async function openReorderViaMap(options?: { autoOptimize?: boolean }) {
     if (!routeMode || isOpeningReorderMap) return;
 
     setIsOpeningReorderMap(true);
@@ -891,10 +886,11 @@ export function OrdersWorkspace({
         routeEmployee,
         routeScopeKey: routeAccess.scopeKey,
         filters: { query: "", rows: buildPickupRouteFilterRows(dailyRouteId) },
-        sort: DEFAULT_ORDER_LIST_SORT,
+        sort: ROUTE_APPOINTMENTS_LIST_SORT,
         selectedIds: pickups.map((order) => getOrderRecordId(order)),
-        stopOrder: null,
+        stopOrder: buildStopOrderFromTableSequence(dailyRouteId, pickups),
         dailyRouteId,
+        autoOptimize: options?.autoOptimize === true,
       });
       openTab("/route-appointments/map", t("orders.map.dailyRouteTitle"));
     } catch (mutationError) {
@@ -946,26 +942,6 @@ export function OrdersWorkspace({
     }
     notifyError(t("orders.actions.noPickupsOnRoute"));
     return null;
-  }
-
-  function viewSelectedRoute(order?: Order) {
-    const targets = order
-      ? [order].filter((entry) => Boolean(entry.routeId?.trim()))
-      : selectedOrdersWithRoute;
-    const routeIds = new Set(targets.map((entry) => entry.routeId!.trim()));
-    if (routeIds.size === 0) {
-      notifyError(t("orders.actions.noAssignedRoute"));
-      return;
-    }
-    if (routeIds.size > 1) {
-      notifyError(t("orders.actions.viewRouteMultiple"));
-      return;
-    }
-
-    setViewOrder(null);
-    setFilters({ query: "", rows: buildPickupRouteFilterRows([...routeIds][0]) });
-    setPage(1);
-    setFiltersOpen(true);
   }
 
   function openClearRoute(orders?: Order[]) {
@@ -1082,7 +1058,7 @@ export function OrdersWorkspace({
       id: "orderNumber",
       // Keep stop order immediately after the checkbox when prefs were saved without this column.
       defaultBefore: "id",
-      label: t("orders.map.legend.stopOrder"),
+      label: t("orders.optimize.orderNumberShort"),
       sortField: "orderNumber",
       defaultWidth: 72,
       renderCell: (order: Order) => order.orderNumber || "—",
@@ -1300,92 +1276,99 @@ export function OrdersWorkspace({
     t,
   );
 
-  const selectionPrintButton = (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      onClick={() => void printSelectedOrders()}
-      disabled={isPrinting}
-      className={cn("whitespace-nowrap", tableSelectionActionStyles.print)}
-    >
-      <Printer className="h-4 w-4" />
-      {isPrinting ? t("orders.actions.preparing") : t("orders.actions.print")}
-    </Button>
-  );
-
   /** Fresh element tree per toolbar so mobile + desktop never share one menu instance. */
-  const renderSelectionToolbarActions = () => (
-    <>
-      {selectionPrintButton}
-      <TableSelectionActionsMenu disabled={isSaving}>
-        {selectedCount === 1 && appointmentInvoice.canCreateInvoice ? (
-          <TableSelectionActionItem
-            onSelect={() => createInvoiceFromOrder(selectedOrders[0])}
-            className={tableSelectionActionMenuStyles.create}
-          >
-            <Receipt className="size-4" />
-            {t("orders.actions.createInvoice")}
-          </TableSelectionActionItem>
-        ) : null}
-        <TableSelectionActionItem onSelect={() => openMapView()} className={tableSelectionActionMenuStyles.map}>
-          <MapIcon className="size-4" />
+  const renderSelectionToolbarActions = () => {
+    const showCreateInvoiceAction =
+      selectedCount === 1 && appointmentInvoice.canCreateInvoice;
+    const routeUpdateDisabled = routeMode && !routeAccess.canUpdate;
+
+    return (
+      <>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => void printSelectedOrders()}
+          disabled={isPrinting}
+          className={cn("whitespace-nowrap", tableSelectionActionStyles.print)}
+        >
+          <Printer className="h-4 w-4" />
+          {isPrinting ? t("orders.actions.preparing") : t("orders.actions.print")}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => openMapView()}
+          className={cn("whitespace-nowrap", tableSelectionActionStyles.map)}
+        >
+          <MapIcon className="h-4 w-4" />
           {t(routeMode ? "orders.actions.viewInMap" : "orders.actions.map")}
-        </TableSelectionActionItem>
-        {selectedCompletionState === "incomplete" || selectedCompletionState === "mixed" ? (
-          <TableSelectionActionItem
-            disabled={routeMode && !routeAccess.canUpdate}
-            onSelect={() => openCompletionConfirm(true)}
-            className={tableSelectionActionMenuStyles.complete}
-          >
-            <CheckCircle2 className="size-4" />
-            {t("orders.actions.markComplete")}
-          </TableSelectionActionItem>
-        ) : null}
-        {selectedCompletionState === "complete" || selectedCompletionState === "mixed" ? (
-          <TableSelectionActionItem
-            disabled={routeMode && !routeAccess.canUpdate}
-            onSelect={() => openCompletionConfirm(false)}
-            className={tableSelectionActionMenuStyles.caution}
-          >
-            <XCircle className="size-4" />
-            {t("orders.actions.markIncomplete")}
-          </TableSelectionActionItem>
-        ) : null}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={isSaving || routeUpdateDisabled}
+          onClick={() => openCompletionConfirm(true)}
+          className={cn("whitespace-nowrap", tableSelectionActionStyles.complete)}
+        >
+          <CheckCircle2 className="h-4 w-4" />
+          {t("orders.actions.markComplete")}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={isSaving || routeUpdateDisabled}
+          onClick={() => openCompletionConfirm(false)}
+          className={cn("whitespace-nowrap", tableSelectionActionStyles.caution)}
+        >
+          <XCircle className="h-4 w-4" />
+          {t("orders.actions.markIncomplete")}
+        </Button>
         {!routeMode ? (
           <>
-            <TableSelectionActionSeparator />
-            <TableSelectionActionItem
-              disabled={routeMode && !routeAccess.canUpdate}
-              onSelect={() => openAssignRoute()}
-              className={tableSelectionActionMenuStyles.assign}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isSaving || routeUpdateDisabled}
+              onClick={() => openAssignRoute()}
+              className={cn("whitespace-nowrap", tableSelectionActionStyles.assign)}
             >
-              <RouteIcon className="size-4" />
+              <RouteIcon className="h-4 w-4" />
               {t("orders.actions.assignRoute")}
-            </TableSelectionActionItem>
-            <TableSelectionActionItem
-              disabled={selectedOrdersWithRoute.length === 0}
-              onSelect={() => viewSelectedRoute()}
-              className={tableSelectionActionMenuStyles.view}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={selectedOrdersToUnassign.length === 0 || isSaving}
+              onClick={() => openClearRoute()}
+              className={cn("whitespace-nowrap", tableSelectionActionStyles.caution)}
             >
-              <Eye className="size-4" />
-              {t("orders.actions.viewRoute")}
-            </TableSelectionActionItem>
-            <TableSelectionActionItem
-              disabled={selectedOrdersToUnassign.length === 0}
-              onSelect={() => openClearRoute()}
-              className={tableSelectionActionMenuStyles.caution}
-            >
-              <RouteOff className="size-4" />
+              <RouteOff className="h-4 w-4" />
               {clearRouteMutation.isPending
-                ? t("orders.actions.clearingRoute")
-                : t("orders.actions.clearRoute")}
-            </TableSelectionActionItem>
+                ? t("orders.actions.unassigningRoute")
+                : t("orders.actions.unassignRoute")}
+            </Button>
           </>
         ) : null}
-      </TableSelectionActionsMenu>
-    </>
-  );
+        <TableSelectionActionsMenu hidden={!showCreateInvoiceAction} disabled={isSaving}>
+          {showCreateInvoiceAction ? (
+            <TableSelectionActionItem
+              onSelect={() => createInvoiceFromOrder(selectedOrders[0])}
+              className={tableSelectionActionMenuStyles.create}
+            >
+              <Receipt className="size-4" />
+              {t("orders.actions.createInvoice")}
+            </TableSelectionActionItem>
+          ) : null}
+        </TableSelectionActionsMenu>
+      </>
+    );
+  };
 
   return (
     <>
@@ -1419,7 +1402,7 @@ export function OrdersWorkspace({
                   type="button"
                   size="icon"
                   className="mt-1 size-12 rounded-full"
-                  onClick={() => void openReorderViaMap()}
+                  onClick={() => void openReorderViaMap({ autoOptimize: true })}
                   disabled={isOpeningReorderMap}
                   aria-label={t("orders.actions.optimizeRoute")}
                 >
@@ -1445,6 +1428,11 @@ export function OrdersWorkspace({
               </div>
             )}
           </div>
+          {routeMode ? null : (
+            <div className="mt-4 flex flex-wrap gap-2">
+              <PredefinedRoutesButton />
+            </div>
+          )}
         </div>
 
         <div className="rounded-3xl border bg-card p-4 shadow-sm">
@@ -1626,7 +1614,7 @@ export function OrdersWorkspace({
                 </Button>
                 <Button
                   variant="outline"
-                  onClick={() => void openReorderViaMap()}
+                  onClick={() => void openReorderViaMap({ autoOptimize: true })}
                   disabled={isOpeningReorderMap}
                   className={tableSelectionActionStyles.optimize}
                 >
@@ -1642,7 +1630,7 @@ export function OrdersWorkspace({
               </>
             ) : (
               <>
-                <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
+                <PredefinedRoutesButton />
                 <Button onClick={openAddForm} disabled={isSaving}>
                   <Plus className="h-4 w-4" />
                   {t("orders.actions.add")}
@@ -1666,6 +1654,7 @@ export function OrdersWorkspace({
                 pendingEstimates={stats.pendingEstimates}
                 pendingPayments={stats.pendingPayments}
                 isLoading={stats.isLoading}
+                active={insightsOpen}
                 onBack={() => setInsightsOpen(false)}
               >
                 <AppointmentHistogramCharts />
@@ -1680,6 +1669,11 @@ export function OrdersWorkspace({
             onFiltersOpenChange={setFiltersOpen}
             activeFilterCount={activeFilterCount}
             columnLayout={columnVisibility}
+            actions={
+              routeMode ? null : (
+                <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
+              )
+            }
             search={
               <TableSearchInput
                 value={filters.query}
@@ -1854,7 +1848,6 @@ export function OrdersWorkspace({
         onMarkIncomplete={(order) => openCompletionConfirm(false, [order])}
         canManageCompletion={!routeMode || routeAccess.canUpdate}
         onAssignRoute={routeMode ? undefined : (order) => openAssignRoute([order])}
-        onViewRoute={routeMode ? undefined : (order) => viewSelectedRoute(order)}
         onClearRoute={routeMode ? undefined : (order) => openClearRoute([order])}
         canManageRoutes={!routeMode}
         actionsDisabled={isSaving}
@@ -2053,14 +2046,14 @@ export function OrdersWorkspace({
           }}
         >
           <DialogHeader>
-            <DialogTitle>{t("orders.dialogs.clearRouteTitle")}</DialogTitle>
+            <DialogTitle>{t("orders.dialogs.unassignRouteTitle")}</DialogTitle>
             <DialogDescription>
               {actionOrdersToUnassign.length === 1
-                ? t("orders.dialogs.clearRouteDescription", {
+                ? t("orders.dialogs.unassignRouteDescription", {
                     count: actionOrdersToUnassign.length,
                     cannotBeUndone: t("common.dialogs.cannotBeUndone"),
                   })
-                : t("orders.dialogs.clearRouteDescription_plural", {
+                : t("orders.dialogs.unassignRouteDescription_plural", {
                     count: actionOrdersToUnassign.length,
                     cannotBeUndone: t("common.dialogs.cannotBeUndone"),
                   })}
@@ -2080,8 +2073,8 @@ export function OrdersWorkspace({
             <ConfirmDeleteButton
               isPending={clearRouteMutation.isPending}
               onClick={() => void confirmClearRoute()}
-              label={t("orders.actions.clearRoute")}
-              pendingLabel={t("orders.actions.clearingRoute")}
+              label={t("orders.actions.unassignRoute")}
+              pendingLabel={t("orders.actions.unassigningRoute")}
               icon={RouteOff}
             />
           </DialogFooter>

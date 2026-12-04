@@ -21,6 +21,11 @@ export type OrdersMapContext = {
   stopOrder?: AppointmentRouteStopOrder | null;
   /** Set when opened from Daily routes "Map route"; route optimization is only offered then. */
   dailyRouteId?: string | null;
+  /**
+   * When true, Daily Routes Map should start optimizing the whole daily route once
+   * (from Route Appointments → Optimize route). Cleared after it is consumed.
+   */
+  autoOptimize?: boolean;
 };
 
 export const DEFAULT_ORDERS_MAP_CONTEXT: OrdersMapContext = {
@@ -29,6 +34,7 @@ export const DEFAULT_ORDERS_MAP_CONTEXT: OrdersMapContext = {
   selectedIds: [],
   stopOrder: null,
   dailyRouteId: null,
+  autoOptimize: false,
 };
 
 export function writeOrdersMapContext(context: OrdersMapContext): void {
@@ -65,6 +71,7 @@ export function readOrdersMapContext(): OrdersMapContext | null {
         typeof parsed.dailyRouteId === "string" && parsed.dailyRouteId.trim()
           ? parsed.dailyRouteId.trim()
           : null,
+      autoOptimize: parsed.autoOptimize === true,
     };
   } catch {
     return null;

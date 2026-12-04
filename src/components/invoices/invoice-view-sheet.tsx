@@ -1,13 +1,14 @@
 "use client";
 
-import { RelatedComplaintsSection } from "@/components/complaints/related-complaints-section";
 import Link from "next/link";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   FilePenLine,
   FileText,
+  Hash,
   Info,
+  MessageSquarePlus,
   Printer,
   Receipt,
   Send,
@@ -24,10 +25,13 @@ import {
 } from "@/components/app-shell/table-selection-actions-menu";
 
 import { useAuth } from "@/lib/auth/hooks/use-auth";
-import { canSubmitChangeRequest } from "@/lib/change-requests/permissions";
 import { changeRequestHref } from "@/lib/change-requests/utils/navigation";
 
 import { InvoiceLineItemsSection } from "@/components/invoices/invoice-line-items-section";
+import {
+  InvoiceFinancialActionItems,
+  type InvoiceFinancialActionType,
+} from "@/components/invoices/invoice-financial-action-items";
 import { InvoiceDocumentsSection } from "@/components/invoices/invoice-documents-section";
 import { InvoiceActivitySection } from "@/components/invoices/invoice-activity-section";
 import { InvoiceBarcodeStatusSection } from "@/components/invoices/invoice-barcode-status-section";
@@ -63,37 +67,55 @@ import {
   resolveInvoicePaidStatus,
 } from "@/lib/invoices/display";
 import {
+  canEditInvoiceNumber,
+  getInvoiceSurcharge,
   resolveInvoicePaymentSummary,
   type Invoice,
 } from "@/lib/invoices/types";
+import { PERMISSIONS } from "@/lib/auth/permissions";
 import { useTranslation } from "@/lib/i18n";
 import { RECORD_PHONE_TYPE_OPTIONS, type RecordPhoneType } from "@/lib/phones/types";
 import { cn } from "@/lib/utils";
 
 type InvoiceViewTab = "overview" | "documents" | "tracking";
 
+export type InvoiceViewQuickEdit =
+  | "details"
+  | "sender"
+  | "receiver"
+  | "lineItems"
+  | "number";
+
 type InvoiceViewEditOptions = {
   /** Land on this invoice wizard step (1 = details, 2 = parties, 3 = line items / totals). */
   initialWizardStep?: number;
+  /** Open a focused quick-edit dialog instead of the full wizard. */
+  quickEdit?: InvoiceViewQuickEdit;
 };
 
 type InvoiceViewSheetProps = {
   invoice: Invoice | null;
   initialTab?: InvoiceViewTab;
+  /** When true, open on overview and scroll/focus the comments composer. */
+  scrollToComments?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onEdit: (invoice: Invoice, options?: InvoiceViewEditOptions) => void;
   onDelete: (invoice: Invoice) => void;
   canEdit?: boolean;
   canDelete?: boolean;
-  /** The invoice has accounting entries, so the API refuses to delete it. */
-  deleteBlocked?: boolean;
   onManageItems: (invoice: Invoice) => void;
   manageItemsDisabled?: boolean;
   onPrint: (invoice: Invoice) => void;
   printDisabled?: boolean;
   isPrinting?: boolean;
-  onAddComment: (invoiceId: string, description: string) => void;
+  onAddComment: (invoiceId: string, description: string) => void | Promise<void>;
+  onRegisterTransaction?: (
+    invoice: Invoice,
+    type: InvoiceFinancialActionType,
+  ) => void;
+  canRegisterTransactions?: boolean;
+  transactionActionsDisabled?: boolean;
 };
 
 function getOrderedPartyPhones(phones: Invoice["sender"]["phones"]) {
@@ -184,64 +206,61 @@ function formatInvoiceDeduction(amount: number): string {
   return `−${formatInvoiceMoney(Math.abs(amount))}`;
 }
 
-function InvoiceTotalCell({
-  label,
-  value,
-  tone = "default",
-}: {
-  label: string;
-  value: string;
-  tone?: "default" | "positive";
-}) {
-  return (
-    <div className="rounded-lg border border-border/60 bg-background px-3 py-2.5">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-        {label}
-      </p>
-      <p
-        className={cn(
-          "mt-1 text-base tabular-nums",
-          tone === "positive" &&
-            "font-semibold text-emerald-600 dark:text-emerald-400",
-          tone === "default" && "font-semibold text-foreground",
-        )}
-      >
-        {value}
-      </p>
-    </div>
-  );
+/** Merchandise portion of posted total (cost − surcharge), aligned with balance. */
+function getInvoiceCostLineTotal(postedTotal: number, surcharge: number): number {
+  return Math.max(0, Math.round((postedTotal - surcharge) * 100) / 100);
 }
 
 export function InvoiceViewSheet({
   invoice,
   initialTab = "overview",
+  scrollToComments = false,
   open,
   onOpenChange,
   onEdit,
   onDelete,
   canEdit = true,
   canDelete = true,
-  deleteBlocked = false,
   onManageItems,
   manageItemsDisabled = false,
   onPrint,
   printDisabled = false,
   isPrinting = false,
   onAddComment,
+  onRegisterTransaction,
+  canRegisterTransactions = false,
+  transactionActionsDisabled = false,
 }: InvoiceViewSheetProps) {
   const { t, locale } = useTranslation();
   const { hasPermission } = useAuth();
   const [activeTab, setActiveTab] = useState<InvoiceViewTab>(
     initialTab ?? "overview",
   );
-  const allowRequestChange = canSubmitChangeRequest(hasPermission);
+  const [focusComposerRequest, setFocusComposerRequest] = useState(0);
+  const allowRequestChange = hasPermission("canCreateChangeRequest", "change_request");
   const payment = useMemo(
     () => (invoice ? resolveInvoicePaymentSummary(invoice) : null),
     [invoice],
   );
 
+  useEffect(() => {
+    if (!scrollToComments) return;
+    setActiveTab("overview");
+    setFocusComposerRequest((current) => current + 1);
+  }, [scrollToComments]);
+
+  function openCommentsComposer() {
+    setActiveTab("overview");
+    setFocusComposerRequest((current) => current + 1);
+  }
+
   if (!invoice || !payment) return null;
 
+  const canUseManualNumber = hasPermission(
+    PERMISSIONS.invoicesManualNumber.name,
+    PERMISSIONS.invoicesManualNumber.resourceType,
+  );
+  const showEditInvoiceNumber = canEdit && canEditInvoiceNumber(invoice, canUseManualNumber);
   const paidStatus = resolveInvoicePaidStatus(invoice);
   const openTone = paidStatus === "open" ? "text-red-700 dark:text-red-300" : undefined;
   const empty = t("common.empty.dash");
@@ -249,6 +268,8 @@ export function InvoiceViewSheet({
   const pickupReference = invoice.pickupId?.trim()
     ? `#${invoice.pickupId.trim()}`
     : empty;
+  const surcharge = getInvoiceSurcharge(invoice);
+  const costLineTotal = getInvoiceCostLineTotal(payment.invoiceTotal, surcharge);
 
   return (
     <RecordViewSheet open={open} onOpenChange={onOpenChange}>
@@ -295,6 +316,7 @@ export function InvoiceViewSheet({
             id="invoice-panel-tracking"
             aria-labelledby="invoice-tab-tracking"
           >
+            <InvoiceLineItemsSection lineItems={invoice.lineItems} />
             <InvoiceBarcodeStatusSection invoice={invoice} />
             <InvoicePackageTrackerSection invoice={invoice} />
             <InvoiceActivitySection invoice={invoice} />
@@ -306,27 +328,7 @@ export function InvoiceViewSheet({
             aria-labelledby="invoice-tab-overview"
           >
             <RecordViewSheetSection
-              title={t("invoices.view.totals")}
-              icon={Wallet}
-            >
-              <div className="grid grid-cols-3 gap-2.5 p-4">
-                <InvoiceTotalCell
-                  label={t("invoices.columns.total")}
-                  value={formatInvoiceMoney(payment.invoiceTotal)}
-                />
-                <InvoiceTotalCell
-                  label={t("invoices.columns.discount")}
-                  value={formatInvoiceDeduction(payment.discount)}
-                />
-                <InvoiceTotalCell
-                  label={t("invoices.view.payment.totalPaid")}
-                  value={formatInvoiceDeduction(payment.totalPaid)}
-                  tone={payment.totalPaid > 0 ? "positive" : "default"}
-                />
-              </div>
-            </RecordViewSheetSection>
-            <RecordViewSheetSection
-              title={t("invoices.form.sections.invoiceDetails")}
+              title={t("invoices.view.details")}
               icon={Receipt}
             >
               <RecordViewSheetDetailRow
@@ -337,34 +339,6 @@ export function InvoiceViewSheet({
                 label={t("invoices.form.fields.container")}
                 value={containerLabel}
               />
-              <RecordViewSheetDetailRow
-                label={t("invoices.view.fields.paymentStatus")}
-                labelClassName={openTone}
-                value={
-                  <Badge
-                    variant="outline"
-                    className={
-                      paidStatus === "closed"
-                        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                        : "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300"
-                    }
-                  >
-                    {getInvoicePaidStatusLabel(paidStatus, t)}
-                  </Badge>
-                }
-              />
-              <RecordViewSheetDetailRow
-                label={t("invoices.view.payment.outstandingBalance")}
-                labelClassName={openTone}
-                value={<span className={cn("font-semibold", openTone)}>{formatInvoiceMoney(payment.outstandingBalance)}</span>}
-              />
-              {payment.pendingClearance > 0 && (
-                <RecordViewSheetDetailRow
-                  label={t("invoices.view.payment.balanceToClear")}
-                  labelClassName="text-yellow-800 dark:text-yellow-300"
-                  value={<span className="font-semibold text-yellow-800 dark:text-yellow-300">{formatInvoiceMoney(payment.pendingClearance)}</span>}
-                />
-              )}
               <RecordViewSheetDetailRow
                 label={t("invoices.view.fields.paymentLocation")}
                 value={invoice.paymentBranchName || getPaymentLocationLabel(invoice.paymentLocation)}
@@ -382,6 +356,88 @@ export function InvoiceViewSheet({
                 value={invoice.supervisor?.name || invoice.pickupEmployeeName || empty}
               />
             </RecordViewSheetSection>
+            <RecordViewSheetSection
+              title={t("invoices.view.totals")}
+              icon={Wallet}
+            >
+              <RecordViewSheetDetailRow
+                label={t("invoices.view.fields.paymentStatus")}
+                value={
+                  <Badge
+                    variant="outline"
+                    className={
+                      paidStatus === "closed"
+                        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                        : "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300"
+                    }
+                  >
+                    {getInvoicePaidStatusLabel(paidStatus, t)}
+                  </Badge>
+                }
+                valueAlign="end"
+              />
+              <RecordViewSheetDetailRow
+                label={t("invoices.view.payment.cost")}
+                value={formatInvoiceMoney(costLineTotal)}
+                valueAlign="end"
+              />
+              {surcharge > 0 ? (
+                <RecordViewSheetDetailRow
+                  label={t("invoices.view.payment.surcharge")}
+                  value={
+                    <span className="font-semibold text-red-700 dark:text-red-300">
+                      {formatInvoiceMoney(surcharge)}
+                    </span>
+                  }
+                  valueAlign="end"
+                />
+              ) : null}
+              {payment.discount > 0 ? (
+                <RecordViewSheetDetailRow
+                  label={t("invoices.view.payment.discount")}
+                  value={
+                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                      {formatInvoiceDeduction(payment.discount)}
+                    </span>
+                  }
+                  valueAlign="end"
+                />
+              ) : null}
+              <RecordViewSheetDetailRow
+                label={t("invoices.view.payment.totalPaid")}
+                value={
+                  <span
+                    className={cn(
+                      payment.totalPaid > 0 &&
+                        "font-semibold text-emerald-600 dark:text-emerald-400",
+                    )}
+                  >
+                    {formatInvoiceDeduction(payment.totalPaid)}
+                  </span>
+                }
+                valueAlign="end"
+              />
+              <RecordViewSheetDetailRow
+                label={t("invoices.view.payment.outstandingBalance")}
+                value={
+                  <span className={cn("font-semibold", openTone)}>
+                    {formatInvoiceMoney(payment.outstandingBalance)}
+                  </span>
+                }
+                valueAlign="end"
+              />
+              {payment.pendingClearance > 0 ? (
+                <RecordViewSheetDetailRow
+                  label={t("invoices.view.payment.balanceToClear")}
+                  value={
+                    <span className="font-semibold text-yellow-800 dark:text-yellow-300">
+                      {formatInvoiceMoney(payment.pendingClearance)}
+                    </span>
+                  }
+                  valueAlign="end"
+                />
+              ) : null}
+            </RecordViewSheetSection>
 
             <PartySection
               title={t("invoices.form.fields.sender")}
@@ -396,10 +452,9 @@ export function InvoiceViewSheet({
               />
             ) : null}
 
-            <InvoiceLineItemsSection lineItems={invoice.lineItems} />
-
             <InvoiceCommentsSection
               comments={invoice.comments}
+              focusComposerRequest={focusComposerRequest}
               onAddComment={(description) =>
                 onAddComment(invoice.invoiceId, description)
               }
@@ -407,9 +462,6 @@ export function InvoiceViewSheet({
 
             <InvoicePaymentsSection invoice={invoice} />
 
-            <RecordViewSheetSection title={t("complaints.related.title")}>
-              <RelatedComplaintsSection entityType="invoice" entityId={invoice.invoiceId} />
-            </RecordViewSheetSection>
             <RecordViewSheetSection title={t("invoices.view.system")} icon={Info}>
               <RecordViewSheetDetailRow
                 label={t("invoices.columns.createdBy")}
@@ -447,37 +499,52 @@ export function InvoiceViewSheet({
                 {canEdit ? (
                   <>
                     <TableSelectionActionItem
-                      onSelect={() => onEdit(invoice, { initialWizardStep: 3 })}
+                      onSelect={() => onEdit(invoice, { quickEdit: "lineItems" })}
                       className={tableSelectionActionMenuStyles.edit}
                     >
                       <Wallet className="size-4" />
                       {t("invoices.view.actions.editTotals")}
                     </TableSelectionActionItem>
                     <TableSelectionActionItem
-                      onSelect={() => onEdit(invoice, { initialWizardStep: 1 })}
+                      onSelect={() => onEdit(invoice, { quickEdit: "details" })}
                       className={tableSelectionActionMenuStyles.edit}
                     >
                       <Receipt className="size-4" />
                       {t("invoices.view.actions.editInvoiceDetails")}
                     </TableSelectionActionItem>
                     <TableSelectionActionItem
-                      onSelect={() => onEdit(invoice, { initialWizardStep: 2 })}
+                      onSelect={() => onEdit(invoice, { quickEdit: "sender" })}
                       className={tableSelectionActionMenuStyles.edit}
                     >
                       <Send className="size-4" />
-                      {t("invoices.form.partyActions.editSender")}
+                      {t("invoices.view.actions.editSender")}
                     </TableSelectionActionItem>
-                    {invoice.receiver ? (
+                    <TableSelectionActionItem
+                      onSelect={() => onEdit(invoice, { quickEdit: "receiver" })}
+                      className={tableSelectionActionMenuStyles.edit}
+                    >
+                      <UserRound className="size-4" />
+                      {t("invoices.view.actions.editReceiver")}
+                    </TableSelectionActionItem>
+                    {showEditInvoiceNumber ? (
                       <TableSelectionActionItem
-                        onSelect={() => onEdit(invoice, { initialWizardStep: 2 })}
+                        onSelect={() => onEdit(invoice, { quickEdit: "number" })}
                         className={tableSelectionActionMenuStyles.edit}
                       >
-                        <UserRound className="size-4" />
-                        {t("invoices.form.partyActions.editReceiver")}
+                        <Hash className="size-4" />
+                        {t("invoices.view.actions.editInvoiceNumber")}
                       </TableSelectionActionItem>
                     ) : null}
                     <TableSelectionActionSeparator />
                   </>
+                ) : null}
+                {canRegisterTransactions && onRegisterTransaction ? (
+                  <InvoiceFinancialActionItems
+                    invoice={invoice}
+                    disabled={transactionActionsDisabled}
+                    trailingSeparator
+                    onSelect={onRegisterTransaction}
+                  />
                 ) : null}
                 <TableSelectionActionItem
                   onSelect={() => setActiveTab("documents")}
@@ -485,6 +552,13 @@ export function InvoiceViewSheet({
                 >
                   <FileText className="size-4" />
                   {t("invoices.view.actions.manageDocuments")}
+                </TableSelectionActionItem>
+                <TableSelectionActionItem
+                  onSelect={openCommentsComposer}
+                  className={tableSelectionActionMenuStyles.note}
+                >
+                  <MessageSquarePlus className="size-4" />
+                  {t("invoices.view.actions.addComment")}
                 </TableSelectionActionItem>
                 <TableSelectionActionItem
                   disabled={manageItemsDisabled}
@@ -495,26 +569,22 @@ export function InvoiceViewSheet({
                   {t("invoices.staging.tableAction")}
                 </TableSelectionActionItem>
                 {allowRequestChange ? (
-                  <TableSelectionActionItem asChild className={tableSelectionActionMenuStyles.request}>
-                    <Link href={changeRequestHref("invoice", invoice.invoiceId)}>
-                      <FilePenLine className="size-4" />
-                      {t("accounting.journalLifecycle.request")}
-                    </Link>
-                  </TableSelectionActionItem>
+                  <>
+                    <TableSelectionActionSeparator />
+                    <TableSelectionActionItem asChild className={tableSelectionActionMenuStyles.request}>
+                      <Link href={changeRequestHref("invoice", invoice.invoiceId)}>
+                        <FilePenLine className="size-4" />
+                        {t("accounting.journalLifecycle.request")}
+                      </Link>
+                    </TableSelectionActionItem>
+                  </>
                 ) : null}
               </TableSelectionActionsMenu>
             </>
           }
           onEdit={canEdit ? () => onEdit(invoice) : undefined}
           onDelete={canDelete ? () => onDelete(invoice) : undefined}
-          deleteDisabled={deleteBlocked}
-        >
-          {canDelete && deleteBlocked ? (
-            <p className="text-right text-xs text-muted-foreground">
-              {t("invoices.workspace.delete.blockedOne")}
-            </p>
-          ) : null}
-        </RecordViewSheetActions>
+        />
       </RecordViewSheetContent>
     </RecordViewSheet>
   );
