@@ -3,16 +3,10 @@
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 
 import { useMemo, useState } from "react";
-import {
-  BookMarked,
-  Edit,
-  Loader2,
-  Plus,
-  Search,
-  Trash2,
-} from "lucide-react";
+import { BookMarked, Plus } from "lucide-react";
 
 import { ChartAccountForm } from "@/components/accounting/chart-account-form";
+import { ChartAccountTree } from "@/components/accounting/chart-account-tree";
 import {
   CompactActionDialogContent,
   CompactActionDialogHeader,
@@ -27,11 +21,23 @@ import { TableSelectionToolbar } from "@/components/app-shell/table-selection-to
 import { TableSearchInput } from "@/components/app-shell/table-search-input";
 import { TableAdvancedFilterPanel } from "@/components/app-shell/table-advanced-filter-panel";
 import { useApiTableColumns } from "@/components/app-shell/use-api-table-columns";
+import {
+  canDeleteChartAccount,
+  canEditChartAccount,
+  chartAccountDeleteErrorKey,
+} from "@/lib/accounting/chart-accounts/account-guards";
 import { getChartAccountTypeBadgeClass } from "@/lib/accounting/chart-accounts/display";
+import { chartAccountValuesFromParent } from "@/lib/accounting/chart-accounts/create-from-parent";
+import {
+  buildChartAccountTree,
+  filterChartAccountTree,
+  flattenVisibleChartAccountTree,
+  collectExpandedIdsForFilter,
+  collectDefaultExpandedIds,
+} from "@/lib/accounting/chart-accounts/account-tree";
 import { CHART_ACCOUNT_API_TABLE_FIELDS } from "@/lib/accounting/chart-accounts/table-fields";
 import { CHART_ACCOUNT_TABLE_FILTER_FIELDS } from "@/lib/accounting/chart-accounts/filter-fields";
 import { TableTagText } from "@/components/app-shell/table-tag-text";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import {
@@ -42,8 +48,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { SearchableSelect } from "@/components/ui/searchable-select";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useIsMobileViewport } from "@/hooks/use-is-mobile-viewport";
 import {
   useChartAccounts,
@@ -54,7 +59,6 @@ import {
 import {
   DEFAULT_CHART_ACCOUNT_LIST_PARAMS,
   type ChartAccount,
-  type ChartAccountType,
   type ChartAccountValues,
 } from "@/lib/accounting/chart-accounts/types";
 import { normalizeApiError } from "@/lib/api/axios";
@@ -66,15 +70,15 @@ import {
   buildTableSelectionResetKey,
   useTableSelectionReset,
 } from "@/lib/table/directory-table-state";
-import {
-  formatPaginatedListSummary,} from "@/lib/table/list-summary";
+import { formatPaginatedListSummary } from "@/lib/table/list-summary";
 import { useTablePageSize } from "@/lib/table/hooks/use-table-page-size";
 import { useTableSort } from "@/lib/table/use-table-sort";
 import { countCompleteFilterRows, type TableFilterRowState } from "@/lib/table/filter-builder";
 import { useLocalizedFilterFields } from "@/lib/table/hooks/use-localized-filter-fields";
 import type { DataTableColumn } from "@/lib/table/types";
 import { cn } from "@/lib/utils";
-import { tableSelectionActionStyles } from "@/lib/table/selection-action-styles";
+
+type ChartAccountViewMode = "tree" | "list";
 
 function localizeChartAccountFilterOption(
   field: string,
@@ -93,18 +97,11 @@ const EMPTY_ACCOUNT: ChartAccountValues = {
   type: "ASSET",
   description: "",
 };
-const ACCOUNT_TYPES: ChartAccountType[] = [
-  "ASSET",
-  "EXPENSE",
-  "REVENUE",
-  "BANK",
-  "LOAN",
-];
 
 function accountValues(account: ChartAccount): ChartAccountValues {
   return {
-    code:account.code,
- displayName: account.displayName,
+    code: account.code,
+    displayName: account.displayName,
     type: account.type,
     description: account.description,
     branchId: account.branch?.id,
@@ -115,90 +112,6 @@ function accountValues(account: ChartAccount): ChartAccountValues {
   };
 }
 
-
-function MobileChartAccountRow({
-  account,
-  dash,
-  onEdit,
-  onDelete,
-}: {
-  account: ChartAccount;
-  dash: string;
-  onEdit: (account: ChartAccount) => void;
-  onDelete: (account: ChartAccount) => void;
-}) {
-  const { t } = useTranslation();
-  const branchLabel =
-    account.branch?.code ?? t("accounting.chartOfAccounts.values.allBranches");
-  const parentLabel =
-    account.parentAccount?.displayName ?? account.parentAccount?.name ?? dash;
-  const canDelete = !account.systemAccount;
-  const metaParts = [
-    parentLabel !== dash ? parentLabel : null,
-    account.description || null,
-  ].filter((value): value is string => Boolean(value));
-
-  return (
-    <article className="border-b border-border/80 py-5 last:border-b-0">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-4">
-        <div className="min-w-0">
-          <h2 className="truncate text-xl font-bold leading-tight text-foreground">
-            {account.displayName}
-          </h2>
-          {metaParts.length > 0 ? (
-            <p className="mt-2 line-clamp-2 text-base leading-relaxed text-muted-foreground">
-              {metaParts.join(" ")}
-            </p>
-          ) : null}
-        </div>
-        <div className="shrink-0 text-right">
-          <Badge
-            className={cn(
-              "rounded-full px-3 py-1 text-xs font-semibold",
-              getChartAccountTypeBadgeClass(account.type),
-            )}
-          >
-            {t(`accounting.chartOfAccounts.types.${account.type}`)}
-          </Badge>
-          <p className="mt-2 text-sm font-medium text-muted-foreground">{branchLabel}</p>
-          {account.systemAccount ? (
-            <p className="mt-2 text-xs font-semibold text-muted-foreground">
-              {t("accounting.chartOfAccounts.values.systemAccount")}
-            </p>
-          ) : account.default ? (
-            <p className="mt-2 text-xs font-semibold text-muted-foreground">
-              {t("accounting.chartOfAccounts.values.defaultAccount")}
-            </p>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="mt-5 flex justify-end gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          className={cn("h-11 rounded-xl", tableSelectionActionStyles.edit)}
-          disabled={account.systemAccount}
- onClick={() => onEdit(account)}
-        >
-          <Edit className="size-4" />
-          {t("common.actions.edit")}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className={cn("h-11 rounded-xl", tableSelectionActionStyles.delete)}
-          disabled={!canDelete}
-          onClick={() => onDelete(account)}
-        >
-          <Trash2 className="size-4" />
-          {t("common.actions.delete")}
-        </Button>
-      </div>
-    </article>
-  );
-}
-
 export function ChartOfAccountsWorkspace() {
   const { t } = useTranslation();
   const feedback = useFeedback();
@@ -206,14 +119,14 @@ export function ChartOfAccountsWorkspace() {
   const { page, setPage, pageSize, pageLimit, changePageSize, rememberTotal } = useTablePageSize();
   const { sort, onSortChange } = useTableSort(DEFAULT_CHART_ACCOUNT_LIST_PARAMS.sort, () => setPage(1));
   const [query, setQuery] = useState("");
-  const [mobileTypeFilter, setMobileTypeFilter] = useState<
-    ChartAccountType | ""
-  >("");
+  const [viewMode, setViewMode] = useState<ChartAccountViewMode>("tree");
   const debouncedQuery = useDebouncedValue(query);
   const hasActiveSearch = Boolean(query.trim());
   const isSearchPending = query.trim() !== debouncedQuery.trim();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<ChartAccount | null>(null);
+  const [createInitialValues, setCreateInitialValues] =
+    useState<ChartAccountValues>(EMPTY_ACCOUNT);
   const [deleteTarget, setDeleteTarget] = useState<ChartAccount | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
@@ -224,45 +137,49 @@ export function ChartOfAccountsWorkspace() {
     "accounting.chartOfAccounts.filters.fields",
     localizeChartAccountFilterOption,
   );
-  const activeTypeFilter = isMobileViewport ? mobileTypeFilter : "";
-  const activeFilterRows = isMobileViewport ? [] : filterRows;
+  const showList = viewMode === "list" && !isMobileViewport;
+  const activeFilterRows = showList ? filterRows : [];
   const activeFilterCount = countCompleteFilterRows(activeFilterRows, filterFields);
-  const hasActiveFilters = hasActiveSearch || Boolean(activeTypeFilter) || activeFilterCount > 0;
+  const hasActiveFilters = hasActiveSearch || activeFilterCount > 0;
   const accountsQuery = useChartAccounts({
     page,
     limit: pageLimit,
     sort,
     query: debouncedQuery,
-    type: activeTypeFilter || undefined,
     ...(activeFilterRows.length ? { filterRows: activeFilterRows } : {}),
-  });
-  const accountOptionsQuery = useChartAccounts(
-    { page: 1, limit: 500 },
-    dialogOpen,
-  );
+  }, showList);
+  const hierarchyQuery = useChartAccounts({ page: 1, limit: 500 });
   const branchesQuery = useBranchPicker(200);
   const createMutation = useCreateChartAccount();
   const updateMutation = useUpdateChartAccount();
   const deleteMutation = useDeleteChartAccount();
   const rows = accountsQuery.data?.items ?? [];
+  const hierarchyAccounts = hierarchyQuery.data?.items ?? [];
   const total = accountsQuery.data?.total ?? rows.length;
   rememberTotal(total);
   const totalPages = Math.max(1, Math.ceil(total / pageLimit));
   const noun = t("accounting.chartOfAccounts.noun");
   const dash = t("common.empty.dash");
-  const typeFilterOptions = useMemo(
+  const viewOptions = useMemo(
     () => [
-      { value: "", label: t("accounting.chartOfAccounts.mobile.allTypes") },
-      ...ACCOUNT_TYPES.map((type) => ({
-        value: type,
-        label: t(`accounting.chartOfAccounts.types.${type}`),
-      })),
+      { value: "tree" as const, label: t("accounting.chartOfAccounts.views.tree") },
+      { value: "list" as const, label: t("accounting.chartOfAccounts.views.list") },
     ],
     [t],
   );
+  const treeVisibleCount = useMemo(() => {
+    const roots = filterChartAccountTree(
+      buildChartAccountTree(hierarchyAccounts),
+      query,
+    );
+    const expanded = query.trim()
+      ? collectExpandedIdsForFilter(roots)
+      : collectDefaultExpandedIds(roots, 99);
+    return flattenVisibleChartAccountTree(roots, expanded).length;
+  }, [hierarchyAccounts, query]);
 
   useTableSelectionReset(
-    buildTableSelectionResetKey(debouncedQuery, activeTypeFilter, activeFilterRows, page),
+    buildTableSelectionResetKey(debouncedQuery, viewMode, activeFilterRows, page),
     setSelectedIds,
   );
 
@@ -297,8 +214,14 @@ export function ChartOfAccountsWorkspace() {
   const selectedAccount = rows.find(
     (account) => String(account.id) === selectedIds[0],
   );
-  const deleteDisabled =
-    selectedIds.length !== 1 || Boolean(selectedAccount?.systemAccount);
+  const selectedEditAllowed = selectedAccount
+    ? canEditChartAccount(selectedAccount)
+    : false;
+  const selectedDeleteAllowed = selectedAccount
+    ? canDeleteChartAccount(selectedAccount, hierarchyAccounts).allowed
+    : false;
+  const deleteDisabled = selectedIds.length !== 1 || !selectedDeleteAllowed;
+  const editDisabled = selectedIds.length !== 1 || !selectedEditAllowed;
 
   const columns: DataTableColumn<ChartAccount>[] = useMemo(
     () => [
@@ -380,12 +303,19 @@ export function ChartOfAccountsWorkspace() {
     },
     t,
   );
+  const treeSummary = t(
+    hasActiveSearch
+      ? "accounting.chartOfAccounts.treeSummaryFiltered"
+      : "accounting.chartOfAccounts.treeSummary",
+    { count: treeVisibleCount },
+  );
 
   function save(values: ChartAccountValues) {
     setFormError(null);
     if (editing && areFormValuesEquivalent(values, accountValues(editing))) {
       setDialogOpen(false);
       setEditing(null);
+      setCreateInitialValues(EMPTY_ACCOUNT);
       feedback.notifySuccess(t("common.form.noChanges"));
       return;
     }
@@ -396,6 +326,7 @@ export function ChartOfAccountsWorkspace() {
       .then(() => {
         setDialogOpen(false);
         setEditing(null);
+        setCreateInitialValues(EMPTY_ACCOUNT);
         feedback.notifySuccess(
           editing
             ? t("accounting.chartOfAccounts.toasts.updated")
@@ -407,16 +338,52 @@ export function ChartOfAccountsWorkspace() {
 
   function openCreateDialog() {
     setEditing(null);
+    setCreateInitialValues(EMPTY_ACCOUNT);
+    setFormError(null);
+    setDialogOpen(true);
+  }
+
+  function openCreateFromParent(parent: ChartAccount) {
+    const values = chartAccountValuesFromParent(parent, hierarchyAccounts);
+    if (!values) return;
+    setEditing(null);
+    setCreateInitialValues(values);
     setFormError(null);
     setDialogOpen(true);
   }
 
   function openEditDialog(account: ChartAccount) {
- if(account.systemAccount)return;
+    if (!canEditChartAccount(account)) return;
     setEditing(account);
+    setCreateInitialValues(EMPTY_ACCOUNT);
     setFormError(null);
     setDialogOpen(true);
   }
+
+  function requestDelete(account: ChartAccount) {
+    const gate = canDeleteChartAccount(account, hierarchyAccounts);
+    if (!gate.allowed) {
+      feedback.notifyError(
+        t(
+          gate.reason === "hasChildren"
+            ? "accounting.chartOfAccounts.errors.deleteHasChildren"
+            : "accounting.chartOfAccounts.errors.deleteProtected",
+        ),
+      );
+      return;
+    }
+    setDeleteTarget(account);
+  }
+
+  const viewToggle = (
+    <SegmentedControl
+      aria-label={t("accounting.chartOfAccounts.views.label")}
+      value={viewMode}
+      options={viewOptions}
+      onValueChange={setViewMode}
+      className="w-auto min-w-[10rem]"
+    />
+  );
 
   return (
     <div className="overflow-x-hidden">
@@ -426,7 +393,7 @@ export function ChartOfAccountsWorkspace() {
             <h1 className="text-4xl font-bold tracking-normal">
               {t("accounting.chartOfAccounts.title")}
             </h1>
-            <p className="mt-2 text-sm text-muted-foreground">{listSummary}</p>
+            <p className="mt-2 text-sm text-muted-foreground">{treeSummary}</p>
           </div>
 
           <Button
@@ -436,97 +403,29 @@ export function ChartOfAccountsWorkspace() {
             <Plus className="size-5" />
             {t("accounting.chartOfAccounts.addAccount")}
           </Button>
-        </div>
 
-        <div className="rounded-3xl border bg-card p-4 shadow-sm">
-        <div className="grid gap-3">
-          <div className="relative">
-            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/80" role={accountsQuery.isFetching || isSearchPending ? "progressbar" : undefined} aria-label={accountsQuery.isFetching || isSearchPending ? t("common.ui.searching") : undefined}>
-              {accountsQuery.isFetching || isSearchPending ? <Loader2 aria-hidden="true" className="size-5 animate-spin motion-reduce:animate-none" /> : <Search aria-hidden="true" className="size-5" />}
-            </span>
-            <input
-              aria-busy={accountsQuery.isFetching || isSearchPending}
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setPage(1);
-              }}
-              className="h-12 w-full rounded-xl border border-border/70 bg-card pl-12 pr-4 text-base shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
-              placeholder={t("accounting.chartOfAccounts.searchPlaceholder")}
-              aria-label={t("accounting.chartOfAccounts.searchPlaceholder")}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="chart-account-type-mobile">
-              {t("accounting.chartOfAccounts.form.fields.type")}
-            </Label>
-            <SearchableSelect
-              id="chart-account-type-mobile"
-              value={mobileTypeFilter}
-              onValueChange={(next) => {
-                setMobileTypeFilter(next as ChartAccountType | "");
-                setPage(1);
-              }}
-              options={typeFilterOptions}
-              placeholder={t("accounting.chartOfAccounts.mobile.allTypes")}
-              searchable={false}
-              mobileSheet
-              className="min-h-12 rounded-xl border-border bg-card text-base"
-            />
-          </div>
-        </div>
-        </div>
-
-        {!accountsQuery.isLoading && !accountsQuery.isError ? (
-          <TablePaginationControls
-            layout="mobile"
-            page={page}
-            totalPages={totalPages}
-            pageSize={pageSize}
-            onPageChange={setPage}
-            onPageSizeChange={changePageSize}
-            disabled={accountsQuery.isLoading}
+          <TableSearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder={t("accounting.chartOfAccounts.searchPlaceholder")}
+            className="h-12 rounded-xl text-base"
           />
-        ) : null}
+        </div>
 
-        <div className="rounded-3xl bg-card px-4 shadow-sm">
-          {accountsQuery.isError ? (
-            <div className="py-8 text-sm text-destructive">
-              {normalizeApiError(accountsQuery.error).message}
+        <div className="overflow-hidden rounded-3xl border bg-card shadow-sm">
+          {hierarchyQuery.isError ? (
+            <div className="px-4 py-8 text-sm text-destructive">
+              {normalizeApiError(hierarchyQuery.error).message}
             </div>
-          ) : accountsQuery.isLoading ? (
-            <div className="space-y-4 py-5">
-              {Array.from({ length: 6 }).map((_, index) => (
-                <div
-                  key={index}
-                  className="border-b border-border/80 py-3 last:border-b-0"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-2">
-                      <div className="h-5 w-44 rounded bg-muted" />
-                      <div className="h-4 w-16 rounded bg-muted" />
-                    </div>
-                    <div className="h-7 w-20 rounded-full bg-muted" />
-                  </div>
-                  <div className="mt-4 h-4 w-full rounded bg-muted" />
-                  <div className="mt-2 h-4 w-3/4 rounded bg-muted" />
-                </div>
-              ))}
-            </div>
-          ) : rows.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              {t("accounting.chartOfAccounts.empty")}
-            </p>
           ) : (
-            rows.map((account) => (
-              <MobileChartAccountRow
-                key={account.id}
-                account={account}
-                dash={dash}
-                onEdit={openEditDialog}
-                onDelete={setDeleteTarget}
-              />
-            ))
+            <ChartAccountTree
+              accounts={hierarchyAccounts}
+              query={query}
+              isLoading={hierarchyQuery.isLoading}
+              onAddChild={openCreateFromParent}
+              onEdit={openEditDialog}
+              onDelete={requestDelete}
+            />
           )}
         </div>
       </section>
@@ -547,32 +446,36 @@ export function ChartOfAccountsWorkspace() {
           <CardHeader className="gap-3 border-b py-4 pb-3">
             <TableDirectoryToolbar
               filtersOpen={filtersOpen}
-              onFiltersOpenChange={setFiltersOpen}
+              onFiltersOpenChange={showList ? setFiltersOpen : undefined}
+              showFilterToggle={showList}
               activeFilterCount={activeFilterCount}
               filterPanel={
-                <TableAdvancedFilterPanel isLoading={accountsQuery.isFetching || isSearchPending}
-                  presetScope="chart-of-accounts"
-                  open={filtersOpen}
-                  rows={filterRows}
-                  fields={filterFields}
-                  resultSummary={listSummary}
-                  onRowsChange={(rows) => {
-                    setFilterRows(rows);
-                    setPage(1);
-                  }}
-                  onClearAll={
-                    hasActiveFilters
-                      ? () => {
-                          setQuery("");
-                          setFilterRows([]);
-                          setPage(1);
-                        }
-                      : undefined
-                  }
-                />
+                showList ? (
+                  <TableAdvancedFilterPanel
+                    isLoading={accountsQuery.isFetching || isSearchPending}
+                    presetScope="chart-of-accounts"
+                    open={filtersOpen}
+                    rows={filterRows}
+                    fields={filterFields}
+                    resultSummary={listSummary}
+                    onRowsChange={(nextRows) => {
+                      setFilterRows(nextRows);
+                      setPage(1);
+                    }}
+                    onClearAll={
+                      hasActiveFilters
+                        ? () => {
+                            setQuery("");
+                            setFilterRows([]);
+                            setPage(1);
+                          }
+                        : undefined
+                    }
+                  />
+                ) : undefined
               }
-              columnLayout={columnLayout}
-
+              columnLayout={showList ? columnLayout : undefined}
+              actions={viewToggle}
               search={
                 <TableSearchInput
                   value={query}
@@ -588,72 +491,98 @@ export function ChartOfAccountsWorkspace() {
             />
           </CardHeader>
 
-          {accountsQuery.isError ? (
-            <div className="border-b px-6 py-3 text-sm text-destructive">
-              {normalizeApiError(accountsQuery.error).message}
-            </div>
-          ) : accountsQuery.isLoading ? (
-            <div className="px-6 py-12 text-center text-muted-foreground">
-              {t("accounting.chartOfAccounts.loading")}
-            </div>
+          {showList ? (
+            <>
+              {accountsQuery.isError ? (
+                <div className="border-b px-6 py-3 text-sm text-destructive">
+                  {normalizeApiError(accountsQuery.error).message}
+                </div>
+              ) : accountsQuery.isLoading ? (
+                <div className="px-6 py-12 text-center text-muted-foreground">
+                  {t("accounting.chartOfAccounts.loading")}
+                </div>
+              ) : (
+                <>
+                  <TableSelectionToolbar
+                    selectedIds={selectedIds}
+                    pageRowIds={rows.map((account) => String(account.id))}
+                    totalCount={total}
+                    onSelectedIdsChange={setSelectedIds}
+                    onEdit={() => {
+                      if (!selectedAccount) return;
+                      openEditDialog(selectedAccount);
+                    }}
+                    onDelete={() => {
+                      if (!selectedAccount) return;
+                      requestDelete(selectedAccount);
+                    }}
+                    editDisabled={editDisabled}
+                    deleteDisabled={deleteDisabled}
+                  />
+                  <DataTable
+                    columns={columnLayout.columns}
+                    rows={rows}
+                    page={page}
+                    isPageDataPending={accountsQuery.isFetching || isSearchPending}
+                    rowKey={(account) => String(account.id)}
+                    rowLabel={(account) => account.displayName}
+                    columnLayout={columnLayout}
+                    minWidth={640}
+                    sort={sort}
+                    onSortChange={onSortChange}
+                    selectable
+                    selectedIds={selectedIds}
+                    allPageSelected={allPageSelected}
+                    onToggleSelectAll={toggleSelectAll}
+                    onToggleSelect={toggleSelect}
+                    emptyState={
+                      <p className="text-sm text-muted-foreground">
+                        {hasActiveFilters
+                          ? t("accounting.chartOfAccounts.empty")
+                          : t("accounting.chartOfAccounts.emptyNone")}
+                      </p>
+                    }
+                  />
+                </>
+              )}
+
+              {!accountsQuery.isLoading && !accountsQuery.isError ? (
+                <div className="flex flex-col gap-3 border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-sm text-muted-foreground">{listSummary}</p>
+                  <TablePaginationControls
+                    page={page}
+                    totalPages={totalPages}
+                    pageSize={pageSize}
+                    onPageChange={setPage}
+                    onPageSizeChange={changePageSize}
+                    disabled={accountsQuery.isLoading}
+                  />
+                </div>
+              ) : null}
+            </>
           ) : (
             <>
-              <TableSelectionToolbar
-                selectedIds={selectedIds}
-                pageRowIds={rows.map((account) => String(account.id))}
-                totalCount={total}
-                onSelectedIdsChange={setSelectedIds}
-                onEdit={() => {
-                  if (!selectedAccount) return;
-                  openEditDialog(selectedAccount);
-                }}
-                onDelete={() => {
-                  if (!selectedAccount) return;
-                  setDeleteTarget(selectedAccount);
-                }}
-                editDisabled={Boolean(selectedAccount?.systemAccount)}
- deleteDisabled={deleteDisabled}
-              />
-              <DataTable
-                columns={columnLayout.columns}
-                rows={rows}
-                page={page}
-                isPageDataPending={accountsQuery.isFetching || isSearchPending}
-                rowKey={(account) => String(account.id)}
-                rowLabel={(account) => account.displayName}
-                columnLayout={columnLayout}
-                minWidth={640}
-                sort={sort}
-                onSortChange={onSortChange}
-                selectable
-                selectedIds={selectedIds}
-                allPageSelected={allPageSelected}
-                onToggleSelectAll={toggleSelectAll}
-                onToggleSelect={toggleSelect}
-                emptyState={
-                  <p className="text-sm text-muted-foreground">
-                    {hasActiveFilters
-                      ? t("accounting.chartOfAccounts.empty")
-                      : t("accounting.chartOfAccounts.emptyNone")}
-                  </p>
-                }
-              />
+              {hierarchyQuery.isError ? (
+                <div className="border-b px-6 py-3 text-sm text-destructive">
+                  {normalizeApiError(hierarchyQuery.error).message}
+                </div>
+              ) : (
+                <ChartAccountTree
+                  accounts={hierarchyAccounts}
+                  query={query}
+                  isLoading={hierarchyQuery.isLoading}
+                  onAddChild={openCreateFromParent}
+                  onEdit={openEditDialog}
+                  onDelete={requestDelete}
+                />
+              )}
+              {!hierarchyQuery.isLoading && !hierarchyQuery.isError ? (
+                <div className="border-t px-6 py-4">
+                  <p className="text-sm text-muted-foreground">{treeSummary}</p>
+                </div>
+              ) : null}
             </>
           )}
-
-          {!accountsQuery.isLoading && !accountsQuery.isError ? (
-            <div className="flex flex-col gap-3 border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm text-muted-foreground">{listSummary}</p>
-              <TablePaginationControls
-                page={page}
-                totalPages={totalPages}
-                pageSize={pageSize}
-                onPageChange={setPage}
-                onPageSizeChange={changePageSize}
-                disabled={accountsQuery.isLoading}
-              />
-            </div>
-          ) : null}
         </Card>
       </div>
 
@@ -663,6 +592,7 @@ export function ChartOfAccountsWorkspace() {
           setDialogOpen(open);
           if (!open) {
             setEditing(null);
+            setCreateInitialValues(EMPTY_ACCOUNT);
             setFormError(null);
           }
         }}
@@ -684,10 +614,13 @@ export function ChartOfAccountsWorkspace() {
             }
           />
           <ChartAccountForm
-            key={editing?.id ?? "new"}
-            initialValues={editing ? accountValues(editing) : EMPTY_ACCOUNT}
+            key={
+              editing?.id ??
+              `new-${createInitialValues.parentAccountId ?? "blank"}`
+            }
+            initialValues={editing ? accountValues(editing) : createInitialValues}
             branches={branchesQuery.data?.items ?? []}
-            accounts={(accountOptionsQuery.data?.items ?? []).filter(
+            accounts={hierarchyAccounts.filter(
               (account) => account.id !== editing?.id,
             )}
             isEditing={Boolean(editing)}
@@ -734,9 +667,11 @@ export function ChartOfAccountsWorkspace() {
                       1,
                     );
                   })
-                  .catch((error) =>
-                    feedback.notifyError(normalizeApiError(error).message),
-                  );
+                  .catch((error) => {
+                    const message = normalizeApiError(error).message;
+                    const key = chartAccountDeleteErrorKey(message);
+                    feedback.notifyError(key ? t(key) : message);
+                  });
               }}
             >
               {t("common.actions.delete")}

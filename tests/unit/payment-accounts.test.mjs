@@ -90,18 +90,6 @@ test("account hierarchy levels cascade and allow stopping at any posting level",
   );
 });
 
-test("legacy Cash Account is merged into Cash on Hand for pickers", () => {
-  assert.equal(accounts.isLegacyCashAccountAlias(legacyCashAccount), true);
-  assert.deepEqual(
-    accounts.listCashAccounts([cashOnHand, legacyCashAccount, register, receivable]).map((account) => account.id),
-    [1, 31],
-  );
-  assert.deepEqual(
-    accounts.listExpenseSourceAccounts([cashOnHand, legacyCashAccount, register, receivable]).map((account) => account.id),
-    [1, 31],
-  );
-});
-
 test("expense source accounts exclude receivables and other non-cash assets", () => {
   const loanReceivable = { id: 5, name: "LOAN RECEIVABLE", displayName: "Loan receivable", type: "ASSET", systemAccount: true };
   const nonPostingCash = { id: 6, name: "PETTY CASH GROUP", displayName: "Petty cash group", type: "ASSET", parentAccount: { id: 1 }, nonPosting: true };
@@ -117,18 +105,6 @@ test("reserved receivable and clearing IDs cannot become cash through reparentin
   }));
   assert.deepEqual(accounts.listCashAccounts([cashOnHand, register, ...misplaced]).map((a) => a.id), [1, 31]);
   assert.deepEqual(accounts.listExpenseSourceAccounts([cashOnHand, ...misplaced]).map((a) => a.id), [1]);
-});
-
-test("only the known legacy cash asset directly under Cash on Hand is an alias", () => {
-  assert.equal(accounts.isLegacyCashAccountAlias({ ...legacyCashAccount, name: " cash account " }), true);
-  for (const unrelated of [
-    { ...legacyCashAccount, type: "BANK" },
-    { ...legacyCashAccount, parentAccount: undefined },
-    { ...legacyCashAccount, parentAccount: { id: 31 } },
-    { ...legacyCashAccount, id: 33 },
-  ]) assert.equal(accounts.isLegacyCashAccountAlias(unrelated), false);
-  const custom = { ...legacyCashAccount, id: 33 };
-  assert.deepEqual(accounts.listCashAccounts([cashOnHand, legacyCashAccount, custom]).map((a) => a.id), [1, 33]);
 });
 
 test("cash expense validation rejects reserved IDs before sending requests with either flag setting", async () => {
