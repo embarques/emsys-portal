@@ -17,7 +17,13 @@ import { expandUserFilterNode } from "@/lib/users/user-filters";
 import { USER_BAR_OR_SEARCH_FIELDS } from "@/lib/users/search-fields";
 import type { PaginatedApiEnvelope, PaginatedResult } from "@/lib/api/types";
 import {
+  formScheduleToWindows,
+  isEverydayWindows,
+  normalizeApiLoginWindows,
+} from "@/lib/users/login-schedule";
+import {
   DEFAULT_USER_LIST_PARAMS,
+  userToFormValues,
   type User,
   type UserBranch,
   type UserFormValues,
@@ -37,6 +43,7 @@ type ApiUser = {
   role?: ApiReference | null;
   startTime?: string;
   endTime?: string;
+  loginWindows?: unknown;
   createdAt?: string;
   updatedAt?: string;
   createdBy?: ApiReference | null;
@@ -128,6 +135,7 @@ function normalizeUser(raw: unknown): User | null {
     role: normalizeReference(item.role),
     startTime: String(item.startTime ?? "").trim(),
     endTime: String(item.endTime ?? "").trim(),
+    loginWindows: normalizeApiLoginWindows(item.loginWindows),
     createdAt: item.createdAt ?? "",
     updatedAt: item.updatedAt ?? "",
     createdBy: normalizeOptionalAuditRef(item.createdBy),
@@ -202,9 +210,11 @@ function writePayload(values: UserFormValues, uid?: string): UserWritePayload {
     role: { id: values.role.id, name: values.role.name },
   };
   if (uid) payload.uid = uid;
-  if (values.restrictLoginHours) {
-    payload.startTime = values.startTime;
-    payload.endTime = values.endTime;
+  const windows = formScheduleToWindows(values);
+  payload.loginWindows = windows;
+  if (windows.length && isEverydayWindows(windows)) {
+    payload.startTime = windows[0].startTime;
+    payload.endTime = windows[0].endTime;
   } else {
     payload.startTime = "";
     payload.endTime = "";
@@ -272,16 +282,5 @@ export async function deactivateUser(user: User): Promise<User> {
 }
 
 function userToValues(user: User): UserFormValues {
-  return {
-    email: user.email,
-    name: user.name,
-    password: "",
-    confirmPassword: "",
-    active: user.active,
-    branch: user.branch,
-    role: user.role,
-    restrictLoginHours: Boolean(user.startTime || user.endTime),
-    startTime: user.startTime,
-    endTime: user.endTime,
-  };
+  return userToFormValues(user);
 }

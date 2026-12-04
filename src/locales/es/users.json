@@ -70,7 +70,7 @@
     "design": {
       "profile": "Confirma la identidad y los datos de acceso del usuario.",
       "access": "Revisa el rol y la configuración de acceso antes de guardar.",
-      "loginHours": "Define un horario solo si este usuario necesita horas de acceso restringidas."
+      "loginHours": "Define un horario solo si este usuario necesita horas de acceso restringidas. Las horas usan la zona horaria comercial de la empresa."
     },
     "addTitle": "Agregar usuario",
     "editTitle": "Editar usuario",
@@ -90,9 +90,24 @@
       "branch": "Sucursal",
       "role": "Rol",
       "restrictLoginHours": "Restringir horario de acceso",
-      "restrictLoginHoursHint": "Limita cuándo este usuario puede acceder al sistema cada día.",
+      "restrictLoginHoursHint": "Limita cuándo este usuario puede acceder al sistema. Fuera del horario, el acceso a la API se bloquea.",
+      "scheduleMode": "Tipo de horario",
+      "scheduleEveryday": "Todos los días",
+      "scheduleEverydayHint": "La misma hora de inicio y fin para todos los días.",
+      "scheduleByDay": "Días específicos",
+      "scheduleByDayHint": "Elija días de la semana y defina horas para cada uno.",
+      "weekdayHours": "Horario por día",
       "startTime": "Hora de inicio",
       "endTime": "Hora de fin"
+    },
+    "weekdays": {
+      "sun": "Domingo",
+      "mon": "Lunes",
+      "tue": "Martes",
+      "wed": "Miércoles",
+      "thu": "Jueves",
+      "fri": "Viernes",
+      "sat": "Sábado"
     },
     "placeholders": {
       "email": "usuario@ejemplo.com",
@@ -124,6 +139,7 @@
       "validTime": "Ingrese una hora válida.",
       "startTimeRequired": "La hora de inicio es obligatoria.",
       "endTimeRequired": "La hora de fin es obligatoria.",
+      "dayRequired": "Seleccione al menos un día de la semana.",
       "passwordMinLength": "La contraseña debe tener al menos 6 caracteres.",
       "confirmPasswordRequired": "Confirme su nueva contraseña.",
       "passwordsDoNotMatch": "Las contraseñas no coinciden."
@@ -144,6 +160,8 @@
     "branch": "Sucursal",
     "startTime": "Hora de inicio",
     "endTime": "Hora de fin",
+    "days": "Días",
+    "window": "{{days}}: {{start}} – {{end}}",
     "notRestricted": "Sin restricción",
     "created": "Creado el",
     "createdBy": "Creado por",

@@ -191,6 +191,7 @@
       "requestFailedWithStatus": "The request could not be completed (HTTP {{status}}).",
       "temporaryUnavailableShort": "API server is temporarily unavailable (HTTP {{status}}).",
       "forbiddenGeneric": "This action is forbidden. Your account may lack the required permission, or your session may have expired — try signing out and back in.",
+      "outsideLoginHours": "This account can only access the system during its allowed login hours. Try again during the scheduled window, or ask an administrator to update the schedule.",
       "requestFailedShort": "Request failed.",
       "requestFailedShortWithStatus": "Request failed ({{status}}).",
       "requestFailedPlain": "Request failed"
