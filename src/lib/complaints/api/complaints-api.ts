@@ -16,27 +16,22 @@ import type { PaginatedApiEnvelope, PaginatedResult } from "@/lib/api/types";
 import { unwrapApiData, type ApiSuccessEnvelope } from "@/lib/auth/utils/api-response";
 import { COMPLAINT_BAR_OR_SEARCH_FIELDS, COMPLAINT_TABLE_FILTER_FIELDS } from "@/lib/complaints/filter-fields";
 import {
-  complaintCategorySchema,
-  complaintInsightsSchema,
-  complaintNotificationSchema,
+  complaintDocumentLinkSchema,
   complaintSchema,
 } from "@/lib/complaints/schemas/complaint.schema";
 import type {
   Complaint,
-  ComplaintAttachmentRequest,
-  ComplaintCategory,
-  ComplaintInsights,
-  ComplaintIntakeRequest,
-  ComplaintNotification,
-  ComplaintPatch,
-  ComplaintTarget,
+  ComplaintAssignRequest,
+  ComplaintCloseRequest,
+  ComplaintCreateRequest,
+  ComplaintDocumentLink,
+  ComplaintNoteRequest,
+  ComplaintUpdateRequest,
 } from "@/lib/complaints/types";
 import { translateCurrent } from "@/lib/i18n/translate-current";
 
 const endpoint = API_ENDPOINTS.COMPLAINTS;
-/** The API rejects complaint pages larger than 100 records. */
 const API_PAGE_LIMIT = 100;
-const UNRESOLVED_FILTER: ApiSearchFilter = { field: "pending", operator: "eq", value: true };
 
 function detailPath(id: string) {
   const trimmed = id.trim();
@@ -48,18 +43,17 @@ function versionHeaders(version: number) {
   return { headers: { "If-Match": `"${version}"` } };
 }
 
-function parseComplaint(response: ApiSuccessEnvelope<unknown>, fallbackKey: string): Complaint {
+function parseComplaint(
+  response: ApiSuccessEnvelope<unknown> | PaginatedApiEnvelope<unknown>,
+  fallbackKey: string
+): Complaint {
   assertMutationSuccess(response, translateCurrent(fallbackKey));
   return complaintSchema.parse(unwrapApiData(response));
 }
 
-/**
- * One API page (≤ 100 rows). Totals come from `total`: complaint `subtotal` uses the
- * legacy `total − limit × page` formula, so it is not a match count.
- */
 function fetchComplaintApiPage(
   params: CatalogPageParams,
-  fixedFilters: ApiSearchFilter[] = [],
+  fixedFilters: ApiSearchFilter[] = []
 ): Promise<PaginatedResult<Complaint>> {
   const search = createListTextSearch(params.query ?? "");
   return fetchPaginatedResourceList({
@@ -72,7 +66,8 @@ function fetchComplaintApiPage(
       tableFilterFields: COMPLAINT_TABLE_FILTER_FIELDS,
       hasChipFilters: fixedFilters.length > 0,
     }),
-    buildGetQuery: () => buildApiListQuery({ page: params.page, limit: params.limit, sort: params.sort }),
+    buildGetQuery: () =>
+      buildApiListQuery({ page: params.page, limit: params.limit, sort: params.sort }),
     buildSearchBody: () =>
       buildStripeStyleSearchBody({
         sort: params.sort,
@@ -86,7 +81,9 @@ function fetchComplaintApiPage(
       }),
     normalize: (payload: PaginatedApiEnvelope<unknown>) => {
       assertMutationSuccess(payload, translateCurrent("complaints.errors.loadFailed"));
-      const items = complaintSchema.array().parse(Array.isArray(payload.data) ? payload.data : []);
+      const items = complaintSchema
+        .array()
+        .parse(Array.isArray(payload.data) ? payload.data : []);
       return {
         items,
         page: payload.page ?? params.page,
@@ -97,24 +94,17 @@ function fetchComplaintApiPage(
   });
 }
 
-/** One table page; larger page sizes are assembled from sequential 100-row API pages. */
-export async function fetchComplaintsPage(
+export function fetchComplaintsPage(
   params: CatalogPageParams,
-  options: { unresolvedOnly?: boolean; signal?: AbortSignal } = {},
+  fixedFilters: ApiSearchFilter[] = [],
+  signal?: AbortSignal
 ): Promise<PaginatedResult<Complaint>> {
-  const fixedFilters = options.unresolvedOnly ? [UNRESOLVED_FILTER] : [];
   return fetchCappedPage(
     params,
     API_PAGE_LIMIT,
     (page, limit) => fetchComplaintApiPage({ ...params, page, limit }, fixedFilters),
-    options.signal,
+    signal
   );
-}
-
-/** Complaints the API flags `pending` (open, in progress or awaiting the customer). */
-export async function fetchUnresolvedComplaintCount(): Promise<number> {
-  const result = await fetchComplaintApiPage({ page: 1, limit: 1, sort: "createdAt:desc" }, [UNRESOLVED_FILTER]);
-  return result.total;
 }
 
 export async function fetchComplaint(id: string, signal?: AbortSignal): Promise<Complaint> {
@@ -122,75 +112,119 @@ export async function fetchComplaint(id: string, signal?: AbortSignal): Promise<
   return parseComplaint(response, "complaints.errors.loadFailed");
 }
 
-export async function fetchComplaintCategories(signal?: AbortSignal): Promise<ComplaintCategory[]> {
-  const response = await apiClient.get<ApiSuccessEnvelope<unknown>>(API_ENDPOINTS.COMPLAINT_CATEGORIES, { signal });
-  assertMutationSuccess(response, translateCurrent("complaints.errors.categoriesFailed"));
-  const data = response.data == null ? [] : unwrapApiData(response);
-  return complaintCategorySchema.array().parse(Array.isArray(data) ? data : []).filter((category) => category.active);
-}
-
-export async function createComplaint(input: ComplaintIntakeRequest): Promise<Complaint> {
-  const response = await apiClient.post<ApiSuccessEnvelope<unknown>>(endpoint, input);
+export async function createComplaint(payload: ComplaintCreateRequest): Promise<Complaint> {
+  const response = await apiClient.post<ApiSuccessEnvelope<unknown>>(endpoint, payload);
   return parseComplaint(response, "complaints.errors.createFailed");
 }
 
-export async function patchComplaint(id: string, version: number, patch: ComplaintPatch): Promise<Complaint> {
-  const response = await apiClient.patch<ApiSuccessEnvelope<unknown>>(detailPath(id), patch, versionHeaders(version));
+export async function updateComplaint(
+  id: string,
+  version: number,
+  payload: ComplaintUpdateRequest
+): Promise<Complaint> {
+  const response = await apiClient.patch<ApiSuccessEnvelope<unknown>>(
+    detailPath(id),
+    payload,
+    versionHeaders(version)
+  );
   return parseComplaint(response, "complaints.errors.updateFailed");
 }
 
-export async function addComplaintNote(id: string, version: number, body: string): Promise<Complaint> {
+export async function assignComplaint(
+  id: string,
+  version: number,
+  payload: ComplaintAssignRequest
+): Promise<Complaint> {
   const response = await apiClient.post<ApiSuccessEnvelope<unknown>>(
-    `${detailPath(id)}/events`,
-    { body },
-    versionHeaders(version),
+    `${detailPath(id)}/assign`,
+    payload,
+    versionHeaders(version)
   );
-  return parseComplaint(response, "complaints.errors.updateFailed");
+  return parseComplaint(response, "complaints.errors.assignFailed");
 }
 
-export async function replaceComplaintTargets(id: string, version: number, targets: ComplaintTarget[]): Promise<Complaint> {
-  const response = await apiClient.put<ApiSuccessEnvelope<unknown>>(
-    `${detailPath(id)}/targets`,
-    { targets },
-    versionHeaders(version),
-  );
-  return parseComplaint(response, "complaints.errors.updateFailed");
-}
-
-export async function addComplaintAttachment(id: string, version: number, attachment: ComplaintAttachmentRequest): Promise<Complaint> {
+export async function closeComplaint(
+  id: string,
+  version: number,
+  payload: ComplaintCloseRequest
+): Promise<Complaint> {
   const response = await apiClient.post<ApiSuccessEnvelope<unknown>>(
-    `${detailPath(id)}/attachments`,
-    attachment,
-    versionHeaders(version),
+    `${detailPath(id)}/close`,
+    payload,
+    versionHeaders(version)
   );
-  return parseComplaint(response, "complaints.errors.updateFailed");
+  return parseComplaint(response, "complaints.errors.closeFailed");
 }
 
-/** Category volume, employee targets, reopen count and mean resolution hours for inclusive UTC dates. */
-export async function fetchComplaintInsights(from: string, to: string, signal?: AbortSignal): Promise<ComplaintInsights> {
-  const response = await apiClient.get<ApiSuccessEnvelope<unknown>>(`${endpoint}/insights`, { params: { from, to }, signal });
-  assertMutationSuccess(response, translateCurrent("complaints.errors.insightsFailed"));
-  return complaintInsightsSchema.parse(response.data ?? {});
-}
-
-/** Up to 100 complaints the current user has not acknowledged in the inbox. */
-export async function fetchComplaintNotifications(signal?: AbortSignal): Promise<ComplaintNotification[]> {
-  const response = await apiClient.get<ApiSuccessEnvelope<unknown>>(`${endpoint}/notifications`, { signal });
-  assertMutationSuccess(response, translateCurrent("complaints.errors.notificationsFailed"));
-  const data = response.data == null ? [] : unwrapApiData(response);
-  return complaintNotificationSchema.array().parse(Array.isArray(data) ? data : []);
-}
-
-export async function markComplaintNotificationRead(id: string): Promise<void> {
-  const response = await apiClient.put<ApiSuccessEnvelope<unknown>>(`${endpoint}/notifications/${encodeURIComponent(id.trim())}/read`);
-  assertMutationSuccess(response, translateCurrent("complaints.errors.updateFailed"));
-}
-
-export async function reopenComplaint(id: string, version: number, reason: string): Promise<Complaint> {
+export async function reopenComplaint(id: string, version: number): Promise<Complaint> {
   const response = await apiClient.post<ApiSuccessEnvelope<unknown>>(
     `${detailPath(id)}/reopen`,
-    { reason },
-    versionHeaders(version),
+    {},
+    versionHeaders(version)
   );
-  return parseComplaint(response, "complaints.errors.updateFailed");
+  return parseComplaint(response, "complaints.errors.reopenFailed");
+}
+
+export async function addComplaintNote(
+  id: string,
+  version: number,
+  payload: ComplaintNoteRequest
+): Promise<Complaint> {
+  const response = await apiClient.post<ApiSuccessEnvelope<unknown>>(
+    `${detailPath(id)}/notes`,
+    payload,
+    versionHeaders(version)
+  );
+  return parseComplaint(response, "complaints.errors.noteFailed");
+}
+
+export async function deleteComplaint(id: string, version: number): Promise<void> {
+  const response = await apiClient.delete<ApiSuccessEnvelope<unknown>>(
+    detailPath(id),
+    versionHeaders(version)
+  );
+  assertMutationSuccess(response, translateCurrent("complaints.errors.deleteFailed"));
+}
+
+export async function uploadComplaintDocument(
+  id: string,
+  version: number,
+  file: File
+): Promise<Complaint> {
+  const form = new FormData();
+  form.append("file", file);
+  const response = await apiClient.post<ApiSuccessEnvelope<unknown>>(
+    `${detailPath(id)}/documents`,
+    form,
+    {
+      ...versionHeaders(version),
+      useDirectApi: true,
+      timeout: 180_000,
+      headers: { "Content-Type": undefined as unknown as string },
+    }
+  );
+  return parseComplaint(response, "complaints.errors.uploadFailed");
+}
+
+export async function fetchComplaintDocumentLink(
+  complaintId: string,
+  documentId: string,
+  download = false
+): Promise<ComplaintDocumentLink> {
+  const response = await apiClient.get<ApiSuccessEnvelope<unknown>>(
+    `${detailPath(complaintId)}/documents/${encodeURIComponent(documentId)}/link`,
+    { params: download ? { download: true } : undefined }
+  );
+  assertMutationSuccess(response, translateCurrent("complaints.errors.loadFailed"));
+  return complaintDocumentLinkSchema.parse(unwrapApiData(response));
+}
+
+export function complaintsForEntityFilters(
+  entityType: string,
+  entityId: string
+): ApiSearchFilter[] {
+  return [
+    { field: "references.entityType", operator: "eq", value: entityType },
+    { field: "references.entityId", operator: "eq", value: entityId },
+  ];
 }

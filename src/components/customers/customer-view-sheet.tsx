@@ -1,5 +1,6 @@
 "use client";
 
+import { RelatedComplaintsSection } from "@/components/complaints/related-complaints-section";
 import { Info, Loader2, Phone as PhoneIcon, User, Wallet } from "lucide-react";
 
 import {
@@ -127,6 +128,10 @@ export function CustomerViewSheet({
               label={t("customers.view.accountBalance")}
               value={formatAccountBalance(resolvedCustomer.accountBalance)}
             />
+          </RecordViewSheetSection>
+
+          <RecordViewSheetSection title={t("complaints.related.title")}>
+            <RelatedComplaintsSection entityType="customer" entityId={customer.id} />
           </RecordViewSheetSection>
 
           <RecordViewSheetSection title={t("customers.view.system")} icon={Info}>

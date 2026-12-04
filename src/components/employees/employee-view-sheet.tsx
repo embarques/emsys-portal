@@ -1,5 +1,6 @@
 "use client";
 
+import { RelatedComplaintsSection } from "@/components/complaints/related-complaints-section";
 import {
   Building2,
   Info,
@@ -222,7 +223,10 @@ export function EmployeeViewSheet({
               value={employee.updatedAt ? formatAuditDateTime(employee.updatedAt) : dash}
             />
           </RecordViewSheetSection>
-        </RecordViewSheetBody>
+                  <RecordViewSheetSection title={t("complaints.related.title")}>
+            <RelatedComplaintsSection entityType="employee" entityId={String(employee.id)} />
+          </RecordViewSheetSection>
+</RecordViewSheetBody>
 
         <RecordViewSheetActions
           editLabel={t("employees.view.edit")}

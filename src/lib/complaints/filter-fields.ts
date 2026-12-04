@@ -1,23 +1,6 @@
-import { COMPLAINT_SEVERITIES, COMPLAINT_STATUSES } from "@/lib/complaints/types";
 import type { TableFilterFieldDefinition } from "@/lib/table/filter-builder";
 
-const TEXT_OPERATORS = ["contains", "startsWith", "eq", "neq"] as const;
-const DATE_OPERATORS = ["gte", "lte"] as const;
-
-/** Search box fields for POST /complaints/search (subset of the API's allowed query fields). */
-export const COMPLAINT_BAR_OR_SEARCH_FIELDS = ["number", "subject", "callerPhone", "targets.label"] as const;
-
-/** Built-in category keys; tenant-defined categories can still be matched with the text operators. */
-const BUILT_IN_CATEGORY_KEYS = [
-  "appointment",
-  "delivery",
-  "billing",
-  "customer_service",
-  "progress",
-  "quality",
-  "general",
-  "other",
-] as const;
+export const COMPLAINT_BAR_OR_SEARCH_FIELDS = ["number", "subject", "complainantName"] as const;
 
 export const COMPLAINT_TABLE_FILTER_FIELDS: TableFilterFieldDefinition[] = [
   {
@@ -25,25 +8,29 @@ export const COMPLAINT_TABLE_FILTER_FIELDS: TableFilterFieldDefinition[] = [
     label: "Status",
     operators: ["eq", "neq"],
     valueType: "select",
-    options: COMPLAINT_STATUSES.map((value) => ({ value, label: value })),
+    options: [
+      { value: "open", label: "Open" },
+      { value: "closed", label: "Closed" },
+    ],
   },
   {
-    field: "severity",
-    label: "Severity",
+    field: "assignedTo.id",
+    label: "Assignee",
     operators: ["eq", "neq"],
-    valueType: "select",
-    options: COMPLAINT_SEVERITIES.map((value) => ({ value, label: value })),
+    valueType: "text",
+    placeholder: "Employee id",
   },
   {
-    field: "category",
-    label: "Category",
+    field: "references.entityType",
+    label: "Linked record type",
     operators: ["eq", "neq"],
     valueType: "select",
-    options: BUILT_IN_CATEGORY_KEYS.map((value) => ({ value, label: value })),
+    options: [
+      { value: "invoice", label: "Invoice" },
+      { value: "appointment", label: "Appointment" },
+      { value: "dailyRoute", label: "Daily route" },
+      { value: "employee", label: "Employee" },
+      { value: "customer", label: "Customer" },
+    ],
   },
-  { field: "number", label: "Number", operators: [...TEXT_OPERATORS], valueType: "text", placeholder: "C-2026-00001" },
-  { field: "subject", label: "Subject", operators: [...TEXT_OPERATORS], valueType: "text", placeholder: "Enter subject…" },
-  { field: "callerPhone", label: "Caller phone", operators: ["eq", "startsWith", "contains"], valueType: "text", placeholder: "2015551234" },
-  { field: "targets.label", label: "Target reference", operators: [...TEXT_OPERATORS], valueType: "text", placeholder: "Enter reference…" },
-  { field: "createdAt", label: "Created at", operators: [...DATE_OPERATORS], valueType: "text", placeholder: "YYYY-MM-DD" },
 ];

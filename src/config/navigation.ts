@@ -305,7 +305,7 @@ const complaintsItem: NavigationItem = {
   labelKey: "navigation.items.complaints",
   href: "/complaints",
   icon: MessageSquareWarning,
-  permission: PERMISSIONS.complaintsView,
+  permission: PERMISSIONS.complaintsList,
 };
 
 const userActivitiesItem: NavigationItem = {

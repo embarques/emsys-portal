@@ -1,5 +1,6 @@
 "use client";
 
+import { RelatedComplaintsSection } from "@/components/complaints/related-complaints-section";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
@@ -352,7 +353,10 @@ export function OrderViewSheet({
               value={formatUserSummary(order.updatedBy)}
             />
           </RecordViewSheetSection>
-        </RecordViewSheetBody>
+                  <RecordViewSheetSection title={t("complaints.related.title")}>
+            <RelatedComplaintsSection entityType="appointment" entityId={String(order.id)} />
+          </RecordViewSheetSection>
+</RecordViewSheetBody>
         )}
 
         {showFooter ? (
