@@ -413,20 +413,34 @@ export function UserForm({
 
               {loginScheduleMode === "everyday" ? (
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label={t("users.form.fields.startTime")} required error={errors.startTime?.message}>
+                  <Field
+                    label={t("users.form.fields.startTime")}
+                    htmlFor="startTime"
+                    required
+                    error={errors.startTime?.message}
+                    errorId="startTime-error"
+                  >
                     <Input
                       id="startTime"
                       type="time"
                       {...register("startTime")}
                       aria-invalid={Boolean(errors.startTime)}
+                      aria-describedby={errors.startTime ? "startTime-error" : undefined}
                     />
                   </Field>
-                  <Field label={t("users.form.fields.endTime")} required error={errors.endTime?.message}>
+                  <Field
+                    label={t("users.form.fields.endTime")}
+                    htmlFor="endTime"
+                    required
+                    error={errors.endTime?.message}
+                    errorId="endTime-error"
+                  >
                     <Input
                       id="endTime"
                       type="time"
                       {...register("endTime")}
                       aria-invalid={Boolean(errors.endTime)}
+                      aria-describedby={errors.endTime ? "endTime-error" : undefined}
                     />
                   </Field>
                 </div>
@@ -472,8 +486,10 @@ export function UserForm({
                         <div className="hidden sm:block" />
                         <Field
                           label={t("users.form.fields.startTime")}
+                          htmlFor={`daySchedules.${index}.startTime`}
                           required={row.enabled}
                           error={errors.daySchedules?.[index]?.startTime?.message}
+                          errorId={`daySchedules.${index}.startTime-error`}
                         >
                           <Input
                             id={`daySchedules.${index}.startTime`}
@@ -481,12 +497,19 @@ export function UserForm({
                             disabled={!row.enabled}
                             {...register(`daySchedules.${index}.startTime`)}
                             aria-invalid={Boolean(errors.daySchedules?.[index]?.startTime)}
+                            aria-describedby={
+                              errors.daySchedules?.[index]?.startTime
+                                ? `daySchedules.${index}.startTime-error`
+                                : undefined
+                            }
                           />
                         </Field>
                         <Field
                           label={t("users.form.fields.endTime")}
+                          htmlFor={`daySchedules.${index}.endTime`}
                           required={row.enabled}
                           error={errors.daySchedules?.[index]?.endTime?.message}
+                          errorId={`daySchedules.${index}.endTime-error`}
                         >
                           <Input
                             id={`daySchedules.${index}.endTime`}
@@ -494,6 +517,11 @@ export function UserForm({
                             disabled={!row.enabled}
                             {...register(`daySchedules.${index}.endTime`)}
                             aria-invalid={Boolean(errors.daySchedules?.[index]?.endTime)}
+                            aria-describedby={
+                              errors.daySchedules?.[index]?.endTime
+                                ? `daySchedules.${index}.endTime-error`
+                                : undefined
+                            }
                           />
                         </Field>
                       </div>
@@ -559,23 +587,27 @@ function PasswordStatus({
 
 function Field({
   label,
+  htmlFor,
   required,
   error,
+  errorId,
   children,
 }: {
   label: string;
+  htmlFor?: string;
   required?: boolean;
   error?: string;
+  errorId?: string;
   children: React.ReactNode;
 }) {
   return (
     <div className="space-y-1">
-      <Label>
+      <Label htmlFor={htmlFor}>
         {label}
         {required ? <span className="text-destructive"> *</span> : null}
       </Label>
       {children}
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? <p id={errorId} className="text-sm text-destructive">{error}</p> : null}
     </div>
   );
 }
