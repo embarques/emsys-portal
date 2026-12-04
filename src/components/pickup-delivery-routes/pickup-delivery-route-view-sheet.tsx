@@ -1,3 +1,4 @@
+import { RelatedComplaintsSection } from "@/components/complaints/related-complaints-section";
 "use client";
 
 import { CalendarDays, ClipboardList, Info, Route as RouteIcon, Users } from "lucide-react";
@@ -166,7 +167,10 @@ export function ActiveRouteViewSheet({
               value={record.updatedBy || dash}
             />
           </RecordViewSheetSection>
-        </RecordViewSheetBody>
+                  <RecordViewSheetSection title={t("complaints.related.title")}>
+            <RelatedComplaintsSection entityType="dailyRoute" entityId={record.id} />
+          </RecordViewSheetSection>
+</RecordViewSheetBody>
 
         <RecordViewSheetActions
           editLabel={t(`routes.${copyPrefix}.view.editLabel`)}

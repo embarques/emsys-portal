@@ -1,3 +1,4 @@
+import { RelatedComplaintsSection } from "@/components/complaints/related-complaints-section";
 "use client";
 
 import Link from "next/link";
@@ -405,6 +406,9 @@ export function InvoiceViewSheet({
 
             <InvoicePaymentsSection invoice={invoice} />
 
+            <RecordViewSheetSection title={t("complaints.related.title")}>
+              <RelatedComplaintsSection entityType="invoice" entityId={invoice.invoiceId} />
+            </RecordViewSheetSection>
             <RecordViewSheetSection title={t("invoices.view.system")} icon={Info}>
               <RecordViewSheetDetailRow
                 label={t("invoices.columns.createdBy")}

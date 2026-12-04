@@ -1,3 +1,4 @@
+import { RelatedComplaintsSection } from "@/components/complaints/related-complaints-section";
 "use client";
 
 import Link from "next/link";
@@ -352,7 +353,10 @@ export function OrderViewSheet({
               value={formatUserSummary(order.updatedBy)}
             />
           </RecordViewSheetSection>
-        </RecordViewSheetBody>
+                  <RecordViewSheetSection title={t("complaints.related.title")}>
+            <RelatedComplaintsSection entityType="appointment" entityId={String(order.id)} />
+          </RecordViewSheetSection>
+</RecordViewSheetBody>
         )}
 
         {showFooter ? (

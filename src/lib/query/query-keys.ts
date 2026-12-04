@@ -45,16 +45,16 @@ export const queryKeys = {
     page: (params: CatalogPageParams) => ["employee-departments", "page", params] as const,
   },
   complaints: {
-    all: ["complaints"] as const,
+    all: (companyId?: string | null) =>
+      companyId ? (["complaints", companyId] as const) : (["complaints"] as const),
     pages: () => ["complaints", "page"] as const,
-    page: (companyId: string | null, scope: "unresolved" | "all", params: CatalogPageParams) =>
+    page: (companyId: string | null, scope: "open" | "all" | string, params: CatalogPageParams) =>
       ["complaints", "page", companyId, scope, params] as const,
+    list: (companyId: string | null, params: Record<string, unknown>) =>
+      ["complaints", "list", companyId, params] as const,
     detail: (companyId: string | null, id: string) => ["complaints", "detail", companyId, id] as const,
-    categories: (companyId: string | null) => ["complaints", "categories", companyId] as const,
     unresolvedCounts: () => ["complaints", "unresolved-count"] as const,
     unresolvedCount: (companyId: string | null) => ["complaints", "unresolved-count", companyId] as const,
-    notifications: (companyId: string | null, actorId: string) => ["complaints", "notifications", companyId, actorId] as const,
-    insights: (companyId: string | null, from: string, to: string) => ["complaints", "insights", companyId, from, to] as const,
   },
   invoicePolicies: {
     all: ["invoice-policies"] as const,
