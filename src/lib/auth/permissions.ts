@@ -358,6 +358,11 @@ export function permissionIsGranted(
 
   const scoped = grantedKeys.has("daily_route_work:canoperatedailyroute") && !grantedKeys.has("daily_route_work:canmanagedailyrouterecords");
   if (scoped && requiredKey === "change_request:canapprovechangerequest") return false;
+  // Route-scoped Appointment Supervisors may complete and reorder only their
+  // assigned pickups. The API rechecks the named grant and route ownership.
+  if (scoped && requiredKey === permissionKey(PERMISSIONS.routeAppointmentsUpdate)) {
+    return grantedKeys.has(requiredKey);
+  }
   if(scoped && ["pickup","invoice","journal","loan","labels","inventory_dispatch"].includes(required.resourceType.toLowerCase())) {
     if(/^can(update|delete|void|reconcile|clear|annotate)/i.test(required.name)) return false;
     if(/^can(view|list|create|pay|increase|decrease)/i.test(required.name)) return true;
