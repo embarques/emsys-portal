@@ -126,7 +126,12 @@
     "deleteTitle": "¿Eliminar contenedor?",
     "deleteTitlePlural": "¿Eliminar contenedores?",
     "deleteOne": "Esto eliminará permanentemente el contenedor {{name}}. {{cannotBeUndone}}",
-    "deleteMany": "Esto eliminará permanentemente {{count}} contenedores seleccionados. {{cannotBeUndone}}"
+    "deleteMany": "Esto eliminará permanentemente {{count}} contenedores seleccionados. {{cannotBeUndone}}",
+    "deleteCheckingBarcodes": "Comprobando códigos de barras asignados a este contenedor…",
+    "deleteBarcodesAssigned": "{{count}} código(s) de barras están asignados a los contenedores seleccionados. Elija un nuevo estado para esos códigos antes de eliminar.",
+    "deleteBarcodesBlocked": "No se puede eliminar aún. {{blocked}} código(s) de barras no pueden cambiar de estado: {{reason}}",
+    "deleteStatusRequired": "Seleccione un estado de código de barras antes de eliminar este contenedor.",
+    "updatingBarcodes": "Actualizando códigos de barras…"
   },
   "filters": {
     "fields": {

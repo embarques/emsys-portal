@@ -18,7 +18,7 @@ test("AuthProvider discards stale user/refresh results and isolates actor/compan
       plugins: [new webpackPackage.webpack.DefinePlugin({ "process.env": JSON.stringify({ NODE_ENV: "development" }) })],
       entry: path.join(fixtures, "auth-context.tsx"), output: { path: directory, filename: "fixture.js" },
       resolve: { extensions: [".tsx", ".ts", ".js"], alias: { ...aliases, "@": path.resolve("src") } },
-      module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: path.join(fixtures, "typescript-loader.mjs") }] },
+      module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: path.join(fixtures, "typescript-loader.cjs") }] },
     });
     await new Promise((resolve, reject) => compiler.run((error, stats) => error || stats?.hasErrors() ? reject(error ?? new Error(stats.toString({ all: false, errors: true }))) : resolve()));
     await new Promise(resolve => compiler.close(resolve));
@@ -54,11 +54,22 @@ test("AuthProvider discards stale user/refresh results and isolates actor/compan
     assert.equal(await page.locator("#invoice-data").textContent(), "private-a");
     assert.equal((await page.evaluate(() => window.authContextTest.state())).contextVersion, version);
 
-    // The same user's changed company cannot retain an unscoped legacy cache key.
+    // Priority case: start a search, switch company before it returns — old rows
+    // / selections must never appear in the new company context.
+    await page.evaluate(() => {
+      window.authContextTest._inflight = window.authContextTest.startInFlightSearch();
+    });
     await page.evaluate(() => window.authContextTest.emit("new-user", { companyId: "company-b" }));
     await page.waitForFunction(() => JSON.parse(document.querySelector("#auth-status").textContent).companyId === "company-b");
+    await page.evaluate(() => window.authContextTest._inflight.resolve([{ id: "stale-company-a-row" }]));
+    await page.evaluate(() => window.authContextTest._inflight.pending.catch(() => null));
     assert.equal(await page.evaluate(() => window.authContextTest.readData()), null);
     assert.equal(await page.locator("#invoice-data").textContent(), "empty", "keepPreviousData cannot retain old-company rows");
+    assert.equal(
+      await page.evaluate(() => window.authContextTest.hasQueryData(["slow-search", "company-a"])),
+      false,
+      "in-flight company-a search must not repopulate after company switch",
+    );
 
     // An in-flight refresh completing after logout cannot restore React or Redux auth state.
     await page.evaluate(() => { window.authContextTest.setData("private-b"); window.authContextTest.holdRefresh(); window.authContextTest.startRefresh(); });

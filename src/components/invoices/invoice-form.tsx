@@ -1337,7 +1337,8 @@ export function InvoiceForm({
       <div className={partyBoxClassName}>
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor="senderId" className="text-sm font-medium">
-            {t("invoices.form.fields.sender")} <span className="text-destructive">*</span>
+            {t("invoices.form.fields.sender")}
+            {isWizard ? null : <span className="text-destructive"> *</span>}
           </Label>
           <PartyFieldActions
             hasSelection={Boolean(values.sender)}
@@ -1383,15 +1384,10 @@ export function InvoiceForm({
         )}
       >
         <div className="flex items-center justify-between gap-2">
-          {isWizard ? (
-            <Label htmlFor="senderId" className="text-sm font-medium">
-              {t("invoices.form.fields.sender")} <span className="text-destructive">*</span>
-            </Label>
-          ) : (
-            <Label htmlFor="senderId">
-              {t("invoices.form.fields.sender")} <span className="text-destructive">*</span>
-            </Label>
-          )}
+          <Label htmlFor="senderId" className={isWizard ? "text-sm font-medium" : undefined}>
+            {t("invoices.form.fields.sender")}
+            {isWizard ? null : <span className="text-destructive"> *</span>}
+          </Label>
           <PartyFieldActions
             hasSelection={Boolean(values.sender)}
             onAdd={() => openAddCustomer("sender")}

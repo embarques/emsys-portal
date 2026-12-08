@@ -178,12 +178,41 @@ export function buildBarcodeRouteFilterRows(routeId: string): TableFilterRowStat
   ];
 }
 
-/** Load every barcode assigned to a delivery vehicle-route. */
-export async function fetchAllBarcodesByRoute(routeId: string): Promise<Barcode[]> {
-  const trimmedRouteId = routeId.trim();
-  if (!trimmedRouteId) return [];
+/** Advanced filter rows for barcodes assigned to a shipping container. */
+export function buildBarcodeContainerFilterRows(container: {
+  id: number;
+  name: string;
+}): TableFilterRowState[] {
+  if (!Number.isFinite(container.id) || container.id <= 0) return [];
 
-  const filterRows = buildBarcodeRouteFilterRows(trimmedRouteId);
+  const name = container.name.trim();
+  // Prefer `container.id` (precise). Fall back to name for APIs that only index the label.
+  if (name) {
+    return [
+      {
+        id: createFilterRowId(),
+        join: "and",
+        field: "container.name",
+        operator: "eq",
+        value: name,
+      },
+    ];
+  }
+
+  return [
+    {
+      id: createFilterRowId(),
+      join: "and",
+      field: "container.id",
+      operator: "eq",
+      value: String(container.id),
+    },
+  ];
+}
+
+async function fetchAllBarcodesForFilterRows(filterRows: TableFilterRowState[]): Promise<Barcode[]> {
+  if (filterRows.length === 0) return [];
+
   const limit = 100;
   let page = 1;
   const items: Barcode[] = [];
@@ -205,12 +234,59 @@ export async function fetchAllBarcodesByRoute(routeId: string): Promise<Barcode[
   return items;
 }
 
+/** Load every barcode assigned to a delivery vehicle-route. */
+export async function fetchAllBarcodesByRoute(routeId: string): Promise<Barcode[]> {
+  const trimmedRouteId = routeId.trim();
+  if (!trimmedRouteId) return [];
+
+  return fetchAllBarcodesForFilterRows(buildBarcodeRouteFilterRows(trimmedRouteId));
+}
+
 /** Load barcodes assigned to any of the given delivery vehicle-routes. */
 export async function fetchAllBarcodesByRoutes(routeIds: string[]): Promise<Barcode[]> {
   const uniqueRouteIds = [...new Set(routeIds.map((id) => id.trim()).filter(Boolean))];
   if (uniqueRouteIds.length === 0) return [];
 
   const batches = await Promise.all(uniqueRouteIds.map((routeId) => fetchAllBarcodesByRoute(routeId)));
+  const byIdentity = new Map<string, Barcode>();
+
+  for (const batch of batches) {
+    for (const barcode of batch) {
+      const identity = resolveBarcodeIdentity(barcode);
+      if (!identity) continue;
+      byIdentity.set(identity, barcode);
+    }
+  }
+
+  return [...byIdentity.values()];
+}
+
+/** Load every barcode assigned to a shipping container. */
+export async function fetchAllBarcodesByContainer(container: {
+  id: number;
+  name: string;
+}): Promise<Barcode[]> {
+  if (!Number.isFinite(container.id) || container.id <= 0) return [];
+
+  const items = await fetchAllBarcodesForFilterRows(buildBarcodeContainerFilterRows(container));
+  // Name search can collide; keep only barcodes whose container id matches.
+  return items.filter((barcode) => barcode.container?.id === container.id);
+}
+
+/** Load barcodes assigned to any of the given shipping containers. */
+export async function fetchAllBarcodesByContainers(
+  containers: Array<{ id: number; name: string }>,
+): Promise<Barcode[]> {
+  const unique = new Map<number, { id: number; name: string }>();
+  for (const container of containers) {
+    if (!Number.isFinite(container.id) || container.id <= 0) continue;
+    unique.set(container.id, container);
+  }
+  if (unique.size === 0) return [];
+
+  const batches = await Promise.all(
+    [...unique.values()].map((container) => fetchAllBarcodesByContainer(container)),
+  );
   const byIdentity = new Map<string, Barcode>();
 
   for (const batch of batches) {

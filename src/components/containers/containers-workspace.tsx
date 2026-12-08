@@ -3,13 +3,13 @@
 import { useMemo, useState } from "react";
 import { Container, Plus, Save } from "lucide-react";
 
+import { ContainerDeleteDialog } from "@/components/containers/container-delete-dialog";
 import { ContainerForm } from "@/components/containers/container-form";
 import { ContainerViewSheet } from "@/components/containers/container-view-sheet";
 import { DataTable } from "@/components/app-shell/data-table";
 import { TablePaginationControls } from "@/components/app-shell/table-pagination-controls";
 import { DirectoryTableLoader } from "@/components/app-shell/directory-table-loader";
 import { useFeedback } from "@/components/app-shell/feedback-provider";
-import { ConfirmDeleteButton } from "@/components/app-shell/confirm-delete-button";
 import { useWorkspaceTabs } from "@/lib/layout/hooks/use-workspace-tabs";
 import { PageHeader } from "@/components/app-shell/page-header";
 import {
@@ -42,14 +42,7 @@ import {
 } from "@/components/forms/compact-action-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { formatFormMutationError, useUserError } from "@/lib/errors";
 import { formatAuditDateTime } from "@/lib/audit/display";
@@ -231,12 +224,16 @@ export function ContainersWorkspace() {
     }
   }
 
-  async function confirmDelete() {
-    if (!deleteTarget) return;
+  const deleteTargets = deleteTarget
+    ? Array.isArray(deleteTarget)
+      ? deleteTarget
+      : [deleteTarget]
+    : null;
 
-    const ids = Array.isArray(deleteTarget)
-      ? deleteTarget.map((container) => container.id)
-      : [deleteTarget.id];
+  async function confirmDelete() {
+    if (!deleteTargets?.length) return;
+
+    const ids = deleteTargets.map((container) => container.id);
 
     try {
       const result = await deleteContainersMutation.mutateAsync(ids);
@@ -615,34 +612,14 @@ export function ContainersWorkspace() {
         </CompactActionDialogContent>
       </Dialog>
 
-      <Dialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <DialogContent className="z-[60]">
-          <DialogHeader>
-            <DialogTitle>
-              {Array.isArray(deleteTarget) && deleteTarget.length > 1
-                ? t("containers.dialogs.deleteTitlePlural")
-                : t("containers.dialogs.deleteTitle")}
-            </DialogTitle>
-            <DialogDescription>
-              {Array.isArray(deleteTarget)
-                ? t("containers.dialogs.deleteMany", {
-                    count: deleteTarget.length,
-                    cannotBeUndone: t("common.dialogs.cannotBeUndone"),
-                  })
-                : t("containers.dialogs.deleteOne", {
-                    name: deleteTarget?.name ?? "",
-                    cannotBeUndone: t("common.dialogs.cannotBeUndone"),
-                  })}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteTarget(null)} disabled={isSaving}>
-              {t("common.actions.cancel")}
-            </Button>
-            <ConfirmDeleteButton isPending={isSaving} onClick={confirmDelete} />
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ContainerDeleteDialog
+        targets={deleteTargets}
+        isDeleting={deleteContainersMutation.isPending}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        onConfirmDelete={confirmDelete}
+      />
     </div>
   );
 }

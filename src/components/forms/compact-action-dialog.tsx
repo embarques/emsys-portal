@@ -186,6 +186,11 @@ export function CompactActionDialogFooter({
   if (children) {
     return (
       <div className={shellClassName}>
+        {notice ? (
+          <div className="mb-3">
+            <FormFooterNoticeMessage tone={notice.tone} message={notice.message} />
+          </div>
+        ) : null}
         <DialogFooter
           className={cn(
             actionsClassName ?? compactActionDialogFooterClassName,

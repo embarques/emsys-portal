@@ -36,6 +36,7 @@ import { DeliverDialog } from "@/components/deliveries/deliver-dialog";
 import { useDeliveryAccess } from "@/lib/deliveries/hooks/use-deliver-invoice";
 import {
   canStartBarcodeDelivery,
+  getBarcodeDeliveryBlockReason,
   isWarehouseDeliverableStatus,
 } from "@/lib/deliveries/utils/can-start-barcode-delivery";
 import { InvoiceEditWizard } from "@/components/invoices/invoice-form-workspace";
@@ -551,8 +552,19 @@ export function BarcodesWorkspace() {
    * Deliver accepts CONDUCE / ALM-RD / DEV-RD. Completion API still expects CONDUCE,
    * so warehouse statuses with a delivery trip are restored to CONDUCE first.
    */
+  function deliverBlockMessage(barcode: Barcode): string {
+    const reason = getBarcodeDeliveryBlockReason(barcode);
+    if (reason === "missingInvoice") return t("deliveries.deliver.blockedMissingInvoice");
+    if (reason === "status") return t("deliveries.deliver.blockedStatus");
+    if (reason === "missingDelivery") return t("deliveries.deliver.blockedMissingDelivery");
+    return t("deliveries.deliver.unavailable");
+  }
+
   async function openDeliverForBarcode(barcode: Barcode) {
-    if (!canStartBarcodeDelivery(barcode)) return;
+    if (!canStartBarcodeDelivery(barcode)) {
+      notifyError(deliverBlockMessage(barcode));
+      return;
+    }
 
     let target = barcode;
     if (isWarehouseDeliverableStatus(barcode.status)) {
@@ -622,9 +634,9 @@ export function BarcodesWorkspace() {
         id: barcode.id,
         barcodeId: barcode.barcodeId,
         invoiceId: barcode.invoiceId,
-        // Route clears must go through invoice PUT (catalog PUT can leave route set;
-        // /barcodes/embedded is not available on this API).
-        writeTarget: barcode.invoiceId?.trim() ? "invoice-embedded" : "barcodes",
+        // Prefer catalog `/barcodes` (PUT route:null or DELETE /barcodes/{id}/route).
+        // Fall back to invoice embed when the piece is not mirrored in the catalog.
+        writeTarget: barcode.id > 0 ? "barcodes" : barcode.invoiceId?.trim() ? "invoice-embedded" : "barcodes",
         payload: {
           number: barcode.number,
           route: null,
@@ -748,14 +760,13 @@ export function BarcodesWorkspace() {
         id: barcode.id,
         barcodeId: barcode.barcodeId,
         invoiceId: barcode.invoiceId,
-        // Route clears must go through invoice PUT (catalog PUT can leave route set;
-        // /barcodes/embedded is not available on this API).
+        // Prefer catalog writes; invoice embed only when the piece has no catalog id.
         writeTarget:
-          clearRoute && barcode.invoiceId?.trim()
-            ? "invoice-embedded"
-            : barcode.id > 0
-              ? "barcodes"
-              : "invoice-embedded",
+          barcode.id > 0
+            ? "barcodes"
+            : barcode.invoiceId?.trim()
+              ? "invoice-embedded"
+              : "barcodes",
         payload: {
           number: barcode.number,
           status: { id: option.id, name: option.name },

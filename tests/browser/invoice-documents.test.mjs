@@ -14,6 +14,7 @@ before(async () => {
   const compiler = webpackPackage.webpack({
     mode: "development",
     devtool: false,
+    plugins: [new webpackPackage.webpack.DefinePlugin({ "process.env": JSON.stringify({ NODE_ENV: "development" }) })],
     entry: path.resolve("tests/browser/fixtures/invoice-documents.tsx"),
     output: { path: directory, filename: "fixture.js" },
     resolve: {
@@ -43,7 +44,7 @@ before(async () => {
         {
           test: /\.tsx?$/,
           exclude: /node_modules/,
-          use: path.resolve("tests/browser/fixtures/typescript-loader.mjs"),
+          use: path.resolve("tests/browser/fixtures/typescript-loader.cjs"),
         },
       ],
     },

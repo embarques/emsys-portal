@@ -17,6 +17,7 @@ before(async () => {
   const autocomplete = path.resolve("tests/browser/fixtures/address-autocomplete.ts");
   const compiler = webpackPackage.webpack({
     mode: "development", devtool: false,
+    plugins: [new webpackPackage.webpack.DefinePlugin({ "process.env": JSON.stringify({ NODE_ENV: "development" }) })],
     entry: path.resolve("tests/browser/fixtures/customer-address-edit.tsx"),
     output: { path: directory, filename: "fixture.js" },
     resolve: { extensions: [".tsx", ".ts", ".js"], alias: {
@@ -29,7 +30,7 @@ before(async () => {
       "@/lib/i18n/translate-current$": i18n,
       "@": path.resolve("src"),
     } },
-    module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: path.resolve("tests/browser/fixtures/typescript-loader.mjs") }] },
+    module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: path.resolve("tests/browser/fixtures/typescript-loader.cjs") }] },
   });
   await new Promise((resolve, reject) => compiler.run((error, stats) => compiler.close(() => error || stats.hasErrors() ? reject(error ?? new Error(stats.toString())) : resolve())));
   script = await readFile(path.join(directory, "fixture.js"), "utf8");

@@ -120,13 +120,81 @@ export type InvoiceItemBarcodeRoute = {
   routeName: string;
   tripNumber: number;
   assignedCount: number;
+  /**
+   * True when at least one assigned piece exposes numeric `delivery.id` after
+   * the write (required by Deliver). False when only route/trip was stamped.
+   */
+  deliveryReady: boolean;
+};
+
+type ApiBarcodeRouteTrip = {
+  container?: { id?: number; name?: string };
+  tripNumber?: number;
+  assignedCount?: number;
 };
 
 type ApiBarcodeRouteData = {
   route?: { id?: string; name?: string };
   tripNumber?: number;
   assignedCount?: number;
+  trips?: ApiBarcodeRouteTrip[];
 };
+
+/** Live assign responses put trip numbers under `trips[]`; older shapes used the top-level field. */
+function readAssignTripNumber(data: ApiBarcodeRouteData | null | undefined): number {
+  const top = readNumericId(data?.tripNumber);
+  if (top != null && top > 0) return top;
+  for (const trip of data?.trips ?? []) {
+    const value = readNumericId(trip.tripNumber);
+    if (value != null && value > 0) return value;
+  }
+  return 0;
+}
+
+/**
+ * Confirm Deliver can start: at least one target has a positive numeric
+ * `delivery.id` on catalog or invoice-embedded readback after assign.
+ * Soft-fails to false on lookup errors so a successful assign is not rolled back.
+ */
+async function verifyAssignedDeliveryReady(
+  targets: AssignBarcodeToRouteTarget[],
+): Promise<boolean> {
+  try {
+    const sample = targets.slice(0, 8);
+    for (const target of sample) {
+      const number = target.number.trim();
+      if (!number) continue;
+
+      try {
+        const catalog = await fetchBarcodeByNumber(number);
+        if (
+          catalog.delivery?.id != null &&
+          Number.isInteger(catalog.delivery.id) &&
+          catalog.delivery.id > 0
+        ) {
+          return true;
+        }
+      } catch (error) {
+        if (!isCatalogLookupMiss(error)) continue;
+      }
+
+      const invoiceId = target.invoiceId?.trim() || "";
+      if (!invoiceId) continue;
+
+      const invoice = await fetchInvoiceById(invoiceId);
+      for (const item of invoice.lineItems ?? []) {
+        for (const barcode of item.barcodes ?? []) {
+          if (barcode.number.trim() !== number) continue;
+          const deliveryId = Number(barcode.deliveryId);
+          if (Number.isInteger(deliveryId) && deliveryId > 0) return true;
+        }
+      }
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
 
 /** A single barcode update to apply via `PUT /barcodes/{id}` or invoice embed patch. */
 export type BarcodeUpdate = {
@@ -314,11 +382,15 @@ export async function createBarcode(payload: BarcodeWritePayload): Promise<Barco
 
 function applyClearedRouteToBarcode(
   barcode: Barcode,
-  payload: BarcodeLogisticsPayload,
+  payload: {
+    route?: { id: string; name: string } | null;
+    status?: Barcode["status"];
+    container?: Barcode["container"];
+  },
 ): Barcode {
   if (payload.route !== null) return barcode;
-  // Some PUT bodies still echo the previous route after a successful clear.
-  // Trust the explicit null write and normalize the client snapshot.
+  // Prefer DELETE /barcodes/{id}/route (and fixed PUT route:null readback). Keep this
+  // normalize so a successful clear never leaves a stale route in client cache.
   return {
     ...barcode,
     route: null,
@@ -327,6 +399,49 @@ function applyClearedRouteToBarcode(
     status: barcode.status ?? payload.status ?? null,
     container: barcode.container ?? payload.container ?? null,
   };
+}
+
+function sameBarcodeStatus(
+  left: { id?: number; name?: string } | null | undefined,
+  right: { id?: number; name?: string } | null | undefined,
+): boolean {
+  if (!left && !right) return true;
+  if (!left || !right) return false;
+  if (left.id != null && right.id != null) return Number(left.id) === Number(right.id);
+  return String(left.name ?? "").trim().toLowerCase() === String(right.name ?? "").trim().toLowerCase();
+}
+
+/**
+ * Clear a catalog barcode daily-route assignment via `DELETE /barcodes/{id}/route`
+ * (same logistics as PUT with `route: null`; preferred when proxies strip JSON null).
+ */
+export async function clearBarcodeRouteAssignment(
+  id: number,
+  existing?: Barcode,
+): Promise<Barcode> {
+  if (!(id > 0)) {
+    throw new Error(translateCurrent("labels.errors.updateFailed"));
+  }
+  const response = await apiClient.delete<ApiMutationEnvelope<unknown>>(
+    API_ENDPOINTS.BARCODE_ROUTE(id),
+  );
+  assertMutationSuccess(response, translateCurrent("labels.errors.updateFailed"));
+  const normalized =
+    normalizeBarcode(response.data) ??
+    ({
+      id,
+      number: existing?.number ?? "",
+      status: existing?.status ?? null,
+      container: existing?.container ?? null,
+      route: null,
+      delivery: null,
+    } satisfies Barcode);
+  return applyClearedRouteToBarcode(normalized, { route: null, status: existing?.status ?? null });
+}
+
+function isMissingRouteEndpointError(error: unknown): boolean {
+  const status = normalizeApiError(error).status;
+  return status === 404 || status === 405;
 }
 
 function resolveLogisticsStatus(
@@ -363,6 +478,22 @@ export async function updateBarcode(id: number, payload: BarcodeLogisticsPayload
   if (saved && nextPayload.status && nextPayload.route === undefined) {
     assertBarcodeStatusChangeAllowed(saved.status, nextPayload.status, saved.route);
   }
+
+  // Route-only clear: prefer DELETE /barcodes/{id}/route (pickup-style). Fall back to
+  // PUT route:null when the endpoint is not deployed yet.
+  const routeOnlyClear =
+    nextPayload.route === null &&
+    sameBarcodeStatus(nextPayload.status, saved?.status ?? existing?.status) &&
+    (nextPayload.container === undefined ||
+      Number(nextPayload.container?.id) === Number(saved?.container?.id ?? existing?.container?.id));
+  if (routeOnlyClear && id > 0) {
+    try {
+      return await clearBarcodeRouteAssignment(id, saved ?? existing);
+    } catch (error) {
+      if (!isMissingRouteEndpointError(error)) throw error;
+    }
+  }
+
   const response = await apiClient.put<ApiMutationEnvelope<unknown>>(
     `${API_ENDPOINTS.BARCODES}/${id}`,
     nextPayload,
@@ -936,8 +1067,10 @@ export async function assignInvoiceItemBarcodesToRoute(
   return {
     routeId: String(data?.route?.id ?? id).trim(),
     routeName: String(data?.route?.name ?? "").trim(),
-    tripNumber: Number(data?.tripNumber ?? 0),
+    tripNumber: readAssignTripNumber(data),
     assignedCount: Number(data?.assignedCount ?? ids.length),
+    // Caller verifies after shared-trip assign; default false for this raw helper.
+    deliveryReady: false,
   };
 }
 
@@ -1034,12 +1167,49 @@ async function assignCatalogBarcodeRoute(
   }, existing);
 }
 
+async function resolveInvoicePieceId(target: AssignBarcodeToRouteTarget): Promise<number | null> {
+  if (
+    target.packageSequence != null &&
+    Number.isSafeInteger(target.packageSequence) &&
+    target.packageSequence > 0 &&
+    target.packageSequence <= 0xffffffff
+  ) {
+    return target.packageSequence;
+  }
+
+  const number = target.number.trim();
+  let invoiceId = target.invoiceId?.trim() || "";
+  if (!invoiceId && number) {
+    try {
+      const catalog = await fetchBarcodeByNumber(number);
+      invoiceId = catalog.invoiceId?.trim() || "";
+    } catch (error) {
+      if (!isCatalogLookupMiss(error)) throw error;
+    }
+  }
+  if (!invoiceId || !number) return null;
+
+  try {
+    const invoice = await fetchInvoiceById(invoiceId);
+    for (const item of invoice?.lineItems ?? []) {
+      for (const barcode of item.barcodes ?? []) {
+        if (barcode.number.trim() !== number) continue;
+        const seq = barcode.packageSequence ?? readNumericId(barcode.id);
+        if (seq != null && seq > 0 && seq <= 0xffffffff) return seq;
+      }
+    }
+  } catch {
+    // Fall through to catalog/embed assign when invoice piece resolution fails.
+  }
+  return null;
+}
+
 /**
  * Assign barcodes to a daily route.
  *
- * 1. Catalog rows → `PUT /barcodes/{id}` + `route` + CONDUCE status
- * 2. Invoice-only labels (common for legacy embeds) → patch `route` + CONDUCE
- *    on the invoice-embedded barcode via `PUT /invoices/{id}`
+ * Prefer `PUT /invoices/item/barcode/route/{routeId}` with invoice package-sequence
+ * IDs so the API creates the shared-trip numeric `delivery.id` required by Deliver.
+ * Fall back to catalog/embed PUTs only when package sequences cannot be resolved.
  */
 export async function assignBarcodesToDailyRoute(
   routeId: string,
@@ -1065,13 +1235,49 @@ export async function assignBarcodesToDailyRoute(
     name: routeName.trim() || trimmedRouteId,
   };
 
+  const pieceIds: number[] = [];
+  const fallbackTargets: AssignBarcodeToRouteTarget[] = [];
+  let checked = 0;
+  onProgress?.({ phase: "checking", completed: 0, total: targets.length });
+  const resolved = await runSettledWithConcurrency(targets, {
+    concurrency: 4,
+    getId: (target) => target.number,
+    run: async (target) => {
+      const pieceId = await resolveInvoicePieceId(target);
+      if (pieceId != null) pieceIds.push(pieceId);
+      else fallbackTargets.push(target);
+      checked += 1;
+      onProgress?.({ phase: "checking", completed: checked, total: targets.length });
+    },
+  });
+  if (resolved.failedIds.length > 0) {
+    throw new Error(resolved.firstErrorMessage ?? translateCurrent("labels.errors.checkFailed"));
+  }
+
+  // Shared-trip path: one bulk assign creates/joins numeric delivery for Deliver.
+  if (pieceIds.length === targets.length && fallbackTargets.length === 0) {
+    onProgress?.({ phase: "assigning", completed: 0, total: pieceIds.length });
+    const result = await assignInvoiceItemBarcodesToRoute(
+      trimmedRouteId,
+      pieceIds,
+      routeDate,
+      branchId,
+    );
+    onProgress?.({ phase: "assigning", completed: pieceIds.length, total: pieceIds.length });
+    const deliveryReady = await verifyAssignedDeliveryReady(targets);
+    return { ...result, deliveryReady };
+  }
+
+  if (pieceIds.length > 0) {
+    onProgress?.({ phase: "assigning", completed: 0, total: targets.length });
+    await assignInvoiceItemBarcodesToRoute(trimmedRouteId, pieceIds, routeDate, branchId);
+  }
+
   const catalogIds: number[] = [];
   const embeddedTargets: AssignBarcodeToRouteTarget[] = [];
   const unresolved: string[] = [];
 
-  let checked = 0;
-  onProgress?.({ phase: "checking", completed: 0, total: targets.length });
-  const checkedTargets = await runSettledWithConcurrency(targets, {
+  const checkedTargets = await runSettledWithConcurrency(fallbackTargets, {
     concurrency: 4,
     getId: (target) => target.number,
     run: async (target) => {
@@ -1083,8 +1289,6 @@ export async function assignBarcodesToDailyRoute(
       } else {
         unresolved.push(target.number.trim() || target.barcodeId?.trim() || "unknown");
       }
-      checked += 1;
-      onProgress?.({ phase: "checking", completed: checked, total: targets.length });
     },
   });
 
@@ -1193,10 +1397,14 @@ export async function assignBarcodesToDailyRoute(
     );
   }
 
+  // Catalog/embed fallbacks stamp route (+ CONDUCE) but do not mint shared-trip delivery.id.
+  const deliveryReady =
+    pieceIds.length > 0 ? await verifyAssignedDeliveryReady(targets) : false;
   return {
     routeId: trimmedRouteId,
     routeName: route.name,
     tripNumber: 0,
     assignedCount,
+    deliveryReady,
   };
 }

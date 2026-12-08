@@ -58,7 +58,7 @@ before(async () => {
         {
           test: /\.tsx?$/,
           exclude: /node_modules/,
-          use: path.resolve("tests/browser/fixtures/typescript-loader.mjs"),
+          use: path.resolve("tests/browser/fixtures/typescript-loader.cjs"),
         },
       ],
     },

@@ -19,7 +19,7 @@ before(async () => {
       "@/lib/filter-presets/hooks/use-filter-presets$": path.resolve("tests/browser/fixtures/search-loading-presets.ts"),
       "@": path.resolve("src"),
     }},
-    module: {rules: [{test: /\.tsx?$/, exclude: /node_modules/, use: path.resolve("tests/browser/fixtures/typescript-loader.mjs")}]},
+    module: {rules: [{test: /\.tsx?$/, exclude: /node_modules/, use: path.resolve("tests/browser/fixtures/typescript-loader.cjs")}]},
   });
   await new Promise((resolve, reject) => compiler.run((error, stats) => compiler.close(() => error || stats.hasErrors() ? reject(error ?? Error(stats.toString())) : resolve())));
   script = await readFile(path.join(directory, "fixture.js"), "utf8");

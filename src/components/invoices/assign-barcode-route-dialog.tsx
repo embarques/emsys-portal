@@ -39,6 +39,7 @@ export type AssignBarcodeRouteResult = {
   success: boolean;
   routeName: string;
   message: string;
+  deliveryReady?: boolean;
 };
 
 type AssignBarcodeRouteDialogProps = {
@@ -148,7 +149,7 @@ export function AssignBarcodeRouteDialog({
           trip: 0,
         }),
       );
-      onResult?.({ success: true, routeName, message });
+      onResult?.({ success: true, routeName, message, deliveryReady: true });
       onOpenChange(false);
       return;
     }
@@ -166,14 +167,31 @@ export function AssignBarcodeRouteDialog({
       });
       const assignedRouteName = result.routeName || routeName;
       const message = t("labels.staging.output.successRoute");
-      notifySuccess(
-        t("labels.staging.success.assignedToRoute", {
-          count: barcodes.length,
-          route: assignedRouteName,
-          trip: result.tripNumber,
-        }),
-      );
-      onResult?.({ success: true, routeName: assignedRouteName, message });
+      const trip = result.tripNumber > 0 ? result.tripNumber : 0;
+      if (result.deliveryReady) {
+        notifySuccess(
+          t("labels.staging.success.assignedToRouteDeliveryReady", {
+            count: barcodes.length,
+            route: assignedRouteName,
+            trip,
+          }),
+        );
+      } else {
+        // Route write succeeded; Deliver still needs numeric delivery.id on the piece.
+        notifyError(
+          t("labels.staging.success.assignedToRouteNeedsDelivery", {
+            count: barcodes.length,
+            route: assignedRouteName,
+            trip,
+          }),
+        );
+      }
+      onResult?.({
+        success: true,
+        routeName: assignedRouteName,
+        message,
+        deliveryReady: result.deliveryReady,
+      });
       onOpenChange(false);
     } catch (error) {
       const message = formatFormMutationError(error, t);

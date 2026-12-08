@@ -6,7 +6,17 @@ function fixture() {
   const calls = [];
   const load = createPortalLoader({apiClient: {
     get: async (path, config) => { calls.push({method: "GET", path, config}); return {data: {businessDate: "2026-11-12", timezone: "America/New_York", serverTime: "2026-11-12T18:00:00Z", nextMidnight: "2026-11-13T05:00:00Z"}}; },
-    put: async (path, body) => {calls.push({method: "PUT", path, body}); return {success: true, data: {route: {id: "route-1"}, assignedCount: body.barcodeIds.length}};},
+    put: async (path, body) => {
+      calls.push({method: "PUT", path, body});
+      return {
+        success: true,
+        data: {
+          route: {id: "route-1"},
+          assignedCount: body.barcodeIds.length,
+          trips: [{tripNumber: 3, assignedCount: body.barcodeIds.length}],
+        },
+      };
+    },
   }});
   return {api: load("src/lib/labels/api/barcodes-api.ts"), calls};
 }
@@ -24,6 +34,8 @@ test("200 invoice pieces use numeric IDs, one scoped clock read and one bulk mut
   const ids = Array.from({length: 200}, (_, index) => String(index + 1));
   const result = await api.assignInvoiceItemBarcodesToRoute("route-1", ids, "2026-11-12", 2);
   assert.equal(result.assignedCount, 200);
+  assert.equal(result.tripNumber, 3);
+  assert.equal(result.deliveryReady, false);
   assert.deepEqual(calls.map(call => call.method), ["GET", "PUT"]);
   assert.equal(calls[0].config.params.branchId, 2);
   assert.equal(calls[1].path, "/invoices/item/barcode/route/route-1");

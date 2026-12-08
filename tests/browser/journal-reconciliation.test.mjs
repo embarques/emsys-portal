@@ -29,7 +29,7 @@ test("journal reconciliation allows mixed select with method steps; clearance ke
     "@/components/app-shell/feedback-provider$":path.join(fixtures,"journal-feedback.ts"),
     "next/navigation$":path.join(fixtures,"journal-navigation.ts"),
     "@":path.resolve("src")}},
-   module:{rules:[{test:/\.tsx?$/,exclude:/node_modules/,use:path.join(fixtures,"typescript-loader.mjs")}]}
+   module:{rules:[{test:/\.tsx?$/,exclude:/node_modules/,use:path.join(fixtures,"typescript-loader.cjs")}]}
   });
   await new Promise((resolve,reject)=>compiler.run((error,stats)=>error||stats?.hasErrors()?reject(error??new Error(stats.toString({all:false,errors:true}))):resolve()));
   await new Promise(resolve=>compiler.close(resolve));

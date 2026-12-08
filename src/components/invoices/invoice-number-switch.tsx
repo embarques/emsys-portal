@@ -17,7 +17,6 @@ type Props = {
   autoGenerate: boolean;
   invoiceNumber: string;
   generatedInvoiceNumber?: string;
-  systemHint?: string;
   canUseManualNumber?: boolean;
   disabled?: boolean;
   className?: string;
@@ -42,7 +41,6 @@ export function InvoiceNumberModeFields({
   autoGenerate,
   invoiceNumber,
   generatedInvoiceNumber = "",
-  systemHint,
   canUseManualNumber = true,
   disabled = false,
   className,
@@ -119,7 +117,6 @@ export function InvoiceNumberModeFields({
                 {
                   value: "system",
                   label: t("invoices.form.autoNumber.modeSystem"),
-                  description: t("invoices.form.autoNumber.modeSystemHint"),
                   icon: Sparkles,
                   iconClassName: "text-emerald-700",
                   iconBackgroundClassName: "bg-emerald-50 dark:bg-muted",
@@ -128,7 +125,6 @@ export function InvoiceNumberModeFields({
                 {
                   value: "custom",
                   label: t("invoices.form.autoNumber.modeCustom"),
-                  description: t("invoices.form.autoNumber.modeCustomHint"),
                   icon: PenLine,
                   iconClassName: "text-blue-600",
                   iconBackgroundClassName: "bg-blue-50 dark:bg-muted",
@@ -138,10 +134,8 @@ export function InvoiceNumberModeFields({
             />
           </div>
         </div>
-        {mode === "system" ? (
-          <p className="text-xs text-muted-foreground">
-            {generatedInvoiceNumber || systemHint || t("invoices.form.autoNumber.hint")}
-          </p>
+        {mode === "system" && generatedInvoiceNumber ? (
+          <p className="text-xs text-muted-foreground">{generatedInvoiceNumber}</p>
         ) : null}
         {!canUseManualNumber ? (
           <p className="text-xs text-muted-foreground">{t("invoices.form.autoNumber.permissionHint")}</p>

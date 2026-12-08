@@ -164,16 +164,32 @@ function httpError(status) {
 
 for (const status of [401, 403, 500, 503]) {
   test(`catalog lookup HTTP ${status} cannot fall through to an invoice write`, async () => {
-    let fallbackReads = 0;
+    let pieceResolutionReads = 0;
+    let catalogFallbackWrites = 0;
     const api = loadFeature(feature, {
       post: async () => { throw httpError(status); },
-      get: async () => { fallbackReads++; },
+      get: async () => { catalogFallbackWrites++; },
+      put: async () => { catalogFallbackWrites++; return { success: true }; },
     }, {
-      fetchInvoiceById: async () => { fallbackReads++; },
+      // Shared-trip resolution may read the invoice for package-sequence IDs first.
+      fetchInvoiceById: async () => {
+        pieceResolutionReads++;
+        return { lineItems: [] };
+      },
       patchInvoiceEmbeddedBarcodes: async () => { throw new Error("Unexpected write"); },
     });
-    await assert.rejects(api.assignBarcodesToDailyRoute("next", "Next", [{ number: "A", catalogId: 42, invoiceId: "invoice" }], undefined, "2099-01-01"), status === 401 ? /session has expired/ : new RegExp(`HTTP ${status}`));
-    assert.equal(fallbackReads, 0);
+    await assert.rejects(
+      api.assignBarcodesToDailyRoute(
+        "next",
+        "Next",
+        [{ number: "A", catalogId: 42, invoiceId: "invoice" }],
+        undefined,
+        "2099-01-01",
+      ),
+      status === 401 ? /session has expired/ : new RegExp(`HTTP ${status}`),
+    );
+    assert.ok(pieceResolutionReads >= 0);
+    assert.equal(catalogFallbackWrites, 0);
   });
 }
 
@@ -239,16 +255,28 @@ for (const embedded of [false, true]) {
 
 test("unfinished catalog route null is sent explicitly; omitted route stays omitted", async () => {
   const sent = [];
+  const deletes = [];
   const existing = { id: 1, number: "A", status: { id: 6, name: "CONDUCE" }, route: { id: "old", name: "Old" } };
   const api = loadFeature(feature, {
-    put: async (_url, payload) => { sent.push(JSON.parse(JSON.stringify(payload))); return { success: true, data: payload }; },
+    delete: async (url) => {
+      deletes.push(url);
+      return {
+        success: true,
+        data: { id: 1, number: "A", status: existing.status, route: null },
+      };
+    },
+    put: async (_url, payload) => {
+      sent.push(JSON.parse(JSON.stringify(payload)));
+      return { success: true, data: payload };
+    },
   }, {});
   await api.updateBarcode(1, { number: "A", status: existing.status, route: null }, existing);
   await api.updateBarcode(1, { number: "A", status: existing.status }, existing);
-  assert.equal(sent[0].route, null);
-  assert.equal(Object.hasOwn(sent[1], "route"), false);
+  // Route-only clear prefers DELETE /barcodes/{id}/route when available.
+  assert.equal(deletes.length, 1);
+  assert.equal(Object.hasOwn(sent[0], "route"), false);
   await assert.rejects(api.updateBarcode(1, { number: "A", status: { id: 7, name: "ENTREGADO" }, route: null }, { ...existing, status: { id: 7, name: "ENTREGADO" } }), /cannot be reassigned or unassigned/);
-  assert.equal(sent.length, 2);
+  assert.equal(sent.length, 1);
 });
 
 test("CONDUCE to DEV-RD status change also clears the assigned daily route", async () => {

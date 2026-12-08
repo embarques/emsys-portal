@@ -323,13 +323,24 @@ export function AssignRouteCrewDialog({
           result.routeName ||
           saved.name ||
           formatRouteAssignmentName(selectedCrew);
-        notifySuccess(
-          t("labels.staging.success.assignedToRoute", {
-            count: result.assignedCount,
-            route: routeName,
-            trip: result.tripNumber,
-          }),
-        );
+        const trip = result.tripNumber > 0 ? result.tripNumber : 0;
+        if (result.deliveryReady) {
+          notifySuccess(
+            t("labels.staging.success.assignedToRouteDeliveryReady", {
+              count: result.assignedCount,
+              route: routeName,
+              trip,
+            }),
+          );
+        } else {
+          notifyError(
+            t("labels.staging.success.assignedToRouteNeedsDelivery", {
+              count: result.assignedCount,
+              route: routeName,
+              trip,
+            }),
+          );
+        }
       } else {
         await assignPickupsMutation.mutateAsync({ routeId: saved.id, routeDate: saved.date, branchId: branch.id, pickupIds: pickupItemIds });
         const routeName = formatOrderRouteName({ routeId: saved.id }, saved, t);

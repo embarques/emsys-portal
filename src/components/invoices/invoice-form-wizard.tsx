@@ -65,7 +65,6 @@ import {
 } from "@/lib/invoices/invoice-daily-income-context";
 import {
   findInvoiceWizardPaymentIssue,
-  findInvoiceWizardPoliciesIssue,
   findInvoiceWizardSaveIssue,
   findInvoiceWizardStep1Issue,
   findInvoiceWizardStep2Issue,
@@ -207,6 +206,8 @@ export function InvoiceFormWizard({
   const batchStartStepRef = useRef<InvoiceWizardStep | null>(null);
   batchStartStepRef.current = batchStartStep;
   const [stepError, setStepError] = useState<string | null>(null);
+  /** Soft footer hint after a blocked Continue / step jump (missing required fields). */
+  const [continueHint, setContinueHint] = useState<string | null>(null);
   const valuesRef = useRef(values);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [focusFieldId, setFocusFieldId] = useState<string | null>(null);
@@ -281,6 +282,7 @@ export function InvoiceFormWizard({
     if (findStep2Issue(values)) return;
 
     setStepError(null);
+    setContinueHint(null);
     setSubmitError(null);
     setStep(3);
   }, [findStep2Issue, step, values]);
@@ -325,12 +327,14 @@ export function InvoiceFormWizard({
       return merged;
     });
     setStepError(null);
+    setContinueHint(null);
   }, [canUseManualNumber, requireDailyIncomeRegistration]);
 
   const handleDailyIncomeContextChange = useCallback((context: InvoiceDailyIncomeContext) => {
     setDailyIncomeContext(context);
     if (requireDailyIncomeRegistration && canContinueInvoiceDailyIncomeStep(context)) {
       setStepError(null);
+      setContinueHint(null);
       setSubmitError(null);
     }
     setValues((current) => {
@@ -360,11 +364,14 @@ export function InvoiceFormWizard({
 
   function clearErrors() {
     setStepError(null);
+    setContinueHint(null);
     setSubmitError(null);
   }
 
   function revealIssue(issue: InvoiceWizardIssue) {
-    setStepError(issue.message);
+    // Validation blocks use a footer warning; hard failures keep the error tone.
+    setContinueHint(issue.message);
+    setStepError(null);
     setSubmitError(issue.step === previewStep ? issue.message : null);
     setStep(issue.step);
     setFocusFieldId(issue.fieldId);
@@ -587,20 +594,23 @@ export function InvoiceFormWizard({
       );
       if (result.error) {
         if (isMissingOpenIncomeStatementError(result.error) && paymentStepId != null) {
-          revealIssue({
-            step: paymentStepId,
-            fieldId: INVOICE_WIZARD_FIELDS.dailyIncome,
-            message: result.error,
-          });
+          setContinueHint(null);
+          setStepError(result.error);
+          setSubmitError(result.error);
+          setStep(paymentStepId);
+          setFocusFieldId(INVOICE_WIZARD_FIELDS.dailyIncome);
+          setFocusFieldKey((key) => key + 1);
           return;
         }
         setSubmitError(result.error);
         setStepError(null);
+        setContinueHint(null);
         return;
       }
 
       setSubmitError(null);
       setStepError(null);
+      setContinueHint(null);
 
       if (result.deferClose) {
         return;
@@ -688,10 +698,6 @@ export function InvoiceFormWizard({
   const registeredCostMismatchError = hasRegisteredCostMismatch
     ? t("invoices.wizard.validation.registeredCostMismatch")
     : null;
-  const policiesIssue =
-    includePolicies && !policiesUnavailable
-      ? findInvoiceWizardPoliciesIssue({ ...policiesAgreement, agreed: activePolicies.length === 0 || policiesAgreement.agreed }, t, previewStep)
-      : null;
   const saveDisabled = preparingSave || isSubmitting || documentsBusy || documentStage || policiesUnavailable || hasNegativeBalance || hasRegisteredCostMismatch;
   const bannerError =
     step === previewStep
@@ -741,10 +747,7 @@ export function InvoiceFormWizard({
   ) : showOpenEmployeesAction ? (
     <OpenEmployeesRecoveryAction />
   ) : undefined;
-  const currentStepWarning =
-    step < previewStep
-      ? findCurrentStepIssue(values)?.message ?? null
-      : policiesIssue?.message ?? null;
+  // Only show missing-field hints after Continue / step jump / save is blocked — not while typing.
   const footerNotice = bannerError ? (
     <InvoiceWizardNotice
       tone="error"
@@ -752,8 +755,8 @@ export function InvoiceFormWizard({
       message={bannerError}
       action={bannerErrorAction}
     />
-  ) : currentStepWarning ? (
-    <InvoiceWizardNotice tone="warning" variant="footer" message={currentStepWarning} />
+  ) : continueHint ? (
+    <InvoiceWizardNotice tone="warning" variant="footer" message={continueHint} />
   ) : null;
   const showPrint = allowPrint && Boolean(onPrint);
   const canApplyInvoiceDiscount = hasPermission(
@@ -835,6 +838,7 @@ export function InvoiceFormWizard({
       onChange={(next) => {
         setPoliciesAgreement(next);
         setStepError(null);
+        setContinueHint(null);
         setSubmitError(null);
       }}
       disabled={isSubmitting || documentsBusy || documentStage || preparingSave}

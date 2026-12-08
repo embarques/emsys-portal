@@ -17,7 +17,7 @@ test("loan entry uses dedicated create/payment mutations and retains failed paym
       plugins: [new webpackPackage.webpack.DefinePlugin({ "process.env": JSON.stringify({ NODE_ENV: "development" }) })],
       entry: path.join(fixtures, "loan-entry.tsx"), output: { path: directory, filename: "fixture.js" },
       resolve: { extensions: [".tsx", ".ts", ".js"], alias: { ...aliases, "@/lib/i18n$": path.join(fixtures, "print-signatures-i18n.ts"), "@": path.resolve("src") } },
-      module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: path.join(fixtures, "typescript-loader.mjs") }] },
+      module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: path.join(fixtures, "typescript-loader.cjs") }] },
     });
     await new Promise((resolve, reject) => compiler.run((error, stats) => error || stats?.hasErrors() ? reject(error ?? new Error(stats.toString({ all: false, errors: true }))) : resolve()));
     await new Promise((resolve) => compiler.close(resolve));
