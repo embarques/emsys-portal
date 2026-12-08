@@ -1,14 +1,28 @@
 import { AddTransactionWizard } from "@/components/accounting/add-transaction-wizard";
 import { createEmptyEmployeeForm, type Employee } from "@/lib/employees/types";
+import type { ReactNode } from "react";
 import { useState } from "react";
+import { Provider } from "react-redux";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DailyIncomeStatementForm } from "@/components/accounting/daily-income-statement-form";
 import { DailyIncomeTransactionForm } from "@/components/accounting/daily-income-transaction-form";
 import { FormKeyboardNavigation } from "@/components/forms/form-keyboard-navigation";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Branch } from "@/lib/branches/types";
 import type { ChartAccount, DailyIncomeJournalValues, JournalTransactionType } from "@/lib/accounting/daily-income/types";
 import { getTransactionFormSteps, type TransactionFormStep } from "@/lib/accounting/daily-income/transaction-workflow";
 import type { Invoice } from "@/lib/invoices/types";
+import { setAuthTransport } from "@/lib/store/auth/auth-slice";
+import { store } from "@/lib/store/store";
+
+// Matches tests/browser/fixtures/documents-auth.ts so useAccountingQueryEnabled can arm.
+store.dispatch(
+  setAuthTransport({
+    idToken: "fixture-token",
+    companyId: "test-company",
+    actorId: "test-user",
+  }),
+);
 
 const branches = [{ id: 1, code: "NY", name: "New York" }, { id: 2, code: "RD", name: "Dominican Republic" }] as Branch[];
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -23,6 +37,16 @@ const accounts = [
 const paymentMethods = [{ id: 1, name: "CASH" }, { id: 2, name: "CHECK" }, { id: 3, name: "ZELLE" }];
 const statementDefaults = { date: "2026-10-10", branchId: 1, branchCode: "NY", branchName: "New York", currency: "USD", rate: 1 };
 
+function DailyIncomeProviders({ children }: { children: ReactNode }) {
+  return (
+    <Provider store={store}>
+      <QueryClientProvider client={client}>
+        <TooltipProvider>{children}</TooltipProvider>
+      </QueryClientProvider>
+    </Provider>
+  );
+}
+
 export function DailyIncomeFixture({ transaction = false }: { transaction?: boolean }) {
   const [submitted, setSubmitted] = useState(0);
   const [step, setStep] = useState<TransactionFormStep | undefined>(
@@ -36,7 +60,7 @@ export function DailyIncomeFixture({ transaction = false }: { transaction?: bool
     paymentMethodId: 1, paymentMethodName: "CASH",
   }));
   return (
-    <QueryClientProvider client={client}>
+    <DailyIncomeProviders>
       <FormKeyboardNavigation />
       {transaction ? <>
         <DailyIncomeTransactionForm
@@ -55,7 +79,7 @@ export function DailyIncomeFixture({ transaction = false }: { transaction?: bool
         isSubmitting={false} onCancel={() => {}} onSubmit={() => setSubmitted((n) => n + 1)} />}
       <output id="submitted">{submitted}</output>
       <output id="step">{step}</output>
-    </QueryClientProvider>
+    </DailyIncomeProviders>
   );
 }
 
@@ -67,11 +91,16 @@ const wizardInvoices = [{
 export function DailyIncomeWizardFixture() {
   const [wizardPaymentMethods, setWizardPaymentMethods] = useState(paymentMethods);
   const [submitted, setSubmitted] = useState(0);
-  return <QueryClientProvider client={client}>
-    <AddTransactionWizard open presentation="tab" mode="add" employees={[{ ...createEmptyEmployeeForm(), id: 1, name: "Maria", department: "Office", title: "Clerk", active: true, branch: branches[0] } as Employee]}
-      statementBranchId={1} accounts={accounts} bankAccounts={[accounts[3], accounts[4], accounts[5]]} invoices={wizardInvoices} paymentMethods={wizardPaymentMethods} isSubmitting={false}
-      onSubmit={async () => { setSubmitted(n => n + 1); }} onCancel={() => {}} />
-    <output id="submitted">{submitted}</output>
-    <button type="button" onClick={() => setWizardPaymentMethods((methods) => methods.map((method) => ({ ...method })))}>Refresh payment methods</button>
-  </QueryClientProvider>;
+  return (
+    <DailyIncomeProviders>
+      {/* Tab presentation uses flex-1/min-h-0; give the harness a definite box so type tiles lay out. */}
+      <div className="@container flex h-[720px] w-full min-w-[1100px] flex-col">
+        <AddTransactionWizard open presentation="tab" mode="add" employees={[{ ...createEmptyEmployeeForm(), id: 1, name: "Maria", department: "Office", title: "Clerk", active: true, branch: branches[0] } as Employee]}
+          statementBranchId={1} accounts={accounts} bankAccounts={[accounts[3], accounts[4], accounts[5]]} invoices={wizardInvoices} paymentMethods={wizardPaymentMethods} isSubmitting={false}
+          onSubmit={async () => { setSubmitted(n => n + 1); }} onCancel={() => {}} />
+      </div>
+      <output id="submitted">{submitted}</output>
+      <button type="button" onClick={() => setWizardPaymentMethods((methods) => methods.map((method) => ({ ...method })))}>Refresh payment methods</button>
+    </DailyIncomeProviders>
+  );
 }
