@@ -156,6 +156,7 @@ export function PickupRoutesSelectionActions({
         selectedIds: pickups.map((order) => getOrderRecordId(order)),
         stopOrder: null,
         dailyRouteId: singleSelectedRouteId,
+        autoOptimize: false,
       });
       openTab("/appointments/map", t("orders.map.dailyRouteTitle"));
     } catch (mutationError) {

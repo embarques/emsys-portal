@@ -133,6 +133,8 @@ export const PERMISSIONS = {
   reportsView: { name: "canViewReport", resourceType: "report" },
     complaintsList: { name: "canListComplaint", resourceType: "complaint" },
   complaintsView: { name: "canViewComplaint", resourceType: "complaint" },
+  /** Own logged complaints only (`loggedBy` = self). Not company-wide browse. */
+  complaintsViewOwn: { name: "canViewOwnComplaint", resourceType: "complaint" },
   complaintsCreate: { name: "canCreateComplaint", resourceType: "complaint" },
   complaintsUpdate: { name: "canUpdateComplaint", resourceType: "complaint" },
   complaintsDelete: { name: "canDeleteComplaint", resourceType: "complaint" },

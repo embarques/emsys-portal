@@ -55,10 +55,11 @@ after(async () => {
   if (directory) await rm(directory, { recursive: true, force: true });
 });
 
-/** Flat one-click type tiles: Payment (search/create) | Surcharge | Discount. */
+/** Income → Invoice Payment; flat root Invoice Surcharge | Invoice Discount. */
 async function chooseInvoiceTransactionType(page, type) {
   const prefix = "accounting.dailyIncome.wizard.typeSelector";
   if (type === "PAYMENT" || type === "INITIAL-PAYMENT") {
+    await page.getByRole("button", { name: `${prefix}.groups.income`, exact: true }).click();
     await page.getByRole("button", { name: `${prefix}.groups.invoicePayment`, exact: true }).click();
     if (type === "INITIAL-PAYMENT") {
       await page.locator("#journal-invoice").click();
@@ -379,6 +380,7 @@ for (const width of [1280, 390]) {
   test(`separate invoice categories preserve payment entry at ${width}px`, async () => {
     const page = await fixture(width, "wizard", {styled: true});
     try {
+      await typeCategory(page, "income").click();
       await typeCategory(page, "invoicePayment").click();
       await page.locator("#journal-employee").click();
       await page.getByRole("option", {name: /Maria/}).click();
@@ -405,6 +407,7 @@ for (const width of [1280, 390]) {
 test("assigned to switches between employee and daily route segments", async () => {
   const page = await fixture(1280, "wizard", { styled: true });
   try {
+    await typeCategory(page, "income").click();
     await typeCategory(page, "invoicePayment").click();
     const employeeSegment = page.locator("#journal-employee-source-employee");
     const routeSegment = page.locator("#journal-employee-source-route");
@@ -429,6 +432,7 @@ test("assigned to switches between employee and daily route segments", async () 
 test("invalid transaction focuses the missing invoice without submitting", async () => {
   const page = await fixture(1280, "wizard", {styled: true});
   try {
+    await typeCategory(page, "income").click();
     await typeCategory(page, "invoicePayment").click();
     await page.locator("#journal-employee").click();
     await page.getByRole("option", {name: /Maria/}).click();
@@ -443,6 +447,7 @@ test("invalid transaction focuses the missing invoice without submitting", async
 test("changing transaction categories preserves the selected employee and payment method", async () => {
   const page = await fixture(1280, "wizard");
   try {
+    await typeCategory(page, "income").click();
     await typeCategory(page, "invoicePayment").click();
     await page.locator("#journal-invoice").click();
     await page.getByRole("option", { name: "accounting.dailyIncome.form.placeholders.createNewInvoice" }).click();
@@ -599,21 +604,27 @@ test("autofocused pickup reference skips Enter until typing or arrow navigation"
 
 const typeCategory = (page, key) => page.getByRole("button", { name: `accounting.dailyIncome.wizard.typeSelector.groups.${key}`, exact: true });
 
-test("transaction categories are one-click and open existing payment flows", async () => {
+test("transaction categories drill into leaves and open workflows", async () => {
   const page = await fixture(1280, "wizard", { styled: true });
+  const back = () => page.getByRole("button", { name: "accounting.dailyIncome.wizard.typeSelector.back", exact: true }).click();
   try {
-    assert.equal(await page.getByRole("button", { name: /^accounting\.dailyIncome\.wizard\.typeSelector\.groups\.invoice(Payment|Surcharge|Discount)$/ }).count(), 3, "invoice tiles");
-    assert.equal(await typeCategory(page, "otherIncome").count(), 1, "other income");
+    assert.equal(await page.getByRole("button", { name: /^accounting\.dailyIncome\.wizard\.typeSelector\.groups\.(income|expenses|transactions|loans|invoiceSurcharge|invoiceDiscount)$/ }).count(), 6, "root tiles");
+    assert.equal(await page.getByRole("button", { name: /^accounting\.dailyIncome\.wizard\.typeSelector\.groups\.(invoiceSurcharge|invoiceDiscount)$/ }).count(), 2, "flat invoice adjustment tiles");
+    await typeCategory(page, "income").click();
+    assert.equal(await page.getByRole("button", { name: /^accounting\.dailyIncome\.wizard\.typeSelector\.groups\.(invoicePayment|otherIncome)$/ }).count(), 2, "income leaves");
     await typeCategory(page, "invoicePayment").click();
     assert.equal(await page.locator("#journal-invoice").count(), 1, "invoicePayment opens discovery");
     const changeType = page.getByRole("button", { name: "accounting.dailyIncome.wizard.changeType", exact: true });
     await changeType.click();
+    await typeCategory(page, "loans").click();
     await typeCategory(page, "loanIssue").click();
     assert.equal(await page.locator("#loan-entry").textContent(), "issue");
     await changeType.click();
+    await typeCategory(page, "loans").click();
     await typeCategory(page, "loanPayment").click();
     assert.equal(await page.locator("#loan-entry").textContent(), "payment");
     await changeType.click();
+    await typeCategory(page, "transactions").click();
     await typeCategory(page, "inventoryPayment").click();
     assert.equal(await page.locator("#inventory-panel").textContent(), "inline");
     await page.getByRole("button", { name: "Start inventory save", exact: true }).click();
@@ -622,7 +633,10 @@ test("transaction categories are one-click and open existing payment flows", asy
   } finally { await page.close(); }
   const denied = await fixture(1280, "wizard", { inventoryAccess: "false", loanAccess: "false" });
   try {
+    await typeCategory(denied, "transactions").click();
     assert.equal(await typeCategory(denied, "inventoryPayment").isDisabled(), true);
+    await back();
+    await typeCategory(denied, "loans").click();
     assert.equal(await typeCategory(denied, "loanIssue").isDisabled(), true);
     assert.equal(await typeCategory(denied, "loanPayment").isDisabled(), true);
   } finally { await denied.close(); }
@@ -648,6 +662,7 @@ for (const width of [1280, 390]) {
 test("payment-method refetch preserves the open transaction and typed draft", async () => {
   const page = await fixture(1280, "wizard");
   try {
+    await typeCategory(page, "income").click();
     await typeCategory(page, "invoicePayment").click();
     await page.locator("#journal-invoice").click();
     await page.getByRole("option", { name: "accounting.dailyIncome.form.placeholders.createNewInvoice" }).click();
@@ -762,6 +777,7 @@ for (const width of [1280, 390]) {
   test(`new invoice shares compact amount layout at ${width}px`, async () => {
     const page = await fixture(width, "wizard", { styled: true });
     try {
+      await page.getByRole("button", { name: "accounting.dailyIncome.wizard.typeSelector.groups.income", exact: true }).click();
       await page.getByRole("button", { name: "accounting.dailyIncome.wizard.typeSelector.groups.invoicePayment", exact: true }).click();
       await page.locator("#journal-invoice").click();
       await page.getByRole("option", { name: "accounting.dailyIncome.form.placeholders.createNewInvoice" }).click();
@@ -889,6 +905,7 @@ for (const transactionType of ["SALES", "EXPENSE"]) {
       const page = await fixture(width, "wizard", { styled: true });
       try {
         if (transactionType === "SALES") {
+          await page.getByRole("button", { name: "accounting.dailyIncome.wizard.typeSelector.groups.income", exact: true }).click();
           await page.getByRole("button", { name: "accounting.dailyIncome.wizard.typeSelector.groups.otherIncome", exact: true }).click();
         } else {
           await page.getByRole("button", { name: "accounting.dailyIncome.wizard.typeSelector.groups.expenses", exact: true }).click();

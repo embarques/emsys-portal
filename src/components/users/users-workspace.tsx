@@ -485,13 +485,10 @@ export function UsersWorkspace() {
           title={t("users.title")}
           description={t("users.pages.description")}
           actions={
-            <>
-              <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
-              <Button onClick={openAddForm} disabled={isSaving}>
-                <Plus className="h-4 w-4" />
-                {t("users.actions.add")}
-              </Button>
-            </>
+            <Button onClick={openAddForm} disabled={isSaving}>
+              <Plus className="h-4 w-4" />
+              {t("users.actions.add")}
+            </Button>
           }
         />
       </div>
@@ -534,6 +531,9 @@ export function UsersWorkspace() {
             onFiltersOpenChange={setFiltersOpen}
             activeFilterCount={activeFilterCount}
             columnLayout={columnVisibility}
+            actions={
+              <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
+            }
             search={
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 <div className="min-w-0 flex-1">

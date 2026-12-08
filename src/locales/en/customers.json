@@ -19,6 +19,11 @@
   "addresses": {
     "sheetTitle": "Customer addresses",
     "addAddress": "Add new address",
+    "addDialogTitle": "Add new address",
+    "addDialogDescription": "Add an address for {{name}}. It will be selected automatically after you save.",
+    "editDialogTitle": "Update address",
+    "editDialogDescription": "Update the address for {{name}}. Choose a Google suggestion to verify the location.",
+    "editDialogMissing": "This address could not be found on the customer record.",
     "matchedBadge": "Matched",
     "primaryPrefix": "Primary:",
     "countBadge": "{{count}} addresses",
@@ -104,6 +109,22 @@
         "6m": "6 months",
         "1y": "1 year"
       }
+    }
+  },
+  "insights": {
+    "description": "Customer type mix and new customers for the selected timeframe.",
+    "typeMix": {
+      "title": "Customers by type",
+      "description": "Senders and receivers as a share of all customer records. Select a type for details.",
+      "chartLabel": "Customers by type",
+      "totalLabel": "Total customers",
+      "allCustomers": "All customer records",
+      "ofTotal": "{{percent}}% of customers",
+      "sliceLabel": "{{label}}: {{count}} ({{percent}}% of customers)",
+      "typeColumn": "Type",
+      "countColumn": "Count",
+      "shareColumn": "Share of customers",
+      "empty": "There are no customers yet."
     }
   },
   "columns": {

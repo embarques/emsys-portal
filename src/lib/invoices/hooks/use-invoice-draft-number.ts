@@ -35,7 +35,7 @@ export function useInvoiceDraftNumber() {
         if (mountedScope.current !== scope) { draft.unlock(); break; }
         current.current = draft;
         const [item] = await manageInvoicePool({
-          action: "reserve-draft", count: 1, requestId: draft.id, deviceId: draft.id,
+          action: "claim", count: 1, requestId: draft.id, deviceId: draft.id,
         });
         if (mountedScope.current !== scope) break;
         if (draft.recovering) {
@@ -60,7 +60,7 @@ export function useInvoiceDraftNumber() {
       const draft = current.current;
       if (!draft || draft.id !== proof.deviceId) throw new Error("Invoice session changed.");
       await manageInvoicePool({
-        action: "release-draft", deviceId: draft.id, requestId: draft.releaseRequestId,
+        action: "return", deviceId: draft.id, requestId: draft.releaseRequestId,
         items: [{ id: proof.id, token: proof.token }],
       });
       if (current.current === draft) finish();

@@ -56,7 +56,7 @@ test("desktop groups every action, keeps descriptions readable, and dispatches e
       Invoices: { "New invoice": "INITIAL-PAYMENT", "Invoice payment": "PAYMENT", Discount: "DISCOUNT", Surcharge: "SURCHARGE" },
       "Income & expenses": { Income: "SALES", Expense: "EXPENSE" },
       Inventory: { "Inventory movement": "INVENTORY", "Inventory payment": "INVENTORY-PAYMENT" },
-      Loans: { "New loan": "LOAN-ISSUE", "Loan payment": "LOAN-PAYMENT" },
+      Loans: { "New Loan": "LOAN-ISSUE", "Loan Payment": "LOAN-PAYMENT" },
       "Account transfers": { "Transfer between accounts": "TRANSFER" },
     };
     for (const [category, options] of Object.entries(categories)) {
@@ -75,7 +75,7 @@ test("restricted inventory and loan actions remain disabled", async () => {
   try {
     assert.equal(await page.getByRole("button", { name: "Inventory payment", exact: true }).isDisabled(), true);
     assert.equal(await page.getByRole("button", { name: "Inventory movement", exact: true }).isEnabled(), true);
-    for (const name of ["New loan", "Loan payment"]) assert.equal(await page.getByRole("button", { name, exact: true }).isDisabled(), true);
+    for (const name of ["New Loan", "Loan Payment"]) assert.equal(await page.getByRole("button", { name, exact: true }).isDisabled(), true);
     assert.equal(await page.locator("#selection").textContent(), "");
   } finally { await page.close(); }
 });

@@ -21,16 +21,13 @@ import { TableAdvancedFilterBuilder } from "@/components/app-shell/table-advance
 import { countCompleteFilterRows } from "@/lib/table/filter-builder";
 import { INVOICE_POOL_FILTER_FIELDS } from "@/lib/invoices/invoice-pool-filters";
 import { TableSearchInput } from "@/components/app-shell/table-search-input";
-import {
-  TableSelectionActionsMenu,
-  TableSelectionActionItem
-} from "@/components/app-shell/table-selection-actions-menu";
 import { TableSelectionToolbar } from "@/components/app-shell/table-selection-toolbar";
 import { useColumnVisibility } from "@/components/app-shell/use-column-visibility";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
-import { tableSelectionActionMenuStyles } from "@/lib/table/selection-action-styles";
+import { tableSelectionActionStyles } from "@/lib/table/selection-action-styles";
+import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -258,22 +255,28 @@ function ReservedInvoicePoolPanel() {
 
         {model.selected.length > 0 && <fieldset disabled={model.selectionLocked}>
           <TableSelectionToolbar selectedIds={model.selected.map(item => item.id)} pageRowIds={model.selectable.map(item => item.id)} totalCount={model.query.data?.remaining} onSelectedIdsChange={model.setSelectedIds} hideStandardActions actions={
-            <TableSelectionActionsMenu disabled={model.selectionLocked}>
-              <TableSelectionActionItem
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
                 disabled={model.selectionLocked || !model.canAssign || !model.canAssignSelection}
-                onSelect={openAssign}
-                className={tableSelectionActionMenuStyles.assign}
+                onClick={openAssign}
+                className={cn("whitespace-nowrap", tableSelectionActionStyles.assign)}
               >
                 {text("assign")}
-              </TableSelectionActionItem>
-              <TableSelectionActionItem
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
                 disabled={model.selectionLocked || !model.canAssign || !model.canReturnSelection}
-                onSelect={() => model.act("return")}
-                className={tableSelectionActionMenuStyles.caution}
+                onClick={() => model.act("return")}
+                className={cn("whitespace-nowrap", tableSelectionActionStyles.caution)}
               >
                 {text("return")}
-              </TableSelectionActionItem>
-            </TableSelectionActionsMenu>
+              </Button>
+            </>
           } />
         </fieldset>}
 

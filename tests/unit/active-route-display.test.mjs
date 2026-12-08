@@ -118,13 +118,14 @@ test("daily route table defaults sort by date descending on every server page an
     post: async (url, body) => { calls.push({ url, body }); return { data: [], total: 0 }; },
   });
   for (const page of [1, 2]) {
-    const params = buildActiveRouteListParams({ page, limit: 25, query: "", rows: [], routeType: "pickup", branchCode: "NY" });
+    const params = buildActiveRouteListParams({ page, limit: 25, query: "", rows: [], routeType: "pickup", branchCode: "NY", date: "2026-11-15" });
     await fetchActiveRoutes(params);
     const call = calls.at(-1);
     assert.equal(new URL(call.url, "https://fixture.invalid").searchParams.get("page"), String(page));
     assert.deepEqual(call.body.sort, [{ field: "date", direction: "desc" }]);
     assert.ok(JSON.stringify(call.body.filters).includes("branch.code"));
     assert.ok(JSON.stringify(call.body.filters).includes("routeType"));
+    assert.ok(JSON.stringify(call.body.filters).includes("2026-11-15"), "directory scopes the list to the browsed day");
   }
   await fetchActiveRoutes(buildActiveRouteListParams({ page: 1, query: "", rows: [], sort: "date:asc" }));
   assert.deepEqual(calls.at(-1).body.sort, [{ field: "date", direction: "asc" }]);

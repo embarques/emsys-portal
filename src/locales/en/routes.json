@@ -22,22 +22,28 @@
     "routeManager": "Define reusable route crews with a status, branch, and crew members for appointments and deliveries.",
     "pickupRoutes": "Set the working appointment route for a date: branch, vehicle, route crew, and crew roles.",
     "deliveryRoutes": "Set the working delivery route: container, exchange rate, route crew, crew roles, and date.",
-    "dailyRoutes": "Set up each day’s vehicle, crew, roles, and exchange rate. RD branches also require a container."
+    "dailyRoutes": "Browse today’s routes by default, or pick another day to review previous routes. RD branches also require a container."
+  },
+  "dateNavigation": {
+    "date": "Date",
+    "previousDay": "Previous day",
+    "nextDay": "Next day",
+    "today": "Today"
   },
   "routeManager": {
     "title": "Route crews"
   },
   "dailyRoutes": {
-    "title": "Today’s Routes",
+    "title": "Daily Routes",
     "editTitle": "Edit daily route",
     "addTabLabel": "Add daily route",
     "editTabLabel": "Edit {{name}}",
     "loading": "Loading daily route…",
     "notFound": "This daily route could not be found.",
-    "description": "Set today’s working route: choose branch, date, and an optional configuration, then confirm vehicle, crew, and roles. RD branches also need a container and exchange rate.",
+    "description": "Browse today’s working routes by default, or pick another day to review previous routes. Choose branch, date, vehicle, crew, and roles. RD branches also need a container and exchange rate.",
     "searchPlaceholder": "Search daily routes…",
     "searchNoun": "daily routes",
-    "empty": "No daily routes yet.",
+    "empty": "No daily routes for this date.",
     "emptyFiltered": "No daily routes match your search or filters.",
     "setActiveRoute": "New daily route",
     "pagination": "Showing {{shown}} of {{total}} daily routes",
@@ -87,7 +93,7 @@
     "description": "Set the working appointment route for this date. Choose the branch, vehicle, route crew, and crew roles.",
     "searchPlaceholder": "Search appointment routes…",
     "searchNoun": "appointment routes",
-    "empty": "No appointment routes yet.",
+    "empty": "No appointment routes for this date.",
     "emptyFiltered": "No appointment routes match your search or filters.",
     "setActiveRoute": "New appointment route",
     "pagination": "Showing {{shown}} of {{total}} appointment routes",
@@ -154,7 +160,7 @@
     "description": "Set the working delivery route. Choose the container, exchange rate, route crew, crew roles, and date.",
     "searchPlaceholder": "Search delivery routes…",
     "searchNoun": "delivery routes",
-    "empty": "No delivery routes yet.",
+    "empty": "No delivery routes for this date.",
     "emptyFiltered": "No delivery routes match your search or filters.",
     "setActiveRoute": "New delivery route",
     "pagination": "Showing {{shown}} of {{total}} delivery routes",

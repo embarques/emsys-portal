@@ -85,7 +85,7 @@ test("loan wizard validates, reviews, preserves fields on failure, and blocks du
     await dialog.getByRole("button", { name: "Next", exact: true }).click();
     await dialog.getByRole("heading", { name: "Review", exact: true }).waitFor();
     assert.equal(await dialog.getByText("$250.50", { exact: true }).count(), 3);
-    await dialog.getByRole("button", { name: "Create loan", exact: true }).click();
+    await dialog.getByRole("button", { name: "Register loan", exact: true }).click();
     await dialog.getByText("Loan could not be saved", { exact: true }).waitFor();
     await dialog.getByRole("button", { name: "Previous", exact: true }).click();
     assert.equal(await dialog.getByLabel("Reference number", { exact: true }).inputValue(), "LN-100");

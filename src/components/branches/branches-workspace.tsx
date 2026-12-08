@@ -7,7 +7,7 @@ import {
   Save,
 } from "lucide-react";
 
-import { BranchFormWizard } from "@/components/branches/branch-form-wizard";
+import { BranchForm } from "@/components/branches/branch-form";
 import { BranchViewSheet } from "@/components/branches/branch-view-sheet";
 import { DataTable } from "@/components/app-shell/data-table";
 import { TablePaginationControls } from "@/components/app-shell/table-pagination-controls";
@@ -363,15 +363,12 @@ export function BranchesWorkspace() {
         title={t("branches.title")}
         description={t("branches.pages.description")}
         actions={
-          <>
-            <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
-            {canCreate ? (
-              <Button onClick={openAddForm} disabled={isSaving}>
-                <Plus className="h-4 w-4" />
-                {t("branches.actions.add")}
-              </Button>
-            ) : null}
-          </>
+          canCreate ? (
+            <Button onClick={openAddForm} disabled={isSaving}>
+              <Plus className="h-4 w-4" />
+              {t("branches.actions.add")}
+            </Button>
+          ) : null
         }
       />
 
@@ -389,6 +386,9 @@ export function BranchesWorkspace() {
             onFiltersOpenChange={setFiltersOpen}
             activeFilterCount={activeFilterCount}
             columnLayout={columnVisibility}
+            actions={
+              <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
+            }
             search={
               <TableSearchInput
                 value={filters.query}
@@ -530,17 +530,12 @@ export function BranchesWorkspace() {
           }
         }}
       >
-        <CompactActionDialogContent
-          className={cn(
-            compactActionDialogFormClassName,
-            "max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] sm:max-w-3xl",
-          )}
-        >
+        <CompactActionDialogContent className={cn(compactActionDialogFormClassName, "sm:max-w-3xl")}>
           <CompactActionDialogHeader
             icon={formMode === "edit" ? Save : Plus}
             title={formMode === "edit" ? t("branches.form.editTitle") : t("branches.form.addTitle")}
           />
-          <BranchFormWizard
+          <BranchForm
             key={editingBranch?.id ?? "new"}
             initialValues={
               formMode === "edit" && editingBranch
@@ -551,8 +546,6 @@ export function BranchesWorkspace() {
             submitLabel={formMode === "edit" ? t("common.actions.saveChanges") : t("branches.actions.add")}
             isSubmitting={isSaving}
             externalError={formError}
-            presentation="dialog"
-            appearance="phone"
             onSubmit={saveBranch}
             onCancel={() => {
               setFormMode(null);
