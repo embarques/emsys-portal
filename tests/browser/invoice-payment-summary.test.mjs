@@ -98,8 +98,12 @@ test("invoice footer groups payment, surcharge, and discount actions", async () 
     assert.equal(await payment.count(), 1);
     assert.equal(await surcharge.count(), 1);
     assert.equal(await discount.count(), 1);
+    // Order and grouping matter; absolute sibling indexes drift when edit/comment
+    // actions or separators are added ahead of this financial block.
     const positions = await Promise.all([payment, surcharge, discount].map((item) => item.evaluate((node) => [...node.parentElement.children].indexOf(node))));
-    assert.deepEqual(positions, [4, 5, 6]);
+    assert.ok(positions[0] < positions[1] && positions[1] < positions[2], `expected payment → surcharge → discount, got ${positions}`);
+    assert.equal(positions[1] - positions[0], 1, "payment and surcharge must be contiguous");
+    assert.equal(positions[2] - positions[1], 1, "surcharge and discount must be contiguous");
     await surcharge.click();
     assert.equal(await page.getByLabel("Selected financial action").innerText(), "SURCHARGE");
   } finally { await page.close(); }
@@ -117,9 +121,12 @@ test("a fully pending receipt keeps the invoice open until it posts", async () =
   } finally { await page.close(); }
 });
 
-for (const [status, balance] of [["OPEN", 300], ["CLOSED", 0]]) {
+// Legacy APIs omit paymentSummary. amountPaid must agree with cost − balance so
+// getInvoiceBalanceAmount keeps the stored outstanding (it prefers charge-derived
+// totals when they disagree — see invoice-total unit coverage).
+for (const [status, balance, payment] of [["OPEN", 300, 700], ["CLOSED", 0, 1000]]) {
   test(`legacy ${status} invoice uses stored balance and omits pending row`, async () => {
-    const page = await fixture({ paidStatus: status, balance, paymentSummary: undefined });
+    const page = await fixture({ paidStatus: status, balance, payment, paymentSummary: undefined });
     try {
       assert.equal(await rowValue(page, "Outstanding Balance").innerText(), `$${balance}.00`);
       assert.equal(await page.getByText("Payments pending clearance", { exact: true }).count(), 0);
