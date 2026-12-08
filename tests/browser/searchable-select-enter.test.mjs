@@ -39,7 +39,7 @@ before(async () => {
       "@": path.resolve("src"),
     } },
     module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/,
-      use: path.resolve("tests/browser/fixtures/typescript-loader.mjs") }] },
+      use: path.resolve("tests/browser/fixtures/typescript-loader.cjs") }] },
   });
   await new Promise((resolve, reject) => compiler.run((error, stats) => {
     compiler.close(() => {

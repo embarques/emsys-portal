@@ -17,7 +17,6 @@ type WizardFieldProps = {
 export function WizardField({
   label,
   htmlFor,
-  required,
   className,
   action,
   children,
@@ -25,9 +24,8 @@ export function WizardField({
   return (
     <div className={cn("min-w-0 space-y-1", className)}>
       <div className="flex items-center justify-between gap-2">
-        <Label htmlFor={htmlFor} className={wizardLabelClassName(required)}>
+        <Label htmlFor={htmlFor} className={wizardLabelClassName()}>
           {label}
-          {required ? <span className="req"> *</span> : null}
         </Label>
         {action}
       </div>

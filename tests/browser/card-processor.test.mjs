@@ -25,7 +25,7 @@ test("card receipt switching removes bank selection and submits one processor re
         "@/lib/i18n$": path.join(fixtures, "i18n.ts"),
         "@": path.resolve("src"),
       } },
-      module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: path.join(fixtures, "typescript-loader.mjs") }] },
+      module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: path.join(fixtures, "typescript-loader.cjs") }] },
     });
     await new Promise((resolve, reject) => compiler.run((error, stats) => compiler.close(() => error || stats.hasErrors() ? reject(error ?? new Error(stats.toString({ all: false, errors: true }))) : resolve())));
     const script = await readFile(path.join(directory, "fixture.js"), "utf8");

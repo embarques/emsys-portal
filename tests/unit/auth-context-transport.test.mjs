@@ -194,3 +194,43 @@ test("old pending queries cannot repopulate the cleared cache after a scope chan
     assert.deepEqual(client.getQueryData(["invoices"]), ["company-b-data"]);
   } finally { stop(); client.clear(); }
 });
+
+test("company and branch switching: in-flight search rows never land in the new context", async () => {
+  // Priority case: start a directory search, switch company before it returns,
+  // and prove old rows / drafts never appear under the new tenant cache.
+  const f = fixture();
+  const client = new QueryClient();
+  const waiting = deferred();
+  const started = deferred();
+  const stop = f.subscribe(client);
+  try {
+    client.setQueryData(["directory-draft", "company-a"], { selectedIds: ["a1"], draft: "old-draft" });
+    const search = client.fetchQuery({
+      queryKey: ["customers", "search", "company-a", "branch-ny"],
+      queryFn: async () => {
+        started.resolve();
+        return waiting.promise;
+      },
+    });
+    const rejected = assert.rejects(search);
+    await started.promise;
+
+    f.login("company-b", "actor-a", "company-b-token");
+    assert.equal(client.getQueryCache().getAll().length, 0, "company switch must clear drafts and selections");
+    assert.equal(client.getQueryData(["directory-draft", "company-a"]), undefined);
+
+    client.setQueryData(["customers", "search", "company-b", "branch-rd"], [{ id: "b1", name: "RD only" }]);
+    waiting.resolve([{ id: "a1", name: "stale NY row from company-a" }]);
+    await rejected;
+
+    assert.deepEqual(
+      client.getQueryData(["customers", "search", "company-b", "branch-rd"]),
+      [{ id: "b1", name: "RD only" }],
+      "late company-a search must not overwrite company-b branch rows",
+    );
+    assert.equal(client.getQueryData(["customers", "search", "company-a", "branch-ny"]), undefined);
+  } finally {
+    stop();
+    client.clear();
+  }
+});

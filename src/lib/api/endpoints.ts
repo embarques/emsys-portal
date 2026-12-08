@@ -41,6 +41,9 @@ export const API_ENDPOINTS = {
     `/deliveries/${encodeURIComponent(dailyRouteId)}/invoices/${encodeURIComponent(invoiceId)}/receiver/signature`,
   EMBEDDED_BARCODES: "/barcodes/embedded",
   BARCODES: "/barcodes",
+  /** Clear daily-route assignment (`DELETE`; same effect as PUT `route: null`). */
+  BARCODE_ROUTE: (barcodeId: number | string) =>
+    `/barcodes/${encodeURIComponent(String(barcodeId))}/route`,
   /** Tenant barcode status catalog for pickers (labels:view). */
   BARCODES_STATUS_OPTIONS: "/barcodes/status-options",
   BARCODE_STATUSES: "/barcode-statuses",

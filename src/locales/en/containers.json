@@ -126,7 +126,12 @@
     "deleteTitle": "Delete container?",
     "deleteTitlePlural": "Delete containers?",
     "deleteOne": "This will permanently remove container {{name}}. {{cannotBeUndone}}",
-    "deleteMany": "This will permanently remove {{count}} selected containers. {{cannotBeUndone}}"
+    "deleteMany": "This will permanently remove {{count}} selected containers. {{cannotBeUndone}}",
+    "deleteCheckingBarcodes": "Checking for barcodes assigned to this container…",
+    "deleteBarcodesAssigned": "{{count}} barcode(s) are assigned to the selected container(s). Choose a new status for those barcodes before deleting.",
+    "deleteBarcodesBlocked": "Cannot delete yet. {{blocked}} barcode(s) cannot change status: {{reason}}",
+    "deleteStatusRequired": "Select a barcode status before deleting this container.",
+    "updatingBarcodes": "Updating barcodes…"
   },
   "filters": {
     "fields": {

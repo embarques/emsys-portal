@@ -244,6 +244,8 @@
       "createdCount": "{{count}} creadas",
       "retrievedCount": "{{count}} recuperadas",
       "assignedToRoute": "{{count}} etiqueta(s) asignada(s) a {{route}} (viaje {{trip}}).",
+      "assignedToRouteDeliveryReady": "{{count}} etiqueta(s) asignada(s) a {{route}} (viaje {{trip}}). Entregar está listo cuando la pieza muestre un id de entrega.",
+      "assignedToRouteNeedsDelivery": "{{count}} etiqueta(s) asignada(s) a {{route}} (viaje {{trip}}), pero Entregar no está listo — la pieza aún no tiene id numérico de entrega. Actualice la columna Entrega o reasigne una pieza que ya tenga viaje de entrega.",
       "readyToPrint": "Etiquetas listas para {{count}} código(s) de barras.",
       "refreshed": "Datos del manejador de etiquetas actualizados."
     },

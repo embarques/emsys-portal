@@ -17,7 +17,7 @@ test("change requests validate effective actions, serialize submits, preserve re
       plugins: [new webpackPackage.webpack.DefinePlugin({ "process.env": JSON.stringify({ NODE_ENV: "development" }) })],
       entry: path.join(fixtures, "change-requests.tsx"), output: { path: directory, filename: "fixture.js" },
       resolve: { extensions: [".tsx", ".ts", ".js"], alias: { ...aliases, "@": path.resolve("src") } },
-      module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: path.join(fixtures, "typescript-loader.mjs") }] },
+      module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: path.join(fixtures, "typescript-loader.cjs") }] },
     });
     await new Promise((resolve, reject) => compiler.run((error, stats) => error || stats?.hasErrors() ? reject(error ?? new Error(stats.toString({ all: false, errors: true }))) : resolve()));
     await new Promise(resolve => compiler.close(resolve));

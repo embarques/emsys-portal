@@ -244,6 +244,8 @@
       "createdCount": "{{count}} created",
       "retrievedCount": "{{count}} retrieved",
       "assignedToRoute": "{{count}} label(s) assigned to {{route}} (trip {{trip}}).",
+      "assignedToRouteDeliveryReady": "{{count}} label(s) assigned to {{route}} (trip {{trip}}). Deliver is ready when the piece shows a delivery id.",
+      "assignedToRouteNeedsDelivery": "{{count}} label(s) assigned to {{route}} (trip {{trip}}), but Deliver is not ready — no numeric delivery id on the piece yet. Refresh the Delivery column or reassign a piece that already has a delivery trip.",
       "readyToPrint": "Labels ready for {{count}} barcode(s).",
       "refreshed": "Label manager data refreshed."
     },

@@ -93,8 +93,7 @@ export function InvoicePoliciesStep({
 
         {!value.skipSignature && <div>
           <Label htmlFor="invoice-signature-pad" className="text-sm font-medium">
-            {t("invoices.wizard.policies.signatureLabel")}{" "}
-            <span className="text-destructive">*</span>
+            {t("invoices.wizard.policies.signatureLabel")}
           </Label>
           <p className="mt-1 text-sm text-muted-foreground">
             {t("invoices.wizard.policies.signatureHint")}

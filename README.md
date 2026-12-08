@@ -95,9 +95,13 @@ Restart the dev server after changing env files.
 
 Write payload builders live in `src/lib/api/payloads.ts` and each feature's `src/lib/<feature>/api/*-api.ts` file.
 
+## Portal tests
+
+Run `npm run test:unit` for unit tests and `npm run test:browser` for all local browser fixtures. The browser fixtures require Chromium (`npx playwright install chromium`) and use fixture data. `npm run test:keyboard` runs the two focused keyboard test files.
+
 ## Playwright integration tests
 
-End-to-end tests use **real Firebase login** and the **live EMSYS API** (no auth bypass). Full documentation:
+Playwright integration tests use an EMSYS dev session and an approved non-production EMSYS API.
 
 **[PLAYWRIGHT.md](./PLAYWRIGHT.md)**
 

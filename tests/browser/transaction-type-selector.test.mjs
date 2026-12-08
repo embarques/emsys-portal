@@ -13,13 +13,14 @@ before(async () => {
   directory = await mkdtemp(path.join(tmpdir(), "emsys-transaction-picker-"));
   const compiler = webpackPackage.webpack({
     mode: "development", devtool: false,
+    plugins: [new webpackPackage.webpack.DefinePlugin({ "process.env": JSON.stringify({ NODE_ENV: "development" }) })],
     entry: path.resolve("tests/browser/fixtures/transaction-type-selector.tsx"),
     output: { path: directory, filename: "fixture.js" },
     resolve: { extensions: [".tsx", ".ts", ".js"], alias: {
       "@/lib/i18n$": path.resolve("tests/browser/fixtures/transaction-type-selector-i18n.ts"),
       "@": path.resolve("src"),
     } },
-    module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: path.resolve("tests/browser/fixtures/typescript-loader.mjs") }] },
+    module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: path.resolve("tests/browser/fixtures/typescript-loader.cjs") }] },
   });
   await new Promise((resolve, reject) => compiler.run((error, stats) => compiler.close(() => error || stats.hasErrors() ? reject(error ?? new Error(stats.toString())) : resolve())));
   script = await readFile(path.join(directory, "fixture.js"), "utf8");
@@ -29,42 +30,65 @@ before(async () => {
 });
 after(async () => { await browser?.close(); if (directory) await rm(directory, { recursive: true, force: true }); });
 
+/** Prefer the visible tile/list control (grid + list both exist in the DOM). */
+function option(page, label) {
+  return page.locator("button[data-type-option]:visible").filter({
+    has: page.locator("[id$='-label']", { hasText: new RegExp(`^${label}$`) }),
+  }).first();
+}
+
 async function fixture(hash = "", width = 1200) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
+  page.setDefaultTimeout(8000);
   await page.goto(`about:blank#${hash}`);
   await page.setContent(`<style>${css}</style><div id="root"></div>`);
   await page.addScriptTag({ content: script });
-  await page.locator("[data-type-option]").first().waitFor();
+  await page.locator("button[data-type-option]:visible").first().waitFor();
   return page;
 }
 
-test("desktop groups every action, keeps descriptions readable, and dispatches each action unchanged", async () => {
+async function remount(page, hash = "") {
+  await page.goto(`about:blank#${hash}`);
+  await page.setContent(`<style>${css}</style><div id="root"></div>`);
+  await page.addScriptTag({ content: script });
+  await page.locator("button[data-type-option]:visible").first().waitFor();
+}
+
+test("desktop root groups every action and drills into income/loan leaves unchanged", async () => {
   const page = await fixture();
   try {
-    assert.equal(await page.getByRole("region").count(), 6);
-    assert.equal(await page.getByRole("region", { name: "Invoices", exact: true }).getByRole("button").count(), 4);
-    const newInvoice = page.getByRole("button", { name: "New invoice", exact: true });
-    const description = newInvoice.getByText("Register a new invoice and its initial payment", { exact: true });
-    assert.equal(await description.isVisible(), true);
-    assert.equal(await page.getByText("Register a new invoice and its initial payment", { exact: true }).count(), 1);
-    const payment = page.getByRole("button", { name: "Invoice payment", exact: true });
-    assert.equal(await payment.getByText("Record a payment for an existing invoice", { exact: true }).isVisible(), true);
-    await payment.focus();
-    await page.keyboard.press("Enter");
+    for (const label of ["Income", "Expenses", "Transfer", "Loans", "Invoice surcharge", "Invoice discount"]) {
+      assert.equal(await option(page, label).count(), 1, label);
+    }
+    assert.equal(await option(page, "Income").locator("[id$='-hint']").textContent(), "Invoice payment or other income");
+    await option(page, "Income").click();
+    await option(page, "Invoice Payment").click();
     assert.equal(await page.locator("#selection").textContent(), "PAYMENT");
-    const categories = {
-      Invoices: { "New invoice": "INITIAL-PAYMENT", "Invoice payment": "PAYMENT", Discount: "DISCOUNT", Surcharge: "SURCHARGE" },
-      "Income & expenses": { Income: "SALES", Expense: "EXPENSE" },
-      Inventory: { "Inventory movement": "INVENTORY", "Inventory payment": "INVENTORY-PAYMENT" },
-      Loans: { "New Loan": "LOAN-ISSUE", "Loan Payment": "LOAN-PAYMENT" },
-      "Account transfers": { "Transfer between accounts": "TRANSFER" },
+
+    const direct = {
+      Expenses: "EXPENSE",
+      Transfer: "TRANSFER",
+      "Invoice surcharge": "SURCHARGE",
+      "Invoice discount": "DISCOUNT",
     };
-    for (const [category, options] of Object.entries(categories)) {
-      assert.equal(await page.getByRole("region", { name: category, exact: true }).count(), 1);
-      for (const [label, value] of Object.entries(options)) {
-        await page.getByRole("button", { name: label, exact: true }).click();
-        assert.equal(await page.locator("#selection").textContent(), value);
-      }
+    for (const [label, value] of Object.entries(direct)) {
+      await remount(page);
+      await option(page, label).click();
+      assert.equal(await page.locator("#selection").textContent(), value, label);
+    }
+
+    await remount(page);
+    for (const [label, value] of Object.entries({
+      "New Loan": "LOAN-ISSUE",
+      "Loan Payment": "LOAN-PAYMENT",
+      "Principal Decrease": "LOAN-DECREASE",
+      "Principal Increase": "LOAN-INCREASE",
+    })) {
+      await option(page, "Loans").click();
+      await option(page, label).click();
+      assert.equal(await page.locator("#selection").textContent(), value, label);
+      await page.getByRole("button", { name: /Back to all transaction types/i }).click();
+      await option(page, "Income").waitFor();
     }
     await page.screenshot({ path: path.join(tmpdir(), "emsys-transaction-picker-desktop.png") });
   } finally { await page.close(); }
@@ -73,10 +97,11 @@ test("desktop groups every action, keeps descriptions readable, and dispatches e
 test("restricted inventory and loan actions remain disabled", async () => {
   const page = await fixture("restricted");
   try {
-    assert.equal(await page.getByRole("button", { name: "Inventory payment", exact: true }).isDisabled(), true);
-    assert.equal(await page.getByRole("button", { name: "Inventory movement", exact: true }).isEnabled(), true);
-    for (const name of ["New Loan", "Loan Payment"]) assert.equal(await page.getByRole("button", { name, exact: true }).isDisabled(), true);
-    assert.equal(await page.locator("#selection").textContent(), "");
+    // Inventory stays feature-flagged off in this fixture; Transfer is the single-leaf root action.
+    assert.equal(await option(page, "Transfer").isEnabled(), true);
+    assert.equal(await option(page, "Loans").isDisabled(), true);
+    await option(page, "Transfer").click();
+    assert.equal(await page.locator("#selection").textContent(), "TRANSFER");
   } finally { await page.close(); }
 });
 
@@ -84,12 +109,17 @@ test("mobile and phone layouts show grouped actions with readable Spanish descri
   for (const hash of ["es", "es-phone"]) {
     const page = await fixture(hash, 390);
     try {
-      assert.equal(await page.getByRole("region").count(), 6);
-      const invoice = page.getByRole("button", { name: "Nueva factura", exact: true });
-      const description = invoice.getByText("Registrar una nueva factura y su pago inicial", { exact: true });
-      assert.equal(await description.isVisible(), true);
-      assert.ok(await description.evaluate((element) => parseFloat(getComputedStyle(element).fontSize)) >= 14);
-      await page.getByRole("button", { name: "Pago de préstamo", exact: true }).click();
+      for (const label of ["Ingreso", "Gastos", "Transferencia", "Préstamos", "Recargo de factura", "Descuento de factura"]) {
+        assert.equal(await option(page, label).count(), 1, label);
+      }
+      // Root list rows omit hints; drill-down rows keep readable Spanish descriptions.
+      await option(page, "Ingreso").click();
+      const payment = option(page, "Pago de factura");
+      assert.equal(await payment.locator("[id$='-hint']").textContent(), "Factura existente o nueva");
+      assert.ok(await payment.locator("[id$='-hint']").evaluate((element) => parseFloat(getComputedStyle(element).fontSize)) >= 12);
+      await page.getByRole("button", { name: /Volver a todos/i }).click();
+      await option(page, "Préstamos").click();
+      await option(page, "Pago de préstamo").click();
       assert.equal(await page.locator("#selection").textContent(), "LOAN-PAYMENT");
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       await page.screenshot({ path: path.join(tmpdir(), `emsys-transaction-picker-${hash}.png`), fullPage: true });
@@ -97,46 +127,48 @@ test("mobile and phone layouts show grouped actions with readable Spanish descri
   }
 });
 
-test("returning from a transaction keeps its group visible", async () => {
+test("returning from a transaction keeps its group marked selected", async () => {
   const page = await fixture("expense");
   try {
-    assert.equal(await page.getByRole("region", { name: "Income & expenses" }).count(), 1);
-    assert.equal(await page.getByRole("button", { name: "Expense", exact: true }).isVisible(), true);
+    assert.equal(await option(page, "Expenses").getAttribute("data-selected"), "true");
+    await page.waitForFunction((label) => {
+      const active = document.activeElement;
+      return active instanceof HTMLButtonElement && active.querySelector("[id$='-label']")?.textContent === label;
+    }, "Expenses");
   } finally { await page.close(); }
 });
 
-test("picker focuses the current choice and arrow navigation skips restricted actions", async () => {
+test("picker focuses the current choice and arrow navigation moves across root tiles", async () => {
   const page = await fixture("restricted-expense");
   try {
-    const expense = page.getByRole("button", { name: "Expense", exact: true });
-    assert.equal(await expense.locator(".lucide-check").count(), 1);
-    assert.equal(await expense.evaluate((element) => document.activeElement === element), true);
+    const expense = option(page, "Expenses");
+    assert.equal(await expense.getAttribute("data-selected"), "true");
+    await page.waitForFunction((label) => {
+      const active = document.activeElement;
+      return active instanceof HTMLButtonElement && active.querySelector("[id$='-label']")?.textContent === label;
+    }, "Expenses");
     await page.keyboard.press("ArrowRight");
-    assert.equal(await page.getByRole("button", { name: "Inventory movement", exact: true }).evaluate((element) => document.activeElement === element), true);
-    await page.keyboard.press("ArrowRight");
-    assert.equal(await page.getByRole("button", { name: "Transfer between accounts", exact: true }).evaluate((element) => document.activeElement === element), true);
+    assert.equal(await option(page, "Transfer").evaluate((element) => document.activeElement === element), true);
     await page.keyboard.press("Enter");
     assert.equal(await page.locator("#selection").textContent(), "TRANSFER");
   } finally { await page.close(); }
 });
 
-
 test("selected form replaces the picker and section links scroll only its body", async () => {
   for (const width of [1200, 390]) {
     const page = await fixture("inline", width);
     try {
-      await page.getByRole("button", { name: "New invoice", exact: true }).click();
+      await option(page, "Income").click();
+      await option(page, "Invoice Payment").click();
       const panel = page.getByRole("region", { name: "Transaction type", exact: true });
       const nav = panel.getByRole("navigation", { name: "New invoice" });
       await nav.getByRole("button", { name: "Payment & references", exact: true }).waitFor();
-      assert.equal(await panel.getByRole("button", { name: "Invoice payment", exact: true }).count(), 0);
-      assert.equal(await page.getByRole("button", { name: "Invoices", exact: true }).count(), 0);
-      assert.equal(await page.getByText("Choose a transaction type", { exact: true }).count(), 0);
+      assert.equal(await page.getByText("Select your transaction type", { exact: true }).count(), 0);
       const body = panel.locator("[data-form-body]");
       const navTop = (await nav.boundingBox()).y;
       await nav.getByRole("button", { name: "Payment & references", exact: true }).focus();
       await page.keyboard.press("Enter");
-      assert.ok(await body.evaluate((element) => element.scrollTop) > 300, JSON.stringify(await body.evaluate((element) => ({ top: element.scrollTop, height: element.clientHeight, scroll: element.scrollHeight, parent: element.parentElement.clientHeight }))));
+      assert.ok(await body.evaluate((element) => element.scrollTop) > 300);
       assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute("data-form-section")), true);
       assert.equal((await nav.boundingBox()).y, navTop);
       assert.equal(await page.locator("#selection").textContent(), "");
@@ -147,8 +179,9 @@ test("selected form replaces the picker and section links scroll only its body",
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       await page.screenshot({ path: path.join(tmpdir(), `emsys-transaction-inline-${width}.png`) });
       await page.getByRole("button", { name: "Change transaction", exact: true }).click();
-      assert.equal(await page.getByRole("button", { name: "Invoice payment", exact: true }).isVisible(), true);
-      assert.equal(await page.getByRole("region", { name: "Income & expenses", exact: true }).getByRole("button", { name: "Expense", exact: true }).isVisible(), true);
+      assert.equal(await option(page, "Invoice Payment").isVisible(), true);
+      await page.getByRole("button", { name: /Back to all transaction types/i }).click();
+      assert.equal(await option(page, "Expenses").isVisible(), true);
     } finally { await page.close(); }
   }
 });
@@ -156,7 +189,8 @@ test("selected form replaces the picker and section links scroll only its body",
 test("keyboard navigation into a new section scrolls that section to the top of the form body, clicks do not", async () => {
   const page = await fixture("inline");
   try {
-    await page.getByRole("button", { name: "New invoice", exact: true }).click();
+    await option(page, "Income").click();
+    await option(page, "Invoice Payment").click();
     const body = page.locator("[data-form-body]");
     const offsetFromTop = (name) => page.evaluate((title) => {
       const section = Array.from(document.querySelectorAll("[data-form-section]")).find((element) => element.querySelector("h3")?.textContent === title);

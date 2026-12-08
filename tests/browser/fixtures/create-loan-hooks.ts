@@ -26,7 +26,17 @@ const fixtureBranch = { id: 1, name: "New York", code: "NY" };
 export function useCurrentUser() { return { data: { branch: fixtureBranch }, isLoading: false }; }
 export function useBranchPicker() { return { data: { items: [fixtureBranch] }, isLoading: false }; }
 export function useEmployeePicker() {
-  return { data: { items: [{ id: 1, name: "Ana", active: true }] }, isSuccess: true, isLoading: false };
+  // Two active employees so required SearchableSelect does not auto-default a single option.
+  return {
+    data: {
+      items: [
+        { id: 1, name: "Ana", active: true },
+        { id: 2, name: "Luis", active: true },
+      ],
+    },
+    isSuccess: true,
+    isLoading: false,
+  };
 }
 export function useEnsureEmployeeDetail() { return async () => ({ id: 1, name: "Ana" }); }
 export function useCreateEmployee() { return { mutateAsync: async (values: unknown) => values, isPending: false }; }

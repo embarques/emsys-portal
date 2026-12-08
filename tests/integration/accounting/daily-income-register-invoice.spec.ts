@@ -81,10 +81,10 @@ test.describe("Daily income register invoice", () => {
       }
     }
 
-    if (lastResponse && !lastResponse.ok() && lastResponse.status() === 403) {
-      test.skip(
-        true,
-        `POST /journals returned HTTP 403 on all tried branches (${branchCodes.join(", ")}). Register an invoice manually on http://127.0.0.1:3100, then set PLAYWRIGHT_DAILY_INCOME_INVOICE_NUMBER in .env.local.`,
+    if (lastResponse?.status() === 403) {
+      throw new Error(
+        `POST /journals returned HTTP 403. Check journal-create permission for the test account on branch ${lastBranch}.`,
+        { cause: lastError },
       );
     }
 

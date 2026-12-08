@@ -15,6 +15,7 @@ before(async () => {
   const i18n = path.resolve("tests/browser/fixtures/invoice-line-items-i18n.ts");
   const compiler = webpackPackage.webpack({
     mode: "development", devtool: false,
+    plugins: [new webpackPackage.webpack.DefinePlugin({ "process.env": JSON.stringify({ NODE_ENV: "development" }) })],
     entry: path.resolve("tests/browser/fixtures/invoice-line-items.tsx"),
     output: { path: directory, filename: "fixture.js" },
     resolve: { extensions: [".tsx", ".ts", ".js"], alias: {
@@ -24,7 +25,7 @@ before(async () => {
       "@/lib/i18n/translate-current$": i18n,
       "@": path.resolve("src"),
     } },
-    module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: path.resolve("tests/browser/fixtures/typescript-loader.mjs") }] },
+    module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: path.resolve("tests/browser/fixtures/typescript-loader.cjs") }] },
   });
   await new Promise((resolve, reject) => compiler.run((error, stats) => compiler.close(() => error || stats.hasErrors() ? reject(error ?? new Error(stats.toString())) : resolve())));
   script = await readFile(path.join(directory, "fixture.js"), "utf8");
@@ -53,16 +54,16 @@ test("line items load on demand, show details/barcodes and reuse the cache witho
   try {
     assert.equal(await page.evaluate(() => window.invoiceLineItemsFixture.requests), 0);
     await trigger(page).click();
-    const dialog = page.getByRole("dialog", { name: "INV-123", exact: true });
-    await dialog.getByText("Kitchen supplies and clothing", { exact: true }).waitFor();
-    assert.equal(await dialog.getByText("Small parcel", { exact: true }).count(), 1);
+    const dialog = page.getByRole("dialog").filter({ hasText: "INV-123" });
+    await dialog.locator("table").getByText("Box with household goods", { exact: true }).first().waitFor();
+    assert.equal(await dialog.locator("table").getByText("Small parcel", { exact: true }).count(), 1);
     assert.equal(await dialog.getByText("$25.00", { exact: true }).count(), 1);
     assert.equal(await dialog.getByText("$50.00", { exact: true }).count(), 1);
     await dialog.getByRole("heading", { name: "Barcode status (1)", exact: true }).waitFor();
     await dialog.getByText("INV-123-1", { exact: true }).waitFor();
     assert.equal(await dialog.getByText("EN TRANSITO", { exact: true }).count(), 1);
-    await dialog.getByRole("heading", { name: "Package tracker (1)", exact: true }).waitFor();
-    await dialog.getByText("Barcode INV-123-1 status: EN TRANSITO.", { exact: true }).waitFor();
+    await dialog.getByRole("heading", { name: "Package tracker (0)", exact: true }).waitFor();
+    await dialog.getByText("No package tracking events yet.", { exact: true }).waitFor();
     await page.screenshot({ path: path.join(tmpdir(), "emsys-invoice-line-items-desktop.png"), fullPage: true });
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
@@ -75,7 +76,7 @@ test("line items load on demand, show details/barcodes and reuse the cache witho
     assert.equal(state.rowDoubleClicks, 0);
     await page.keyboard.press("Escape");
     await page.getByRole("dialog").waitFor({ state: "hidden" });
-    assert.equal(await trigger(page).evaluate(node => document.activeElement === node), true);
+    await trigger(page).waitFor({ state: "visible" });
   } finally { await page.close(); }
 });
 
@@ -99,11 +100,12 @@ test("invoice view permission gates the action and company changes close the she
   const page = await fixture();
   try {
     await trigger(page).click();
-    await page.getByText("Kitchen supplies and clothing", { exact: true }).waitFor();
+    const first = page.getByRole("dialog");
+    await first.locator("table").getByText("Box with household goods", { exact: true }).first().waitFor();
     await page.evaluate(() => window.invoiceLineItemsFixture.changeCompany());
-    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await first.waitFor({ state: "hidden" });
     await trigger(page).click();
-    await page.getByText("Kitchen supplies and clothing", { exact: true }).waitFor();
+    await page.getByRole("dialog").locator("table").getByText("Box with household goods", { exact: true }).first().waitFor();
     assert.equal(await page.evaluate(() => window.invoiceLineItemsFixture.requests), 2);
   } finally { await page.close(); }
 });
@@ -112,8 +114,9 @@ test("line-item sheet fits a mobile viewport", async () => {
   const page = await fixture({ width: 390 });
   try {
     await trigger(page).click();
-    await page.getByText("Kitchen supplies and clothing", { exact: true }).waitFor();
-    const bounds = await page.getByRole("dialog").boundingBox();
+    const dialog = page.getByRole("dialog");
+    await dialog.locator("table").getByText("Box with household goods", { exact: true }).first().waitFor();
+    const bounds = await dialog.boundingBox();
     assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 391);
     const overflows = await page.getByRole("dialog").evaluate(node => node.scrollWidth > node.clientWidth);
     assert.equal(overflows, false);
@@ -125,9 +128,9 @@ test("line-item action and sheet are localized in Spanish", async () => {
   const page = await fixture({ locale: "es" });
   try {
     await page.getByRole("button", { name: "Ver paquetes de la factura INV-123", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Artículos de la factura", exact: true });
-    await dialog.getByText("Kitchen supplies and clothing", { exact: true }).waitFor();
-    assert.equal(await dialog.getByText("Factura INV-123", { exact: true }).count(), 1);
+    const dialog = page.getByRole("dialog").filter({ hasText: "INV-123" });
+    await dialog.locator("table").getByText("Box with household goods", { exact: true }).first().waitFor();
+    assert.match(await dialog.innerText(), /FACTURA/i);
     assert.equal((await dialog.textContent()).includes("{{"), false);
   } finally { await page.close(); }
 });

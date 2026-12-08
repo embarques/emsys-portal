@@ -1,6 +1,7 @@
-import ts from "typescript";
+const ts = require("typescript");
 
-export default function transpile(source) {
+/** CommonJS loader so Next's webpack can transpile fixture TS/TSX without ESM loader warnings. */
+module.exports = function transpile(source) {
   return ts.transpileModule(source, {
     fileName: this.resourcePath,
     compilerOptions: {
@@ -11,4 +12,4 @@ export default function transpile(source) {
       jsx: ts.JsxEmit.ReactJSX,
     },
   }).outputText;
-}
+};

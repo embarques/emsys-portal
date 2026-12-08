@@ -4,7 +4,7 @@ import test from "node:test";
 import ts from "typescript";
 
 function fixture(intent) {
-  const existing = { id: "edit-client", href: "/customers", number: 2,
+  const existing = { id: "edit-client", href: "/customers", number: 2, label: "Edit client",
     form: { feature: "customers", mode: "edit", entityId: "client", customerFormIntent: intent } };
   const state = { layoutTabs: { tabs: [existing], activeTabId: "edit-client" } };
   const actions = [], navigations = [];

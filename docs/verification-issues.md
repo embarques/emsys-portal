@@ -47,7 +47,5 @@ These are recheck targets, not claims of a fresh failing run.
 - Review remaining hook/ref/library lint warnings and their intentional
   suppressions before deciding whether a source change is needed; do not carry
   forward old warning counts as current results.
-- Resolve Node's TypeScript-loader/module warning without changing the package
-  module type solely to silence it.
 
 Use [PLAYWRIGHT.md](../PLAYWRIGHT.md) for setup and current test commands.

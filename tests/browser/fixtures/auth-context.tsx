@@ -3,10 +3,12 @@ import { createRoot } from "react-dom/client";
 import { Provider } from "react-redux";
 import { keepPreviousData, QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { AuthProvider, useAuth } from "@/providers/auth-provider";
+import { subscribeAuthQueryBoundary } from "@/lib/auth/utils/auth-query-boundary";
 import { store } from "@/lib/store/store";
 import { authBoundary } from "./auth-context-boundary";
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+subscribeAuthQueryBoundary(client);
 let pendingRefresh: Promise<string | null> | null = null;
 let pendingLogout: Promise<void> | null = null;
 let pendingDevLogin: Promise<string> | null = null;
@@ -15,6 +17,7 @@ function Inspect() {
   const rows = useQuery({ queryKey: ["invoices"], queryFn: () => new Promise<string>(() => {}), placeholderData: keepPreviousData });
   useEffect(() => {
     Object.assign(window, { authContextTest: { ...authBoundary,
+      _queryClient: client,
       signOut: auth.signOut,
       startLogout: () => { pendingLogout = auth.signOut(); },
       finishLogout: async () => { authBoundary.releaseLogout(); await pendingLogout; },
@@ -29,6 +32,19 @@ function Inspect() {
       setData: (value: string) => client.setQueryData(["invoices"], value),
       readData: () => client.getQueryData(["invoices"]) ?? null,
       state: () => store.getState().auth,
+      startInFlightSearch: () => {
+        let resolve: (rows: Array<{ id: string }>) => void = () => {};
+        const promise = new Promise<Array<{ id: string }>>((yes) => { resolve = yes; });
+        const pending = client.fetchQuery({
+          queryKey: ["slow-search", store.getState().auth.companyId ?? "company-a"],
+          queryFn: () => promise,
+        });
+        return {
+          pending,
+          resolve: (rows: Array<{ id: string }>) => resolve(rows),
+        };
+      },
+      hasQueryData: (key: unknown[]) => client.getQueryData(key) !== undefined,
     } });
   }, [auth]);
   return <><span id="invoice-data">{rows.data ?? "empty"}</span><output id="auth-status" data-ready={!auth.loading && !auth.roleLoading}>

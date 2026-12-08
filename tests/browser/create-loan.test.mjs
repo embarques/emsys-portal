@@ -27,10 +27,12 @@ before(async () => {
       "@/lib/branches/hooks/use-branches$": hooks,
       "@/lib/employees/hooks/use-employees$": hooks,
       "@/lib/users/hooks/use-users$": hooks,
+      // Loan employee field opens workspace tabs; stub so the fixture needs no Redux Provider.
+      "@/lib/layout/hooks/use-workspace-tabs$": path.resolve("tests/browser/fixtures/journal-workspace-tabs.ts"),
       "@/lib/i18n$": path.resolve("tests/browser/fixtures/print-signatures-i18n.ts"),
       "@": path.resolve("src"),
     } },
-    module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: path.resolve("tests/browser/fixtures/typescript-loader.mjs") }] },
+    module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/, use: path.resolve("tests/browser/fixtures/typescript-loader.cjs") }] },
   });
   await new Promise((resolve, reject) => compiler.run((error, stats) => {
     compiler.close(() => {
@@ -71,7 +73,6 @@ async function details(page) {
   await page.getByRole("option", { name: "Cash", exact: true }).click();
   await dialog.getByLabel("Principal amount", { exact: false }).fill("250.50");
   await dialog.getByLabel("Transaction date", { exact: false }).fill("2026-10-30");
-  await dialog.getByLabel("Reference number", { exact: true }).fill("LN-100");
   return dialog;
 }
 test("loan wizard validates, reviews, preserves fields on failure, and blocks duplicate submissions", async () => {
@@ -83,13 +84,12 @@ test("loan wizard validates, reviews, preserves fields on failure, and blocks du
     await details(page);
     assert.equal(await dialog.locator('input[type="date"]:visible').count(), 1);
     await dialog.getByRole("button", { name: "Next", exact: true }).click();
-    await dialog.getByRole("heading", { name: "Review", exact: true }).waitFor();
+    await dialog.getByRole("heading", { name: "Review", exact: true, level: 2 }).waitFor();
+    await dialog.getByLabel("Reference number", { exact: true }).fill("LN-100");
     assert.equal(await dialog.getByText("$250.50", { exact: true }).count(), 3);
     await dialog.getByRole("button", { name: "Register loan", exact: true }).click();
     await dialog.getByText("Loan could not be saved", { exact: true }).waitFor();
-    await dialog.getByRole("button", { name: "Previous", exact: true }).click();
     assert.equal(await dialog.getByLabel("Reference number", { exact: true }).inputValue(), "LN-100");
-    await dialog.getByRole("button", { name: "Next", exact: true }).click();
     await dialog.locator("form").evaluate(form => { form.requestSubmit(); form.requestSubmit(); });
     await dialog.waitFor({ state: "detached" });
     const submissions = await page.evaluate(() => window.loanSubmissions);

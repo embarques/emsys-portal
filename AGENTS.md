@@ -15,6 +15,26 @@ These rules are intended for:
 
 All agents and developers must follow this file when creating or modifying code.
 
+## Project
+
+- EMSYS Portal is the staff dashboard for a door-to-door shipping company. It supports appointments and pickups, shipment invoices and barcode tracking, routes and containers, inventory, and accounting. See [APP_CONTEXT.md](APP_CONTEXT.md) for business workflows.
+- The frontend uses Next.js 16, React 19, TypeScript, Tailwind CSS, and shadcn/ui. Firebase Authentication provides user identity. The separate Go/Gin `emsys-api` backend enforces permissions and manages tenant data in MongoDB.
+- Dashboard routes live in `src/app/(dashboard)/`, UI in `src/components/`, and feature hooks, API adapters, and schemas in `src/lib/<feature>/`. The shared Axios client and endpoint constants live in `src/lib/api/`, authentication in `src/lib/auth/`, and tests in `tests/`. Database changes belong in `emsys-api`. See [README.md](README.md) for the API contract reference.
+
+### Development commands
+
+| Task | Command |
+| --- | --- |
+| Run with a local EMSYS API on port 8080 | `npm run dev:local` |
+| Run with the configured remote API | `npm run dev` |
+| Unit tests | `npm run test:unit` |
+| Browser fixture regressions | `npm run test:browser` |
+| Keyboard regression tests | `npm run test:keyboard` |
+| Playwright integration tests | `npm run test:integration` against a non-production environment configured per [PLAYWRIGHT.md](PLAYWRIGHT.md) |
+| Lint | `npm run lint` |
+| Type check | `npx next typegen` followed by `npx tsc --noEmit` |
+| Production build | `npm run build` |
+
 ---
 
 # Quality, Performance, and Efficient Delivery
@@ -28,11 +48,15 @@ behavior for a faster-looking screen.
 
 * Read the applicable agent instructions and relevant feature/context documentation. Trace the page, feature hooks, schemas, API client, and backend contract before editing; reuse the existing architecture and UI patterns.
 * Check the working tree and related work first. Preserve user changes, stashes, and unrelated branches. Keep the diff focused; separate optional refactoring, dependency upgrades, and formatting churn.
+* Search for all usages of any shared component, hook, helper, schema, or API contract you intend to change.
+* For changes that touch several files, share a short plan and wait for approval before editing. Ask when an unclear requirement would materially change the implementation or expected behavior.
 * Identify the behavior that must remain stable: layouts, keyboard navigation, permissions, tenant/branch scope, forms, pagination, numeric/date/currency semantics, and API payload shapes. Do not guess endpoints or treat similarly named fields as substitutes.
 * Reproduce reported failures when practical and define observable acceptance criteria. Resolve routine choices using existing patterns and state material assumptions.
 
 ## Correctness and maintainability
 
+* Make the smallest change that completes the task. Keep unrelated refactors, renames, and deletions out of the diff.
+* Verify feature changes end to end across the UI and EMSYS API. Where a change involves persistence or authorization, verify the backend behavior and tenant or branch scope. Ask before adding dependencies or changing a database schema.
 * Keep business logic in the feature layer, server state in TanStack Query, global client context in Redux, and form state in React Hook Form/Zod. Do not introduce competing state or request systems.
 * Keep components and hooks focused and readable. Reuse established helpers and components; avoid duplicated business rules, speculative abstractions, broad type casts, and silent error handling.
 * Treat the API as authoritative for permissions and business invariants. Gate each fetch/action with its documented permission, including separate list/view/update grants and explicit legacy fallbacks. A hidden button does not replace backend enforcement.
@@ -49,15 +73,16 @@ behavior for a faster-looking screen.
 
 ## Work and validation efficiently
 
-* Search narrowly with `rg`; batch independent reads/checks and use the existing scripts. Run focused feature tests during implementation, followed by the relevant lint/type/build and integration checks. Repeat checks only after relevant changes or failures.
+* Search narrowly with `rg`; batch independent reads/checks and use the existing scripts. For application changes, run the relevant tests, lint, type check, and production build. Run the affected integration checks when the required non-production API and test account are available. Repeat checks only after relevant changes or failures.
 * Test observable behavior and meaningful failures: permission gates, tenant/context changes, payloads, mutation invalidation, duplicate submits, and keyboard/accessibility behavior where affected. Prefer focused regressions over snapshots or tests that only mirror implementation.
 * Use fixtures and approved non-production environments. Do not run live API mutation scripts against production as an incidental part of validation, and do not weaken auth or leave bypasses enabled to make tests pass.
+* Never weaken or delete tests to make them pass.
 * For documentation-only changes, validate the text, references, and final diff; do not invent application changes or unnecessary runtime tests. Report unavailable checks honestly rather than suppressing failures or claiming untested behavior works.
 
 ## Completion and handoff
 
 * Review the final diff for unrelated changes, exposed secrets, stale schemas, accidental layout changes, and performance regressions. Update cross-repository contract documentation when the boundary changes.
-* Report what changed, why, the checks actually run, performance evidence when relevant, and any remaining limitations. Distinguish local work, commits, merged changes, deployments, and backend permission seeding/cache refreshes.
+* Check each requested requirement against the implementation. Report the files changed, the checks actually run, performance evidence when relevant, and anything missing, stubbed, or untested. Distinguish local work, commits, merged changes, deployments, and backend permission seeding/cache refreshes.
 * Follow this repository's Git workflow: a documentation update does not grant blanket permission to commit, push, or merge. When a merge is requested, verify the intended PR/base and checks, preserve all features during conflict resolution, and delete the merged temporary branch locally and remotely where applicable.
 
 ---

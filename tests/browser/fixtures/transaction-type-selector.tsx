@@ -13,7 +13,7 @@ function InlineFixture() {
   useScrollFocusedSectionToTop(formRef, Boolean(type));
   return (
     <main style={{ height: 700 }} className="flex min-h-0 flex-col p-4">
-      <TransactionTypeSelector value={type} onChange={setType} onGroupChange={() => setType(null)}>
+      <TransactionTypeSelector value={type} formActive={Boolean(type)} onChange={setType} onGroupChange={() => setType(null)}>
         {type ? <div className="flex min-h-0 flex-1 flex-col">
           <button type="button" onClick={() => setType(null)}>Change transaction</button>
           <form ref={formRef} className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => { event.preventDefault(); document.getElementById("selection")!.textContent = "submitted"; }}>
@@ -39,6 +39,8 @@ createRoot(document.getElementById("root")!).render(location.hash.includes("inli
       appearance={location.hash.includes("phone") ? "phone" : "default"}
       inventoryPaymentEnabled={!location.hash.includes("restricted")}
       loanIssueEnabled={!location.hash.includes("restricted")}
+      loanIncreaseEnabled={!location.hash.includes("restricted")}
+      loanDecreaseEnabled={!location.hash.includes("restricted")}
       loanPaymentEnabled={!location.hash.includes("restricted")}
       onChange={(type) => { document.getElementById("selection")!.textContent = type; }}
     />

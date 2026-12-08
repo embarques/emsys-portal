@@ -65,27 +65,48 @@ test("rejected invoice updates produce a failed change row with previous values 
 
 test("bulk scan retains successful rows and continues after lookup and catalog write failures", async () => {
   const writes = [];
+  const savedStatuses = new Map();
+  let fail = true;
   const api = loadScanner({
     findInvoiceBarcodeByNumber: async number => {
-      if (number === "lookup-fails") throw new Error("Lookup unavailable");
-      return number === "catalog-fails" ? null : embedded(number);
+      if (fail && number === "lookup-fails") throw new Error("Lookup unavailable");
+      if (number === "catalog-fails") return null;
+      const row = embedded(number);
+      const saved = savedStatuses.get(number);
+      if (saved) {
+        row.barcode.statusId = saved.id;
+        row.barcode.statusName = saved.name;
+      }
+      return row;
     },
   }, {
     updateInvoiceBarcode: async (_id, _barcodeId, patch) => {
-      assert.deepEqual(Object.keys(patch).sort(), ["number", "status"]);
+      assert.deepEqual(Object.keys(patch).sort(), ["number", "scanDate", "status"]);
+      assert.equal(new Date(patch.scanDate).toISOString(), patch.scanDate);
       writes.push(patch.number);
+      savedStatuses.set(patch.number, patch.status);
       return { ...patch, id: 0, container: null, route: null, delivery: null };
     },
     fetchBarcodeByNumber: async number => ({ id: 1, number, status: { id: 1, name: "ALM-NY" }, container: null, route: null, delivery: null }),
-    updateBarcode: async () => { throw new Error("Update rejected"); },
+    updateBarcode: async (id, patch) => {
+      if (fail) throw new Error("Update rejected");
+      writes.push(patch.number);
+      return { ...patch, id, container: null, route: null, delivery: null };
+    },
   });
-  const rows = await api.applyBarcodeScanUpdates(["first", "lookup-fails", "catalog-fails", "last"], options, "Scanner user", translate);
+  const numbers = ["first", "lookup-fails", "catalog-fails", "last"];
+  const rows = await api.applyBarcodeScanUpdates(numbers, options, "Scanner user", translate);
   assert.deepEqual(rows.map(row => [row.barcode, row.success]), [
     ["first", true], ["lookup-fails", false], ["catalog-fails", false], ["last", true],
   ]);
   assert.deepEqual(writes, ["first", "last"]);
   assert.match(rows[1].message, /Lookup unavailable/);
   assert.match(rows[2].message, /Update rejected/);
+
+  fail = false;
+  const retried = await api.applyBarcodeScanUpdates(numbers, options, "Scanner user", translate);
+  assert.deepEqual(retried.map(row => row.success), [true, true, true, true]);
+  assert.deepEqual(writes, ["first", "last", "lookup-fails", "catalog-fails"]);
 });
 
 test("container changes fill Prev container and New container on the change row", async () => {

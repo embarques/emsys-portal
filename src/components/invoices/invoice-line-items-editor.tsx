@@ -309,7 +309,7 @@ function LineItemEntryFields({
     <div className="grid gap-4">
       <div className="space-y-2">
         <Label htmlFor={`${item.id}-description`} className={labelClass}>
-          {descriptionLabel} <span className="text-destructive">*</span>
+          {descriptionLabel}
         </Label>
         <InvoiceLineItemDescriptionCombobox
           id={`${item.id}-description`}
@@ -329,7 +329,7 @@ function LineItemEntryFields({
       <div className={cn("grid gap-4", isPhoneWizard ? "grid-cols-1" : "grid-cols-2 gap-3 md:grid-cols-4")}>
         <div className="min-w-0 space-y-2">
           <Label htmlFor={`${item.id}-quantity`} className={labelClass}>
-            {quantityLabel} <span className="text-destructive">*</span>
+            {quantityLabel}
           </Label>
           <Input
             id={`${item.id}-quantity`}
@@ -366,7 +366,7 @@ function LineItemEntryFields({
 
         <div className="min-w-0 space-y-2">
           <Label htmlFor={`${item.id}-unitPrice`} className={labelClass}>
-            {unitPriceLabel} <span className="text-destructive">*</span>
+            {unitPriceLabel}
           </Label>
           <Input
             id={`${item.id}-unitPrice`}

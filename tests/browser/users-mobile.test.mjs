@@ -16,11 +16,12 @@ before(async () => {
   directory = await mkdtemp(path.join(tmpdir(), "emsys-scroll-test-"));
   const compiler = webpackPackage.webpack({
     mode: "development", devtool: false,
+    plugins: [new webpackPackage.webpack.DefinePlugin({ "process.env": JSON.stringify({ NODE_ENV: "development" }) })],
     entry: path.resolve("tests/browser/fixtures/users-mobile.tsx"),
     output: { path: directory, filename: "fixture.js" },
     resolve: { extensions: [".tsx", ".ts", ".js"], alias: { "@/lib/i18n$": path.resolve("tests/browser/fixtures/users-i18n.ts"), "@": path.resolve("src") } },
     module: { rules: [{ test: /\.tsx?$/, exclude: /node_modules/,
-      use: path.resolve("tests/browser/fixtures/typescript-loader.mjs") }] },
+      use: path.resolve("tests/browser/fixtures/typescript-loader.cjs") }] },
   });
   await new Promise((resolve, reject) => compiler.run((error, stats) => {
     compiler.close(() => {

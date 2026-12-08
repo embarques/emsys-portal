@@ -4,6 +4,11 @@ import type { Barcode } from "@/lib/barcodes/types";
 const DELIVERABLE_STATUS_IDS = new Set([4, 5, 6]); // ALM-RD, DEV-RD, CONDUCE
 const DELIVERABLE_STATUS_NAMES = new Set(["ALM-RD", "DEV-RD", "CONDUCE"]);
 
+export type BarcodeDeliveryBlockReason =
+  | "missingInvoice"
+  | "status"
+  | "missingDelivery";
+
 export function isDeliverableBarcodeStatus(
   status: { id?: number; name?: string } | null | undefined,
 ): boolean {
@@ -22,15 +27,29 @@ export function isWarehouseDeliverableStatus(
   );
 }
 
+function hasNumericDeliveryId(barcode: Barcode | null | undefined): boolean {
+  const deliveryId = barcode?.delivery?.id;
+  return deliveryId != null && Number.isInteger(deliveryId) && deliveryId > 0;
+}
+
+/**
+ * Why Deliver cannot start. `null` means the piece is eligible.
+ * Trip number alone is never enough — completion requires numeric `delivery.id`.
+ */
+export function getBarcodeDeliveryBlockReason(
+  barcode: Barcode | null | undefined,
+): BarcodeDeliveryBlockReason | null {
+  if (!barcode?.invoiceId?.trim()) return "missingInvoice";
+  if (!isDeliverableBarcodeStatus(barcode.status)) return "status";
+  if (!hasNumericDeliveryId(barcode)) return "missingDelivery";
+  return null;
+}
+
 /**
  * Deliver is allowed from CONDUCE, ALM-RD, and DEV-RD when the piece has an
  * owning invoice and a numeric delivery (route trip or leftover membership).
  * Warehouse statuses are normalized to CONDUCE before the completion API runs.
  */
 export function canStartBarcodeDelivery(barcode: Barcode | null | undefined): boolean {
-  if (!barcode?.invoiceId?.trim()) return false;
-  if (!isDeliverableBarcodeStatus(barcode.status)) return false;
-
-  const deliveryId = barcode.delivery?.id;
-  return deliveryId != null && Number.isInteger(deliveryId) && deliveryId > 0;
+  return getBarcodeDeliveryBlockReason(barcode) == null;
 }
