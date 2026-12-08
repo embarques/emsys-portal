@@ -102,7 +102,7 @@ test("starting from amounts prefills assignment and clears invoice/payment", () 
   assert.equal(next.assigneeSource, "employee");
   assert.equal(next.invoiceId, undefined);
   assert.equal(next.invoiceNumber, undefined);
-  assert.equal(next.amount, 0);
+  assert.equal(next.amount, undefined);
   assert.notEqual(next.paymentMethodName, "Check");
   assert.equal(next.checkNumber, undefined);
   assert.equal(next.description, "");
@@ -135,14 +135,14 @@ test("starting from assignment keeps type only", () => {
   assert.equal(next.transactionType, "PAYMENT");
   assert.equal(next.employeeId, undefined);
   assert.equal(next.invoiceId, undefined);
-  assert.equal(next.amount, 0);
+  assert.equal(next.amount, undefined);
 });
 
 test("default continue prefills assignment and keeps shared payment method", () => {
   const next = batch.continueTransactionValues("PAYMENT", savedPayment, paymentMethods);
   assert.equal(next.employeeId, 42);
   assert.equal(next.invoiceId, undefined);
-  assert.equal(next.amount, 0);
+  assert.equal(next.amount, undefined);
   assert.equal(next.paymentMethodId, 2);
   assert.equal(next.paymentMethodName, "Check");
 });

@@ -86,6 +86,7 @@ type ApiVehicleRoute = {
   _id?: string | number;
   name?: string;
   routeType?: string;
+  tripNumber?: number | string | null;
   active?: boolean;
   date?: string;
   branch?: ApiBranchRef | null;
@@ -249,12 +250,14 @@ export function normalizeApiVehicleRoute(raw: unknown): ActiveRoute | null {
     rawType === "pickup" || rawType === "delivery" ? rawType : deriveRouteType(container);
 
   const dateRaw = String(item.date ?? "").trim();
+  const tripNumber = Number(item.tripNumber);
 
   return {
     ...captureApiTableFields(raw, ACTIVE_ROUTE_API_TABLE_FIELDS),
     id,
     name: String(item.name ?? "").trim(),
     routeType,
+    tripNumber: Number.isSafeInteger(tripNumber) && tripNumber > 0 ? tripNumber : undefined,
     container,
     date: dateRaw.includes("T") ? dateRaw.slice(0, 10) : dateRaw,
     branch: normalizeBranchRef(item.branch),

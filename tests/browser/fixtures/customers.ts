@@ -15,3 +15,12 @@ export function useCustomer() { return { data: customer, isFetching: false }; }
 export function useEnsureCustomerDetail() { return async () => customer; }
 
 export function useCustomerSearch() { return { data: { items: [customer] }, isFetching: false }; }
+
+export function useUpdateCustomer() {
+  return {
+    isPending: false,
+    async mutateAsync(): Promise<never> {
+      throw new Error("Unexpected customer update in a picker fixture");
+    },
+  };
+}

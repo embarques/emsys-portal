@@ -151,6 +151,10 @@ test("vehicle-route normalization preserves the generated trip number separately
   assert.equal(normalized.name, "2026-10-22_Truck 1_Basilio");
   assert.equal(normalized.tripNumber, 1);
   assert.equal(formatActiveRouteTripLabel(normalized), "01-70-26");
+  assert.equal(normalizeApiVehicleRoute(route({ tripNumber: 2 })).tripNumber, 2);
+  for (const tripNumber of [null, "", 0, -1, 1.5, "unassigned"]) {
+    assert.equal(normalizeApiVehicleRoute(route({ tripNumber })).tripNumber, undefined);
+  }
 });
 
 test("pickup daily routes display the API-generated name", () => {

@@ -92,7 +92,9 @@ const barcodePatch = {
  container: {id: 3, name: "Container"}, route: {id: "route-1", name: "Route"},
 };
 
-test("barcode scanner writes status, container and route with the fetched invoice revision", async () => {
+test("barcode scanner writes status, location, and scan time with the fetched invoice revision", async ({ mock }) => {
+ const scanDate = "2026-11-12T18:00:00.000Z";
+ mock.timers.enable({ apis: ["Date"], now: new Date(scanDate) });
  const invoice = barcodeInvoice();
  const untouched = structuredClone(invoice.invoiceDetails[0].barcodes[1]);
  const reads = [], writes = [];
@@ -105,7 +107,7 @@ test("barcode scanner writes status, container and route with the fetched invoic
  assert.equal(writes.length, 1);
  assert.equal(writes[0][0], reads[0][0]);
  assert.deepEqual(writes[0][2], {headers: {"If-Match": `"${version}"`}});
- assert.deepEqual(writes[0][1].invoiceDetails[0].barcodes, [barcodePatch, untouched]);
+ assert.deepEqual(writes[0][1].invoiceDetails[0].barcodes, [{ ...barcodePatch, scanDate }, untouched]);
  assert.equal(writes[0][1].invoiceNumber, "INV-1");
 });
 

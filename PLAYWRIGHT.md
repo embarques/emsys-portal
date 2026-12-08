@@ -6,7 +6,7 @@ End-to-end integration tests for the EMSYS portal. Tests run against a dedicated
 
 ## ⚠️ Daily Income not opening in the UI?
 
-Daily Income opens when you run a test under **`chromium`** (e.g. `opens the route in a workspace tab` or `registers an invoice`). Auth runs automatically in **`global-setup.ts`** before any test — you will not see a separate login test in the sidebar. The project currently has **16 integration tests** (chart of accounts + daily income + invoice create).
+Daily Income opens when you run a test under **`chromium`** (e.g. `opens the route in a workspace tab` or `registers an invoice`). Auth runs automatically in **`global-setup.ts`** before any test — you will not see a separate login test in the sidebar. The project currently has **17 integration tests** across Accounting and Invoices, including the opt-in external PDF test.
 
 | Step | What happens |
 |------|----------------|
@@ -81,7 +81,7 @@ The test verifies:
 
 **Data requirements:** at least one **container** and one **sender** in the API. When `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` is set, the sender must have a **verified** address (the test tries senders until validation passes).
 
-**Permissions:** the test user needs API permission to **create invoices** (`canCreateInvoice` or equivalent). If `POST /invoices` returns **HTTP 403**, the test **skips** with a clear message (same pattern as daily-income journal tests).
+**Permissions:** the test user needs API permission to **create invoices** (`canCreateInvoice` or equivalent). A **403** from invoice or journal creation fails the test.
 
 Helpers live in `tests/integration/invoices/invoices.fixture.ts`.
 
@@ -128,7 +128,7 @@ npm run test:integration                              # all integration tests
 npm run test:integration:invoices:invoice-create:ui   # invoice create in UI
 npm run test:integration:accounting                   # all accounting tests
 npm run test:integration:accounting:accounts          # chart of accounts only
-npm run test:integration:accounting:daily-income:transactions   # all 8 transaction types
+npm run test:integration:accounting:daily-income:transactions   # all 7 transaction types
 npm run test:integration:accounting:daily-income:transaction:register-invoice  # one type
 ```
 
@@ -184,7 +184,7 @@ The invoice create test (`tests/integration/invoices/invoice-create.spec.ts`) ex
 |-------------|---------|
 | Containers | At least one container must load in the step-1 picker |
 | Senders | At least one active sender; verified address when Google Maps is configured |
-| Permissions | **`POST /invoices`** must succeed for the test user (otherwise the spec skips on HTTP 403) |
+| Permissions | **`POST /invoices`** must succeed for the test user |
 
 Run it:
 
@@ -384,7 +384,6 @@ One test per journal type (title includes slug in brackets):
 | `apply-discount` | `[apply-discount] fills form and submits journal transaction` |
 | `apply-surcharge` | `[apply-surcharge] fills form and submits journal transaction` |
 | `transfer-account` | `[transfer-account] fills form and submits journal transaction` |
-| `register-loan` | `[register-loan] fills form and submits journal transaction` |
 
 ### Invoices — create wizard (`invoice-create.spec.ts`)
 
@@ -418,7 +417,7 @@ On failure, the report attaches a **curl** script to replay the API call (same a
 | `test:integration:accounting:daily-income:ui` | Daily income tests in UI |
 | `test:integration:accounting:daily-income:register-invoice` | Register invoice spec (terminal) |
 | `test:integration:accounting:daily-income:register-invoice:ui` | Register invoice in UI |
-| `test:integration:accounting:daily-income:transactions` | All 8 transaction-type tests |
+| `test:integration:accounting:daily-income:transactions` | All 7 transaction-type tests |
 | `test:integration:accounting:daily-income:transaction:register-invoice` | `[register-invoice]` only |
 | `test:integration:accounting:daily-income:transaction:register-invoice:ui` | `[register-invoice]` in UI |
 | `test:integration:accounting:daily-income:transaction:register-payment` | `[register-payment]` only |
@@ -427,7 +426,6 @@ On failure, the report attaches a **curl** script to replay the API call (same a
 | `test:integration:accounting:daily-income:transaction:apply-discount` | `[apply-discount]` only |
 | `test:integration:accounting:daily-income:transaction:apply-surcharge` | `[apply-surcharge]` only |
 | `test:integration:accounting:daily-income:transaction:transfer-account` | `[transfer-account]` only |
-| `test:integration:accounting:daily-income:transaction:register-loan` | `[register-loan]` only |
 | `test:integration:invoices` | All invoice integration specs |
 | `test:integration:invoices:invoice-create` | Invoice create wizard (terminal) |
 | `test:integration:invoices:invoice-create:ui` | Invoice create wizard in UI |
@@ -473,7 +471,7 @@ Tests target the **desktop workspace tab UI** (`?tab=N` URLs, tab bar, keep-aliv
 |--------|-----------|----------------|
 | `test:integration:accounting:daily-income` | `tests/integration/accounting/daily-income*.spec.ts` | Daily Income page, auth, closeout UI, register invoice, transaction types |
 | `test:integration:accounting:daily-income:register-invoice` | `daily-income-register-invoice.spec.ts` | Dedicated register-invoice E2E flow |
-| `test:integration:accounting:daily-income:transactions` | `daily-income-transaction-types.spec.ts` | All 8 transaction types (form + submit) |
+| `test:integration:accounting:daily-income:transactions` | `daily-income-transaction-types.spec.ts` | All 7 transaction types (form + submit) |
 | `test:integration:accounting:daily-income:transaction:*` | same | One transaction type per npm script |
 | `test:integration:accounting:accounts` | `chart-of-accounts.spec.ts` | Chart of Accounts list, create/delete |
 | `test:integration:invoices:invoice-create` | `invoice-create.spec.ts` | Invoices directory → add wizard → `POST /invoices` |
@@ -589,7 +587,7 @@ When the invoice create test saves on step 4, the EMSYS API returns:
 | HTTP | Meaning | What the test does |
 |------|---------|-------------------|
 | **201** / **200** | Created | Asserts success toast, wizard reset, invoice visible in directory search |
-| **403** | Forbidden (missing invoice create permission) | **Skips** with message to grant `canCreateInvoice` (or equivalent) |
+| **403** | Forbidden (missing invoice create permission) | **Fails** and attaches the request for inspection |
 | **401** | Missing/invalid bearer | Check dev session / `PLAYWRIGHT_TEST_*` credentials |
 
 The test waits for **`POST /invoices`** only (not `POST /invoices/search`). On failure, stdout and the Playwright report include a **curl** command with `Authorization: Bearer` and `x-company-id`.
@@ -598,7 +596,7 @@ If the wizard blocks on step 2 with an unverified sender message, pick a sender 
 
 ### Transaction type tests (one per journal type)
 
-`daily-income-transaction-types.spec.ts` runs **eight separate tests** — one for each transaction type in the Add transaction wizard:
+`daily-income-transaction-types.spec.ts` runs **seven live journal transaction tests**. The dedicated loan wizard has a local browser fixture in `tests/browser/create-loan.test.mjs`:
 
 | Slug | Transaction type |
 |------|------------------|
@@ -609,7 +607,6 @@ If the wizard blocks on step 2 with an unverified sender message, pick a sender 
 | `apply-discount` | Apply discount |
 | `apply-surcharge` | Apply surcharge |
 | `transfer-account` | Transfer account |
-| `register-loan` | Register loan |
 
 Each test title includes the slug in brackets (e.g. `[register-invoice] fills form and submits journal transaction`) so you can run them independently.
 
@@ -654,7 +651,7 @@ If curl returns `missing bearer token`, the header must be `Authorization: Beare
 
 **409 responses** do not print curl (expected conflict, not a bug).
 
-Account-based types (`register-expense`, `register-income`, `transfer-account`, `register-loan`) skip automatically if chart accounts are not available from the API.
+Account-based types (`register-expense`, `register-income`, `transfer-account`) skip automatically if chart accounts are not available from the API.
 
 ---
 

@@ -60,13 +60,6 @@ test.describe("Daily income transaction types", () => {
         throw error;
       }
 
-      if (!response.ok() && response.status() === 403) {
-        test.skip(
-          true,
-          `${spec.label}: POST /journals returned HTTP 403 — copy the curl command from stdout or the Playwright attachment.`,
-        );
-      }
-
       expect(response.ok(), `${spec.label} failed with HTTP ${response.status()}`).toBe(true);
       if (spec.slug === "register-invoice" && invoiceNumber) {
         await expectRegisterInvoiceSuccessToast(page, invoiceNumber);

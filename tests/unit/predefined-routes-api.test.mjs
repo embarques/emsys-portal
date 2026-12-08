@@ -268,11 +268,11 @@ test("predefined route filters and copy exist in English and Spanish with matchi
   }
 });
 
-test("predefined routes open from Appointments header, not the Routes submenu", () => {
+test("predefined routes remain reachable from Appointments and the Routes submenu", () => {
   const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
   const navigation = read("src/config/navigation.ts");
   const routesBlock = navigation.slice(navigation.indexOf("const routesItem"), navigation.indexOf("const customersItem"));
-  assert.doesNotMatch(routesBlock, /href: "\/predefined-routes"/);
+  assert.match(routesBlock, /href: "\/predefined-routes",[\s\S]*?permission: PERMISSIONS\.predefinedRoutesView/);
   assert.match(
     read("src/components/predefined-routes/predefined-routes-button.tsx"),
     /openTab\("\/predefined-routes"\)/,

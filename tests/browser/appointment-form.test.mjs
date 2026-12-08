@@ -68,7 +68,7 @@ async function fixture(width = 1280, kind = "select", settings = {}) {
   return page;
 }
 
-test("appointment form shows every section on one page and saves without receivers on desktop and mobile", async () => {
+test("appointment details and optional receiver step work on desktop and mobile", async () => {
   for (const width of [1280, 390]) {
     const page = await fixture(width, "appointment");
     try {
@@ -77,22 +77,24 @@ test("appointment form shows every section on one page and saves without receive
       await page.getByText("No appointment history yet.", { exact: true }).waitFor();
       await page.getByRole("button", { name: "Back to customer details" }).click();
       assert.equal(await page.locator("#date").isVisible(), true);
-      assert.equal(await page.locator('[id="receiver-receiver-1"]').isVisible(), true);
-      assert.equal(await page.locator('[id="receiver-receiver-2"]').isVisible(), true);
       const purposeGroup = page.getByRole("group", { name: "Purpose" });
       const dateBox = await page.locator("#date").boundingBox();
       const purposeBox = await purposeGroup.boundingBox();
       if (width >= 1280) assert.ok(purposeBox.x > dateBox.x + dateBox.width, "purpose sits in the right column");
       else assert.ok(purposeBox.y > dateBox.y, "sections stack on mobile");
+      await page.getByRole("button", { name: "Estimate", exact: true }).click();
+      await page.getByRole("button", { name: "Edit purpose 1: Estimate", exact: true }).waitFor();
+      await page.getByRole("switch", { name: "Skip receiver selection" }).click();
+      await page.getByRole("button", { name: "Continue", exact: true }).click();
+      await page.locator("#receiver-receiver-1").waitFor();
+      await page.locator("#receiver-receiver-2").waitFor();
       await page.getByRole("button", { name: "Remove receiver 2", exact: true }).click();
       await page.getByRole("button", { name: "Remove receiver 1", exact: true }).click();
-      assert.equal(await page.locator('[id^="receiver-"]').count(), 0);
-      await page.getByRole("button", { name: "Payment", exact: true }).click();
-      await page.getByRole("button", { name: "Edit purpose 1: Payment", exact: true }).waitFor();
+      assert.equal(await page.locator("#receiver-receiver-1, #receiver-receiver-2").count(), 0);
       await page.getByRole("button", { name: "Save appointment", exact: true }).click();
       const saved = JSON.parse(await page.locator("#appointment-saved").textContent());
       assert.deepEqual(saved.receivers, []);
-      assert.equal(saved.comments[0].purpose, "PAYMENT");
+      assert.equal(saved.comments[0].purpose, "ESTIMATE");
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     } finally { await page.close(); }
   }
@@ -140,7 +142,7 @@ test("take/pickup items ask only for quantity and Enter saves; the Other item as
     assert.equal(await quantity.evaluate((input) => input === document.activeElement), true);
     await page.keyboard.type("3");
     await page.keyboard.press("Enter");
-    await page.getByRole("button", { name: "Edit purpose 1: Pickup", exact: true }).getByText("Box × 3").waitFor();
+    await page.getByRole("button", { name: "Edit purpose 1: Pickup", exact: true }).getByText("3 × Box").waitFor();
     assert.equal(await page.getByLabel("Quantity", { exact: true }).count(), 0);
 
     await purposes.getByRole("button", { name: "Take", exact: true }).click();
@@ -155,14 +157,15 @@ test("take/pickup items ask only for quantity and Enter saves; the Other item as
 test("empty receiver templates can be added and are ignored on save", async () => {
   const page = await fixture(1280, "appointment", { emptyReceivers: "true" });
   try {
-    await page.getByRole("button", { name: "Payment", exact: true }).click();
-    await page.getByRole("switch", { name: /Skip receiver selection/i }).click();
+    await page.getByRole("button", { name: "Estimate", exact: true }).click();
+    await page.getByRole("switch", { name: "Skip receiver selection" }).click();
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     assert.equal(await page.locator('[id^="receiver-"]').count(), 1);
     await page.getByText("Receiver 1", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Add receiver", exact: true }).click();
     assert.equal(await page.locator('[id^="receiver-"]').count(), 2);
     await page.getByText("Receiver 2", { exact: true }).waitFor();
+    await page.keyboard.press("Escape");
     const save = page.locator("[data-wizard-primary]");
     assert.equal(await save.isDisabled(), false);
     await page.getByRole("button", { name: "Save appointment", exact: true }).click();
@@ -190,7 +193,11 @@ test("appointment address options follow the mouse and arrow keys before selecti
     assert.equal(await addresses.nth(1).evaluate((element) => element === document.activeElement), true);
     await addresses.nth(1).click();
     await page.getByRole("option").waitFor({ state: "hidden" });
-    await page.getByText("456 Broadway, New York, NY 10001, US", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Estimate", exact: true }).click();
+    await page.getByRole("button", { name: "Save appointment", exact: true }).click();
+    await page.waitForFunction(() => document.getElementById("appointment-saved").textContent !== "null");
+    const saved = JSON.parse(await page.locator("#appointment-saved").textContent());
+    assert.equal(saved.sender.addresses[saved.senderAddressIndex].id, "a2");
   } finally {
     await page.close();
   }

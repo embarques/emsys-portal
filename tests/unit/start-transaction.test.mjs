@@ -8,7 +8,7 @@ const open={id:7,status:"OPEN",date:"2026-10-27",branch:{id:2},currency:"USD",ra
 function harness({code="US",current=null,denied=[],create=async()=>open,fetchFailure}={}) {
  const calls=[];const states=[];const cleanup=[];const ready=[];
  const deps={
-  react:{useRef:(current)=>({current}),useState:(initial)=>{const i=states.length;states.push(initial);return [initial,(next)=>{states[i]=next;}];},useEffect:(effect)=>{cleanup.push(effect());}},
+  react:{useCallback:(callback)=>callback,useRef:(current)=>({current}),useState:(initial)=>{const i=states.length;states.push(initial);return [initial,(next)=>{states[i]=next;}];},useEffect:(effect)=>{cleanup.push(effect());}},
   "@tanstack/react-query":{useMutation:({mutationFn})=>({mutateAsync:mutationFn,isPending:false}),useQueryClient:()=>({fetchQuery:async()=>{calls.push("fetch");if(fetchFailure)throw fetchFailure;return current;},setQueryData:(key,value)=>calls.push(["cache",key,value]),invalidateQueries:async()=>{calls.push("invalidate");}})},
   "@/lib/auth/hooks/use-auth":{useAuth:()=>({companyId:"company",hasPermission:(name)=>!denied.includes(name)})},
   "@/lib/api/api-error":{normalizeApiError:(error)=>error},

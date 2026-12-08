@@ -34,13 +34,6 @@ test.describe("Invoice create wizard", () => {
       await attachInvoiceCreateCurl(testInfo, response);
     }
 
-    if (response.status() === 403) {
-      test.skip(
-        true,
-        "POST /invoices returned HTTP 403. Ensure the Playwright test user has invoice create permission.",
-      );
-    }
-
     expect(response.ok(), `Create invoice failed with HTTP ${response.status()}`).toBe(true);
     await logApiResponse(response, `create invoice #${invoiceNumber}`);
 

@@ -62,7 +62,7 @@ function fixture({ updateError, updateResponse, journalOverrides = {}, canUpdate
     "@/lib/accounting/daily-income/journal-form": form,
     "@/lib/auth/hooks/use-auth": { useAuth: () => ({ hasPermission: () => canUpdate }) },
     "@/lib/employees/hooks/use-employees": { useEmployeePicker: () => query({ items: [] }) },
-    "@/lib/invoices/hooks/use-invoices": { useInvoices: () => query({ items: [] }) },
+    "@/lib/invoices/hooks/use-invoices": { useInvoices: () => query({ items: [] }), useInvoice: () => query(undefined) },
     "@/lib/pickup-delivery-routes/hooks/use-pickup-delivery-routes": { useDailyRoutePicker: () => query({ items: [] }) },
     "@/lib/layout/hooks/use-workspace-tabs": { useWorkspaceTabs: () => ({ closeFormTabAndReturn: id => closed.push(id) }), useUpdateWorkspaceTabLabel: () => () => {} },
     "@/lib/i18n": { useTranslation: () => ({ t: key => key }) },
