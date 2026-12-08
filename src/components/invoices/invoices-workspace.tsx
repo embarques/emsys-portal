@@ -797,19 +797,6 @@ export function InvoicesWorkspace() {
                 <TableSelectionActionSeparator />
               ) : null}
             </>
-          ) : showAddComment && singleSelected ? (
-            <>
-              <TableSelectionActionItem
-                onSelect={() => openView(singleSelected, { comments: true })}
-                className={tableSelectionActionMenuStyles.note}
-              >
-                <MessageSquarePlus className="size-4" />
-                {t("invoices.view.actions.addComment")}
-              </TableSelectionActionItem>
-              {showInvoiceTransactions || showManageDocuments || showManageItems ? (
-                <TableSelectionActionSeparator />
-              ) : null}
-            </>
           ) : null}
           {showInvoiceTransactions && singleSelected ? (
             <InvoiceFinancialActionItems

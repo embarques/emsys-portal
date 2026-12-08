@@ -180,7 +180,7 @@ export function BarcodesWorkspace() {
   const { t } = useTranslation();
   const { toErrorMessage } = useUserError();
   const barcodeFilterFields = useBarcodeFilterFields();
-  const { notifyAdded, notifyDeleted, notifyUpdated, notifyError, notifySuccess } = useFeedback();
+  const { notifyDeleted, notifyUpdated, notifyError, notifySuccess } = useFeedback();
   const { openTab, openFormTab, isDesktopTabs } = useWorkspaceTabs();
   const { hasPermission } = useAuth();
   // Barcodes are owned by invoice line items; editing them opens the invoice editor.

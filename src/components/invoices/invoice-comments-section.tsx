@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, type FormEvent } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
 import { MessageSquare, MessageSquarePlus } from "lucide-react";
 
 import { RecordViewSheetSection } from "@/components/app-shell/record-view-sheet";
@@ -15,14 +17,18 @@ import {
   compactTableRowClassName,
 } from "@/components/ui/compact-table";
 import { Label } from "@/components/ui/label";
+import { isStaleMutation } from "@/lib/api/mutation-version";
+import { formatFormMutationError } from "@/lib/errors/form-mutation-error";
 import { formatInvoiceCommentDateTime } from "@/lib/invoices/display";
+import { invoiceCommentSchema } from "@/lib/invoices/schemas/invoice-comment.schema";
 import type { InvoiceComment } from "@/lib/invoices/types";
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 type InvoiceCommentsSectionProps = {
   comments: InvoiceComment[];
-  onAddComment: (description: string) => void | Promise<void>;
+  onAddComment?: (description: string) => Promise<void>;
+  canSubmit: boolean;
   /** Increment to scroll this section into view and focus the composer. */
   focusComposerRequest?: number;
 };
@@ -35,14 +41,22 @@ function isFilled(value: string): boolean {
 export function InvoiceCommentsSection({
   comments,
   onAddComment,
+  canSubmit,
   focusComposerRequest = 0,
 }: InvoiceCommentsSectionProps) {
   const { t } = useTranslation();
-  const [draft, setDraft] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const inputId = useId();
   const sectionRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const submitting = useRef(false);
+  const form = useForm({
+    resolver: zodResolver(invoiceCommentSchema),
+    defaultValues: { description: "" },
+  });
+  const { errors, isSubmitting } = form.formState;
+  const { ref: fieldRef, onChange: onFieldChange, ...field } = form.register("description");
+  const fieldError = errors.description?.message;
+  const error = fieldError ? t(fieldError) : errors.root?.message;
 
   useEffect(() => {
     if (!focusComposerRequest) return;
@@ -75,27 +89,26 @@ export function InvoiceCommentsSection({
     };
   }, [focusComposerRequest]);
 
-  async function handleSubmit() {
-    const description = draft.trim();
-    if (!description) {
-      setError(t("invoices.view.comments.validationRequired"));
-      return;
-    }
-    if (isSubmitting) return;
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!onAddComment || !canSubmit || submitting.current) return;
 
-    setIsSubmitting(true);
-    setError(null);
+    submitting.current = true;
     try {
-      await onAddComment(description);
-      setDraft("");
-    } catch (submitError) {
-      const message =
-        submitError instanceof Error && submitError.message.trim()
-          ? submitError.message
-          : t("invoices.view.comments.saveFailed");
-      setError(message);
+      await form.handleSubmit(async ({ description }) => {
+        try {
+          await onAddComment(description);
+          form.reset();
+        } catch (submitError) {
+          form.setError("root", {
+            message: isStaleMutation(submitError)
+              ? t("invoices.view.comments.stale")
+              : formatFormMutationError(submitError, t),
+          });
+        }
+      })(event);
     } finally {
-      setIsSubmitting(false);
+      submitting.current = false;
     }
   }
 
@@ -140,7 +153,7 @@ export function InvoiceCommentsSection({
                         {isFilled(createdBy) ? createdBy : empty}
                       </td>
                       <td className={cn(compactTableCellWrapClassName, "whitespace-pre-wrap")}>
-                        {isFilled(description) ? description : empty}
+                        {description || empty}
                       </td>
                     </tr>
                   );
@@ -149,46 +162,55 @@ export function InvoiceCommentsSection({
             </table>
           </CompactTableScroll>
         )}
-        <div className="border-t bg-muted/20 px-3 py-3">
-          <Label
-            htmlFor="invoiceComment"
-            className="min-h-0 py-0 text-xs font-medium text-muted-foreground"
-          >
-            {t("invoices.view.comments.addLabel")}
-          </Label>
-          <div
-            className={cn(
-              "mt-1.5 overflow-hidden rounded-lg border bg-background shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50",
-              error && "border-destructive focus-within:border-destructive focus-within:ring-destructive/20",
-            )}
-          >
-            <textarea
-              ref={textareaRef}
-              id="invoiceComment"
-              value={draft}
-              onChange={(event) => {
-                setDraft(event.target.value);
-                if (error) setError(null);
-              }}
-              rows={2}
-              disabled={isSubmitting}
-              className="block w-full resize-none bg-transparent px-3 pt-2.5 pb-1 text-sm outline-none placeholder:text-muted-foreground disabled:opacity-60"
-              placeholder={t("invoices.view.comments.placeholder")}
-            />
-            <div className="flex justify-end px-2 pb-2">
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => void handleSubmit()}
-                disabled={!draft.trim() || isSubmitting}
-              >
-                <MessageSquarePlus className="h-4 w-4" />
-                {t("invoices.view.comments.postAction")}
-              </Button>
+        {onAddComment ? (
+          <form className="border-t bg-muted/20 px-3 py-3" noValidate onSubmit={handleSubmit}>
+            <Label
+              htmlFor={inputId}
+              className="min-h-0 py-0 text-xs font-medium text-muted-foreground"
+            >
+              {t("invoices.view.comments.addLabel")}
+            </Label>
+            <div
+              className={cn(
+                "mt-1.5 overflow-hidden rounded-lg border bg-background shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50",
+                error && "border-destructive focus-within:border-destructive focus-within:ring-destructive/20",
+              )}
+            >
+              <textarea
+                {...field}
+                ref={(node) => {
+                  fieldRef(node);
+                  textareaRef.current = node;
+                }}
+                id={inputId}
+                onChange={(event) => {
+                  void onFieldChange(event);
+                  if (errors.root) form.clearErrors("root");
+                }}
+                aria-invalid={Boolean(fieldError)}
+                aria-describedby={error ? `${inputId}-error` : undefined}
+                required
+                rows={2}
+                readOnly={isSubmitting}
+                className="block w-full resize-none bg-transparent px-3 pt-2.5 pb-1 text-sm outline-none placeholder:text-muted-foreground disabled:opacity-60"
+                placeholder={t("invoices.view.comments.placeholder")}
+              />
+              <div className="flex justify-end px-2 pb-2">
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={!canSubmit || isSubmitting}
+                >
+                  <MessageSquarePlus className="h-4 w-4" />
+                  {t("invoices.view.comments.postAction")}
+                </Button>
+              </div>
             </div>
-          </div>
-          {error ? <p className="mt-1.5 text-xs text-destructive">{error}</p> : null}
-        </div>
+            <p id={`${inputId}-error`} aria-live="polite" className={error ? "mt-1.5 text-xs text-destructive" : "sr-only"}>
+              {error}
+            </p>
+          </form>
+        ) : null}
       </RecordViewSheetSection>
     </div>
   );

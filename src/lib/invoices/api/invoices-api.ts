@@ -487,7 +487,8 @@ function normalizeInvoiceLineItems(raw: unknown): InvoiceLineItem[] {
   });
 }
 
-function normalizeInvoiceComments(comments: ApiInvoiceComment[] = []): InvoiceComment[] {
+function normalizeInvoiceComments(comments: ApiInvoiceComment[] | undefined): InvoiceComment[] {
+  if (!Array.isArray(comments)) return [];
   return comments.flatMap((comment, index) => {
     if (!comment?.description?.trim()) return [];
     return [{

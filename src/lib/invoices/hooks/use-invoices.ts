@@ -218,20 +218,8 @@ export function useAddInvoiceComment() {
       queryClient.setQueryData<Invoice>(detailKey, (current) =>
         current && current.version !== input.version ? current : invoice,
       );
-      queryClient.setQueriesData({ queryKey: queryKeys.invoices.lists() }, (current) => {
-        if (!isInvoiceListResult(current)) return current;
-        const index = current.items.findIndex((row) =>
-          row.invoiceId === invoice.invoiceId && row.version === input.version,
-        );
-        if (index < 0) return current;
-        const items = current.items.slice();
-        items[index] = {
-          ...items[index],
-          version: invoice.version,
-          updatedAt: invoice.updatedAt,
-        };
-        return { ...current, items };
-      });
+      // The server owns updated-time and editor filters and sort order.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.invoices.lists() });
     },
     onError: async (error, { invoiceId }, contextVersion) => {
       if (!isStaleMutation(error) || contextVersion !== store.getState().auth.contextVersion) return;

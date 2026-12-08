@@ -143,6 +143,15 @@ Later Daily Income journals (payment / surcharge / discount) choose their own as
 
 Legacy `driver` identifies the pickup supervisor. Older clients can still supply `receivedBy` and `employee`. Historical invoices can lack pickup details. A reserved number has an assigned user (`allocation.userId`) and a device receipt timestamp (`receivedAt`). Both belong to the number handoff.
 
+Invoice comments are free-text notes owned by the invoice and can be posted from
+the invoice sheet in Invoices or Barcodes, including invoices without a linked
+appointment. Posting requires invoice view, invoice update and `canEditDirectly`.
+The Portal sends the invoice detail revision to `POST /invoices/{id}/comments`
+and shows the saved author and time. A stale save keeps the draft and refreshes
+the invoice so the user can review and retry. Where an invoice has no comments,
+the sheet can show historical appointment comments from its pickup reference.
+Deploy the API endpoint before deploying this Portal change.
+
 The invoice detail shows Payment Status and the posted Outstanding Balance in red while open. A positive `paymentSummary.pendingClearance` appears immediately below as Balance to be cleared in yellow. This amount is the sum of unsettled receipts.
 
 On the first invoice details step, **Responsible party** asks who picked up the items. **Me** uses the linked employee. **Supervisor** opens the employee picker and **Daily route** opens the route picker and uses the route’s supervisor. Existing assignment permissions apply. **Where will this invoice be paid?** lists every branch in the selected company. The selected branch is independent of the issuing branch and the Daily Income statement.

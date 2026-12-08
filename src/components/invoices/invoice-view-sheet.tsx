@@ -24,12 +24,6 @@ import {
   TableSelectionActionSeparator,
 } from "@/components/app-shell/table-selection-actions-menu";
 
-import { useAuth } from "@/lib/auth/hooks/use-auth";
-import { useFeedback } from "@/components/app-shell/feedback-provider";
-import { canAddInvoiceComment, formatLegacyInvoiceComments } from "@/lib/invoices/comments";
-import { useAddInvoiceComment } from "@/lib/invoices/hooks/use-invoices";
-import { useOrder } from "@/lib/orders/hooks/use-orders";
-import { changeRequestHref } from "@/lib/change-requests/utils/navigation";
 
 import { InvoiceLineItemsSection } from "@/components/invoices/invoice-line-items-section";
 import {
@@ -60,7 +54,13 @@ import {
   RecordViewSheetSection,
 } from "@/components/app-shell/record-view-sheet";
 import { RecordViewSheetTabs } from "@/components/app-shell/record-view-sheet-tabs";
+import { useFeedback } from "@/components/app-shell/feedback-provider";
 import { formatAuditDateTime } from "@/lib/audit/display";
+import { useAuth } from "@/lib/auth/hooks/use-auth";
+import { changeRequestHref } from "@/lib/change-requests/utils/navigation";
+import { canAddInvoiceComment, resolveInvoiceComments } from "@/lib/invoices/comments";
+import { useAddInvoiceComment } from "@/lib/invoices/hooks/use-invoices";
+import { useOrder } from "@/lib/orders/hooks/use-orders";
 import { formatOrderDateWithWeekday } from "@/lib/orders/display";
 import {
   formatInvoiceMoney,
@@ -240,14 +240,13 @@ export function InvoiceViewSheet({
   const { notifyAdded } = useFeedback();
   const canAddComment = canAddInvoiceComment(hasPermission);
   const addCommentMutation = useAddInvoiceComment();
-  const [activeTab, setActiveTab] = useState<InvoiceViewTab>(
-    initialTab ?? "overview",
-  );
+  const [activeTab, setActiveTab] = useState<InvoiceViewTab>(initialTab);
   const pickupView = PERMISSIONS.pickupsView;
+  const canReadPickup = hasPermission(pickupView.name, pickupView.resourceType);
   const { data: pickup } = useOrder(
     invoice?.pickupId ?? null,
     open && activeTab === "overview" && Boolean(commentVersion) &&
-      !invoice?.comments.length && hasPermission(pickupView.name, pickupView.resourceType),
+      !invoice?.comments.length && canReadPickup,
   );
   const [focusComposerRequest, setFocusComposerRequest] = useState(0);
   const allowRequestChange = hasPermission("canCreateChangeRequest", "change_request");
@@ -276,14 +275,7 @@ export function InvoiceViewSheet({
   const showEditInvoiceNumber = canEdit && canEditInvoiceNumber(invoice, canUseManualNumber);
   const paidStatus = resolveInvoicePaidStatus(invoice);
   const openTone = paidStatus === "open" ? "text-red-700 dark:text-red-300" : undefined;
-  const livePickupComments = invoice.comments.length === 0
-    ? formatLegacyInvoiceComments(pickup?.comments ?? [])
-    : [];
-  const comments = invoice.comments.length > 0
-    ? invoice.comments
-    : livePickupComments.length > 0
-      ? livePickupComments
-      : invoice.pickupComments ?? [];
+  const comments = resolveInvoiceComments(invoice, canReadPickup ? pickup?.comments : undefined);
   const empty = t("common.empty.dash");
   const containerLabel = getContainerLabelForInvoice(invoice);
   const pickupReference = invoice.pickupId?.trim()

@@ -230,3 +230,38 @@ test("assignable route lists filter old dates on the server without extra list r
  assert.match(requests[0][0], /vehicle-routes\/search/);
  assert.ok(JSON.stringify(requests[0][1]).includes('"field":"date","operator":"gte","value":"2026-11-06T00:00:00Z"'));
 });
+
+test("invoice comments use one versioned POST and retain server comment metadata", async () => {
+  const id = "650000000000000000000001";
+  const comment = {
+    id: "650000000000000000000002",
+    description: "Call before delivery.\nRing twice.",
+    createdAt: "2026-12-08T16:00:00Z",
+    createdBy: { id: 27, name: "Warehouse Clerk" },
+  };
+  const calls = [];
+  const api = loader({
+    post: async (...args) => {
+      calls.push(args);
+      return {
+        success: true,
+        data: {
+          id,
+          number: "INV-1",
+          version: newer,
+          comments: [comment],
+          pickup: { id: 77, comments: [{ description: "Legacy pickup text" }] },
+        },
+      };
+    },
+  })("src/lib/invoices/api/invoices-api.ts");
+
+  const invoice = await api.addInvoiceComment(id, comment.description, version);
+  assert.deepEqual(calls, [[
+    `/invoices/${id}/comments`,
+    { description: comment.description },
+    { headers: { "If-Match": `"${version}"` } },
+  ]]);
+  assert.equal(invoice.version, newer);
+  assert.deepEqual(invoice.comments, [{ ...comment, createdBy: "Warehouse Clerk" }]);
+});
