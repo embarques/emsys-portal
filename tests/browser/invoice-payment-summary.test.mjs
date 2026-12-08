@@ -23,7 +23,9 @@ before(async () => {
       "@/components/invoices/invoice-documents-section$": stubs,
       "@/components/invoices/invoice-activity-section$": stubs,
       "@/components/invoices/invoice-barcode-status-section$": stubs,
-      "@/components/invoices/invoice-comments-section$": stubs,
+      "@/components/app-shell/feedback-provider$": stubs,
+      "@/lib/invoices/hooks/use-invoices$": stubs,
+      "@/lib/orders/hooks/use-orders$": stubs,
       "@/components/invoices/invoice-package-tracker-section$": stubs,
       "@/components/invoices/invoice-payments-section$": stubs,
       "@/components/addresses/address-action-row$": stubs,
@@ -161,4 +163,46 @@ test("the void-instead explanation is translated", async () => {
   await page.getByRole("button", { name: "Eliminar", exact: true }).click();
   assert.equal(await page.getByText("Anule la factura en su lugar.", { exact: false }).count(), 1);
   await page.close();
+});
+
+test("posting an invoice comment validates its length and keeps a stale draft", async () => {
+  const page = await fixture({ staleComment: true });
+  try {
+    const input = page.getByRole("textbox", { name: "Add comment" });
+    const post = page.getByRole("button", { name: "Post comment", exact: true });
+    await page.getByRole("button", { name: "Add invoice comment", exact: true }).click();
+    await page.waitForFunction(() => document.activeElement?.tagName === "TEXTAREA");
+
+    await input.fill("🌴".repeat(2001));
+    await post.click();
+    await page.getByText("Enter no more than 2,000 characters.").waitFor();
+    assert.equal(await input.getAttribute("aria-invalid"), "true");
+    assert.equal(await page.evaluate(() => window.invoicePaymentSummaryFixture.commentSubmissions), undefined);
+
+    await input.fill("  Call before delivery.  ");
+    await post.click();
+    await page.getByText("The invoice changed.", { exact: false }).waitFor();
+    assert.equal(await input.inputValue(), "  Call before delivery.  ");
+    assert.deepEqual(await page.evaluate(() => window.invoicePaymentSummaryFixture.commentSubmissions), [
+      { invoiceId: "68f0000000000000000000a1", description: "Call before delivery.", version: "v1:" + "a".repeat(64) },
+    ]);
+    await page.evaluate(() => { window.invoicePaymentSummaryFixture.staleComment = false; });
+    await post.click();
+    await page.waitForFunction(() => document.querySelector("textarea")?.value === "");
+  } finally { await page.close(); }
+});
+
+test("invoice readers without direct edit access cannot post comments", async () => {
+  const page = await fixture({ canComment: false, comments: [{
+    id: "saved-comment", description: "Call after 3 PM.\nRing twice.", createdBy: "Warehouse Clerk",
+    createdAt: "2026-11-20T15:00:00Z",
+  }] });
+  try {
+    assert.equal(await page.getByRole("button", { name: "Add invoice comment", exact: true }).count(), 0);
+    assert.equal(await page.getByRole("textbox", { name: "Add comment" }).count(), 0);
+    const comment = page.getByRole("row").filter({ hasText: "Warehouse Clerk" });
+    assert.equal(await comment.count(), 1);
+    assert.equal(await comment.getByRole("cell").last().textContent(), "Call after 3 PM.\nRing twice.");
+    assert.match(await comment.getByRole("cell").first().textContent(), /11\/20\/2026|Nov 20, 2026/);
+  } finally { await page.close(); }
 });

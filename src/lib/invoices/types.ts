@@ -77,6 +77,9 @@ export type InvoiceLineItemBarcode = {
   scanDate?: string;
   createdAt?: string;
   createdBy?: string;
+  /** Last logistics update time when the API returns it on the embed. */
+  updatedAt?: string;
+  updatedBy?: string;
 };
 
 export type InvoiceLineItem = {
@@ -223,6 +226,7 @@ export type Invoice = ApiTableRecord & {
   receiver: OrderParty | null;
   lineItems: InvoiceLineItem[];
   comments: InvoiceComment[];
+  pickupComments?: InvoiceComment[];
   activity: InvoiceActivityEntry[];
   payments: InvoicePayment[];
   discount: number;

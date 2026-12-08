@@ -13,7 +13,7 @@ import {
   compactTableHeadRowClassName,
   compactTableRowClassName,
 } from "@/components/ui/compact-table";
-import { formatLabelTimestamp } from "@/lib/labels/display";
+import { formatAuditDateTime } from "@/lib/audit/display";
 import { buildInvoicePackageTrackerEntries } from "@/lib/invoices/package-tracker";
 import type { Invoice } from "@/lib/invoices/types";
 import { useTranslation } from "@/lib/i18n";
@@ -58,7 +58,7 @@ export function InvoicePackageTrackerSection({ invoice }: InvoicePackageTrackerS
             </thead>
             <tbody>
               {sortedTimeline.map((entry) => {
-                const dateTime = formatLabelTimestamp(entry.timestamp);
+                const dateTime = formatAuditDateTime(entry.timestamp);
                 return (
                   <tr key={entry.id} className={compactTableRowClassName}>
                     <td className={compactTableCellClassName}>

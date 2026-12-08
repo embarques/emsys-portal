@@ -9,6 +9,7 @@ import {
   PackageCheck,
   Printer,
   Route as RouteIcon,
+  RouteOff,
   ScanBarcode,
   Tag,
 } from "lucide-react";
@@ -59,6 +60,7 @@ type BarcodeViewSheetProps = {
   canChangeStatus?: boolean;
   canTransferContainer?: boolean;
   canAssignRoute?: boolean;
+  canUnassignRoute?: boolean;
   canEdit?: boolean;
   canDelete?: boolean;
   deliverDisabled?: boolean;
@@ -68,6 +70,7 @@ type BarcodeViewSheetProps = {
   changeStatusDisabled?: boolean;
   transferContainerDisabled?: boolean;
   assignRouteDisabled?: boolean;
+  unassignRouteDisabled?: boolean;
   editDisabled?: boolean;
   deleteDisabled?: boolean;
   onDeliver?: (barcode: Barcode) => void;
@@ -76,6 +79,7 @@ type BarcodeViewSheetProps = {
   onChangeStatus?: (barcode: Barcode) => void;
   onTransferContainer?: (barcode: Barcode) => void;
   onAssignRoute?: (barcode: Barcode) => void;
+  onUnassignRoute?: (barcode: Barcode) => void;
   onEdit?: (barcode: Barcode) => void;
   onDelete?: (barcode: Barcode) => void;
 };
@@ -91,6 +95,7 @@ export function BarcodeViewSheet({
   canChangeStatus = false,
   canTransferContainer = false,
   canAssignRoute = false,
+  canUnassignRoute = false,
   canEdit = false,
   canDelete = false,
   deliverDisabled = false,
@@ -100,6 +105,7 @@ export function BarcodeViewSheet({
   changeStatusDisabled = false,
   transferContainerDisabled = false,
   assignRouteDisabled = false,
+  unassignRouteDisabled = false,
   editDisabled = false,
   deleteDisabled = false,
   onDeliver,
@@ -108,6 +114,7 @@ export function BarcodeViewSheet({
   onChangeStatus,
   onTransferContainer,
   onAssignRoute,
+  onUnassignRoute,
   onEdit,
   onDelete,
 }: BarcodeViewSheetProps) {
@@ -124,6 +131,7 @@ export function BarcodeViewSheet({
   const showChangeStatus = Boolean(canChangeStatus && onChangeStatus);
   const showTransferContainer = Boolean(canTransferContainer && onTransferContainer);
   const showAssignRoute = Boolean(canAssignRoute && onAssignRoute);
+  const showUnassignRoute = Boolean(canUnassignRoute && onUnassignRoute);
   const showPrint = Boolean(canPrint && onPrint);
   const showSecondaryActionsMenu =
     showDeliver ||
@@ -131,6 +139,7 @@ export function BarcodeViewSheet({
     showChangeStatus ||
     showTransferContainer ||
     showAssignRoute ||
+    showUnassignRoute ||
     allowRequestChange;
   const showRecordActions = (canEdit && onEdit) || (canDelete && onDelete);
   const showFooter = showPrint || showSecondaryActionsMenu || showRecordActions;
@@ -294,6 +303,16 @@ export function BarcodeViewSheet({
                     >
                       <RouteIcon className="size-4" />
                       {t("barcodes.bulk.assignRoute")}
+                    </TableSelectionActionItem>
+                  ) : null}
+                  {showUnassignRoute ? (
+                    <TableSelectionActionItem
+                      disabled={actionsDisabled || unassignRouteDisabled}
+                      onSelect={() => onUnassignRoute?.(barcode)}
+                      className={tableSelectionActionMenuStyles.caution}
+                    >
+                      <RouteOff className="size-4" />
+                      {t("barcodes.bulk.unassignRoute")}
                     </TableSelectionActionItem>
                   ) : null}
                   {allowRequestChange ? (

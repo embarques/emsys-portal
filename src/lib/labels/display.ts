@@ -1,3 +1,4 @@
+import { formatAuditDateTime } from "@/lib/audit/display";
 import type { TranslateFn } from "@/lib/feedback/messages";
 
 export function getBarcodeStatusLabel(statusName: string, t: TranslateFn): string {
@@ -8,14 +9,9 @@ export function getBarcodeStatusLabel(statusName: string, t: TranslateFn): strin
   return translated === key ? trimmed : translated;
 }
 
+/** @deprecated Prefer `formatAuditDateTime` — kept for label updater result rows. */
 export function formatLabelTimestamp(iso: string): string {
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(iso));
+  return formatAuditDateTime(iso);
 }
 
 export function truncateBarcode(barcode: string): string {

@@ -405,3 +405,45 @@ performance claim. Include evidence directly, not links to inaccessible portal
 files. Distinguish verified controls, required implementation, publication and
 portal rollout. Keep failed/unverified/unimplemented variants open and return
 unresolved model questions before inventing a command or migration.
+
+## B20 — Invoice Package tracker needs append-only barcode status activity
+
+### Issue
+
+Invoice **Package tracker** is synthetic from the current barcode snapshot
+(`createdAt`, optional `scanDate` / `updatedAt`, current `status.name`). Each
+status write overwrites the live fields, so the portal can show at most
+**create + latest status**, not ALM-NY → EN TRANSITO → CONDUCE → DEV-RD as
+separate rows. `BARCODE_UPDATED` user-activity rows today only say
+`Barcode {id} was updated` and are not queryable by invoice with previous/next
+status payloads. Embeds also commonly return Go zero `scanDate`
+(`0001-01-01T00:00:00Z`), which the portal must treat as empty.
+
+### Expected result
+
+1. Every barcode status / route / container logistics change appends an immutable
+   activity entry with: barcode number + ObjectID, previous status, next status,
+   actor, timestamp, optional route/container refs, invoice id.
+2. Invoice Package tracker (and Label activity) can list that history newest-first
+   via invoice id or the invoice’s barcode ids — not by re-deriving from the
+   live snapshot alone.
+3. Zero timestamps are omitted or null in JSON (not `0001-01-01…`).
+4. Existing `BARCODE_UPDATED` / `barcodeRouteChange` events remain compatible;
+   status changes get structured fields (or a dedicated event type) rather than
+   opaque “was updated” prose only.
+
+### Suggested action
+
+#### API work
+
+1. Persist append-only logistics activity on status, route assign/unassign, and
+   container transfer (catalog + invoice-embed writers).
+2. Publish list/search filters: `invoice.id`, `barcodeId` / `number`, `eventType`,
+   `timestamp`.
+3. Stop emitting Go zero `scanDate` on embeds; omit or null when unset.
+4. Keep actor snapshots canonical (same as other activity writers).
+
+#### Portal follow-up (after API)
+
+Wire Package tracker to the activity feed; keep create-from-snapshot only as a
+fallback when no activity exists yet.

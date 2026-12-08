@@ -9,7 +9,7 @@ import {
 import { InvoiceViewSheet } from "@/components/invoices/invoice-view-sheet";
 import { Dialog } from "@/components/ui/dialog";
 import { useTranslation } from "@/lib/i18n";
-import type { Invoice, InvoicePaymentSummary } from "@/lib/invoices/types";
+import type { Invoice, InvoiceComment, InvoicePaymentSummary } from "@/lib/invoices/types";
 
 declare global {
   interface Window {
@@ -21,6 +21,10 @@ declare global {
       paidStatus: string;
       hasAccountingEntries?: boolean;
       canDelete?: boolean;
+      canComment?: boolean;
+      comments?: InvoiceComment[];
+      staleComment?: boolean;
+      commentSubmissions?: { invoiceId: string; description: string; version: string }[];
     };
   }
 }
@@ -47,7 +51,7 @@ function Fixture() {
     sender: { id: "1", name: "Sender Co", phones: [], addresses: [], orderAddressId: "" },
     receiver: null,
     lineItems: [],
-    comments: [],
+    comments: state.comments ?? [],
     activity: [],
     payments: [],
     createdAt: "2026-11-20T12:00:00Z",
@@ -69,7 +73,7 @@ function Fixture() {
         canDelete={state.canDelete ?? true}
         onManageItems={noop}
         onPrint={noop}
-        onAddComment={noop}
+        commentVersion={"v1:" + "a".repeat(64)}
         canRegisterTransactions
         onRegisterTransaction={(_invoice, type) => setFinancialAction(type)}
       />

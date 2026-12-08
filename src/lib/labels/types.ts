@@ -176,6 +176,12 @@ export const FALLBACK_BARCODE_STATUS_OPTIONS: BarcodeStatusOption[] = [
 ];
 
 /**
+ * Statuses offered when unassigning a daily route (warehouse RD vs returned RD).
+ * Resolved against the live status catalog when present.
+ */
+export const UNASSIGN_ROUTE_RETURN_STATUS_NAMES = ["ALM-RD", "DEV-RD"] as const;
+
+/**
  * Core delivery-workflow status ids the API refuses to delete
  * (`DEV-RD` / returned, `CONDUCE`, `ENTREGADO`).
  */
