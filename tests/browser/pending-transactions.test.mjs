@@ -22,6 +22,8 @@ before(async () => {
     output: { path: directory, filename: "fixture.js" },
     resolve: { extensions: [".tsx", ".ts", ".js"], alias: {
       "@/lib/auth/hooks/use-auth$": hooks,
+      // Some modules import AuthContext hooks directly from the provider path.
+      "@/providers/auth-provider$": hooks,
       "@/lib/api/client$": hooks,
       "@/lib/api/axios$": hooks,
       "@/lib/accounting/daily-income/hooks$": hooks,
@@ -63,25 +65,25 @@ async function fixture(flags = {}) {
   return page;
 }
 
-test("cross-page selection uses one method, summarizes and retries with a stable request id", async () => {
+test("cross-page selection summarizes and retries with a stable request id", async () => {
   const page = await fixture({ failReconcile: true });
   try {
     assert.equal(await page.evaluate(() => window.calls.filter(call => call.url.endsWith("/search")).length), 1);
     await page.getByRole("checkbox", { name: "Select R1", exact: true }).check();
-    assert.equal(await page.getByRole("checkbox", { name: "Select R3", exact: true }).isDisabled(), true);
-    assert.equal(await page.getByRole("checkbox", { name: "Select R3", exact: true }).isChecked(), false);
+    // Pending reconciliation allows mixed payment methods; method lock is clearance-only.
+    assert.equal(await page.getByRole("checkbox", { name: "Select R3", exact: true }).isDisabled(), false);
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await page.getByRole("checkbox", { name: "Select R2", exact: true }).check();
     const selected = page.getByText("Selected transactions", {exact: true}).locator("..");
     await selected.getByText("75.00", { exact: true }).waitFor();
     assert.ok(await page.evaluate(() => window.calls.some(call => call.url.endsWith("/summary") && call.body.ids?.length === 2)));
-    await page.getByRole("button", { name: "Reconcile selected", exact: true }).click();
-    await page.getByRole("heading", { name: "Reconcile selected transactions?", exact: true }).waitFor();
-    await page.getByRole("button", { name: "Reconcile selected", exact: true }).click();
+    await page.getByRole("toolbar").getByRole("button", { name: "Reconcile", exact: true }).click();
+    await page.getByRole("heading", { name: /Step 1 of 1:/ }).waitFor();
+    await page.getByRole("button", { name: "Reconcile Cash", exact: true }).click();
     await page.getByText("Temporary reconciliation failure").waitFor();
-    await page.getByRole("button", { name: "Reconcile selected", exact: true }).click();
+    await page.getByRole("button", { name: "Reconcile Cash", exact: true }).click();
     await page.getByText("All selected transactions are reconciled.", {exact: true}).waitFor();
-    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await page.getByRole("button", { name: "Close", exact: true }).click();
     const calls = await page.evaluate(() => window.calls.filter(call => call.url.endsWith("/reconcile")));
     assert.equal(calls.length, 2);
     assert.deepEqual(calls[0].body.ids, ["j1", "j2"]);
@@ -95,7 +97,7 @@ test("view permission allows selection and totals without reconciliation", async
   try {
     await page.getByRole("checkbox", { name: "Select R1", exact: true }).check();
     await page.getByText("Selected transactions", {exact: true}).locator("..").getByText("100.00", {exact: true}).first().waitFor();
-    assert.equal(await page.getByRole("button", { name: "Reconcile selected", exact: true }).count(), 0);
+    assert.equal(await page.getByRole("toolbar").getByRole("button", { name: "Reconcile", exact: true }).count(), 0);
     assert.equal(await page.evaluate(() => window.calls.some(call => call.url.endsWith("/reconcile"))), false);
   } finally { await page.close(); }
 });

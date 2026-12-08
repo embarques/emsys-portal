@@ -42,6 +42,7 @@ export function CustomerUnverifiedAddressAction({
               size="icon"
               className="size-7 shrink-0 text-amber-700 hover:bg-amber-500/15 hover:text-amber-800 dark:text-amber-300 dark:hover:text-amber-200"
               aria-label={action}
+              onMouseDown={(event) => event.stopPropagation()}
               onClick={(event) => {
                 event.stopPropagation();
                 setDialogOpen(true);

@@ -70,7 +70,7 @@ for (const width of [320,390,1280]) {
    const inputs=page.getByRole("dialog").getByRole("textbox");
    assert.deepEqual(await inputs.evaluateAll(nodes=>nodes.map(node=>node.value)),["Miami Sur","Kendall","33157","Cutler Bay","Homestead","33030"]);
    await page.getByRole("button",{name:"Cancel",exact:true}).click();
-   await page.getByRole("button",{name:"Add predefined route",exact:true}).click();
+   await page.getByRole("button",{name:"New predefined route",exact:true}).click();
    const dialog=page.getByRole("dialog");
    await dialog.getByLabel("Route name",{exact:false}).fill("Boston");
    await dialog.getByRole("textbox").nth(1).fill("Boston, 02119, Lynn");

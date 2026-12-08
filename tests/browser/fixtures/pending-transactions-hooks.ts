@@ -1,5 +1,14 @@
 export function useAuth() {
-  return { companyId: "company-a", hasPermission: (name: string) => name !== "canReconcileJournal" || !window.readOnly };
+  return {
+    companyId: "company-a",
+    user: { uid: "actor-a" },
+    email: "actor@example.test",
+    roleId: 1,
+    isAuthenticated: true,
+    permissionsLoading: false,
+    permissions: [] as { name: string; resourceType: string }[],
+    hasPermission: (name: string) => name !== "canReconcileJournal" || !window.readOnly,
+  };
 }
 export function useAccountingQueryEnabled() { return true; }
 export function useChartAccounts() { return { data: { items: [{ id: 1, name: "SALES", displayName: "Sales income", type: "REVENUE" }] } }; }

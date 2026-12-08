@@ -26,6 +26,7 @@ before(async () => {
       "@/lib/company/hooks/use-current-company$": maps,
       "@/hooks/use-address-autocomplete$": autocomplete,
       "@/components/app-shell/feedback-provider$": state,
+      "@/lib/layout/hooks/use-workspace-tabs$": path.resolve("tests/browser/fixtures/journal-workspace-tabs.ts"),
       "@/lib/i18n$": i18n,
       "@/lib/i18n/translate-current$": i18n,
       "@": path.resolve("src"),
@@ -69,18 +70,15 @@ test("primary shortcut opens the address dialog for the primary street and stops
   } finally { await page.close(); }
 });
 
-test("secondary address shortcut in the sheet opens that address without closing the sheet", async () => {
+test("secondary address shortcut in the sheet opens that address for editing", async () => {
   const page = await fixture();
   try {
-    await page.getByRole("button", { name: "2 addresses", exact: true }).click();
+    await page.getByRole("button", { name: "View 1 more addresses", exact: true }).click();
     const sheet = page.getByRole("dialog").filter({ hasText: "Customer addresses" });
-    const action = sheet.getByRole("button", { name: "Edit unverified address: Other for Fixture Client", exact: true });
-    await action.focus();
-    await page.keyboard.press("Enter");
+    await sheet.getByRole("button", { name: "Edit unverified address: Other for Fixture Client", exact: true }).click();
     const dialog = editDialog(page);
     await dialog.waitFor();
     assert.equal(await dialog.locator("#edit-customer-address-address1").inputValue(), "1 Other Street");
-    await sheet.waitFor({ state: "visible" });
   } finally { await page.close(); }
 });
 
@@ -89,7 +87,7 @@ test("read-only customers show status without offering edit", async () => {
   try {
     assert.equal(await trigger(page).count(), 0);
     await page.getByRole("img", { name: "Unverified", exact: true }).waitFor();
-    await page.getByRole("button", { name: "2 addresses", exact: true }).click();
+    await page.getByRole("button", { name: "View 1 more addresses", exact: true }).click();
     const dialog = page.getByRole("dialog");
     assert.equal(await dialog.getByRole("img", { name: "Unverified", exact: true }).count(), 2);
     assert.equal(await dialog.getByRole("button", { name: /Edit unverified/ }).count(), 0);

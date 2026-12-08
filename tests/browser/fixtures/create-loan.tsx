@@ -5,7 +5,7 @@ const branch = { id: 1, name: "New York", code: "NY" };
 function Fixture() {
   const [open, setOpen] = useState(true);
   return <CreateLoanDialog open={open} onOpenChange={setOpen} pending={false}
-    employees={[{ id: 1, name: "Ana" }]}
+    employees={[{ id: 1, name: "Ana" }, { id: 2, name: "Luis" }]}
     loanAccounts={[{ id: 2, name: "Employee loans", displayName: "Employee loans", type: "ASSET", description: "", systemAccount: false, branchAccount: true, default: false, branch }]}
     assetAccounts={[{ id: 3, name: "Cash", displayName: "Cash", type: "ASSET", description: "", systemAccount: false, branchAccount: true, default: false, branch }]}
     onSubmit={async values => {

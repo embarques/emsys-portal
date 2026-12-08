@@ -182,7 +182,11 @@ export function CustomerTableAddressCell({ customer, className }: CustomerTableA
 
   return (
     <>
-      <div className={cn("min-w-0", className)}>
+      <div
+        className={cn("min-w-0", className)}
+        onClick={(event) => event.stopPropagation()}
+        onDoubleClick={(event) => event.stopPropagation()}
+      >
         <div className="flex min-w-0 items-center gap-1.5">
           <TableStreetAddress
             address={primary}
