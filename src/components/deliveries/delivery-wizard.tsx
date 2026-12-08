@@ -193,6 +193,13 @@ export function DeliveryWizard({
             <p role="alert" className="p-6">
               {t("deliveries.deliver.unavailable")}
             </p>
+          ) : !target.delivery?.id ? (
+            <div className="space-y-4 p-6" role="alert">
+              <p>{t("deliveries.deliver.warehouseNeedsDelivery")}</p>
+              <Button type="button" variant="outline" onClick={close}>
+                {t("common.actions.close")}
+              </Button>
+            </div>
           ) : state.query.isPending ? (
             <p role="status" className="p-6">
               {t("common.loading")}

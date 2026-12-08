@@ -432,9 +432,9 @@ async function performBarcodeScanUpdate(
   try {
     const patch = {
       number: existing.number,
-      ...(options.changeStatus || assigningRoute
-        ? { status: payload.status, scanDate: timestamp }
-        : {}),
+      // Always stamp scanDate so invoice Package tracker can show logistics changes.
+      scanDate: timestamp,
+      ...(options.changeStatus || assigningRoute ? { status: payload.status } : {}),
       ...(options.changeContainer ? { container: payload.container } : {}),
       ...(options.changeRoute || clearingRoute ? { route: payload.route } : {}),
     };

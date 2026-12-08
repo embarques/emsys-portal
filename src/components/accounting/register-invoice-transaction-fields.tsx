@@ -57,9 +57,11 @@ import type { ActiveRoute } from "@/lib/pickup-delivery-routes/types";
 function computeInvoiceBalance(cost: unknown, discount: unknown, amount: unknown) {
   const parsedCost = typeof cost === "number" ? cost : Number(cost);
   const parsedDiscount = typeof discount === "number" ? discount : Number(discount ?? 0);
-  const parsedAmount = typeof amount === "number" ? amount : Number(amount);
-  if (!Number.isFinite(parsedCost) || !Number.isFinite(parsedAmount)) return null;
-  return Math.round((parsedCost - (Number.isFinite(parsedDiscount) ? parsedDiscount : 0) - parsedAmount) * 100) / 100;
+  // Blank paid stays empty in the input but counts as $0 for the running balance.
+  const parsedAmount = typeof amount === "number" ? amount : Number(amount ?? 0);
+  if (!Number.isFinite(parsedCost)) return null;
+  const paid = Number.isFinite(parsedAmount) ? parsedAmount : 0;
+  return Math.round((parsedCost - (Number.isFinite(parsedDiscount) ? parsedDiscount : 0) - paid) * 100) / 100;
 }
 
 const EMPTY_ACCOUNTS: ChartAccount[] = [];
@@ -251,10 +253,6 @@ export function RegisterInvoiceTransactionFields({
     setValue("receiverId", customer.id, { shouldValidate: true });
     setValue("receiverName", customer.name, { shouldValidate: true });
   });
-
-  useEffect(() => {
-    if (amount == null) setValue("amount", 0);
-  }, [amount, setValue]);
 
   useEffect(() => {
     if (paymentMethods.length === 0) return;
@@ -796,15 +794,15 @@ export function RegisterInvoiceTransactionFields({
         autoComplete="off"
         placeholder={t("accounting.dailyIncome.form.placeholders.amount")}
         className={cn("tabular-nums", stackedAmounts && "text-right")}
-        value={discountDraft ?? formatMoneyFormDisplayValue(invoiceDiscount ?? 0)}
+        value={discountDraft ?? formatMoneyFormDisplayValue(invoiceDiscount)}
         onFocus={(event) => {
-          setDiscountDraft(formatMoneyFormEditValue(invoiceDiscount ?? 0));
+          setDiscountDraft(formatMoneyFormEditValue(invoiceDiscount));
           selectFormFieldTextOnFocus(event);
         }}
         onChange={(event) => {
           const next = event.target.value;
           setDiscountDraft(next);
-          setInvoiceAmountValue("invoiceDiscount", moneyFormSetValueAs(next) ?? 0);
+          setInvoiceAmountValue("invoiceDiscount", moneyFormSetValueAs(next));
         }}
         onBlur={() => setDiscountDraft(null)}
         aria-invalid={Boolean(errors.invoiceDiscount)}
@@ -847,8 +845,7 @@ export function RegisterInvoiceTransactionFields({
           onChange={(event) => {
             const next = event.target.value;
             setAmountDraft(next);
-            const parsed = moneyFormSetValueAs(next);
-            setInvoiceAmountValue("amount", parsed == null ? 0 : parsed);
+            setInvoiceAmountValue("amount", moneyFormSetValueAs(next));
           }}
           onBlur={() => setAmountDraft(null)}
           onKeyDown={quickEntry ? (event) => {

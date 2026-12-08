@@ -12,24 +12,42 @@ export function isConduceBarcode(status: { id?: number; name?: string } | null |
   );
 }
 
+/** Warehouse-RD location after merchandise leaves a daily route. */
+export function isAlmRdBarcode(status: { id?: number; name?: string } | null | undefined): boolean {
+  return status?.id === 4 || status?.name?.trim().toUpperCase() === "ALM-RD";
+}
+
 /** Returned-RD location; CONDUCE → DEV-RD also clears the daily route. */
 export function isDevRdBarcode(status: { id?: number; name?: string } | null | undefined): boolean {
   return status?.id === 5 || status?.name?.trim().toUpperCase() === "DEV-RD";
 }
 
-export function barcodeHasAssignedRoute(
-  route: { id?: string | null } | null | undefined,
+/**
+ * Already ALM-RD or DEV-RD — unassigning the daily route only clears `route`
+ * and does not need a return-status choice.
+ */
+export function hasUnassignRouteReturnStatus(
+  status: { id?: number; name?: string } | null | undefined,
 ): boolean {
-  return Boolean(route?.id?.trim());
+  return isAlmRdBarcode(status) || isDevRdBarcode(status);
+}
+
+export function barcodeHasAssignedRoute(
+  route: { id?: string | null; name?: string | null; routeId?: string | null } | null | undefined,
+): boolean {
+  // Some list payloads keep a display name after the id is omitted — treat any
+  // of these as an assigned daily route so return/unassign still clears it.
+  return Boolean(route?.id?.trim() || route?.routeId?.trim() || route?.name?.trim());
 }
 
 /**
  * Changing status to DEV-RD while a daily route is still assigned means return
  * the piece and clear that route (`route: null`) in the same write.
+ * Also true when status is already DEV-RD but the route was left behind.
  */
 export function statusChangeClearsAssignedRoute(
   nextStatus: { id?: number; name?: string } | null | undefined,
-  route: { id?: string | null } | null | undefined,
+  route: { id?: string | null; name?: string | null; routeId?: string | null } | null | undefined,
   currentStatus?: { id?: number; name?: string } | null,
 ): boolean {
   return (
@@ -42,7 +60,7 @@ export function statusChangeClearsAssignedRoute(
 /** Unfinished pieces with a daily route can clear that assignment (`route: null`). */
 export function canUnassignBarcodeRoute(barcode: {
   status?: { id?: number; name?: string } | null;
-  route?: { id?: string | null } | null;
+  route?: { id?: string | null; name?: string | null; routeId?: string | null } | null;
 }): boolean {
   return barcodeHasAssignedRoute(barcode.route) && !isDeliveredBarcode(barcode.status);
 }
@@ -82,7 +100,7 @@ export type BarcodeStatusChangeBlock = {
 export function getBarcodeStatusChangeBlock(
   currentStatus: { id?: number; name?: string } | null | undefined,
   nextStatus: { id?: number; name?: string } | null | undefined,
-  route: { id?: string | null } | null | undefined,
+  route: { id?: string | null; name?: string | null; routeId?: string | null } | null | undefined,
 ): BarcodeStatusChangeBlock | null {
   if (!nextStatus || barcodeStatusesMatch(currentStatus, nextStatus)) return null;
 
@@ -100,6 +118,11 @@ export function getBarcodeStatusChangeBlock(
       code: "conduce_requires_route",
       messageKey: "labels.errors.conduceRequiresRoute",
     };
+  }
+
+  // Already on a trip: restoring CONDUCE (e.g. before Deliver from ALM-RD / DEV-RD) is allowed.
+  if (isConduceBarcode(nextStatus) && barcodeHasAssignedRoute(route)) {
+    return null;
   }
 
   // CONDUCE → DEV-RD returns the piece and clears the daily route together.
@@ -129,7 +152,7 @@ export function getBarcodeStatusChangeBlock(
 /** Current-state locks shown when opening Change status (before a target is chosen). */
 export function getBarcodeStatusChangeCurrentBlock(
   status: { id?: number; name?: string } | null | undefined,
-  route: { id?: string | null } | null | undefined,
+  route: { id?: string | null; name?: string | null; routeId?: string | null } | null | undefined,
 ): BarcodeStatusChangeBlock | null {
   if (isDeliveredBarcode(status)) {
     return {
@@ -167,7 +190,7 @@ export function assertBarcodeRouteChangeAllowed(
 export function assertBarcodeStatusChangeAllowed(
   currentStatus: { id?: number; name?: string } | null | undefined,
   nextStatus: { id?: number; name?: string } | null | undefined,
-  route: { id?: string | null } | null | undefined,
+  route: { id?: string | null; name?: string | null; routeId?: string | null } | null | undefined,
 ): void {
   const block = getBarcodeStatusChangeBlock(currentStatus, nextStatus, route);
   if (block) {

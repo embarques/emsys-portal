@@ -179,16 +179,24 @@ test("route work scope filters by exact employee id and daily-route id, never by
   );
 });
 
-test("barcode delivery requires a pending piece, linked invoice, and positive numeric delivery", () => {
-  const { canStartBarcodeDelivery } = load("src/lib/deliveries/utils/can-start-barcode-delivery.ts");
+test("barcode delivery allows CONDUCE, ALM-RD, and DEV-RD when invoice and delivery are present", () => {
+  const { canStartBarcodeDelivery, isDeliverableBarcodeStatus, isWarehouseDeliverableStatus } = load(
+    "src/lib/deliveries/utils/can-start-barcode-delivery.ts",
+  );
   const barcode = { invoiceId: "invoice-1", delivery: { id: 10 }, status: { id: 6, name: "CONDUCE" } };
   assert.equal(canStartBarcodeDelivery(barcode), true);
   assert.equal(canStartBarcodeDelivery({ ...barcode, status: { name: " conduce " } }), true);
+  assert.equal(canStartBarcodeDelivery({ ...barcode, status: { id: 4, name: "ALM-RD" } }), true);
+  assert.equal(canStartBarcodeDelivery({ ...barcode, status: { id: 5, name: "DEV-RD" } }), true);
+  assert.equal(isDeliverableBarcodeStatus({ id: 4, name: "ALM-RD" }), true);
+  assert.equal(isDeliverableBarcodeStatus({ name: "dev-rd" }), true);
+  assert.equal(isWarehouseDeliverableStatus({ id: 4, name: "ALM-RD" }), true);
+  assert.equal(isWarehouseDeliverableStatus({ id: 6, name: "CONDUCE" }), false);
   for (const patch of [
     { invoiceId: "" }, { invoiceId: " " }, { delivery: null }, { delivery: { id: 0 } },
     { delivery: { id: -1 } }, { delivery: { id: 1.5 } }, { delivery: { id: Infinity } },
     { status: null }, { status: { id: 7, name: "ENTREGADO" } },
-    { status: { id: 1, name: "CONDUCE" } },
+    { status: { id: 1, name: "ALM-NY" } }, { status: { id: 1, name: "CONDUCE" } },
   ]) assert.equal(canStartBarcodeDelivery({ ...barcode, ...patch }), false);
   assert.equal(canStartBarcodeDelivery(null), false);
 });

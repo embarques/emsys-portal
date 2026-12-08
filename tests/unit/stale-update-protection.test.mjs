@@ -163,13 +163,25 @@ test("route eligibility uses local calendar dates and accepts today and future d
   labels.statusChangeClearsAssignedRoute({id: 5, name: "DEV-RD"}, {id: "route-1"}, {id: 6, name: "CONDUCE"}),
   true,
  );
+ // Already DEV-RD with a leftover route still needs an explicit clear.
+ assert.equal(
+  labels.statusChangeClearsAssignedRoute({id: 5, name: "DEV-RD"}, {name: "2026-12-03_Camion 6"}, {id: 5, name: "DEV-RD"}),
+  true,
+ );
  assert.equal(
   labels.statusChangeClearsAssignedRoute({id: 4, name: "ALM-RD"}, {id: "route-1"}, {id: 6, name: "CONDUCE"}),
   false,
  );
  assert.throws(
   () => labels.assertBarcodeStatusChangeAllowed({id: 4, name: "ALM-RD"}, {id: 6, name: "CONDUCE"}, null),
-  /CONDUCE requires a daily route/,
+  /assigning a daily route|CONDUCE requires a daily route|Asignar ruta/i,
+ );
+ assert.doesNotThrow(() =>
+  labels.assertBarcodeStatusChangeAllowed(
+   {id: 4, name: "ALM-RD"},
+   {id: 6, name: "CONDUCE"},
+   {id: "route-1"},
+  ),
  );
  assert.throws(
   () => labels.assertRouteAssignmentStatusCompatible({id: 4, name: "ALM-RD"}),

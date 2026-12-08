@@ -72,7 +72,7 @@ function buildInitialValues(
 
   return {
     transactionType: "INITIAL-PAYMENT",
-    amount: 0,
+    amount: undefined,
     refNumber: "",
     refNumberMode: "system",
     description: "",

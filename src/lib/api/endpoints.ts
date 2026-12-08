@@ -27,7 +27,6 @@ export const API_ENDPOINTS = {
   EMPLOYEES: "/employees",
   CUSTOMERS: "/customers",
   CUSTOMERS_AUTOCOMPLETE: "/customers/autocomplete",
-  INVOICE_PAYMENT_LOCATIONS: "/branches/invoice-payment-locations",
   BRANCHES: "/branches",
   PICKUPS: "/pickups",
   PICKUP_ROUTES: "/pickups/route",

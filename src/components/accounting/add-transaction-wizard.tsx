@@ -505,7 +505,8 @@ export function AddTransactionWizard(props: Props) {
               stepBackDisabled={isSubmitting}
               appearance={appearance}
               focusSecondFieldSignal={!isEdit ? focusSecondFieldSignal : undefined}
-              autoFocusOnMount={isEdit || !skipAutofocusAfterSave}
+              // Invoice-directory actions already chose the invoice; do not land in its search combobox.
+              autoFocusOnMount={isEdit || (!skipAutofocusAfterSave && !initialInvoice)}
               allowAutoClear={!isEdit}
               invoiceDiscovery={!isEdit && (selectedType === "PAYMENT" || selectedType === "INITIAL-PAYMENT")}
               onTransactionTypeChange={
@@ -526,6 +527,7 @@ export function AddTransactionWizard(props: Props) {
               originalDiscount={originalDiscount}
               originalSurcharge={originalSurcharge}
               originalPayment={originalPayment}
+              preselectedInvoice={initialInvoice ?? null}
               showInvoiceDetails={selectedType === "PAYMENT"}
               onValuesChange={rememberFormValues}
               onStepErrorChange={setStepError}

@@ -74,7 +74,7 @@ export function LoanIncreaseForm({ employees = [], initialBranchCode, assetAccou
       employeeName: initialLoan?.employee.name,
       loanId: initialLoan?.id ?? "",
       sourceAccountId: 0,
-      amount: 0,
+      amount: undefined,
       transactionDate: new Date().toISOString().slice(0, 10),
       referenceNumber: "",
       description: "",

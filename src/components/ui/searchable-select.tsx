@@ -415,6 +415,8 @@ function SearchableSelectDropdown({
   const [listboxId, setListboxId] = React.useState<string>();
   const [open, setOpen] = React.useState(defaultOpen);
   const [query, setQuery] = React.useState("");
+  /** True only after the user changes the search text (not select-all seed or arrow keys). */
+  const [searchEdited, setSearchEdited] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const anchorRef = React.useRef<HTMLDivElement>(null);
@@ -433,6 +435,7 @@ function SearchableSelectDropdown({
 
   const closeDropdown = React.useCallback(() => {
     selectionEditedRef.current = false;
+    setSearchEdited(false);
     setOpen((current) => {
       if (!current) return current;
       setQuery("");
@@ -505,6 +508,7 @@ function SearchableSelectDropdown({
       return;
     }
     if (shouldSelectAll && hasSelection && selectedOption && !open) {
+      setSearchEdited(false);
       changeQuery(selectedOption.label);
     }
     openDropdown();
@@ -560,9 +564,18 @@ function SearchableSelectDropdown({
   }
 
   const shouldClientFilter = searchable && !manualFiltering;
+  // selectAllOnFocus seeds the input with the selected label so users can type
+  // over it, but that seed must not filter the open list down to one option.
+  const isSelectAllSeedQuery =
+    shouldClientFilter &&
+    hasSelection &&
+    Boolean(selectedOption?.label) &&
+    query === selectedOption?.label &&
+    !searchEdited;
+  const filterQuery = isSelectAllSeedQuery ? "" : query;
   const navigableOptions = React.useMemo(
-    () => getNavigableOptions(options, query, shouldClientFilter, placeholder),
-    [options, query, shouldClientFilter, placeholder],
+    () => getNavigableOptions(options, filterQuery, shouldClientFilter, placeholder),
+    [options, filterQuery, shouldClientFilter, placeholder],
   );
   const [highlight, setHighlight] = React.useState("");
   const wasOpenRef = React.useRef(false);
@@ -676,6 +689,7 @@ function SearchableSelectDropdown({
 
   function clearSelection() {
     suppressNextFocusSearchRef.current = true;
+    setSearchEdited(false);
     onValueChange("");
     changeQuery("");
     closeDropdown();
@@ -912,7 +926,7 @@ function SearchableSelectDropdown({
       ) : null}
       <Command
         className={cn("overflow-visible bg-transparent", fitToOptions && "absolute inset-0")}
-        shouldFilter={!manualFiltering}
+        shouldFilter={!manualFiltering && !isSelectAllSeedQuery}
         filter={accentInsensitiveFilter}
         value={highlight}
         onValueChange={(next) => {
@@ -969,6 +983,7 @@ function SearchableSelectDropdown({
                 value={open ? query : hasSelection ? query || selectedOption?.label || "" : query}
                 onValueChange={(next) => {
                   selectionEditedRef.current = true;
+                  setSearchEdited(true);
                   changeQuery(next);
                   if (!open) openDropdown();
                 }}

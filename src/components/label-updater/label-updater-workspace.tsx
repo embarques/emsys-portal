@@ -36,8 +36,9 @@ import {
   WORKSPACE_TAB_SECTION_COLORS,
 } from "@/lib/layout/workspace-tab-colors";
 import {
-  DAILY_ROUTES_DIRECTORY_VARIANT,
   DELIVERY_BRANCH_CODE,
+  DELIVERY_ROUTE_FORM_FEATURE,
+  DELIVERY_ROUTES_DIRECTORY_VARIANT,
 } from "@/lib/pickup-delivery-routes/directory-variant";
 import { formatActiveRouteAssignmentLabel } from "@/lib/pickup-delivery-routes/display";
 import { useDailyRoutePicker } from "@/lib/pickup-delivery-routes/hooks/use-pickup-delivery-routes";
@@ -135,7 +136,7 @@ export function LabelUpdaterWorkspace() {
       setNewContainerId(id);
       return;
     }
-    if (feature === DAILY_ROUTES_DIRECTORY_VARIANT.formFeature) {
+    if (feature === DELIVERY_ROUTE_FORM_FEATURE) {
       setNewRouteRecordId(id);
     }
   });
@@ -217,12 +218,12 @@ export function LabelUpdaterWorkspace() {
   }
 
   function openNewRoute() {
-    markPendingAdd(DAILY_ROUTES_DIRECTORY_VARIANT.formFeature);
+    markPendingAdd(DELIVERY_ROUTE_FORM_FEATURE);
     openFormTab({
-      feature: DAILY_ROUTES_DIRECTORY_VARIANT.formFeature,
-      baseHref: DAILY_ROUTES_DIRECTORY_VARIANT.baseHref,
+      feature: DELIVERY_ROUTE_FORM_FEATURE,
+      baseHref: DELIVERY_ROUTES_DIRECTORY_VARIANT.baseHref,
       mode: "add",
-      label: t("routes.dailyRoutes.addTabLabel"),
+      label: t("routes.deliveryRoutes.addTabLabel"),
       closeOnSave: true,
     });
   }
@@ -230,11 +231,11 @@ export function LabelUpdaterWorkspace() {
   function openEditRoute() {
     if (!selectedRoute) return;
     openFormTab({
-      feature: DAILY_ROUTES_DIRECTORY_VARIANT.formFeature,
-      baseHref: DAILY_ROUTES_DIRECTORY_VARIANT.baseHref,
+      feature: DELIVERY_ROUTE_FORM_FEATURE,
+      baseHref: DELIVERY_ROUTES_DIRECTORY_VARIANT.baseHref,
       mode: "edit",
       entityId: selectedRoute.id,
-      label: t("routes.dailyRoutes.editTabLabel", {
+      label: t("routes.deliveryRoutes.editTabLabel", {
         name: formatActiveRouteAssignmentLabel(selectedRoute, t),
       }),
     });

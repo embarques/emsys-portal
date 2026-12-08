@@ -801,25 +801,11 @@ export function InvoiceFormWizard({
     </>
   );
 
-  const handlePaymentLocationChange = useCallback(
-    (paymentLocation: InvoiceFormValues["paymentLocation"], paymentBranchName?: string) => {
-      setValues((current) => {
-        const next = { ...current, paymentLocation, paymentBranchName };
-        valuesRef.current = next;
-        return next;
-      });
-      setStepError(null);
-      setSubmitError(null);
-    },
-    [],
-  );
-
   const paymentDraftRef = useMemo<{ session: number; current: InvoicePaymentDraft | null }>(() => ({ session: formSessionKey, current: null }), [formSessionKey]);
   const paymentStepContent = (
     <InvoiceDailyIncomeStep
       paymentDraftRef={paymentDraftRef}
       values={values}
-      onPaymentLocationChange={handlePaymentLocationChange}
       onContextChange={handleDailyIncomeContextChange}
       onContinue={handleDailyIncomePaymentContinue}
       paymentSubmitRef={paymentSubmitRef}

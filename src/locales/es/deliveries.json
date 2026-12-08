@@ -137,6 +137,7 @@
     "title": "Entregar artículos de la factura",
     "description": "Complete los artículos seleccionados de esta factura y entrega.",
     "unavailable": "No tienes acceso para completar esta entrega.",
+    "warehouseNeedsDelivery": "Esta etiqueta está en almacén (ALM-RD / DEV-RD) pero no tiene viaje de entrega. Asigne una ruta diaria primero para poder completar con Entregar, o conserve una entrega en la pieza para recogida en almacén.",
     "loadError": "No se pudieron cargar los artículos de esta entrega.",
     "loadErrorReason": "Motivo: {{reason}}",
     "retry": "Reintentar",

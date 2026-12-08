@@ -211,7 +211,7 @@ export function createDailyIncomeJournalSchema(
         context.addIssue({ code: "custom", path: ["supervisorId"], message: messages.supervisorRequired });
       }
 
-      // INITIAL-PAYMENT allows $0 (unpaid registration). Blank amount defaults to 0 in the form.
+      // INITIAL-PAYMENT allows blank/$0 (unpaid registration). Other types require a positive amount.
       if (values.amount == null && values.transactionType !== "INITIAL-PAYMENT") {
         context.addIssue({
           code: "custom",

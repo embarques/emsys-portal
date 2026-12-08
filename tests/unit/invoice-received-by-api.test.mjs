@@ -179,7 +179,7 @@ test("unpaid invoice and initial payment submit the held number and reservation 
   const { createDailyIncomeJournal } = loadFeature("src/lib/accounting/daily-income/api.ts", client);
   const invoice = {
     ...createEmptyInvoiceForm(), autoGenerateNumber: true, generatedInvoiceNumber: number,
-    invoiceNumber: number, reservation: proof, paymentLocation: "BRANCH:27", date: "2026-11-26", sender: { ...loadFeature("src/lib/customers/types.ts", {}).createEmptyCustomerForm(), id: "customer", name: "Sender" },
+    invoiceNumber: number, reservation: proof, paymentLocation: "NY", date: "2026-11-26", sender: { ...loadFeature("src/lib/customers/types.ts", {}).createEmptyCustomerForm(), id: "customer", name: "Sender" },
     lineItems: [{ ...createEmptyInvoiceLineItem(), itemName: "Box", quantity: "1", unitPrice: "80", total: "80" }],
   };
   await assert.rejects(createInvoice(invoice, { branch: { id: 1, name: "NY", code: "NY" }, container: { id: 1, name: "Fixture" } }), err => err === captured);
@@ -187,8 +187,8 @@ test("unpaid invoice and initial payment submit the held number and reservation 
     transactionType: "INITIAL-PAYMENT", invoiceNumber: number, invoiceReservation: proof,
     invoiceCost: 80, amount: 0, employeeId: 1, refNumberMode: "system", description: "Registration",
   }), err => err === captured);
-  assert.deepEqual(posts[0].paymentBranch, { id: 27 });
-  assert.equal(posts[0].paidRegion, undefined);
+  assert.equal(posts[0].paidRegion, "NY");
+  assert.equal(posts[0].paymentBranch, undefined);
   assert.equal(posts[1].invoice.paymentBranch, undefined);
   for (const body of [posts[0], posts[1].invoice]) {
     assert.equal(body.number, number);

@@ -42,6 +42,7 @@ import { InvoiceLineItemsEditor } from "@/components/invoices/invoice-line-items
 import { WizardField } from "@/components/invoices/invoice-wizard-field";
 import { focusInvoiceWizardField } from "@/components/invoices/invoice-wizard-focus";
 import {
+  selectAllFieldTextOnFocus,
   wizardInputFieldProps,
   wizardSelectClassNameFor,
   wizardSelectFieldProps,
@@ -965,7 +966,7 @@ export function InvoiceForm({
     renderField(
       t("invoices.form.fields.invoiceNumber"),
       values.autoGenerateNumber ? undefined : "invoiceNumber",
-      !values.autoGenerateNumber,
+      false,
       <InvoiceNumberModeFields
         id="invoiceNumber"
         variant="segmented"
@@ -983,7 +984,10 @@ export function InvoiceForm({
         onInvoiceNumberChange={(next) => updateField("invoiceNumber", next)}
         inputProps={
           isWizard && !values.autoGenerateNumber
-            ? wizardInputFieldProps(values.invoiceNumber)
+            ? {
+                className: wizardSelectClassNameFor(values.invoiceNumber),
+                onFocus: selectAllFieldTextOnFocus(values.invoiceNumber),
+              }
             : undefined
         }
       />,

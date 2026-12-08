@@ -262,6 +262,24 @@ test("CONDUCE to DEV-RD status change also clears the assigned daily route", asy
   assert.deepEqual(sent[0].status, { id: 5, name: "DEV-RD" });
 });
 
+test("DEV-RD update treats an echoed route as cleared after an explicit route:null write", async () => {
+  const existing = { id: 1, number: "A", status: { id: 6, name: "CONDUCE" }, route: { id: "old", name: "Old" } };
+  const api = loadFeature(feature, {
+    put: async () => ({
+      success: true,
+      data: { id: 1, number: "A", status: { id: 5, name: "DEV-RD" }, route: { id: "old", name: "Old" } },
+    }),
+  }, {});
+  const updated = await api.updateBarcode(
+    1,
+    { number: "A", status: { id: 5, name: "DEV-RD" }, route: null },
+    existing,
+  );
+  assert.equal(updated.route, null);
+  assert.equal(updated.status?.id, 5);
+  assert.equal(updated.status?.name, "DEV-RD");
+});
+
 for (const route of [null, undefined]) {
   test(`embedded barcode patch ${route === null ? "clears" : "preserves"} route without changing delivery identity`, async () => {
     const invoice = { id: 42, version: `v1:${"a".repeat(64)}`, invoiceDetails: [{ barcodes: [{
@@ -304,20 +322,39 @@ test("atomic invoice batch validates all IDs before transport and preserves nume
   assert.equal(writes.length, 1);
 });
 
-test("embedded update adapter forwards null and preserves omission without a catalog fallback", async () => {
-  const calls = [];
-  const api = loadFeature(feature, {
-    get: async () => {throw new Error("Unexpected catalog read");},
-    post: async () => {throw new Error("Unexpected catalog search");},
-    put: async (url, payload) => { calls.push({url, payload}); return {success:true, data:payload}; },
-  }, {});
-  for (const route of [null, undefined]) {
-    await api.updateBarcodes([{id: 123, barcodeId: "piece", invoiceId: "42", writeTarget: "invoice-embedded", payload: {
-      number: "A", status: {id: 6, name: "CONDUCE"}, ...(route === null ? {route} : {}),
-    }}]);
-  }
-  assert.equal(calls[0].url, "/barcodes/embedded/42");
-  assert.equal(calls[0].payload.route, null);
-  assert.equal(Object.hasOwn(calls[1].payload, "route"), false);
-  assert.equal(Object.hasOwn(calls[1].payload, "barcodeId"), false);
+test("embedded update adapter clears routes through invoice PUT, not /barcodes/embedded", async () => {
+  const writes = [];
+  const invoice = {
+    id: 42,
+    version: `v1:${"a".repeat(64)}`,
+    invoiceDetails: [{
+      barcodes: [{
+        barcodeId: "piece",
+        number: "A",
+        status: { id: 6, name: "CONDUCE" },
+        route: { id: "old", name: "Old" },
+      }],
+    }],
+  };
+  const apiClient = {
+    get: async () => ({ data: structuredClone(invoice) }),
+    post: async () => { throw new Error("Unexpected catalog search"); },
+    put: async (url, body, config) => {
+      writes.push({ url, body, config });
+      return { success: true };
+    },
+  };
+  const invoicesApi = loadFeature("src/lib/invoices/api/invoices-api.ts", apiClient);
+  const api = loadFeature(feature, apiClient, invoicesApi);
+  await api.updateBarcodes([{
+    id: 123,
+    barcodeId: "piece",
+    invoiceId: "42",
+    writeTarget: "invoice-embedded",
+    payload: { number: "A", status: { id: 5, name: "DEV-RD" }, route: null },
+  }]);
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].url, "/invoices/42");
+  assert.equal(writes[0].body.invoiceDetails[0].barcodes[0].route, null);
+  assert.deepEqual(writes[0].body.invoiceDetails[0].barcodes[0].status, { id: 5, name: "DEV-RD" });
 });

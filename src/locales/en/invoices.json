@@ -412,7 +412,9 @@
       "label": "Generate number",
       "tooltip": "Generate invoice number automatically",
       "modeSystem": "System generated",
+      "modeSystemHint": "EMSYS assigns the next number from your company’s range when you save",
       "modeCustom": "Enter your own",
+      "modeCustomHint": "Type an invoice number you already have or want to use",
       "customLabel": "Custom invoice number",
       "onContinue": "Reserved on the next step",
       "assignedOnSave": "Assigned when saved",
@@ -775,7 +777,7 @@
     },
     "packageTracker": {
       "title": "Package tracker ({{count}})",
-      "description": "Scan events and tracking updates for packages on this invoice.",
+      "description": "Scan, status, container, and daily-route updates for packages on this invoice.",
       "empty": "No package tracking events yet.",
       "fields": {
         "dateTime": "Date & time",
@@ -787,7 +789,10 @@
         "scannedWithStatus": "Barcode {{number}} scanned — {{status}}.",
         "scanned": "Barcode {{number}} scanned.",
         "status": "Barcode {{number}} status: {{status}}.",
-        "statusUpdated": "Barcode {{number}} status updated to {{status}}."
+        "statusUpdated": "Barcode {{number}} status updated to {{status}}.",
+        "containerUpdated": "Barcode {{number}} moved to container {{container}}.",
+        "routeAssigned": "Barcode {{number}} assigned to daily route {{route}}.",
+        "routeUnassigned": "Barcode {{number}} unassigned from daily route ({{status}})."
       }
     },
     "activity": {

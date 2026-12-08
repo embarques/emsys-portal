@@ -200,7 +200,13 @@ export function InvoiceTransactionWorkflowDialog({
         if (!next) closeWorkflow();
       }}
     >
-      <DialogContent className="flex h-[100dvh] max-h-[100dvh] w-screen max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 max-md:[&>button.absolute]:hidden sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-lg">
+      <DialogContent
+        className="flex h-[100dvh] max-h-[100dvh] w-screen max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 max-md:[&>button.absolute]:hidden sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-lg"
+        onOpenAutoFocus={(event) => {
+          // Wizard owns step focus. Default dialog focus would open the invoice SearchableSelect.
+          event.preventDefault();
+        }}
+      >
         {open && entryType && statement ? (
           <AddTransactionWizard
             key={`${entryType}:${sessionKey}`}

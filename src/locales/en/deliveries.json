@@ -137,6 +137,7 @@
     "title": "Deliver invoice items",
     "description": "Complete the selected items for this invoice and delivery.",
     "unavailable": "You do not have access to complete this delivery.",
+    "warehouseNeedsDelivery": "This label is at the warehouse (ALM-RD / DEV-RD) but has no delivery trip. Assign a daily route first so Deliver can complete it, or keep a delivery on the piece for warehouse pickup.",
     "loadError": "Unable to load the items for this delivery.",
     "loadErrorReason": "Reason: {{reason}}",
     "retry": "Retry",

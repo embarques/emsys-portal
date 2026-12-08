@@ -1,0 +1,35 @@
+---
+description: Barcode route assignment uses RD (delivery) branch daily routes only — never NY/pickup appointment routes.
+globs: src/components/barcodes/**/*,src/components/invoices/assign-barcode-route-dialog.tsx,src/components/label-updater/**/*,src/lib/labels/**/*,src/lib/barcodes/**/*
+alwaysApply: false
+---
+
+# Barcode Route Assignment = RD Delivery Routes
+
+Merchandise barcode **Assign route** (Barcodes table, Label Scanner / label-updater, invoice barcode staging) assigns a **DR/RD delivery** daily vehicle-route — not a NY pickup / appointment route.
+
+## Required picker scope
+
+```ts
+import { DELIVERY_BRANCH_CODE } from "@/lib/pickup-delivery-routes/directory-variant";
+import { isDeliveryBranchCode } from "@/lib/pickup-delivery-routes/types";
+
+useDailyRoutePicker(200, {
+  branchCode: DELIVERY_BRANCH_CODE, // "RD"
+  routeType: "delivery",
+  assignable: true,
+});
+// Client-side: also keep isDeliveryBranchCode(route.branch?.code)
+```
+
+## Do not
+
+- Offer NY / pickup appointment routes in barcode Assign route or scanner route change
+- Reuse appointment `receivedBy` / pickup daily-route pickers for barcode logistics
+- Treat invoice pickup responsibility routes as barcode delivery routes
+
+## Related
+
+- `DELIVERY_BRANCH_CODE` / `isDeliveryBranchCode` / `DELIVERY_ROUTES_DIRECTORY_VARIANT`
+- Creating a route from barcode Assign route should open the **delivery** daily-route form (`DELIVERY_ROUTE_FORM_FEATURE`), locked to RD
+- APP_CONTEXT: barcode route is the DR/RD branch daily vehicle-route, separate from invoice `receivedBy`

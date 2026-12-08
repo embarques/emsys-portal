@@ -412,7 +412,9 @@
       "label": "Generar número",
       "tooltip": "Generar número de factura automáticamente",
       "modeSystem": "Generado por el sistema",
+      "modeSystemHint": "EMSYS asigna el siguiente número del rango de su empresa al guardar",
       "modeCustom": "Ingresar el propio",
+      "modeCustomHint": "Escriba un número de factura que ya tenga o desee usar",
       "customLabel": "Número de factura personalizado",
       "onContinue": "Se reserva en el siguiente paso",
       "assignedOnSave": "Se asignará al guardar",
@@ -775,7 +777,7 @@
     },
     "packageTracker": {
       "title": "Rastreador de paquetes ({{count}})",
-      "description": "Eventos de escaneo y actualizaciones de seguimiento de los paquetes de esta factura.",
+      "description": "Escaneos, estado, contenedor y ruta diaria de los paquetes de esta factura.",
       "empty": "Aún no hay eventos de seguimiento de paquetes.",
       "fields": {
         "dateTime": "Fecha y hora",
@@ -787,7 +789,10 @@
         "scannedWithStatus": "Código de barras {{number}} escaneado — {{status}}.",
         "scanned": "Código de barras {{number}} escaneado.",
         "status": "Estado del código de barras {{number}}: {{status}}.",
-        "statusUpdated": "Estado del código de barras {{number}} actualizado a {{status}}."
+        "statusUpdated": "Estado del código de barras {{number}} actualizado a {{status}}.",
+        "containerUpdated": "Código de barras {{number}} movido al contenedor {{container}}.",
+        "routeAssigned": "Código de barras {{number}} asignado a la ruta diaria {{route}}.",
+        "routeUnassigned": "Código de barras {{number}} desasignado de la ruta diaria ({{status}})."
       }
     },
     "activity": {

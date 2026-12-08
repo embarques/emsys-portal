@@ -1456,7 +1456,6 @@ type ApiInvoiceWritePayload = {
   discount?: number;
   surcharge: number;
   paidRegion?: string;
-  paymentBranch?: { id: number };
   paidStatus: string;
   employee?: InvoiceWriteEmployeeRef | null;
   dailyRouteId?: string;
@@ -1711,9 +1710,7 @@ function buildInvoiceWritePayload(
     payment: Math.round(payment * 100) / 100,
     balance,
     surcharge,
-    ...(values.paymentLocation.startsWith("BRANCH:")
-      ? { paymentBranch: { id: Number(values.paymentLocation.slice("BRANCH:".length)) } }
-      : { paidRegion: mapPaymentLocationToPaidRegion(values.paymentLocation) }),
+    paidRegion: mapPaymentLocationToPaidRegion(values.paymentLocation),
     paidStatus: deriveInvoicePaidStatus(cost, discount, payment, balance),
     container: {
       id: context.container.id,

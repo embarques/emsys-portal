@@ -7,6 +7,7 @@ import {
   canUnassignBarcodeRoute,
   getBarcodeStatusChangeBlock,
   getBarcodeStatusChangeCurrentBlock,
+  hasUnassignRouteReturnStatus,
   isConduceBarcode,
   isDeliveredBarcode,
   statusChangeClearsAssignedRoute,
@@ -33,7 +34,10 @@ import { BarcodeViewSheet } from "@/components/barcodes/barcode-view-sheet";
 import { BarcodeStatusesButton } from "@/components/barcodes/barcode-statuses-button";
 import { DeliverDialog } from "@/components/deliveries/deliver-dialog";
 import { useDeliveryAccess } from "@/lib/deliveries/hooks/use-deliver-invoice";
-import { canStartBarcodeDelivery } from "@/lib/deliveries/utils/can-start-barcode-delivery";
+import {
+  canStartBarcodeDelivery,
+  isWarehouseDeliverableStatus,
+} from "@/lib/deliveries/utils/can-start-barcode-delivery";
 import { InvoiceEditWizard } from "@/components/invoices/invoice-form-workspace";
 import { InvoiceViewSheet } from "@/components/invoices/invoice-view-sheet";
 import { InvoicePrintSignaturesDialog } from "@/components/invoices/invoice-print-signatures-dialog";
@@ -127,8 +131,10 @@ import { useUpdateBarcodes } from "@/lib/labels/hooks/use-barcodes";
 import { useBarcodeStatusOptions } from "@/lib/labels/hooks/use-label-display";
 import { getBarcodeStatusLabel } from "@/lib/labels/display";
 import {
+  CONDUCE_BARCODE_STATUS,
   FALLBACK_BARCODE_STATUS_OPTIONS,
   UNASSIGN_ROUTE_RETURN_STATUS_NAMES,
+  resolveBarcodeStatusRef,
 } from "@/lib/labels/types";
 import { useWorkspaceTabs } from "@/lib/layout/hooks/use-workspace-tabs";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
@@ -348,6 +354,12 @@ export function BarcodesWorkspace() {
     [selectedBarcodes],
   );
 
+  /** Return status is only needed when pieces are not already ALM-RD / DEV-RD. */
+  const unassignNeedsReturnStatus = useMemo(
+    () => unassignRouteBarcodes.some((barcode) => !hasUnassignRouteReturnStatus(barcode.status)),
+    [unassignRouteBarcodes],
+  );
+
   const selectedInvoiceTarget = useMemo(() => {
     if (selectedBarcodes.length !== 1) return null;
     return getInvoiceTargetForBarcode(selectedBarcodes[0]);
@@ -516,6 +528,13 @@ export function BarcodesWorkspace() {
     setStatusDialogOpen(true);
   }
 
+  /** CONDUCE is not a free status edit — continue into Assign route (assign or overwrite). */
+  function handoffConduceToAssignRoute() {
+    setStatusDialogOpen(false);
+    setBulkError(null);
+    setRouteDialogOpen(true);
+  }
+
   function openContainerForBarcode(barcode: Barcode) {
     selectBarcodeForBulk(barcode);
     setBulkError(null);
@@ -526,6 +545,40 @@ export function BarcodesWorkspace() {
   function openRouteForBarcode(barcode: Barcode) {
     selectBarcodeForBulk(barcode);
     setRouteDialogOpen(true);
+  }
+
+  /**
+   * Deliver accepts CONDUCE / ALM-RD / DEV-RD. Completion API still expects CONDUCE,
+   * so warehouse statuses with a delivery trip are restored to CONDUCE first.
+   */
+  async function openDeliverForBarcode(barcode: Barcode) {
+    if (!canStartBarcodeDelivery(barcode)) return;
+
+    let target = barcode;
+    if (isWarehouseDeliverableStatus(barcode.status)) {
+      try {
+        await updateBarcodesMutation.mutateAsync([
+          {
+            id: barcode.id,
+            barcodeId: barcode.barcodeId,
+            invoiceId: barcode.invoiceId,
+            writeTarget: barcode.id > 0 ? "barcodes" : "invoice-embedded",
+            payload: {
+              number: barcode.number,
+              status: CONDUCE_BARCODE_STATUS,
+              scanDate: new Date().toISOString(),
+            },
+          },
+        ]);
+        target = { ...barcode, status: CONDUCE_BARCODE_STATUS };
+      } catch (mutationError) {
+        notifyError(toErrorMessage(mutationError));
+        return;
+      }
+    }
+
+    setViewBarcode(null);
+    setDeliveryTarget({ scope: deliveryScope, barcode: target });
   }
 
   function openUnassignRouteDialog() {
@@ -547,10 +600,11 @@ export function BarcodesWorkspace() {
       return;
     }
 
-    const returnStatus =
-      statusCatalog.find((entry) => entry.name === unassignReturnStatus) ??
-      FALLBACK_BARCODE_STATUS_OPTIONS.find((entry) => entry.name === unassignReturnStatus);
-    if (!returnStatus) {
+    const returnStatus = unassignNeedsReturnStatus
+      ? (statusCatalog.find((entry) => entry.name === unassignReturnStatus) ??
+        FALLBACK_BARCODE_STATUS_OPTIONS.find((entry) => entry.name === unassignReturnStatus))
+      : undefined;
+    if (unassignNeedsReturnStatus && !returnStatus) {
       const message = t("barcodes.bulk.unassignRouteStatusRequired");
       setBulkError(message);
       notifyError(message);
@@ -558,18 +612,27 @@ export function BarcodesWorkspace() {
     }
 
     const scanDate = new Date().toISOString();
-    const updates: BarcodeUpdate[] = unassignRouteBarcodes.map((barcode) => ({
-      id: barcode.id,
-      barcodeId: barcode.barcodeId,
-      invoiceId: barcode.invoiceId,
-      writeTarget: barcode.id > 0 ? "barcodes" : "invoice-embedded",
-      payload: {
-        number: barcode.number,
-        route: null,
-        status: { id: returnStatus.id, name: returnStatus.name },
-        scanDate,
-      },
-    }));
+    const updates: BarcodeUpdate[] = unassignRouteBarcodes.map((barcode) => {
+      // Already ALM-RD / DEV-RD: clear route only and keep that status.
+      const nextStatus = hasUnassignRouteReturnStatus(barcode.status)
+        ? resolveBarcodeStatusRef(barcode.status?.id, barcode.status?.name ?? "", statusCatalog)
+        : { id: returnStatus!.id, name: returnStatus!.name };
+
+      return {
+        id: barcode.id,
+        barcodeId: barcode.barcodeId,
+        invoiceId: barcode.invoiceId,
+        // Route clears must go through invoice PUT (catalog PUT can leave route set;
+        // /barcodes/embedded is not available on this API).
+        writeTarget: barcode.invoiceId?.trim() ? "invoice-embedded" : "barcodes",
+        payload: {
+          number: barcode.number,
+          route: null,
+          status: nextStatus,
+          scanDate,
+        },
+      };
+    });
 
     setBulkError(null);
     try {
@@ -629,7 +692,13 @@ export function BarcodesWorkspace() {
     const blockedByCode = new Map<string, { messageKey: string; count: number; sample?: string }>();
 
     for (const barcode of selectedBarcodes) {
-      if (barcodeStatusesMatch(barcode.status, option)) {
+      // Already DEV-RD with a leftover route still needs route:null — do not skip.
+      const clearsRoute = statusChangeClearsAssignedRoute(
+        option,
+        barcode.route,
+        barcode.status,
+      );
+      if (barcodeStatusesMatch(barcode.status, option) && !clearsRoute) {
         continue;
       }
       const block = getBarcodeStatusChangeBlock(barcode.status, option, barcode.route);
@@ -649,13 +718,9 @@ export function BarcodesWorkspace() {
       }
     }
 
-    // CONDUCE is owned by Assign route — hand off with an explanation.
+    // CONDUCE is owned by Assign route — next step is assign/overwrite a daily route.
     if (isConduceBarcode(option)) {
-      const message = t("labels.errors.conduceRequiresRoute");
-      setStatusDialogOpen(false);
-      setBulkError(null);
-      notifyError(message);
-      setRouteDialogOpen(true);
+      handoffConduceToAssignRoute();
       return;
     }
 
@@ -673,21 +738,33 @@ export function BarcodesWorkspace() {
     }
 
     const scanDate = new Date().toISOString();
-    const updates: BarcodeUpdate[] = eligible.map((barcode) => ({
-      id: barcode.id,
-      barcodeId: barcode.barcodeId,
-      invoiceId: barcode.invoiceId,
-      writeTarget: barcode.id > 0 ? "barcodes" : "invoice-embedded",
-      payload: {
-        number: barcode.number,
-        status: { id: option.id, name: option.name },
-        // CONDUCE → DEV-RD also removes the daily route in the same write.
-        ...(statusChangeClearsAssignedRoute(option, barcode.route, barcode.status)
-          ? { route: null }
-          : {}),
-        scanDate,
-      },
-    }));
+    const updates: BarcodeUpdate[] = eligible.map((barcode) => {
+      const clearRoute = statusChangeClearsAssignedRoute(
+        option,
+        barcode.route,
+        barcode.status,
+      );
+      return {
+        id: barcode.id,
+        barcodeId: barcode.barcodeId,
+        invoiceId: barcode.invoiceId,
+        // Route clears must go through invoice PUT (catalog PUT can leave route set;
+        // /barcodes/embedded is not available on this API).
+        writeTarget:
+          clearRoute && barcode.invoiceId?.trim()
+            ? "invoice-embedded"
+            : barcode.id > 0
+              ? "barcodes"
+              : "invoice-embedded",
+        payload: {
+          number: barcode.number,
+          status: { id: option.id, name: option.name },
+          // CONDUCE → DEV-RD (or DEV-RD with leftover route) clears the daily route.
+          ...(clearRoute ? { route: null } : {}),
+          scanDate,
+        },
+      };
+    });
 
     setBulkError(null);
     try {
@@ -728,6 +805,7 @@ export function BarcodesWorkspace() {
     const container = containers.find((entry) => String(entry.id) === newContainerId);
     if (!container || selectedBarcodes.length === 0) return;
 
+    const scanDate = new Date().toISOString();
     const updates: BarcodeUpdate[] = selectedBarcodes.map((barcode) => ({
       id: barcode.id,
       barcodeId: barcode.barcodeId,
@@ -736,6 +814,8 @@ export function BarcodesWorkspace() {
       payload: {
         number: barcode.number,
         container: { id: container.id, name: container.name },
+        // Stamp scanDate so invoice Package tracker can show the container change.
+        scanDate,
       },
     }));
 
@@ -1060,9 +1140,7 @@ export function BarcodesWorkspace() {
                     }
                     onSelect={() => {
                       const barcode = selectedBarcodes[0];
-                      if (canStartBarcodeDelivery(barcode)) {
-                        setDeliveryTarget({ scope: deliveryScope, barcode });
-                      }
+                      if (barcode) void openDeliverForBarcode(barcode);
                     }}
                     className={tableSelectionActionMenuStyles.deliver}
                   >
@@ -1217,9 +1295,7 @@ export function BarcodesWorkspace() {
         editDisabled={!viewBarcode || !getInvoiceTargetForBarcode(viewBarcode)}
         deleteDisabled={!viewBarcode || !getInvoiceTargetForBarcode(viewBarcode)}
         onDeliver={(barcode) => {
-          if (canStartBarcodeDelivery(barcode)) {
-            setDeliveryTarget({ scope: deliveryScope, barcode });
-          }
+          void openDeliverForBarcode(barcode);
         }}
         onPrint={(barcode) => {
           void printBarcodes([barcode]);
@@ -1289,6 +1365,11 @@ export function BarcodesWorkspace() {
               onValueChange={(value) => {
                 setNewStatus(value);
                 setBulkError(null);
+                const option = statusCatalog.find((entry) => entry.name === value);
+                // Selecting CONDUCE continues into Assign route (assign/overwrite).
+                if (option && isConduceBarcode(option)) {
+                  handoffConduceToAssignRoute();
+                }
               }}
               options={statusOptions}
               placeholder={t("barcodes.form.placeholders.status")}
@@ -1302,7 +1383,7 @@ export function BarcodesWorkspace() {
             cancelDisabled={isUpdating}
             onSubmit={() => void applyStatusChange()}
             submitLabel={t("barcodes.bulk.apply")}
-            submitDisabled={!newStatus}
+            submitDisabled={!newStatus || isConduceBarcode(statusCatalog.find((entry) => entry.name === newStatus))}
             isSubmitting={isUpdating}
           />
         </CompactActionDialogContent>
@@ -1363,25 +1444,38 @@ export function BarcodesWorkspace() {
           <CompactActionDialogHeader
             icon={RouteOff}
             title={t("barcodes.bulk.unassignRouteTitle")}
-            description={t("barcodes.bulk.unassignRouteDescription", {
-              count: unassignRouteBarcodes.length,
-            })}
+            description={t(
+              unassignNeedsReturnStatus
+                ? "barcodes.bulk.unassignRouteDescription"
+                : "barcodes.bulk.unassignRouteDescriptionClearOnly",
+              {
+                count: unassignRouteBarcodes.length,
+              },
+            )}
           />
           <CompactActionDialogBody className="space-y-2">
             <p className="text-sm text-muted-foreground">
-              {t("barcodes.bulk.unassignRouteHint")}
+              {t(
+                unassignNeedsReturnStatus
+                  ? "barcodes.bulk.unassignRouteHint"
+                  : "barcodes.bulk.unassignRouteHintClearOnly",
+              )}
             </p>
-            <Label>{t("barcodes.bulk.unassignRouteStatusLabel")}</Label>
-            <SearchableSelect
-              value={unassignReturnStatus}
-              onValueChange={(value) => {
-                setUnassignReturnStatus(value);
-                setBulkError(null);
-              }}
-              options={unassignReturnStatusOptions}
-              placeholder={t("barcodes.bulk.unassignRouteStatusPlaceholder")}
-              searchPlaceholder={t("barcodes.form.search.statuses")}
-            />
+            {unassignNeedsReturnStatus ? (
+              <>
+                <Label>{t("barcodes.bulk.unassignRouteStatusLabel")}</Label>
+                <SearchableSelect
+                  value={unassignReturnStatus}
+                  onValueChange={(value) => {
+                    setUnassignReturnStatus(value);
+                    setBulkError(null);
+                  }}
+                  options={unassignReturnStatusOptions}
+                  placeholder={t("barcodes.bulk.unassignRouteStatusPlaceholder")}
+                  searchPlaceholder={t("barcodes.form.search.statuses")}
+                />
+              </>
+            ) : null}
           </CompactActionDialogBody>
           <CompactActionDialogFooter
             error={bulkError}
@@ -1389,7 +1483,10 @@ export function BarcodesWorkspace() {
             cancelDisabled={isUpdating}
             onSubmit={() => void applyUnassignRoute()}
             submitLabel={t("barcodes.bulk.unassignRoute")}
-            submitDisabled={unassignRouteBarcodes.length === 0 || !unassignReturnStatus}
+            submitDisabled={
+              unassignRouteBarcodes.length === 0 ||
+              (unassignNeedsReturnStatus && !unassignReturnStatus)
+            }
             isSubmitting={isUpdating}
           />
         </CompactActionDialogContent>

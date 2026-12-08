@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, type InputHTMLAttributes, type ReactNode } from "react";
+import { PenLine, Sparkles } from "lucide-react";
 
+import { ChoiceTiles } from "@/components/ui/choice-tiles";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import { SwitchField } from "@/components/ui/switch-field";
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -20,9 +21,9 @@ type Props = {
   canUseManualNumber?: boolean;
   disabled?: boolean;
   className?: string;
-  /** Switch: a system-number toggle with the custom input below when off. Segmented: mode segments. */
+  /** Switch: a system-number toggle with the custom input below when off. Segmented: ChoiceTiles like Invoice supervisor. */
   variant?: "switch" | "segmented";
-  /** Segmented only: no visible labels; the custom input sits directly under the segments, which name it. */
+  /** Segmented only: mode label can stay on the parent; the custom field still shows its own label like Pickup supervisor. */
   compact?: boolean;
   /** Show the mode label while keeping the compact custom-input layout. */
   showModeLabel?: boolean;
@@ -32,14 +33,9 @@ type Props = {
   onInvoiceNumberChange: (value: string) => void;
 };
 
-function RequiredLabel({ htmlFor, children }: { htmlFor: string; children: React.ReactNode }) {
-  return (
-    <Label htmlFor={htmlFor}>
-      {children}
-      <span className="text-destructive"> *</span>
-    </Label>
-  );
-}
+/** Match SearchableSelect / daily-route and Pickup supervisor field chrome. */
+const selectLikeInputClassName =
+  "h-10 min-h-10 rounded-lg border-2 border-foreground/60 bg-card shadow-none focus-visible:border-foreground focus-visible:ring-0 max-md:min-h-12 max-md:rounded-xl max-md:border max-md:border-input max-md:shadow-xs max-md:focus-visible:border-ring max-md:focus-visible:ring-[3px] max-md:focus-visible:ring-ring/50";
 
 export function InvoiceNumberModeFields({
   id = "invoiceNumber",
@@ -81,6 +77,7 @@ export function InvoiceNumberModeFields({
     }
   }
 
+  const { className: inputClassName, ...restInputProps } = inputProps ?? {};
   const customInput = (
     <Input
       ref={inputRef}
@@ -91,20 +88,28 @@ export function InvoiceNumberModeFields({
       placeholder={t("invoices.form.placeholders.invoiceNumber")}
       autoComplete="off"
       required
-      {...inputProps}
+      className={cn(selectLikeInputClassName, inputClassName)}
+      {...restInputProps}
     />
+  );
+
+  const customField = (
+    <div className="space-y-1">
+      <Label htmlFor={id}>{t("invoices.form.autoNumber.customLabel")}</Label>
+      {customInput}
+    </div>
   );
 
   if (variant === "segmented") {
     return (
-      <div className={cn("space-y-2", className)}>
+      <div className={cn("space-y-4", className)}>
         <div className="space-y-2">
           <Label id={`${id}-mode-label`} className={cn(!showModeLabel && "sr-only", modeLabelIcon && "gap-2")}>
             {modeLabelIcon}
             {t("invoices.form.fields.invoiceNumber")}
           </Label>
           <div data-enter-navigation="field">
-            <SegmentedControl<Mode>
+            <ChoiceTiles<Mode>
               id={`${id}-mode`}
               aria-labelledby={`${id}-mode-label`}
               value={mode}
@@ -114,11 +119,19 @@ export function InvoiceNumberModeFields({
                 {
                   value: "system",
                   label: t("invoices.form.autoNumber.modeSystem"),
+                  description: t("invoices.form.autoNumber.modeSystemHint"),
+                  icon: Sparkles,
+                  iconClassName: "text-emerald-700",
+                  iconBackgroundClassName: "bg-emerald-50 dark:bg-muted",
                   disabled: modeLocked && mode !== "system",
                 },
                 {
                   value: "custom",
                   label: t("invoices.form.autoNumber.modeCustom"),
+                  description: t("invoices.form.autoNumber.modeCustomHint"),
+                  icon: PenLine,
+                  iconClassName: "text-blue-600",
+                  iconBackgroundClassName: "bg-blue-50 dark:bg-muted",
                   disabled: !canUseManualNumber || (modeLocked && mode !== "custom"),
                 },
               ]}
@@ -133,16 +146,7 @@ export function InvoiceNumberModeFields({
         {!canUseManualNumber ? (
           <p className="text-xs text-muted-foreground">{t("invoices.form.autoNumber.permissionHint")}</p>
         ) : null}
-        {mode === "custom" ? (
-          <div className={compact ? undefined : "space-y-2 pt-2"}>
-            {compact ? (
-              <Label htmlFor={id} className="sr-only">{t("invoices.form.autoNumber.customLabel")}</Label>
-            ) : (
-              <RequiredLabel htmlFor={id}>{t("invoices.form.autoNumber.customLabel")}</RequiredLabel>
-            )}
-            {customInput}
-          </div>
-        ) : null}
+        {mode === "custom" ? customField : null}
       </div>
     );
   }
@@ -150,7 +154,7 @@ export function InvoiceNumberModeFields({
   return (
     <div className={cn("space-y-2", className)}>
       {mode === "custom" ? (
-        <RequiredLabel htmlFor={id}>{t("invoices.form.fields.invoiceNumber")}</RequiredLabel>
+        <Label htmlFor={id}>{t("invoices.form.fields.invoiceNumber")}</Label>
       ) : (
         <Label>{t("invoices.form.fields.invoiceNumber")}</Label>
       )}

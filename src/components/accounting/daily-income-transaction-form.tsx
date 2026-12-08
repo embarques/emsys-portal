@@ -119,6 +119,11 @@ type Props = {
   allowAutoClear?: boolean;
   /** Register payment: show the selected invoice's parties and totals as read-only fields. */
   showInvoiceDetails?: boolean;
+  /**
+   * Host-selected invoice (directory action / deep link). Seeds the picker and details card
+   * even before the invoices lookup page includes that row.
+   */
+  preselectedInvoice?: Invoice | null;
   /** Edit only: the saved discount, which the discount cap adds back to the invoice balance. */
   originalDiscount?: OriginalInvoiceAdjustment;
   /** Edit only: the saved surcharge, which is taken back out of the balance before recalculating. */
@@ -187,6 +192,7 @@ export function DailyIncomeTransactionForm({
   autoFocusOnMount = true,
   allowAutoClear = false,
   showInvoiceDetails = false,
+  preselectedInvoice = null,
   originalDiscount,
   originalSurcharge,
   originalPayment,
@@ -217,7 +223,13 @@ export function DailyIncomeTransactionForm({
   useScrollFocusedSectionToTop(formRef, showSectionNavigation);
   const [sourceAccountDefaultCleared, setSourceAccountDefaultCleared] = useState(false);
   const [invoiceQuery, setInvoiceQuery] = useState("");
-  const [selectedInvoiceCache, setSelectedInvoiceCache] = useState<InvoicePaymentChoice | null>(null);
+  const [selectedInvoiceCache, setSelectedInvoiceCache] = useState<InvoicePaymentChoice | null>(() => {
+    const initialInvoiceId = initialValues.invoiceId?.trim();
+    if (preselectedInvoice && (!initialInvoiceId || preselectedInvoice.invoiceId === initialInvoiceId)) {
+      return preselectedInvoice;
+    }
+    return null;
+  });
   const debouncedInvoiceQuery = useDebouncedValue(invoiceQuery.trim(), 300);
   const paymentReferenceLookup = needsCompanyPaymentLookup(transactionType, invoiceDiscovery, permissions, hasPermission(PERMISSIONS.invoicesView.name, PERMISSIONS.invoicesView.resourceType));
   const paymentInvoice = usePaymentInvoice(debouncedInvoiceQuery, paymentReferenceLookup);
@@ -298,12 +310,14 @@ export function DailyIncomeTransactionForm({
     const initialInvoiceId = initialValues.invoiceId?.trim();
     // Keep a just-selected invoice when discovery flips PAYMENT ↔ INITIAL-PAYMENT; the directory
     // list may not include search hits, so do not clear a matching cache entry.
+    // Prefer the host-preselected invoice so invoice-directory actions paint immediately.
     setSelectedInvoiceCache((current) => {
       if (!initialInvoiceId) return null;
       if (current?.invoiceId === initialInvoiceId) return current;
+      if (preselectedInvoice?.invoiceId === initialInvoiceId) return preselectedInvoice;
       return invoices.find((invoice) => invoice.invoiceId === initialInvoiceId) ?? null;
     });
-  }, [initialValues, initialTransactionType, invoices, reset]);
+  }, [initialValues, initialTransactionType, invoices, preselectedInvoice, reset]);
 
   useEffect(() => {
     if (!focusSecondFieldSignal) return;
@@ -364,7 +378,7 @@ export function DailyIncomeTransactionForm({
           return;
         }
         const invoiceAlreadySelected = Boolean(
-          (getValues("invoiceId") || initialValues.invoiceId)?.trim(),
+          (getValues("invoiceId") || initialValues.invoiceId || preselectedInvoice?.invoiceId)?.trim(),
         );
         const isInvoiceAmountsStep =
           activeStep === "amounts" &&
@@ -374,7 +388,8 @@ export function DailyIncomeTransactionForm({
             initialTransactionType === "DISCOUNT");
         if (isInvoiceAmountsStep) {
           if (focusPrefillAmount()) return;
-          // Adjustment amount mounts under the invoice card; retry once before falling back.
+          // Amount mounts under the invoice card once the preselected row is cached; retry, then
+          // keep focus on the step heading — never open the invoice search combobox.
           timers.push(
             window.setTimeout(() => {
               if (!focusPrefillAmount()) {
@@ -384,16 +399,20 @@ export function DailyIncomeTransactionForm({
           );
           return;
         }
+        const navigable = getNavigableFormFields(form);
         const field = skipStepAutofocus
           ? form.querySelector<HTMLElement>("[data-step-heading]")
-          : getNavigableFormFields(form)[0];
+          : invoiceAlreadySelected
+            ? navigable.find((candidate) => candidate.id !== "journal-invoice")
+              ?? form.querySelector<HTMLElement>("[data-step-heading]")
+            : navigable[0];
         if (field) focusTransactionField(field);
       }, 0),
     );
     return () => {
       for (const timer of timers) window.clearTimeout(timer);
     };
-  }, [activeStep, getValues, initialTransactionType, initialValues.invoiceId, skipStepAutofocus, autoFocusOnMount]);
+  }, [activeStep, getValues, initialTransactionType, initialValues.invoiceId, preselectedInvoice?.invoiceId, skipStepAutofocus, autoFocusOnMount]);
 
   useEffect(() => {
     if (!invalidField || !isDesktopFormNavigation()) return;
@@ -464,9 +483,10 @@ export function DailyIncomeTransactionForm({
   const selectedInvoice = useMemo(() => {
     if (!invoiceId) return undefined;
     if (selectedInvoiceCache?.invoiceId === invoiceId) return selectedInvoiceCache;
+    if (preselectedInvoice?.invoiceId === invoiceId) return preselectedInvoice;
     return invoiceResults.find((item) => item.invoiceId === invoiceId)
       ?? invoices.find((item) => item.invoiceId === invoiceId);
-  }, [invoiceId, invoiceResults, invoices, selectedInvoiceCache]);
+  }, [invoiceId, invoiceResults, invoices, preselectedInvoice, selectedInvoiceCache]);
   const payableInvoiceBalance = getInvoicePaymentBalancePreview(
     selectedInvoice ? getInvoiceBalanceAmount(selectedInvoice) : invoiceBalance,
     0,
@@ -612,7 +632,7 @@ export function DailyIncomeTransactionForm({
     setValue("invoiceNumber", "", { shouldDirty: true });
     setValue("autoGenerateInvoiceNumber", true, { shouldDirty: true });
     setValue("invoiceBalance", undefined);
-    setValue("amount", 0, { shouldDirty: true });
+    setValue("amount", undefined, { shouldDirty: true });
     void trigger(["invoiceId", "invoiceBalance", "autoGenerateInvoiceNumber"]);
     onValuesChange?.(getValues());
     onTransactionTypeChange?.("INITIAL-PAYMENT");
@@ -648,7 +668,7 @@ export function DailyIncomeTransactionForm({
             invoice ? getInvoiceBalanceAmount(invoice) : undefined,
           );
           if (!invoice) {
-            setValue("amount", type === "DISCOUNT" ? undefined : 0, { shouldDirty: true });
+            setValue("amount", undefined, { shouldDirty: true });
           }
           void trigger(["invoiceId", "invoiceBalance", "amount"]);
         }}

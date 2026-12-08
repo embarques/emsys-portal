@@ -29,6 +29,6 @@ export function RegisterInvoiceTransactionFields({ watch, setValue, showEmployee
   return <>
     {showEmployee ? <><output id="collector">{watch("employeeId") ?? "self"}</output>
     <button type="button" onClick={() => { setValue("assigneeSource", "employee", { shouldValidate: true }); setValue("employeeId", 99, { shouldValidate: true }); setValue("employeeName", "Collector", { shouldValidate: true }); }}>Choose collector</button></> : null}
-    <label>Amount<input value={watch("amount") ?? 0} onChange={(event) => setValue("amount", Number(event.target.value))} /></label>
+    <label>Amount<input value={watch("amount") ?? ""} onChange={(event) => setValue("amount", event.target.value === "" ? undefined : Number(event.target.value))} /></label>
   </>;
 }

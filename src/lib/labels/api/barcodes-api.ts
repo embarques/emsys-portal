@@ -312,6 +312,36 @@ export async function createBarcode(payload: BarcodeWritePayload): Promise<Barco
   };
 }
 
+function applyClearedRouteToBarcode(
+  barcode: Barcode,
+  payload: BarcodeLogisticsPayload,
+): Barcode {
+  if (payload.route !== null) return barcode;
+  // Some PUT bodies still echo the previous route after a successful clear.
+  // Trust the explicit null write and normalize the client snapshot.
+  return {
+    ...barcode,
+    route: null,
+    delivery: null,
+    tripNumber: undefined,
+    status: barcode.status ?? payload.status ?? null,
+    container: barcode.container ?? payload.container ?? null,
+  };
+}
+
+function resolveLogisticsStatus(
+  payload: BarcodeLogisticsPayload,
+  existing?: Barcode,
+): { id: number; name: string } {
+  if (payload.status?.id != null && payload.status.name?.trim()) {
+    return { id: payload.status.id, name: payload.status.name.trim() };
+  }
+  if (existing?.status?.id != null && existing.status.name?.trim()) {
+    return { id: existing.status.id, name: existing.status.name.trim() };
+  }
+  throw new Error(translateCurrent("labels.errors.selectValidStatus"));
+}
+
 export async function updateBarcode(id: number, payload: BarcodeLogisticsPayload, existing?: Barcode): Promise<Barcode> {
   const saved = existing ?? ((payload.route !== undefined || payload.status) ? await fetchBarcodeById(id) : undefined);
   // DEV-RD return from a daily route always clears the assignment.
@@ -339,7 +369,7 @@ export async function updateBarcode(id: number, payload: BarcodeLogisticsPayload
   );
   assertMutationSuccess(response, translateCurrent("labels.errors.updateFailed"));
 
-  return (
+  const normalized =
     normalizeBarcode(response.data) ?? {
       id,
       number: nextPayload.number,
@@ -347,8 +377,8 @@ export async function updateBarcode(id: number, payload: BarcodeLogisticsPayload
       container: nextPayload.container ?? existing?.container ?? null,
       route: null,
       delivery: null,
-    }
-  );
+    };
+  return applyClearedRouteToBarcode(normalized, nextPayload);
 }
 
 async function resolveBarcodeWriteTarget(
@@ -473,20 +503,34 @@ export async function updateInvoiceBarcode(
   if (existing && nextPayload.status && nextPayload.route === undefined) {
     assertBarcodeStatusChangeAllowed(existing.status, nextPayload.status, existing.route);
   }
-  const identity = barcodeId?.trim();
-  const response = await apiClient.put<ApiMutationEnvelope<unknown>>(
-    `${API_ENDPOINTS.EMBEDDED_BARCODES}/${encodeURIComponent(invoiceId)}`,
-    { ...nextPayload, ...(/^[a-f0-9]{24}$/i.test(identity ?? "") ? { barcodeId: identity } : {}) },
+
+  // `/barcodes/embedded/{invoiceId}` is not deployed on all APIs. Invoice PUT is
+  // the supported path for merchandise label logistics (including route:null).
+  const identity = barcodeId?.trim() || existing?.barcodeId?.trim() || "";
+  const status = resolveLogisticsStatus(nextPayload, existing);
+  await patchInvoiceEmbeddedBarcodes(invoiceId, [
+    {
+      barcodeId: identity,
+      number: nextPayload.number,
+      status,
+      ...(nextPayload.container ? { container: nextPayload.container } : {}),
+      ...(nextPayload.route !== undefined ? { route: nextPayload.route } : {}),
+    },
+  ]);
+
+  return applyClearedRouteToBarcode(
+    {
+      id: existing?.id ?? 0,
+      barcodeId: identity || existing?.barcodeId,
+      number: nextPayload.number,
+      invoiceId,
+      status,
+      container: nextPayload.container ?? existing?.container ?? null,
+      route: nextPayload.route === undefined ? existing?.route ?? null : nextPayload.route,
+      delivery: nextPayload.route === null ? null : existing?.delivery ?? null,
+    },
+    nextPayload,
   );
-  assertMutationSuccess(response, translateCurrent("labels.errors.updateFailed"));
-  const updated = normalizeBarcode(response.data);
-  if (!updated) throw new Error(translateCurrent("labels.errors.updateFailed"));
-  // Some responses omit nested container/status; keep the requested snapshot for change logs.
-  return {
-    ...updated,
-    status: updated.status ?? nextPayload.status ?? null,
-    container: updated.container ?? nextPayload.container ?? null,
-  };
 }
 
 export async function updateBarcodes(updates: BarcodeUpdate[]): Promise<Barcode[]> {
@@ -985,6 +1029,8 @@ async function assignCatalogBarcodeRoute(
         }
       : {}),
     route,
+    // Stamp scanDate so invoice Package tracker can show the route assignment.
+    scanDate: new Date().toISOString(),
   }, existing);
 }
 
