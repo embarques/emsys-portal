@@ -72,8 +72,6 @@ export function InvoicePaymentsSection({ invoice }: InvoicePaymentsSectionProps)
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
 
-  if (sortedPayments.length === 0) return null;
-
   const referenceLabel =
     sortedPayments.length > 0 && sortedPayments.every((payment) => payment.paymentMethod === "check")
       ? t("invoices.view.payments.fields.checkNumber")
@@ -85,6 +83,11 @@ export function InvoicePaymentsSection({ invoice }: InvoicePaymentsSectionProps)
       title={t("invoices.view.payments.title", { count: sortedPayments.length })}
       icon={Wallet}
     >
+      {sortedPayments.length === 0 ? (
+        <p className="p-4 text-sm text-muted-foreground">
+          {t("invoices.view.payments.empty")}
+        </p>
+      ) : (
       <CompactTableScroll aria-label={t("invoices.view.payments.title", { count: sortedPayments.length })}>
         <table className={compactTableClassName}>
           <thead>
@@ -173,6 +176,7 @@ export function InvoicePaymentsSection({ invoice }: InvoicePaymentsSectionProps)
           </tbody>
         </table>
       </CompactTableScroll>
+      )}
     </RecordViewSheetSection>
   );
 }

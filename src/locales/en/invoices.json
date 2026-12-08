@@ -652,6 +652,7 @@
   "view": {
     "tabs": "Invoice views",
     "tracking": "Packages",
+    "paymentsTab": "Payments",
     "totals": "Totals",
     "system": "System",
     "pickupAssignment": "Pickup supervisor",
@@ -663,7 +664,7 @@
       "editInvoiceNumber": "Edit invoice number",
       "editSender": "Edit invoice sender",
       "editReceiver": "Edit invoice receiver",
-      "addComment": "Add comment"
+      "addComment": "Add invoice comment"
     },
     "fields": {
       "documentId": "Doc",
@@ -723,8 +724,9 @@
         "date": "Date",
         "createdBy": "Created by"
       },
-      "requiresAppointment": "Comments can only be saved on invoices linked to an appointment.",
-      "saveFailed": "Unable to save comment."
+      "saveFailed": "Unable to save comment.",
+      "validationTooLong": "Enter no more than 2,000 characters.",
+      "stale": "The invoice changed. Review the latest comments before posting your draft again."
     },
     "payments": {
       "title": "Payments ({{count}})",
@@ -784,7 +786,8 @@
         "labelCreated": "Label {{number}} created for {{item}}.",
         "scannedWithStatus": "Barcode {{number}} scanned — {{status}}.",
         "scanned": "Barcode {{number}} scanned.",
-        "status": "Barcode {{number}} status: {{status}}."
+        "status": "Barcode {{number}} status: {{status}}.",
+        "statusUpdated": "Barcode {{number}} status updated to {{status}}."
       }
     },
     "activity": {

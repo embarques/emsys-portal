@@ -11,9 +11,28 @@ function appTimezone(): string {
   }
 }
 
+/**
+ * Drop Go/Mongo zero times (`0001-01-01…`) and unparseable values.
+ * Those otherwise render as nonsense like "Dec 31, 1, 7:03 PM" in US timezones.
+ */
+export function normalizeApiDateTime(value: unknown): string | undefined {
+  const trimmed = String(value ?? "").trim();
+  if (!trimmed) return undefined;
+  if (/^0001-01-01/i.test(trimmed) || /^0{4}-00-00/i.test(trimmed)) {
+    return undefined;
+  }
+
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime()) || parsed.getUTCFullYear() < 1970) {
+    return undefined;
+  }
+
+  return trimmed;
+}
+
 /** Date-only values represent calendar days and must not shift with timezone. */
 export function formatAuditDate(iso: string): string {
-  const trimmed = iso.trim();
+  const trimmed = normalizeApiDateTime(iso);
   if (!trimmed) return "—";
 
   const parsed = new Date(trimmed);
@@ -29,7 +48,7 @@ export function formatAuditDate(iso: string): string {
 
 /** Date + time for entity audit stamps (`createdAt` / `updatedAt`). */
 export function formatAuditDateTime(iso: string): string {
-  const trimmed = iso.trim();
+  const trimmed = normalizeApiDateTime(iso);
   if (!trimmed) return "—";
 
   const parsed = new Date(trimmed);

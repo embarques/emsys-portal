@@ -1,6 +1,6 @@
 "use client";
 
-import type {VersionedRecord} from "@/lib/api/mutation-version";
+import { isStaleMutation, type VersionedRecord } from "@/lib/api/mutation-version";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useWorkspaceQuery } from "@/lib/query/use-workspace-query";
 
@@ -34,6 +34,7 @@ import {
   type LegacyInvoiceSyncRequest,
 } from "@/lib/invoices/types";
 import { queryKeys } from "@/lib/query/query-keys";
+import { store } from "@/lib/store/store";
 
 function isInvoiceListResult(value: unknown): value is PaginatedResult<Invoice> {
   return Boolean(
@@ -141,7 +142,7 @@ export function useInvoices(params: InvoiceListParams, options: { enabled?: bool
 export function useInvoice(invoiceId: string | null, enabled = true) {
   return useWorkspaceQuery({
     queryKey: queryKeys.invoices.detail(invoiceId ?? ""),
-    queryFn: () => fetchInvoiceById(invoiceId!),
+    queryFn: ({ signal }) => fetchInvoiceById(invoiceId!, signal),
     enabled: enabled && Boolean(invoiceId?.trim()),
   });
 }
@@ -206,15 +207,35 @@ export function useAddInvoiceComment() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (input: { invoiceId: string; description: string }) =>
-      addInvoiceComment(input.invoiceId, input.description),
-    onSuccess: async (invoice) => {
-      upsertInvoiceInCaches(queryClient, invoice);
-      await Promise.all([
-        invalidateInvoices(queryClient),
-        queryClient.invalidateQueries({ queryKey: queryKeys.orders.all }),
-      ]);
-      upsertInvoiceInCaches(queryClient, invoice);
+    mutationFn: (input: { invoiceId: string; description: string; version: string }) =>
+      addInvoiceComment(input.invoiceId, input.description, input.version),
+    onMutate: () => store.getState().auth.contextVersion,
+    onSuccess: async (invoice, input, contextVersion) => {
+      if (contextVersion !== store.getState().auth.contextVersion) return;
+      const detailKey = queryKeys.invoices.detail(invoice.invoiceId);
+      await queryClient.cancelQueries({ queryKey: detailKey, exact: true });
+      if (contextVersion !== store.getState().auth.contextVersion) return;
+      queryClient.setQueryData<Invoice>(detailKey, (current) =>
+        current && current.version !== input.version ? current : invoice,
+      );
+      queryClient.setQueriesData({ queryKey: queryKeys.invoices.lists() }, (current) => {
+        if (!isInvoiceListResult(current)) return current;
+        const index = current.items.findIndex((row) =>
+          row.invoiceId === invoice.invoiceId && row.version === input.version,
+        );
+        if (index < 0) return current;
+        const items = current.items.slice();
+        items[index] = {
+          ...items[index],
+          version: invoice.version,
+          updatedAt: invoice.updatedAt,
+        };
+        return { ...current, items };
+      });
+    },
+    onError: async (error, { invoiceId }, contextVersion) => {
+      if (!isStaleMutation(error) || contextVersion !== store.getState().auth.contextVersion) return;
+      await queryClient.invalidateQueries({ queryKey: queryKeys.invoices.detail(invoiceId), exact: true });
     },
   });
 }

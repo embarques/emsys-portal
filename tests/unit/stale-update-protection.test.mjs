@@ -151,6 +151,22 @@ test("route eligibility uses local calendar dates and accepts today and future d
   () => labels.assertBarcodeStatusChangeAllowed({id: 6}, {id: 4}, {id: "route-1"}),
   /Unassign the daily route before changing barcode status/,
  );
+ // CONDUCE → DEV-RD while routed is allowed; callers also send route: null.
+ assert.doesNotThrow(() =>
+  labels.assertBarcodeStatusChangeAllowed(
+   {id: 6, name: "CONDUCE"},
+   {id: 5, name: "DEV-RD"},
+   {id: "route-1"},
+  ),
+ );
+ assert.equal(
+  labels.statusChangeClearsAssignedRoute({id: 5, name: "DEV-RD"}, {id: "route-1"}, {id: 6, name: "CONDUCE"}),
+  true,
+ );
+ assert.equal(
+  labels.statusChangeClearsAssignedRoute({id: 4, name: "ALM-RD"}, {id: "route-1"}, {id: 6, name: "CONDUCE"}),
+  false,
+ );
  assert.throws(
   () => labels.assertBarcodeStatusChangeAllowed({id: 4, name: "ALM-RD"}, {id: 6, name: "CONDUCE"}, null),
   /CONDUCE requires a daily route/,

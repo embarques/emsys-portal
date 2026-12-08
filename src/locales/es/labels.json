@@ -5,7 +5,7 @@
     "pieceIdsDuplicate": "Seleccione IDs de piezas distintos; no se permiten duplicados.",
 
     "deliveredRouteLocked": "Los códigos entregados deben conservar la ruta diaria que los entregó. No se pueden reasignar ni desasignar.",
-    "assignedRouteStatusLocked": "Quite la ruta diaria antes de cambiar el estado del código de barras. Use Asignar ruta, Entregar o devolver/desasignar.",
+    "assignedRouteStatusLocked": "Quite la ruta diaria antes de cambiar el estado del código de barras, o cambie el estado a DEV-RD para devolver y desasignar. Use Desasignar ruta o Entregar.",
     "conduceRequiresRoute": "CONDUCE requiere una ruta diaria. Use Asignar ruta; eso también establece CONDUCE.",
     "routeRequiresConduce": "Asignar una ruta diaria siempre establece el estado en CONDUCE. Quite la otra selección de estado e intente de nuevo.",
     "createFailed": "No se pudo crear el código de barras.",
@@ -32,7 +32,7 @@
     "statusInvalid": "Seleccione un estado del catálogo de estados de códigos de barras de la empresa.",
     "containerInvalid": "Seleccione un contenedor del catálogo de contenedores de la empresa.",
     "deliveryWorkflow": "Asigne una ruta diaria para CONDUCE o use la acción Entregar para ENTREGADO.",
-    "assignedRouteStatusLocked": "Quite la ruta diaria antes de cambiar el estado del código de barras. Use Asignar ruta, Entregar o devolver/desasignar.",
+    "assignedRouteStatusLocked": "Quite la ruta diaria antes de cambiar el estado del código de barras, o cambie el estado a DEV-RD para devolver y desasignar. Use Desasignar ruta o Entregar.",
     "defaultLabelStatusRequired": "Configure un estado de etiqueta predeterminado válido en la configuración de la sucursal antes de generar etiquetas.",
     "routeWorkflowStatusMissing": "Falta el estado de flujo de entrega requerido en el catálogo de la empresa.",
     "sharedTripMoveRequired": "Use la asignación de ruta diaria para mover piezas entre viajes compartidos.",

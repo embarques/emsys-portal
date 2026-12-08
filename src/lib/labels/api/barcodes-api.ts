@@ -3,6 +3,7 @@ import {
   assertBarcodeRouteChangeAllowed,
   assertBarcodeStatusChangeAllowed,
   assertRouteAssignmentStatusCompatible,
+  statusChangeClearsAssignedRoute,
 } from "@/lib/labels/route-assignment-policy";
 import { fetchRouteDateGuard } from "@/lib/pickup-delivery-routes/api/route-business-date-api";
 import { translateCurrent } from "@/lib/i18n/translate-current";
@@ -10,6 +11,7 @@ import { captureApiTableFields, readApiUserUsername } from "@/lib/table/api-tabl
 import { API_ENDPOINTS } from "@/lib/api/endpoints";
 import { apiClient } from "@/lib/api/client";
 import { assertMutationSuccess } from "@/lib/api/mutation-response";
+import { normalizeApiDateTime } from "@/lib/audit/display";
 import { mapBarcodeLogisticsErrorMessage } from "@/lib/labels/barcode-api-error";
 import { normalizeApiError } from "@/lib/api/api-error";
 import { runSettledWithConcurrency } from "@/lib/api/run-settled-with-concurrency";
@@ -89,7 +91,9 @@ type ApiMutationEnvelope<T = unknown> = PaginatedApiEnvelope<T> & {
 };
 
 /** Payload accepted by `POST /barcodes` and `PUT /barcodes/{id}`. */
-export type BarcodeLogisticsPayload = Omit<BarcodeWritePayload, "status"> & { status?: BarcodeWritePayload["status"] };
+export type BarcodeLogisticsPayload = Omit<BarcodeWritePayload, "status"> & {
+  status?: BarcodeWritePayload["status"];
+};
 
 export type BarcodeWritePayload = {
   number: string;
@@ -100,6 +104,8 @@ export type BarcodeWritePayload = {
   route?: { id: string; name: string } | null;
   /** Merchandise / line-item description when the API stores it on the barcode. */
   description?: string;
+  /** Logistics event time for Package tracker / scan history when status changes. */
+  scanDate?: string;
 };
 
 /** One selected invoice line item to generate (or retrieve) labels for. */
@@ -264,9 +270,9 @@ export function normalizeBarcode(raw: unknown): Barcode | null {
     route: normalizeBarcodeRoute(item.route),
     delivery: normalizeBarcodeDelivery(item.delivery),
     tripNumber: tripNumber && tripNumber > 0 ? tripNumber : undefined,
-    scanDate: String(item.scanDate ?? "").trim() || undefined,
-    createdAt: String(item.createdAt ?? "").trim() || undefined,
-    updatedAt: String(item.updatedAt ?? "").trim() || undefined,
+    scanDate: normalizeApiDateTime(item.scanDate),
+    createdAt: normalizeApiDateTime(item.createdAt),
+    updatedAt: normalizeApiDateTime(item.updatedAt),
     createdBy: createdBy || undefined,
     updatedBy: updatedBy || undefined,
   };
@@ -308,29 +314,37 @@ export async function createBarcode(payload: BarcodeWritePayload): Promise<Barco
 
 export async function updateBarcode(id: number, payload: BarcodeLogisticsPayload, existing?: Barcode): Promise<Barcode> {
   const saved = existing ?? ((payload.route !== undefined || payload.status) ? await fetchBarcodeById(id) : undefined);
-  if (saved && payload.route !== undefined) {
-    assertBarcodeRouteChangeAllowed(saved.status, saved.route, payload.route);
-    const nextRouteId = payload.route?.id?.trim() ?? "";
+  // DEV-RD return from a daily route always clears the assignment.
+  const nextPayload =
+    saved &&
+    payload.status &&
+    payload.route === undefined &&
+    statusChangeClearsAssignedRoute(payload.status, saved.route, saved.status)
+      ? { ...payload, route: null }
+      : payload;
+  if (saved && nextPayload.route !== undefined) {
+    assertBarcodeRouteChangeAllowed(saved.status, saved.route, nextPayload.route);
+    const nextRouteId = nextPayload.route?.id?.trim() ?? "";
     const currentRouteId = saved.route?.id?.trim() ?? "";
     if (nextRouteId && nextRouteId !== currentRouteId) {
-      assertRouteAssignmentStatusCompatible(payload.status ?? CONDUCE_BARCODE_STATUS);
+      assertRouteAssignmentStatusCompatible(nextPayload.status ?? CONDUCE_BARCODE_STATUS);
     }
   }
-  if (saved && payload.status && payload.route === undefined) {
-    assertBarcodeStatusChangeAllowed(saved.status, payload.status, saved.route);
+  if (saved && nextPayload.status && nextPayload.route === undefined) {
+    assertBarcodeStatusChangeAllowed(saved.status, nextPayload.status, saved.route);
   }
   const response = await apiClient.put<ApiMutationEnvelope<unknown>>(
     `${API_ENDPOINTS.BARCODES}/${id}`,
-    payload,
+    nextPayload,
   );
   assertMutationSuccess(response, translateCurrent("labels.errors.updateFailed"));
 
   return (
     normalizeBarcode(response.data) ?? {
       id,
-      number: payload.number,
-      status: payload.status ?? existing?.status ?? null,
-      container: payload.container ?? existing?.container ?? null,
+      number: nextPayload.number,
+      status: nextPayload.status ?? existing?.status ?? null,
+      container: nextPayload.container ?? existing?.container ?? null,
       route: null,
       delivery: null,
     }
@@ -440,21 +454,29 @@ export async function updateInvoiceBarcode(
   payload: BarcodeLogisticsPayload,
   existing?: Barcode,
 ): Promise<Barcode> {
-  if (existing && payload.route !== undefined) {
-    assertBarcodeRouteChangeAllowed(existing.status, existing.route, payload.route);
-    const nextRouteId = payload.route?.id?.trim() ?? "";
+  // DEV-RD return from a daily route always clears the assignment.
+  const nextPayload =
+    existing &&
+    payload.status &&
+    payload.route === undefined &&
+    statusChangeClearsAssignedRoute(payload.status, existing.route, existing.status)
+      ? { ...payload, route: null }
+      : payload;
+  if (existing && nextPayload.route !== undefined) {
+    assertBarcodeRouteChangeAllowed(existing.status, existing.route, nextPayload.route);
+    const nextRouteId = nextPayload.route?.id?.trim() ?? "";
     const currentRouteId = existing.route?.id?.trim() ?? "";
     if (nextRouteId && nextRouteId !== currentRouteId) {
-      assertRouteAssignmentStatusCompatible(payload.status ?? CONDUCE_BARCODE_STATUS);
+      assertRouteAssignmentStatusCompatible(nextPayload.status ?? CONDUCE_BARCODE_STATUS);
     }
   }
-  if (existing && payload.status && payload.route === undefined) {
-    assertBarcodeStatusChangeAllowed(existing.status, payload.status, existing.route);
+  if (existing && nextPayload.status && nextPayload.route === undefined) {
+    assertBarcodeStatusChangeAllowed(existing.status, nextPayload.status, existing.route);
   }
   const identity = barcodeId?.trim();
   const response = await apiClient.put<ApiMutationEnvelope<unknown>>(
     `${API_ENDPOINTS.EMBEDDED_BARCODES}/${encodeURIComponent(invoiceId)}`,
-    { ...payload, ...(/^[a-f0-9]{24}$/i.test(identity ?? "") ? { barcodeId: identity } : {}) },
+    { ...nextPayload, ...(/^[a-f0-9]{24}$/i.test(identity ?? "") ? { barcodeId: identity } : {}) },
   );
   assertMutationSuccess(response, translateCurrent("labels.errors.updateFailed"));
   const updated = normalizeBarcode(response.data);
@@ -462,8 +484,8 @@ export async function updateInvoiceBarcode(
   // Some responses omit nested container/status; keep the requested snapshot for change logs.
   return {
     ...updated,
-    status: updated.status ?? payload.status ?? null,
-    container: updated.container ?? payload.container ?? null,
+    status: updated.status ?? nextPayload.status ?? null,
+    container: updated.container ?? nextPayload.container ?? null,
   };
 }
 

@@ -652,6 +652,7 @@
   "view": {
     "tabs": "Vistas de factura",
     "tracking": "Paquetes",
+    "paymentsTab": "Pagos",
     "totals": "Totales",
     "system": "Sistema",
     "pickupAssignment": "Supervisor de recogida",
@@ -663,7 +664,7 @@
       "editInvoiceNumber": "Editar número de factura",
       "editSender": "Editar remitente de factura",
       "editReceiver": "Editar destinatario de factura",
-      "addComment": "Agregar comentario"
+      "addComment": "Agregar comentario de factura"
     },
     "fields": {
       "documentId": "Doc",
@@ -723,8 +724,9 @@
         "date": "Fecha",
         "createdBy": "Creado por"
       },
-      "requiresAppointment": "Los comentarios solo se pueden guardar en facturas vinculadas a una cita.",
-      "saveFailed": "No se pudo guardar el comentario."
+      "saveFailed": "No se pudo guardar el comentario.",
+      "validationTooLong": "Escriba un máximo de 2,000 caracteres.",
+      "stale": "La factura cambió. Revise los comentarios más recientes antes de volver a publicar su borrador."
     },
     "payments": {
       "title": "Pagos ({{count}})",
@@ -784,7 +786,8 @@
         "labelCreated": "Etiqueta {{number}} creada para {{item}}.",
         "scannedWithStatus": "Código de barras {{number}} escaneado — {{status}}.",
         "scanned": "Código de barras {{number}} escaneado.",
-        "status": "Estado del código de barras {{number}}: {{status}}."
+        "status": "Estado del código de barras {{number}}: {{status}}.",
+        "statusUpdated": "Estado del código de barras {{number}} actualizado a {{status}}."
       }
     },
     "activity": {

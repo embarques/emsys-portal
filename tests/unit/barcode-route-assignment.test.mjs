@@ -251,6 +251,17 @@ test("unfinished catalog route null is sent explicitly; omitted route stays omit
   assert.equal(sent.length, 2);
 });
 
+test("CONDUCE to DEV-RD status change also clears the assigned daily route", async () => {
+  const sent = [];
+  const existing = { id: 1, number: "A", status: { id: 6, name: "CONDUCE" }, route: { id: "old", name: "Old" } };
+  const api = loadFeature(feature, {
+    put: async (_url, payload) => { sent.push(JSON.parse(JSON.stringify(payload))); return { success: true, data: payload }; },
+  }, {});
+  await api.updateBarcode(1, { number: "A", status: { id: 5, name: "DEV-RD" } }, existing);
+  assert.equal(sent[0].route, null);
+  assert.deepEqual(sent[0].status, { id: 5, name: "DEV-RD" });
+});
+
 for (const route of [null, undefined]) {
   test(`embedded barcode patch ${route === null ? "clears" : "preserves"} route without changing delivery identity`, async () => {
     const invoice = { id: 42, version: `v1:${"a".repeat(64)}`, invoiceDetails: [{ barcodes: [{

@@ -48,6 +48,7 @@ import { TransactionCloseoutSetup } from "@/components/accounting/transaction-cl
 import type { DailyIncomeStatement } from "@/lib/accounting/daily-income/types";
 import { InvoiceLineItemsCell } from "@/components/invoices/invoice-line-items-cell";
 import { InvoiceViewSheet } from "@/components/invoices/invoice-view-sheet";
+import { canAddInvoiceComment } from "@/lib/invoices/comments";
 import { InvoiceVoidDialog } from "@/components/invoices/invoice-void-dialog";
 import { DataTable } from "@/components/app-shell/data-table";
 import {
@@ -116,7 +117,6 @@ import {
   resolveInvoicePaidStatus,
 } from "@/lib/invoices/display";
 import {
-  useAddInvoiceComment,
   useDeleteInvoices,
   useInvoice,
   useInvoiceJournals,
@@ -425,7 +425,7 @@ const defaultFilters: InvoiceFilterState = {
 export function InvoicesWorkspace() {
   const { t } = useTranslation();
   const invoiceFilterFields = useInvoiceFilterFields();
-  const { notifyAdded, notifyDeleted, notifyError } = useFeedback();
+  const { notifyDeleted, notifyError } = useFeedback();
   const { hasPermission } = useAuth();
   const [filters, setFilters] = useState<InvoiceFilterState>(defaultFilters);
   const [desktopFiltersOpen, setDesktopFiltersOpen] = useState(false);
@@ -438,7 +438,6 @@ export function InvoicesWorkspace() {
   const [viewInvoiceId, setViewInvoiceId] = useState<string | null>(null);
   const [viewDocuments, setViewDocuments] = useState(false);
   const [viewScrollToComments, setViewScrollToComments] = useState(false);
-  const [viewOverlay, setViewOverlay] = useState<Partial<Invoice> | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Invoice | Invoice[] | null>(null);
   const [voidInvoiceTarget, setVoidInvoiceTarget] = useState<Invoice | null>(null);
   const [addFormOpen, setAddFormOpen] = useState(false);
@@ -578,7 +577,6 @@ export function InvoicesWorkspace() {
     active: "all",
   });
   const deleteInvoicesMutation = useDeleteInvoices();
-  const addInvoiceCommentMutation = useAddInvoiceComment();
   const [printInvoiceIds, setPrintInvoiceIds] = useState<string[]>([]);
   const isPrinting = printInvoiceIds.length > 0;
   const canPrintInvoices = hasPermission(PERMISSIONS.invoicesPrint.name, PERMISSIONS.invoicesPrint.resourceType);
@@ -591,7 +589,8 @@ export function InvoicesWorkspace() {
     PERMISSIONS.invoicesManualNumber.name,
     PERMISSIONS.invoicesManualNumber.resourceType,
   );
-  const { data: detailInvoice } = useInvoice(viewInvoiceId, Boolean(viewInvoiceId));
+  const canViewInvoices = hasPermission(PERMISSIONS.invoicesView.name, PERMISSIONS.invoicesView.resourceType);
+  const { data: detailInvoice } = useInvoice(viewInvoiceId, canViewInvoices);
   const invoices = useResolvedPaginatedItems(data?.items, data?.total, isFetching);
   const viewedInvoiceNumber =
     detailInvoice?.invoiceNumber ??
@@ -623,16 +622,13 @@ export function InvoicesWorkspace() {
 
     const journalPayments = mapInvoiceJournalsToPayments(invoiceJournals ?? [], base.invoiceId, t);
 
-    if (!viewOverlay && journalPayments.length === 0) return base;
+    if (journalPayments.length === 0) return base;
 
     return {
       ...base,
-      comments: [...base.comments, ...(viewOverlay?.comments ?? [])],
-      activity: [...base.activity, ...(viewOverlay?.activity ?? [])],
-      payments: journalPayments.length > 0 ? journalPayments : base.payments,
-      updatedAt: viewOverlay?.updatedAt ?? base.updatedAt,
+      payments: journalPayments,
     };
-  }, [detailInvoice, invoices, invoiceJournals, t, viewInvoiceId, viewOverlay]);
+  }, [detailInvoice, invoices, invoiceJournals, t, viewInvoiceId]);
 
   useSyncWorkspaceTabTitle(
     viewInvoice ? t("invoices.workspace.tabTitle", { number: viewInvoice.invoiceNumber }) : null,
@@ -690,17 +686,14 @@ export function InvoicesWorkspace() {
     setViewDocuments(Boolean(options?.documents));
     setViewScrollToComments(Boolean(options?.comments) && !options?.documents);
     setViewInvoiceId(invoice.invoiceId);
-    setViewOverlay(null);
   }
 
   function closeView() {
     setViewInvoiceId(null);
     setViewDocuments(false);
     setViewScrollToComments(false);
-    setViewOverlay(null);
   }
 
-  const canViewInvoices = hasPermission(PERMISSIONS.invoicesView.name, PERMISSIONS.invoicesView.resourceType);
   const allowRequestChange = hasPermission("canCreateChangeRequest", "change_request");
   const selectedInvoice = selectedCount === 1 ? selectedInvoices[0] : undefined;
 
@@ -709,7 +702,7 @@ export function InvoicesWorkspace() {
     const singleSelected = selectedCount === 1 ? selectedInvoice : undefined;
     const showEditActions = Boolean(singleSelected && canUpdateInvoices);
     const showManageDocuments = Boolean(singleSelected && canViewInvoices);
-    const showAddComment = Boolean(singleSelected && canViewInvoices);
+    const showAddComment = Boolean(singleSelected && canAddInvoiceComment(hasPermission));
     const showManageItems =
       canViewBarcodes &&
       selectedCount > 0 &&
@@ -721,6 +714,7 @@ export function InvoicesWorkspace() {
       showInvoiceTransactions ||
       showManageDocuments ||
       showAddComment ||
+      showManageItems ||
       showRequestChange;
 
     return (
@@ -748,18 +742,6 @@ export function InvoicesWorkspace() {
             {isPrinting
               ? t("invoices.wizard.actions.preparing")
               : t("invoices.wizard.actions.print")}
-          </Button>
-        ) : null}
-        {showManageItems ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className={cn("whitespace-nowrap", tableSelectionActionStyles.documents)}
-            onClick={() => openManageItemsFor(selectedInvoices)}
-          >
-            <Tags className="size-4" />
-            {t("invoices.staging.tableAction")}
           </Button>
         ) : null}
         <TableSelectionActionsMenu hidden={!showActionsMenu}>
@@ -802,7 +784,29 @@ export function InvoicesWorkspace() {
                   {t("invoices.view.actions.editInvoiceNumber")}
                 </TableSelectionActionItem>
               ) : null}
-              {showInvoiceTransactions || showManageDocuments || showAddComment ? (
+              {showAddComment ? (
+                <TableSelectionActionItem
+                  onSelect={() => openView(singleSelected, { comments: true })}
+                  className={tableSelectionActionMenuStyles.note}
+                >
+                  <MessageSquarePlus className="size-4" />
+                  {t("invoices.view.actions.addComment")}
+                </TableSelectionActionItem>
+              ) : null}
+              {showInvoiceTransactions || showManageDocuments || showManageItems ? (
+                <TableSelectionActionSeparator />
+              ) : null}
+            </>
+          ) : showAddComment && singleSelected ? (
+            <>
+              <TableSelectionActionItem
+                onSelect={() => openView(singleSelected, { comments: true })}
+                className={tableSelectionActionMenuStyles.note}
+              >
+                <MessageSquarePlus className="size-4" />
+                {t("invoices.view.actions.addComment")}
+              </TableSelectionActionItem>
+              {showInvoiceTransactions || showManageDocuments || showManageItems ? (
                 <TableSelectionActionSeparator />
               ) : null}
             </>
@@ -811,7 +815,7 @@ export function InvoicesWorkspace() {
             <InvoiceFinancialActionItems
               invoice={singleSelected}
               disabled={!startInvoiceTransaction.canStart || startInvoiceTransaction.isPending}
-              trailingSeparator={showManageDocuments || showAddComment}
+              trailingSeparator={showManageDocuments || showManageItems}
               onSelect={openInvoiceTransaction}
             />
           ) : null}
@@ -824,13 +828,13 @@ export function InvoicesWorkspace() {
               {t("invoices.view.actions.manageDocuments")}
             </TableSelectionActionItem>
           ) : null}
-          {showAddComment && singleSelected ? (
+          {showManageItems ? (
             <TableSelectionActionItem
-              onSelect={() => openView(singleSelected, { comments: true })}
-              className={tableSelectionActionMenuStyles.note}
+              onSelect={() => openManageItemsFor(selectedInvoices)}
+              className={tableSelectionActionMenuStyles.documents}
             >
-              <MessageSquarePlus className="size-4" />
-              {t("invoices.view.actions.addComment")}
+              <Tags className="size-4" />
+              {t("invoices.staging.tableAction")}
             </TableSelectionActionItem>
           ) : null}
           {showRequestChange && singleSelected ? (
@@ -838,7 +842,8 @@ export function InvoicesWorkspace() {
               {showEditActions ||
               showInvoiceTransactions ||
               showManageDocuments ||
-              showAddComment ? (
+              showAddComment ||
+              showManageItems ? (
                 <TableSelectionActionSeparator />
               ) : null}
               <TableSelectionActionItem
@@ -855,25 +860,6 @@ export function InvoicesWorkspace() {
         </TableSelectionActionsMenu>
       </>
     );
-  }
-
-  async function addInvoiceComment(invoiceId: string, description: string) {
-    try {
-      await addInvoiceCommentMutation.mutateAsync({ invoiceId, description });
-      setViewOverlay((current) =>
-        current
-          ? {
-              ...current,
-              comments: [],
-              updatedAt: new Date().toISOString(),
-            }
-          : null,
-      );
-      notifyAdded(t("invoices.view.comments.entity"));
-    } catch (mutationError) {
-      notifyError(normalizeApiError(mutationError).message);
-      throw mutationError;
-    }
   }
 
   async function confirmDelete() {
@@ -1543,7 +1529,7 @@ export function InvoicesWorkspace() {
         }}
         printDisabled={!canPrintInvoices}
         isPrinting={isPrinting}
-        onAddComment={addInvoiceComment}
+        commentVersion={detailInvoice?.version}
         onRegisterTransaction={openInvoiceTransaction}
         canRegisterTransactions={canCreateInvoiceTransactions}
         transactionActionsDisabled={!startInvoiceTransaction.canStart || startInvoiceTransaction.isPending}

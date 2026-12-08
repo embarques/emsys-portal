@@ -29,6 +29,7 @@ import {
 import type { PaginatedApiEnvelope, PaginatedResult } from "@/lib/api/types";
 import { buildApiAddressPayload, buildApiBranchDto, type ApiAddressPayload } from "@/lib/api/payloads";
 import { DEFAULT_CREATED_BY } from "@/lib/audit/constants";
+import { normalizeApiDateTime } from "@/lib/audit/display";
 import { normalizeTransactionPartyAddresses } from "@/lib/customers/api/customers-api";
 import { coerceCustomerTypeFromApi } from "@/lib/customers/customer-type";
 import { CUSTOMER_TYPE_RECEIVER, CUSTOMER_TYPE_SENDER, createRecordId, getCustomerPrimaryCoreAddress, type Customer } from "@/lib/customers/types";
@@ -40,8 +41,8 @@ import type { InvoiceRemoveBarcodeIdsByDetail } from "@/lib/invoices/barcode-syn
 import { translateCurrent } from "@/lib/i18n/translate-current";
 import { isCompleteFilterRow } from "@/lib/table/filter-builder";
 import { parseLastSyncedAt } from "@/lib/legacy-sync/last-synced";
-import { formatPickupCommentSummary } from "@/lib/orders/display";
-import { appendPickupComment, fetchPickupApiRecord } from "@/lib/orders/api/orders-api";
+import { formatLegacyInvoiceComments } from "@/lib/invoices/comments";
+import type { PickupComment } from "@/lib/orders/types";
 import {
   createEmptyOrderParty,
   type OrderParty,
@@ -137,15 +138,15 @@ type ApiInvoiceContainer = {
 };
 
 type ApiInvoiceComment = {
+  id?: string;
   description?: string;
-  purpose?: string;
-  quantity?: number;
-  unit?: string;
+  createdAt?: string;
+  createdBy?: ApiInvoiceUser;
 };
 
 type ApiInvoicePickup = {
   id?: number | string;
-  comments?: ApiInvoiceComment[];
+  comments?: Partial<PickupComment>[];
 };
 
 type ApiInvoiceBarcodeStatus = {
@@ -183,6 +184,8 @@ type ApiInvoiceBarcode = {
   scanDate?: string;
   createdAt?: string;
   createdBy?: ApiInvoiceUser;
+  updatedAt?: string;
+  updatedBy?: ApiInvoiceUser;
 };
 
 type ApiInvoiceDetail = {
@@ -389,9 +392,11 @@ function normalizeInvoiceBarcodes(raw: unknown): InvoiceLineItemBarcode[] {
       const containerName = String(barcode.container?.name ?? "").trim();
       const deliveryName = String(barcode.delivery?.name ?? "").trim();
       const route = normalizeInvoiceBarcodeRoute(barcode.route);
-      const scanDate = String(barcode.scanDate ?? "").trim();
-      const createdAt = String(barcode.createdAt ?? "").trim();
+      const scanDate = normalizeApiDateTime(barcode.scanDate);
+      const createdAt = normalizeApiDateTime(barcode.createdAt);
       const createdBy = readInvoiceCreatedBy(barcode.createdBy);
+      const updatedAt = normalizeApiDateTime(barcode.updatedAt);
+      const updatedBy = readInvoiceCreatedBy(barcode.updatedBy);
 
       const objectId =
         barcode.barcodeId != null && String(barcode.barcodeId).trim()
@@ -421,9 +426,12 @@ function normalizeInvoiceBarcodes(raw: unknown): InvoiceLineItemBarcode[] {
         deliveryName: deliveryName || undefined,
         routeId: route.routeId,
         routeName: route.routeName,
-        scanDate: scanDate || undefined,
-        createdAt: createdAt || undefined,
+        scanDate,
+        createdAt,
         createdBy: createdBy !== DEFAULT_CREATED_BY ? createdBy : undefined,
+        updatedAt,
+        updatedBy:
+          updatedBy && updatedBy !== DEFAULT_CREATED_BY ? updatedBy : undefined,
       };
     })
     .filter((barcode): barcode is InvoiceLineItemBarcode => barcode != null);
@@ -479,34 +487,16 @@ function normalizeInvoiceLineItems(raw: unknown): InvoiceLineItem[] {
   });
 }
 
-function normalizeInvoiceComments(raw: unknown): InvoiceComment[] {
-  if (!Array.isArray(raw)) return [];
-
-  return raw
-    .map((entry) => {
-      const comment = entry as ApiInvoiceComment;
-      const description = String(comment.description ?? "").trim();
-      const purpose = String(comment.purpose ?? "").trim();
-      const unit = String(comment.unit ?? "").trim();
-      const quantity = Number(comment.quantity ?? 0);
-
-      const summary = formatPickupCommentSummary({
-        description,
-        purpose,
-        unit,
-        quantity: Number.isFinite(quantity) ? quantity : 0,
-      });
-
-      if (!summary || summary === "—") return null;
-
-      return {
-        id: createRecordId(),
-        description: summary,
-        createdAt: "",
-        createdBy: "",
-      } satisfies InvoiceComment;
-    })
-    .filter((comment): comment is InvoiceComment => comment != null);
+function normalizeInvoiceComments(comments: ApiInvoiceComment[] = []): InvoiceComment[] {
+  return comments.flatMap((comment, index) => {
+    if (!comment?.description?.trim()) return [];
+    return [{
+      id: comment.id || `invoice-comment-${index}`,
+      description: comment.description,
+      createdAt: comment.createdAt ?? "",
+      createdBy: readInvoiceCreatedBy(comment.createdBy),
+    }];
+  });
 }
 
 function readInvoiceRouteRef(
@@ -696,7 +686,8 @@ function normalizeInvoice(raw: unknown): Invoice | null {
     receiver: normalizeApiInvoiceReceiver(item),
     lineItems,
     itemCount: resolveInvoiceItemCount(item.itemCount, lineItems),
-    comments: normalizeInvoiceComments(item.comments ?? item.pickup?.comments),
+    comments: normalizeInvoiceComments(item.comments),
+    pickupComments: formatLegacyInvoiceComments(item.pickup?.comments ?? []),
     activity: [],
     payments: [],
     discount,
@@ -1021,27 +1012,7 @@ export async function fetchInvoiceById(invoiceId: string, signal?: AbortSignal, 
     });
   }
 
-  return mergeLivePickupComments(invoice, apiRecord);
-}
-
-/** Prefer live appointment comments when the invoice embeds a stale pickup snapshot. */
-async function mergeLivePickupComments(
-  invoice: Invoice,
-  apiRecord: ApiInvoice,
-): Promise<Invoice> {
-  const pickupId =
-    invoice.pickupId?.trim() ||
-    (apiRecord.pickup?.id != null ? String(apiRecord.pickup.id).trim() : "");
-  if (!pickupId) return invoice;
-
-  try {
-    const pickup = await fetchPickupApiRecord(pickupId);
-    const liveComments = normalizeInvoiceComments(pickup.comments);
-    if (liveComments.length === 0) return invoice;
-    return { ...invoice, comments: liveComments };
-  } catch {
-    return invoice;
-  }
+  return invoice;
 }
 
 export type InvoiceBarcodeLookup = {
@@ -1209,50 +1180,25 @@ export async function fetchInvoiceApiRecord(invoiceId: string): Promise<ApiInvoi
   return unwrapInvoiceApiRecord(response);
 }
 
-/**
- * Persist a free-text invoice comment on the linked appointment.
- * The API has no `/invoices/{id}/comments`; invoice views read comments from
- * the linked pickup (`pickup.comments`).
- */
 export async function addInvoiceComment(
   invoiceId: string,
   description: string,
+  version: string,
 ): Promise<Invoice> {
-  const text = description.trim();
-  if (!text) {
-    throw new Error(translateCurrent("invoices.view.comments.validationRequired"));
-  }
-
-  const record = await fetchInvoiceApiRecord(invoiceId);
-  const pickupId =
-    record.pickup?.id != null ? String(record.pickup.id).trim() : "";
-  if (!pickupId) {
-    throw new Error(translateCurrent("invoices.view.comments.requiresAppointment"));
-  }
-
-  await appendPickupComment(pickupId, text);
-
-  const existingComments = Array.isArray(record.pickup?.comments)
-    ? record.pickup.comments
-    : Array.isArray(record.comments)
-      ? record.comments
-      : [];
-  const nextComments = [
-    ...existingComments,
-    { purpose: "comment", unit: "", quantity: 0, description: text },
-  ];
-  record.pickup = { ...(record.pickup ?? {}), id: record.pickup?.id ?? pickupId, comments: nextComments };
-  record.comments = nextComments;
-
   const id = parseInvoicePathId(invoiceId);
-  const response = await apiClient.put<ApiMutationEnvelope<unknown>>(
-    `${API_ENDPOINTS.INVOICES}/${id}`,
-    record,
-    { headers: mutationVersionHeaders(record.version) },
+  const failure = translateCurrent("invoices.view.comments.saveFailed");
+  const response = await apiClient.post<ApiMutationEnvelope<ApiInvoice>>(
+    `${API_ENDPOINTS.INVOICES}/${id}/comments`,
+    { description },
+    { headers: mutationVersionHeaders(version) },
   );
-  assertMutationSuccess(response, translateCurrent("invoices.view.comments.saveFailed"));
+  assertMutationSuccess(response, failure);
 
-  return fetchInvoiceById(invoiceId);
+  const saved = response.data && normalizeInvoice(response.data);
+  if (!saved || saved.invoiceId !== id || !saved.version) {
+    throw new Error(failure);
+  }
+  return saved;
 }
 
 export type InvoiceEmbeddedBarcodePatch = {
@@ -1323,6 +1269,8 @@ export async function patchInvoiceEmbeddedBarcodes(
       );
       barcode.number = patch.number;
       barcode.status = patch.status;
+      // Stamp scanDate so invoice Package tracker can show the status change.
+      barcode.scanDate = new Date().toISOString();
       if (patch.container) {
         barcode.container = patch.container;
       }

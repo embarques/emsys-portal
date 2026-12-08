@@ -59,6 +59,7 @@ import { AppointmentDirectoryInsights } from "@/components/orders/appointment-di
 import {
   TableSelectionActionsMenu,
   TableSelectionActionItem,
+  TableSelectionActionSeparator,
 } from "@/components/app-shell/table-selection-actions-menu";
 import { TableSelectionToolbar } from "@/components/app-shell/table-selection-toolbar";
 import { useApiTableColumns } from "@/components/app-shell/use-api-table-columns";
@@ -1280,6 +1281,7 @@ export function OrdersWorkspace({
   const renderSelectionToolbarActions = () => {
     const showCreateInvoiceAction =
       selectedCount === 1 && appointmentInvoice.canCreateInvoice;
+    const showRouteActions = !routeMode;
     const routeUpdateDisabled = routeMode && !routeAccess.canUpdate;
 
     return (
@@ -1305,65 +1307,57 @@ export function OrdersWorkspace({
           <MapIcon className="h-4 w-4" />
           {t(routeMode ? "orders.actions.viewInMap" : "orders.actions.map")}
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={isSaving || routeUpdateDisabled}
-          onClick={() => openCompletionConfirm(true)}
-          className={cn("whitespace-nowrap", tableSelectionActionStyles.complete)}
-        >
-          <CheckCircle2 className="h-4 w-4" />
-          {t("orders.actions.markComplete")}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={isSaving || routeUpdateDisabled}
-          onClick={() => openCompletionConfirm(false)}
-          className={cn("whitespace-nowrap", tableSelectionActionStyles.caution)}
-        >
-          <XCircle className="h-4 w-4" />
-          {t("orders.actions.markIncomplete")}
-        </Button>
-        {!routeMode ? (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isSaving || routeUpdateDisabled}
-              onClick={() => openAssignRoute()}
-              className={cn("whitespace-nowrap", tableSelectionActionStyles.assign)}
-            >
-              <RouteIcon className="h-4 w-4" />
-              {t("orders.actions.assignRoute")}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={selectedOrdersToUnassign.length === 0 || isSaving}
-              onClick={() => openClearRoute()}
-              className={cn("whitespace-nowrap", tableSelectionActionStyles.caution)}
-            >
-              <RouteOff className="h-4 w-4" />
-              {clearRouteMutation.isPending
-                ? t("orders.actions.unassigningRoute")
-                : t("orders.actions.unassignRoute")}
-            </Button>
-          </>
-        ) : null}
-        <TableSelectionActionsMenu hidden={!showCreateInvoiceAction} disabled={isSaving}>
+        <TableSelectionActionsMenu disabled={isSaving}>
+          <TableSelectionActionItem
+            disabled={isSaving || routeUpdateDisabled}
+            onSelect={() => openCompletionConfirm(true)}
+            className={tableSelectionActionMenuStyles.complete}
+          >
+            <CheckCircle2 className="size-4" />
+            {t("orders.actions.markComplete")}
+          </TableSelectionActionItem>
+          <TableSelectionActionItem
+            disabled={isSaving || routeUpdateDisabled}
+            onSelect={() => openCompletionConfirm(false)}
+            className={tableSelectionActionMenuStyles.caution}
+          >
+            <XCircle className="size-4" />
+            {t("orders.actions.markIncomplete")}
+          </TableSelectionActionItem>
+          {showRouteActions ? (
+            <>
+              <TableSelectionActionSeparator />
+              <TableSelectionActionItem
+                disabled={isSaving || routeUpdateDisabled}
+                onSelect={() => openAssignRoute()}
+                className={tableSelectionActionMenuStyles.assign}
+              >
+                <RouteIcon className="size-4" />
+                {t("orders.actions.assignRoute")}
+              </TableSelectionActionItem>
+              <TableSelectionActionItem
+                disabled={selectedOrdersToUnassign.length === 0 || isSaving}
+                onSelect={() => openClearRoute()}
+                className={tableSelectionActionMenuStyles.caution}
+              >
+                <RouteOff className="size-4" />
+                {clearRouteMutation.isPending
+                  ? t("orders.actions.unassigningRoute")
+                  : t("orders.actions.unassignRoute")}
+              </TableSelectionActionItem>
+            </>
+          ) : null}
           {showCreateInvoiceAction ? (
-            <TableSelectionActionItem
-              onSelect={() => createInvoiceFromOrder(selectedOrders[0])}
-              className={tableSelectionActionMenuStyles.create}
-            >
-              <Receipt className="size-4" />
-              {t("orders.actions.createInvoice")}
-            </TableSelectionActionItem>
+            <>
+              <TableSelectionActionSeparator />
+              <TableSelectionActionItem
+                onSelect={() => createInvoiceFromOrder(selectedOrders[0])}
+                className={tableSelectionActionMenuStyles.create}
+              >
+                <Receipt className="size-4" />
+                {t("orders.actions.createInvoice")}
+              </TableSelectionActionItem>
+            </>
           ) : null}
         </TableSelectionActionsMenu>
       </>

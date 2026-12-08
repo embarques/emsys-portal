@@ -8,6 +8,7 @@ import {
   assertBarcodeStatusChangeAllowed,
   assertRouteAssignmentStatusCompatible,
   isConduceBarcode,
+  statusChangeClearsAssignedRoute,
 } from "@/lib/labels/route-assignment-policy";
 import { fetchRouteDateGuard } from "@/lib/pickup-delivery-routes/api/route-business-date-api";
 import { translateCurrent } from "@/lib/i18n/translate-current";
@@ -227,6 +228,10 @@ function buildBarcodeWritePayload(
     if (payload.status.id !== nextStatus.id) {
       payload.status = nextStatus;
       changed = true;
+      // CONDUCE → DEV-RD also removes the daily route in the same write.
+      if (statusChangeClearsAssignedRoute(nextStatus, existing.route, existing.status)) {
+        payload.route = null;
+      }
     }
   }
 
@@ -409,10 +414,13 @@ async function performBarcodeScanUpdate(
 
   let updated: Barcode;
   assertBarcodeRouteChangeAllowed(existing.status, existing.route, payload.route);
-  const routeChanging =
+  const assigningRoute =
     Boolean(options.changeRoute && payload.route?.id?.trim()) &&
     payload.route?.id?.trim() !== existing.route?.id?.trim();
-  if (routeChanging) {
+  const clearingRoute =
+    payload.route === null && Boolean(existing.route?.id?.trim());
+  const routeChanging = assigningRoute || clearingRoute;
+  if (assigningRoute) {
     assertRouteAssignmentStatusCompatible(payload.status);
   } else if (options.changeStatus) {
     assertBarcodeStatusChangeAllowed(existing.status, payload.status, existing.route);
@@ -424,9 +432,11 @@ async function performBarcodeScanUpdate(
   try {
     const patch = {
       number: existing.number,
-      ...(options.changeStatus || routeChanging ? { status: payload.status } : {}),
+      ...(options.changeStatus || assigningRoute
+        ? { status: payload.status, scanDate: timestamp }
+        : {}),
       ...(options.changeContainer ? { container: payload.container } : {}),
-      ...(options.changeRoute ? { route: payload.route } : {}),
+      ...(options.changeRoute || clearingRoute ? { route: payload.route } : {}),
     };
     updated = embedded
       ? await updateInvoiceBarcode(embedded.invoiceId, embedded.barcode.barcodeId, patch, existing)
@@ -469,7 +479,7 @@ async function performBarcodeScanUpdate(
     result.container = result.newContainer;
   }
 
-  if (options.changeRoute) {
+  if (options.changeRoute || clearingRoute) {
     result.previousRoute = previousRoute;
     result.newRoute = formatRouteLabel(updated.route, options.resolveRouteLabel);
   }

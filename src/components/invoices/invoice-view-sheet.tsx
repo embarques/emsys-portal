@@ -25,6 +25,10 @@ import {
 } from "@/components/app-shell/table-selection-actions-menu";
 
 import { useAuth } from "@/lib/auth/hooks/use-auth";
+import { useFeedback } from "@/components/app-shell/feedback-provider";
+import { canAddInvoiceComment, formatLegacyInvoiceComments } from "@/lib/invoices/comments";
+import { useAddInvoiceComment } from "@/lib/invoices/hooks/use-invoices";
+import { useOrder } from "@/lib/orders/hooks/use-orders";
 import { changeRequestHref } from "@/lib/change-requests/utils/navigation";
 
 import { InvoiceLineItemsSection } from "@/components/invoices/invoice-line-items-section";
@@ -77,7 +81,7 @@ import { useTranslation } from "@/lib/i18n";
 import { RECORD_PHONE_TYPE_OPTIONS, type RecordPhoneType } from "@/lib/phones/types";
 import { cn } from "@/lib/utils";
 
-type InvoiceViewTab = "overview" | "documents" | "tracking";
+type InvoiceViewTab = "overview" | "payments" | "documents" | "tracking";
 
 export type InvoiceViewQuickEdit =
   | "details"
@@ -109,7 +113,7 @@ type InvoiceViewSheetProps = {
   onPrint: (invoice: Invoice) => void;
   printDisabled?: boolean;
   isPrinting?: boolean;
-  onAddComment: (invoiceId: string, description: string) => void | Promise<void>;
+  commentVersion?: string;
   onRegisterTransaction?: (
     invoice: Invoice,
     type: InvoiceFinancialActionType,
@@ -226,15 +230,24 @@ export function InvoiceViewSheet({
   onPrint,
   printDisabled = false,
   isPrinting = false,
-  onAddComment,
+  commentVersion,
   onRegisterTransaction,
   canRegisterTransactions = false,
   transactionActionsDisabled = false,
 }: InvoiceViewSheetProps) {
   const { t, locale } = useTranslation();
   const { hasPermission } = useAuth();
+  const { notifyAdded } = useFeedback();
+  const canAddComment = canAddInvoiceComment(hasPermission);
+  const addCommentMutation = useAddInvoiceComment();
   const [activeTab, setActiveTab] = useState<InvoiceViewTab>(
     initialTab ?? "overview",
+  );
+  const pickupView = PERMISSIONS.pickupsView;
+  const { data: pickup } = useOrder(
+    invoice?.pickupId ?? null,
+    open && activeTab === "overview" && Boolean(commentVersion) &&
+      !invoice?.comments.length && hasPermission(pickupView.name, pickupView.resourceType),
   );
   const [focusComposerRequest, setFocusComposerRequest] = useState(0);
   const allowRequestChange = hasPermission("canCreateChangeRequest", "change_request");
@@ -244,10 +257,10 @@ export function InvoiceViewSheet({
   );
 
   useEffect(() => {
-    if (!scrollToComments) return;
+    if (!scrollToComments || !canAddComment) return;
     setActiveTab("overview");
     setFocusComposerRequest((current) => current + 1);
-  }, [scrollToComments]);
+  }, [canAddComment, scrollToComments]);
 
   function openCommentsComposer() {
     setActiveTab("overview");
@@ -263,6 +276,14 @@ export function InvoiceViewSheet({
   const showEditInvoiceNumber = canEdit && canEditInvoiceNumber(invoice, canUseManualNumber);
   const paidStatus = resolveInvoicePaidStatus(invoice);
   const openTone = paidStatus === "open" ? "text-red-700 dark:text-red-300" : undefined;
+  const livePickupComments = invoice.comments.length === 0
+    ? formatLegacyInvoiceComments(pickup?.comments ?? [])
+    : [];
+  const comments = invoice.comments.length > 0
+    ? invoice.comments
+    : livePickupComments.length > 0
+      ? livePickupComments
+      : invoice.pickupComments ?? [];
   const empty = t("common.empty.dash");
   const containerLabel = getContainerLabelForInvoice(invoice);
   const pickupReference = invoice.pickupId?.trim()
@@ -275,7 +296,9 @@ export function InvoiceViewSheet({
     <RecordViewSheet open={open} onOpenChange={onOpenChange}>
       <RecordViewSheetContent
         className={
-          activeTab === "documents" || activeTab === "tracking"
+          activeTab === "payments" ||
+          activeTab === "documents" ||
+          activeTab === "tracking"
             ? "sm:max-w-6xl"
             : undefined
         }
@@ -293,11 +316,20 @@ export function InvoiceViewSheet({
           onValueChange={setActiveTab}
           tabs={[
             { id: "overview" as const, label: t("invoices.documents.overview") },
+            { id: "payments" as const, label: t("invoices.view.paymentsTab") },
             { id: "documents" as const, label: t("invoices.documents.title") },
             { id: "tracking" as const, label: t("invoices.view.tracking") },
           ]}
         />
-        {activeTab === "documents" ? (
+        {activeTab === "payments" ? (
+          <RecordViewSheetBody
+            role="tabpanel"
+            id="invoice-panel-payments"
+            aria-labelledby="invoice-tab-payments"
+          >
+            <InvoicePaymentsSection invoice={invoice} />
+          </RecordViewSheetBody>
+        ) : activeTab === "documents" ? (
           <RecordViewSheetBody>
             <div
               role="tabpanel"
@@ -453,14 +485,19 @@ export function InvoiceViewSheet({
             ) : null}
 
             <InvoiceCommentsSection
-              comments={invoice.comments}
+              comments={comments}
               focusComposerRequest={focusComposerRequest}
-              onAddComment={(description) =>
-                onAddComment(invoice.invoiceId, description)
-              }
+              canSubmit={Boolean(commentVersion)}
+              onAddComment={canAddComment ? async (description) => {
+                if (!commentVersion) return;
+                await addCommentMutation.mutateAsync({
+                  invoiceId: invoice.invoiceId,
+                  description,
+                  version: commentVersion,
+                });
+                notifyAdded(t("invoices.view.comments.entity"));
+              } : undefined}
             />
-
-            <InvoicePaymentsSection invoice={invoice} />
 
             <RecordViewSheetSection title={t("invoices.view.system")} icon={Info}>
               <RecordViewSheetDetailRow
@@ -535,9 +572,18 @@ export function InvoiceViewSheet({
                         {t("invoices.view.actions.editInvoiceNumber")}
                       </TableSelectionActionItem>
                     ) : null}
-                    <TableSelectionActionSeparator />
                   </>
                 ) : null}
+                {canAddComment ? (
+                  <TableSelectionActionItem
+                    onSelect={openCommentsComposer}
+                    className={tableSelectionActionMenuStyles.note}
+                  >
+                    <MessageSquarePlus className="size-4" />
+                    {t("invoices.view.actions.addComment")}
+                  </TableSelectionActionItem>
+                ) : null}
+                {canEdit || canAddComment ? <TableSelectionActionSeparator /> : null}
                 {canRegisterTransactions && onRegisterTransaction ? (
                   <InvoiceFinancialActionItems
                     invoice={invoice}
@@ -552,13 +598,6 @@ export function InvoiceViewSheet({
                 >
                   <FileText className="size-4" />
                   {t("invoices.view.actions.manageDocuments")}
-                </TableSelectionActionItem>
-                <TableSelectionActionItem
-                  onSelect={openCommentsComposer}
-                  className={tableSelectionActionMenuStyles.note}
-                >
-                  <MessageSquarePlus className="size-4" />
-                  {t("invoices.view.actions.addComment")}
                 </TableSelectionActionItem>
                 <TableSelectionActionItem
                   disabled={manageItemsDisabled}

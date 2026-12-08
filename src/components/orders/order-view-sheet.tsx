@@ -202,11 +202,10 @@ export function OrderViewSheet({
       showMarkComplete ||
       showMarkIncomplete ||
       showRouteActions ||
-      onMap ||
       allowRequestChange,
   );
   const showFooter = Boolean(
-    showSecondaryActionsMenu || onPrint || allowEdit || allowDelete,
+    showSecondaryActionsMenu || onPrint || onMap || allowEdit || allowDelete,
   );
   const viewTabs: ViewSheetTab[] = ["overview", "history"];
 
@@ -380,21 +379,24 @@ export function OrderViewSheet({
                     {isPrinting ? t("orders.actions.preparing") : t("orders.actions.print")}
                   </Button>
                 ) : null}
+                {onMap ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={actionsDisabled}
+                    onClick={() => onMap(order)}
+                    className={cn("whitespace-nowrap", tableSelectionActionStyles.map)}
+                  >
+                    <MapIcon className="size-4" />
+                    {t(canManageRoutes === false ? "orders.actions.viewInMap" : "orders.actions.map")}
+                  </Button>
+                ) : null}
                 <TableSelectionActionsMenu
                   hidden={!showSecondaryActionsMenu}
                   disabled={actionsDisabled}
                   triggerClassName="w-full justify-between sm:w-auto"
                 >
-                  {onCreateInvoice ? (
-                    <TableSelectionActionItem
-                      disabled={actionsDisabled}
-                      onSelect={() => onCreateInvoice(order)}
-                      className={tableSelectionActionMenuStyles.create}
-                    >
-                      <Receipt className="size-4" />
-                      {t("orders.actions.createInvoice")}
-                    </TableSelectionActionItem>
-                  ) : null}
                   {showMarkComplete && onMarkComplete ? (
                     <TableSelectionActionItem
                       disabled={actionsDisabled}
@@ -417,7 +419,7 @@ export function OrderViewSheet({
                   ) : null}
 
                   {showRouteActions &&
-                  (onCreateInvoice || showMarkComplete || showMarkIncomplete) ? (
+                  (showMarkComplete || showMarkIncomplete) ? (
                     <TableSelectionActionSeparator />
                   ) : null}
 
@@ -452,7 +454,25 @@ export function OrderViewSheet({
                     </TableSelectionActionItem>
                   ) : null}
 
-                  {(onMap || allowRequestChange) &&
+                  {onCreateInvoice &&
+                  (showMarkComplete ||
+                    showMarkIncomplete ||
+                    showRouteActions) ? (
+                    <TableSelectionActionSeparator />
+                  ) : null}
+
+                  {onCreateInvoice ? (
+                    <TableSelectionActionItem
+                      disabled={actionsDisabled}
+                      onSelect={() => onCreateInvoice(order)}
+                      className={tableSelectionActionMenuStyles.create}
+                    >
+                      <Receipt className="size-4" />
+                      {t("orders.actions.createInvoice")}
+                    </TableSelectionActionItem>
+                  ) : null}
+
+                  {allowRequestChange &&
                   (onCreateInvoice ||
                     showMarkComplete ||
                     showMarkIncomplete ||
@@ -460,16 +480,6 @@ export function OrderViewSheet({
                     <TableSelectionActionSeparator />
                   ) : null}
 
-                  {onMap ? (
-                    <TableSelectionActionItem
-                      disabled={actionsDisabled}
-                      onSelect={() => onMap(order)}
-                      className={tableSelectionActionMenuStyles.map}
-                    >
-                      <MapIcon className="size-4" />
-                      {t(canManageRoutes === false ? "orders.actions.viewInMap" : "orders.actions.map")}
-                    </TableSelectionActionItem>
-                  ) : null}
                   {allowRequestChange ? (
                     <TableSelectionActionItem asChild className={tableSelectionActionMenuStyles.request}>
                       <Link href={changeRequestHref("pickup", String(order.id))}>
