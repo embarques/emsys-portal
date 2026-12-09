@@ -420,11 +420,6 @@ export function EmployeesWorkspace() {
         renderCell: (employee) => employee.address.country || dash,
       },
       {
-        id: "cost",
-        label: t("employees.columns.cost"),
-        renderCell: (employee) => formatEmployeeMoney(employee.cost),
-      },
-      {
         id: "totalLoanGiven",
         label: t("employees.columns.totalLoanGiven"),
         renderCell: (employee) => formatEmployeeMoney(employee.totalLoanGiven),

@@ -304,7 +304,6 @@ function normalizePickupEmployee(raw: unknown): Employee | null {
     totalPaymentReceived: 0,
     loanAmountOwed: 0,
     loanBalanceUpdated: "",
-    cost: 0,
   };
 }
 

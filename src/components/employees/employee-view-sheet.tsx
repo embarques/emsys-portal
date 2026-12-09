@@ -103,10 +103,6 @@ export function EmployeeViewSheet({
               label={t("employees.columns.endDate")}
               value={employee.endDate ? formatAuditDate(employee.endDate) : dash}
             />
-            <RecordViewSheetDetailRow
-              label={t("employees.columns.cost")}
-              value={formatEmployeeMoney(employee.cost)}
-            />
           </RecordViewSheetSection>
 
           <RecordViewSheetSection title={t("employees.view.sections.branch")} icon={Building2}>

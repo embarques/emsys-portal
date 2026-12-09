@@ -59,7 +59,6 @@
     "address.city": "City",
     "address.state": "State",
     "address.country": "Country",
-    "cost": "Cost",
     "totalLoanGiven": "Total loan given",
     "totalPaymentReceived": "Total payment received",
     "loanAmountOwed": "Loan owed",
@@ -141,7 +140,6 @@
       "title": "Title",
       "startDate": "Start date",
       "endDate": "End date",
-      "cost": "Cost",
       "branch": "Branch",
       "address1": "Address line 1",
       "address2": "Address line 2",
@@ -260,10 +258,6 @@
           "label": "Branch",
           "placeholder": "Select branch…"
         }
-      },
-      "cost": {
-        "label": "Cost",
-        "placeholder": "Enter amount…"
       },
       "createdAt": {
         "label": "Created at",
