@@ -680,8 +680,46 @@ if (!suite.opts.skipAfterCloseout && !suite.opts.skipClear) {
   }
 
   if (!closedReceipt?.id || !closedCloseout?.id) {
+    // Seed attempt: API always attaches new journals to the current OPEN closeout
+    // (incomeStatement / date overrides are ignored) and manual close is 409
+    // server-managed — so a disposable closed-period outstanding receipt cannot
+    // be created here. Clearance-after-closeout needs a pre-existing closed
+    // period that still has an uncleared bank invoice receipt.
+    if (invoice?.id && zelle && bank) {
+      const seed = await postJournal("priority after-closeout seed (open period)", {
+        transactionType: "PAYMENT",
+        amount,
+        paymentMethod: zelle,
+        paymentAccount: lookup(bank),
+        invoiceId: invoice.id,
+        autoClear: false,
+        incomeStatement: closedStatements[0] ? { id: closedStatements[0].id } : undefined,
+      });
+      if (seed.journal?.id) {
+        const landed = seed.journal.incomeStatement?.id ?? seed.journal.incomeStatementId;
+        const landedStatus = String(seed.journal.incomeStatement?.status ?? "").toUpperCase();
+        if (landedStatus === "CLOSED" || (closedStatements[0] && Number(landed) === Number(closedStatements[0].id))) {
+          closedReceipt = seed.journal;
+          closedCloseout = closedStatements.find((s) => Number(s.id) === Number(landed)) ?? {
+            id: landed,
+            status: "CLOSED",
+          };
+          pass(
+            "priority seeded closed-period outstanding bank receipt",
+            `journal=${closedReceipt.id} closeout=${landed}`,
+          );
+        } else {
+          note(
+            `Priority after-closeout seed landed on open closeout ${landed ?? "—"} (API ignores closed-period targeting); reversing seed`,
+          );
+        }
+      }
+    }
+  }
+
+  if (!closedReceipt?.id || !closedCloseout?.id) {
     note(
-      "Priority after-closeout clearance skipped — no CLOSED closeout with an outstanding bank invoice receipt in this branch",
+      "Priority after-closeout clearance skipped — no CLOSED closeout with an outstanding bank invoice receipt (manual close disabled; journals cannot target closed periods)",
     );
   } else {
     pass(

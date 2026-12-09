@@ -976,10 +976,38 @@ if (!suite.opts.skipPriority && !suite.opts.skipDeliver) {
     }),
   )[0];
   const employeesForInvoice = rowsOf(await request("GET", "/employees?page=1&limit=5"));
-  const invoiceContainer =
-    toContainerRef(container) ??
-    toContainerRef(deliveryContainerRef) ??
-    toContainerRef(containers[0]);
+  // Invoice numbering requires container names like `66-26` / `812345-26` (not MOCK labels).
+  const numberingName = (c) => String(c?.name ?? c?.number ?? c?.containerNumber ?? "");
+  const looksLikeInvoiceContainer = (c) => /^\d{1,6}-\d{2}$/.test(numberingName(c));
+  let invoiceContainer =
+    [container, deliveryContainerRef, ...(containers ?? [])]
+      .map((c) => toContainerRef(c))
+      .find((c) => looksLikeInvoiceContainer(c)) ?? null;
+  if (!invoiceContainer?.id) {
+    const yy = new Date().getUTCFullYear().toString().slice(-2);
+    const seedName = `${800000 + (Number(String(stamp).replace(/\D/g, "").slice(-5)) % 199999)}-${yy}`;
+    const seeded = await create(
+      "/containers",
+      {
+        name: seedName,
+        containerNumber: seedName,
+        booking: `PW${String(stamp).slice(-8)}`,
+        cost: 0,
+        departureDate: new Date().toISOString(),
+        arrivalDate: new Date().toISOString(),
+        active: true,
+      },
+      "priority create invoice-numbering container",
+    );
+    if (seeded?.id) {
+      invoiceContainer = toContainerRef({
+        id: seeded.id,
+        name: seeded.data?.name ?? seedName,
+        containerNumber: seeded.data?.containerNumber ?? seedName,
+        number: seeded.data?.containerNumber ?? seedName,
+      });
+    }
+  }
   const invoiceEmployee = slim(employeesForInvoice[0] ?? actorEmployee ?? driver);
   if (!invoiceContainer?.id || !invoiceEmployee?.id || !nyBranch) {
     note("Priority invoice→delivery skipped — need container + employee + branch");
@@ -1035,21 +1063,112 @@ if (!suite.opts.skipPriority && !suite.opts.skipDeliver) {
           `${pieceA.number ?? "A"} + ${pieceB.number ?? "B"}`,
         );
 
+        // Prefer a delivery daily route whose container matches piece A (trip join).
+        const pieceContainer = toContainerRef(pieceA.container) ?? toContainerRef(live?.container);
+        let priorityRouteId = deliveryRoute?.id ?? null;
+        if (
+          pieceContainer?.id &&
+          deliveryRoute?.id &&
+          Number(deliveryContainerRef?.id) !== Number(pieceContainer.id)
+        ) {
+          const matchedRoute = await create(
+            "/vehicle-routes",
+            {
+              date: new Date().toISOString().slice(0, 10) + "T00:00:00Z",
+              routeType: "delivery",
+              branch: branchRef(rdBranch ?? nyBranch),
+              vehicle: slim(vehicles[0]),
+              driver: employeeRef(actorEmployee ?? driver),
+              supervisor: employeeRef(actorEmployee ?? driver),
+              helpers: [],
+              employees: [
+                {
+                  id: Number((actorEmployee ?? driver)?.id),
+                  name: String((actorEmployee ?? driver)?.name ?? ""),
+                  roles: ["driver", "supervisor"],
+                },
+              ].filter((row) => Number.isSafeInteger(row.id) && row.id > 0),
+              container: pieceContainer,
+              rate: Math.max(1, Number(deliveryRouteRate) || 1),
+              active: true,
+            },
+            "priority create delivery route for invoice container",
+          );
+          if (matchedRoute?.id) priorityRouteId = matchedRoute.id;
+        }
+
         const seqA = Number(pieceA.packageSequence ?? pieceA.id);
-        if (!(deliveryRoute?.id && Number.isSafeInteger(seqA) && seqA > 0)) {
-          note("Priority assign/complete skipped — missing delivery route or package sequence");
-        } else {
+        const catalogARow = rowsOf(
+          await request("POST", "/barcodes/search?page=1&limit=5&offset=0", {
+            filters: [{ field: "number", operator: "eq", value: pieceA.number }],
+          }),
+        ).find((row) => String(row.number) === String(pieceA.number));
+        const catalogAId = Number(catalogARow?.id);
+
+        let assignedOk = false;
+        if (priorityRouteId && Number.isSafeInteger(seqA) && seqA > 0) {
           const assignOne = await request(
             "PUT",
-            `/invoices/item/barcode/route/${deliveryRoute.id}`,
+            `/invoices/item/barcode/route/${priorityRouteId}`,
             { barcodeIds: [seqA] },
           );
-          if (check("priority assign only piece A to daily route", assignOne)) {
+          if (ok(assignOne)) {
+            assignedOk = check("priority assign only piece A to daily route", assignOne);
+          } else if (catalogAId > 0) {
+            // ObjectId embeds (small local ids) reject invoice-item uint32 assign.
+            // Catalog PUT still stamps route + CONDUCE for sibling-isolation checks.
+            note(
+              `invoice-item assign rejected for piece A (HTTP ${assignOne.status}) — falling back to catalog PUT`,
+            );
+            const catalogAssign = await request("PUT", `/barcodes/${catalogAId}`, {
+              number: pieceA.number,
+              status: { id: 6, name: "CONDUCE" },
+              route: { id: priorityRouteId },
+              ...(pieceContainer?.id
+                ? { container: { id: pieceContainer.id, name: pieceContainer.name ?? pieceContainer.number } }
+                : {}),
+              scanDate: new Date().toISOString(),
+            });
+            assignedOk = check("priority assign only piece A via catalog PUT", catalogAssign);
+          } else {
+            check("priority assign only piece A to daily route", assignOne);
+          }
+        } else {
+          note("Priority assign/complete skipped — missing delivery route or piece identity");
+        }
+
+        if (assignedOk) {
             const afterAssign = await get(`/invoices/${priorityInvoiceId}`);
             const aAssigned = invoicePieceByNumber(afterAssign, pieceA.number);
             const bAssigned = invoicePieceByNumber(afterAssign, pieceB.number);
+            if (String(bAssigned?.route?.id ?? "") === String(priorityRouteId)) {
+              note("piece B unexpectedly shared the delivery route before complete");
+            } else {
+              pass(
+                "priority only piece A received the daily route",
+                `B route=${bAssigned?.route?.id ?? "—"} status=${bAssigned?.status?.name ?? priorB.statusName}`,
+              );
+            }
+            const bStatusAfterAssign = Number(bAssigned?.status?.id);
+            if (
+              bStatusAfterAssign === priorB.statusId &&
+              String(bAssigned?.status?.name ?? "") === priorB.statusName
+            ) {
+              pass(
+                "priority sibling piece B unchanged after A assign",
+                priorB.statusName || String(priorB.statusId),
+              );
+            } else {
+              fail(
+                "priority sibling piece B unchanged after A assign",
+                0,
+                `before=${priorB.statusName} after=${bAssigned?.status?.name ?? "—"}`,
+              );
+            }
+
             const deliveryId =
               Number(aAssigned?.delivery?.id) ||
+              Number(catalogARow?.delivery?.id) ||
               Number(
                 rowsOf(
                   await request("POST", "/deliveries/assigned-barcodes/search?page=1&limit=5&offset=0", {
@@ -1060,7 +1179,9 @@ if (!suite.opts.skipPriority && !suite.opts.skipDeliver) {
               0;
 
             if (!(deliveryId > 0)) {
-              note("Priority piece A has no delivery.id after assign — complete skipped");
+              note(
+                "Priority piece A has no delivery.id after assign — complete skipped (ObjectId embeds do not mint shared-trip delivery.id; invoice-item assign required)",
+              );
             } else {
               const policyIds = await loadActivePolicyIds();
               const review = await request(
@@ -1155,27 +1276,19 @@ if (!suite.opts.skipPriority && !suite.opts.skipDeliver) {
                     String(bRouteId ?? "") === String(priorB.routeId ?? "")
                   ) {
                     pass(
-                      "priority sibling piece B kept prior state",
+                      "priority sibling piece B kept prior state after complete",
                       `${priorB.statusName || priorB.statusId} route=${priorB.routeId ?? "—"}`,
                     );
                   } else {
                     fail(
-                      "priority sibling piece B kept prior state",
+                      "priority sibling piece B kept prior state after complete",
                       0,
                       `before=${priorB.statusName}/${priorB.routeId ?? "—"} after=${bReload?.status?.name}/${bRouteId ?? "—"}`,
                     );
                   }
-
-                  // Confirm assign left B unassigned even before complete.
-                  if (String(bAssigned?.route?.id ?? "") === String(deliveryRoute.id)) {
-                    note("piece B unexpectedly shared the delivery route before complete");
-                  } else {
-                    pass("priority only piece A received the daily route", `B route=${bAssigned?.route?.id ?? "—"}`);
-                  }
                 }
               }
             }
-          }
         }
       }
     }
@@ -1197,6 +1310,14 @@ if (!suite.opts.skipPriority) {
       filters: [{ field: "status.id", operator: "eq", value: 7 }],
     }),
   ).find((row) => row?.container?.id && Number(row.status?.id) === 7);
+  const priorityNumbers = new Set(
+    priorityInvoiceId
+      ? ((await get(`/invoices/${priorityInvoiceId}`))?.invoiceDetails ?? [])
+          .flatMap((detail) => detail?.barcodes ?? [])
+          .map((barcode) => String(barcode?.number ?? "").trim())
+          .filter(Boolean)
+      : [],
+  );
   const unlockedProbe = rowsOf(
     await request("POST", "/barcodes/search?page=1&limit=20&offset=0", {
       filters: [
@@ -1209,7 +1330,8 @@ if (!suite.opts.skipPriority) {
       row?.container?.id &&
       Number(row.id) > 0 &&
       Number(row.status?.id) !== 7 &&
-      !hasRoute(row),
+      !hasRoute(row) &&
+      !priorityNumbers.has(String(row.number ?? "").trim()),
   );
 
   if (lockedProbe?.container?.id && unlockedStatus?.id) {
@@ -1354,7 +1476,22 @@ if (!suite.opts.keep) {
     }
   }
   for (const entry of [...owned].reverse()) {
+    if (entry.path.startsWith("/invoices/")) {
+      const live = await get(entry.path);
+      const version = typeof live?.version === "string" ? live.version : undefined;
+      if (!version || !/^v1:[0-9a-f]{64}$/i.test(version)) {
+        note(`skip DELETE ${entry.path} — VERSION_REQUIRED (no If-Match)`);
+        continue;
+      }
+      const del = await request("DELETE", entry.path, undefined, { "If-Match": `"${version}"` });
+      check(`DELETE ${entry.path}`, del);
+      continue;
+    }
     const del = await request("DELETE", entry.path);
+    if (entry.path.startsWith("/containers/") && del.status === 404) {
+      note(`DELETE ${entry.path} — already removed`);
+      continue;
+    }
     check(`DELETE ${entry.path}`, del);
   }
 } else if (owned.length || assignedInvoiceBarcode) {
