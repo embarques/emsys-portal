@@ -36,20 +36,35 @@ sync/cutover import must honor.
 
 ## Prerequisites (import order)
 
+Run in this order. Do not start invoices until earlier steps pass dry-run.
+
 1. **Company / tenant** exists; `x-company-id` correct; legacy sync enabled when
    using `POST /invoices/legacy-sync`.
-2. **Branches** (Tenares: `1` NY, `2` RD).
-3. **Customers** imported with `legacyCustomerId` for sender and receiver ids.
-4. **Employees** imported so legacy `driver.id` resolves to supervisor.
-5. **Containers** available (by preserved id and/or `designation` → `name`).
-6. **Barcode status catalog** seeded (`ALM-NY`, `EN TRANSITO`, `CONDUCE`, …)
-   so status names resolve to `{ id, name }`.
-7. Optional: invoice-description catalog (shortcuts only; not required for
-   free-text historical lines).
+2. **Branches** (Tenares: `1` NY / `code: "NY"`, `2` RD / `code: "RD"`).
+3. **Users** (optional but preferred) so digitizer `user_id` / `user_name` can
+   map to `createdBy` without inventing actors.
+4. **Customers** imported with `legacyCustomerId` for every sender/receiver id
+   that invoices will reference.
+5. **Employees** imported (preserve/`legacyEmployeeId`) so legacy `driver.id`
+   resolves to invoice `supervisor`.
+6. **Containers** imported so invoice + piece designations resolve
+   (`designation` → `container.name`, stable ids when preserved).
+7. **Barcode status catalog** seeded with the live location codes
+   (`ALM-NY`, `DEV-NY`, `EN TRANSITO`, `ALM-RD`, `DEV-RD`, `CONDUCE`,
+   `ENTREGADO`, `SUBASTADO`, …) so every imported status resolves to
+   `{ id, name }`.
+8. Optional: **invoice-description** catalog (shortcuts only; free-text lines
+   still import without it).
+9. **Invoices + details + barcodes** (this job) — including catalog mirror so
+   the new scanner / assign-route / change-status flows work on old labels.
+10. **Barcode status activity / history** (when a legacy history source exists)
+    into append-only logistics activity for Package tracker.
+11. **Payments / journals / documents** as sibling migrations after invoice
+    headers exist.
 
-Do **not** invent daily pickup routes, RD delivery routes, or stop order during
-invoice import. Route assignment remains an EMSYS-native post-cutover workflow
-except when legacy barcode rows already carry a delivery number.
+Do **not** invent NY daily pickup routes or RD delivery routes during invoice
+import. Post-cutover, staff use the **new** barcode route/status tooling against
+the **preserved printed numbers**.
 
 ## Legacy sources (one invoice = many endpoints)
 
@@ -64,23 +79,43 @@ except when legacy barcode rows already carry a delivery number.
 
 EMSYS stores **one** invoice document with `invoiceDetails[].barcodes[]`.
 
-## Identity and upsert key
+## Identity and upsert key (locked decisions)
 
 | Decision | Rule |
 | --- | --- |
-| Invoice | Upsert by `legacyInvoiceId` = Tenares `id` (e.g. `244031`). Preserve `number` (e.g. `492910`) verbatim — never regenerate. |
+| Invoice primary | Upsert by **`legacyInvoiceId`** = Tenares `id` (e.g. `244031`). |
+| Invoice number | Preserve `number` verbatim (e.g. `492910`). Enforce **secondary uniqueness** on `number` within the tenant: if another invoice already owns that number under a different `legacyInvoiceId`, **fail/report** — do not silently merge. |
 | Detail | Upsert by legacy detail id (`invoice_detail_id` / `list_details.id`). |
-| Barcode | Preserve printed `barcode` number. Keep legacy `barcode_id` as provenance (`id` / `legacyBarcodeIds`). Allocate ObjectID `barcodeId` on first insert; keep stable on re-run. |
-| Re-run | Never insert a second invoice for the same `legacyInvoiceId`, or a second barcode for the same printed number under that invoice. |
+| Barcode operational id | Preserve printed **`number`** (`ET041250465`). This is what scanners and assignment use. |
+| Barcode ObjectID | Allocate EMSYS **`barcodeId`** (ObjectID) on first insert; keep stable on re-run. Required for catalog writes, print selection, invoice-embed patches, route assign, and delivery completion. |
+| Legacy barcode id | Keep Tenares `barcode_id` as **provenance only** (`id` / `legacyBarcodeIds`). Useful for re-run matching and audits; not the portal write key going forward. |
+| Re-run | Never insert a second invoice for the same `legacyInvoiceId`, or a second piece for the same printed `number` under that invoice. Match re-runs by `legacyInvoiceId` → detail legacy id → (`barcodeId` if known, else printed `number`, else legacy `barcode_id`). |
 
-Secondary uniqueness on `number` should reject collisions across different
-legacy ids (report; do not silently merge).
+### Old barcodes must work in the new system
+
+Imported pieces are first-class EMSYS barcodes. After import, staff must be able
+to use **Barcode Scanner**, **Barcodes** bulk status/container/route, **Assign
+route** (RD delivery / `CONDUCE`), and delivery completion against the **same
+printed numbers** — no relabeling.
+
+Required for that:
+
+1. Invoice **embed** has each piece with `number`, resolved `status.{id,name}`,
+   piece `container`, and stable `barcodeId`.
+2. **`/barcodes` catalog mirror** upserted for the same printed numbers, linked
+   to the invoice (`invoice.id` / `invoiceNumber`), so directory search and
+   catalog PUT paths resolve them.
+3. Status names resolve through the tenant status catalog (policies key off
+   status ids such as `CONDUCE` / `ENTREGADO`).
+4. Do not leave invoice-only orphans without catalog rows when the API expects
+   both stores to stay in sync for logistics writes.
 
 ## Locked import rules (product)
 
 | Topic | Rule |
 | --- | --- |
 | Printed barcode numbers | **Preserve.** Do not mint new `ET…` labels for historical pieces. |
+| New logistics on old labels | Embed + catalog mirror + catalog status ids so scanner/assign/status work immediately after cutover. |
 | Piece container | Use barcode `designation` / `container_id` **per piece**. Do **not** force every piece onto the invoice header container when designations differ. |
 | Invoice container | Header `container_designation` / `container_id` → invoice `container`. |
 | Status | Flat legacy string → `{ id, name }` via tenant barcode-status catalog. Missing catalog name → fail row / report (do not invent ids). |
@@ -94,7 +129,7 @@ legacy ids (report; do not silently merge).
 | Labels count | `labels` on the detail must equal embedded barcode count after import. |
 | Comments | Import comment list as `comments[]` (`description`, `createdAt`, best-effort actor). |
 | `nstat`/`cstat`/`labelcount` | Do **not** recreate the ExtJS scan-response dialect. Portal scanner already synthesizes prev/next messaging. |
-| Status history | If a separate legacy history source exists, import into append-only barcode activity (Package tracker). Current `/barcode/status/` alone is the live snapshot minimum. |
+| Status history | Live `/barcode/status/` is the current snapshot minimum. When a legacy history/audit source exists, import into append-only barcode logistics activity (Package tracker / B20) **after** barcodes exist, keyed by printed `number` + `barcodeId` + invoice id. |
 
 ## Required field map — header
 
@@ -145,8 +180,8 @@ Tenares).
 
 | Legacy `/barcode/status/` | Target embed | Rule |
 | --- | --- | --- |
-| `barcode_id` | numeric `id` / provenance | Keep for upsert. |
-| `barcode` | `number` | Printed label; preserve. |
+| `barcode_id` | numeric `id` / `legacyBarcodeIds` | Provenance + re-run assist only. |
+| `barcode` | `number` + catalog `number` | Printed label; preserve. Also allocate stable `barcodeId`. |
 | `status` / `status_name` / `status_id` | `status.{id,name}` | Resolve catalog by name when id missing. |
 | `designation` | `container.name` | **Piece-level**; may differ from invoice container. |
 | `container_id` | `container.id` | When present; else resolve by designation. |
@@ -213,23 +248,48 @@ and journals. Align implementation with this contract:
 3. **Comments** — pull `invoice/comment/list` when present.
 4. **Status catalog** — resolve names to tenant status ids; do not leave
    name-only statuses when the catalog has a match.
-5. **History** — live status snapshot is required; append-only activity import
-   is a follow-up when the legacy history source is confirmed.
+5. **Catalog mirror** — upsert `/barcodes` rows for imported printed numbers so
+   new assignment/status tooling resolves old labels.
+6. **History** — after barcodes exist, import legacy status history into
+   append-only activity when the source is available.
 
-## Dry-run checklist
+## Dry-run checklist (pre-import)
 
-- [ ] Header count matches source page coverage for the cutover window.
-- [ ] Every invoice has `legacyInvoiceId`; re-run adds 0 duplicates.
-- [ ] Invoice numbers preserved; no regenerated numbers for historical rows.
-- [ ] Sender/receiver resolve by `legacyCustomerId`; report missing customers.
-- [ ] `supervisor` maps from legacy `driver` when employee exists; `receivedBy` not required / not dual-written.
-- [ ] `createdBy` + `createdAt` preserved for digitizer when legacy provides them.
-- [ ] `dailyRoute` omitted on import unless an explicit trusted source exists.
-- [ ] Detail count and totals match `list_details` (spot-check mixed $0 lines).
-- [ ] Every barcode number preserved; labels count === barcode count.
-- [ ] Mixed piece containers (header `41-25` + piece `92-26`) preserved.
-- [ ] Mixed statuses (`ALM-NY` + `EN TRANSITO`) preserved.
+- [ ] Prerequisite order 1–8 complete; missing customer/employee/container/status
+      ids listed with counts.
+- [ ] Source page coverage: extracted invoice count === planned cutover window /
+      `totalCount` for the filter used.
+- [ ] No invoice `number` collisions across different legacy ids in the extract.
+- [ ] Every barcode row has non-empty printed `number` and `invoice_detail_id`.
+- [ ] Every status name resolves in the tenant barcode-status catalog.
+- [ ] Piece designations resolve to containers (or are explicitly flagged).
+- [ ] History source identified (or explicitly marked “snapshot only”).
+
+## Acceptance checklist (post-import)
+
+- [ ] Every invoice has `legacyInvoiceId`; re-run adds **0** duplicate invoices.
+- [ ] Invoice numbers preserved; secondary unique `number` enforced (collisions
+      reported, not merged).
+- [ ] Sender/receiver resolve by `legacyCustomerId`; unresolved parties = 0 for
+      go-live set (or waived list attached).
+- [ ] `supervisor` from legacy `driver` when employee exists; **no** `receivedBy`
+      dual-write.
+- [ ] `createdBy` + `createdAt` preserved when legacy provides them.
+- [ ] `dailyRoute` omitted unless an explicit trusted source existed.
+- [ ] Detail count/totals match `list_details` (spot-check mixed $0 lines).
+- [ ] Every printed barcode preserved; detail `labels` === embedded barcode count.
+- [ ] Each piece has stable `barcodeId`; legacy `barcode_id` retained as
+      provenance.
+- [ ] Catalog mirror exists for each imported printed number (searchable in
+      Barcodes / resolvable by scanner).
+- [ ] Mixed piece containers preserved (e.g. header `41-25`, piece `92-26`).
+- [ ] Mixed statuses preserved (`ALM-NY` + `EN TRANSITO`) with catalog ids.
+- [ ] **New-system smoke (required):** scan or lookup an old printed number →
+      change status and/or assign RD delivery route (`CONDUCE`) succeeds without
+      relabeling.
 - [ ] Comments imported when source has rows.
+- [ ] If history source exists: Package tracker / activity shows prior status
+      transitions for spot-checked barcodes; if not, document snapshot-only.
 - [ ] Spot-check invoice `492910` / id `244031` (or company equivalent).
 
 ## Acceptance example transform
@@ -263,11 +323,14 @@ EMSYS expectations after import:
 - `dailyRoute` omitted unless a trusted legacy source exists
 - Two details; barcodes `ET041250464` (`ALM-NY`, `41-25`) and `ET041250465`
   (`EN TRANSITO`, `92-26`)
+- Each piece has stable `barcodeId`; catalog mirror finds both printed numbers
+- Post-import smoke: scanner/assign works on `ET041250465` without relabeling
 
 ## Out of scope
 
 - Recreating ExtJS scan payloads (`nstat` / `cstat` / `labelcount` strings).
 - Regenerating labels or changing historical printed numbers.
-- Inventing NY daily routes or RD delivery routes when legacy has none.
+- Inventing NY daily pickup routes or RD delivery routes when legacy has none
+  (assign those later with the new barcode tooling on preserved numbers).
 - Full payment/document cutover beyond what legacy invoice sync already upserts
   (track those as sibling migrations if needed).
