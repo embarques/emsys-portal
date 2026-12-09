@@ -68,3 +68,25 @@ test("pickup dates preserve October 15 when the API includes UTC midnight", () =
     else process.env.TZ = previousTimezone;
   }
 });
+
+test("Payment UI maps to API charge and reads CHARGE as Payment", () => {
+  assert.equal(types.toApiCommentPurpose("PAYMENT"), "charge");
+  assert.equal(types.toApiCommentPurpose("CHARGE"), "charge");
+  assert.equal(types.normalizeOrderCommentPurpose("charge"), "PAYMENT");
+  assert.equal(types.normalizeOrderCommentPurpose("CHARGE"), "PAYMENT");
+  assert.equal(
+    types.deriveOrderPurpose([{ purpose: "PAYMENT", itemType: "", customItem: "", quantity: "", description: "Cobrar balance" }]),
+    "CHARGE",
+  );
+  assert.equal(
+    display.formatOrderPurposeLabel("PICKUP,CHARGE", (key) => {
+      const labels = {
+        "orders.comments.purposes.PICKUP": "Pickup",
+        "orders.comments.purposes.CHARGE": "Payment",
+        "common.empty.dash": "—",
+      };
+      return labels[key] ?? key;
+    }),
+    "Pickup · Payment",
+  );
+});
