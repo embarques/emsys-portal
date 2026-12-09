@@ -39,15 +39,24 @@ type ApiUserActivity = {
   id?: number | string;
   entityId?: string;
   recordId?: string;
+  documentId?: string | number;
   timestamp?: string;
   createdAt?: string;
+  /** Legacy Tenares list field. */
+  time_created?: string;
   user?: ApiUser | string;
+  /** Legacy Tenares list field (username). */
+  created_by?: string;
   description?: string;
+  /** Legacy Tenares list field — prefer when present. */
+  description_for_user?: string;
   details?: string;
   activity?: string;
   origin?: string;
   eventType?: string;
   quantity?: number | null;
+  /** Legacy Tenares money/count field → quantity. */
+  amount?: number | string | null;
   severity?: string;
   barcodeRouteChange?: ApiBarcodeRouteChange | null;
 };
@@ -158,6 +167,50 @@ function normalizeQuantity(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+const LEGACY_ORIGIN_ALIASES: Record<string, string> = {
+  pickup: "pickups",
+  customer: "customers",
+  invoice: "invoices",
+  journal: "journals",
+  barcode: "barcodes",
+  container: "containers",
+  route: "routes",
+  vehicle: "vehicles",
+  employee: "employees",
+  user: "users",
+  branch: "branches",
+  complaint: "complaints",
+};
+
+function normalizeOrigin(value: unknown): string {
+  const raw = readString(value);
+  if (!raw) return "unknown";
+  const aliased = LEGACY_ORIGIN_ALIASES[raw.toLowerCase()];
+  return aliased ?? raw;
+}
+
+function isLegacyListShape(item: ApiUserActivity): boolean {
+  return Boolean(
+    item.time_created != null ||
+      item.description_for_user != null ||
+      item.amount != null ||
+      item.created_by != null,
+  );
+}
+
+function parseLegacyEntityIdFromDescription(description: string): string {
+  const hash = description.match(/#\s*(\d+)/);
+  if (hash?.[1]) return hash[1];
+  const paren = description.match(/\(#\s*(\d+)\)/);
+  if (paren?.[1]) return paren[1];
+  const bulk = description.match(/(?:marcada\s+completa[^:]*:|completada[^:]*:)\s*([\d,\s]+)/i);
+  if (bulk?.[1]) {
+    const first = bulk[1].split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return "";
+}
+
 /**
  * Wire shape: entity reference is `id` (+ `origin`). Document key may be `_id`
  * or `activityId`. Fallbacks keep legacy/partial payloads renderable.
@@ -166,35 +219,52 @@ export function normalizeUserActivity(raw: unknown): UserActivity | null {
   if (!raw || typeof raw !== "object") return null;
 
   const item = raw as ApiUserActivity;
+  const legacyShape = isLegacyListShape(item);
   const documentId = readStringId(item._id) ?? readStringId(item.activityId);
-  const entityId =
-    readStringId(item.entityId) ??
-    readStringId(item.recordId) ??
-    (documentId ? readStringId(item.id) : undefined) ??
-    readStringId(item.id) ??
-    "";
+  const description =
+    readString(item.description_for_user) ||
+    readString(item.description) ||
+    readString(item.details) ||
+    readString(item.activity);
+
+  // Legacy list `id` is the activity row PK, not the entity id.
+  const entityId = legacyShape
+    ? readStringId(item.entityId) ??
+      readStringId(item.recordId) ??
+      readStringId(item.documentId) ??
+      parseLegacyEntityIdFromDescription(description)
+    : readStringId(item.entityId) ??
+      readStringId(item.recordId) ??
+      readStringId(item.documentId) ??
+      (documentId ? readStringId(item.id) : undefined) ??
+      readStringId(item.id) ??
+      "";
 
   const activityId =
     documentId ??
+    (legacyShape ? readStringId(item.id) : undefined) ??
     (entityId
-      ? `activity:${readString(item.origin)}:${entityId}:${readString(item.timestamp ?? item.createdAt)}`
+      ? `activity:${normalizeOrigin(item.origin)}:${entityId}:${readString(
+          item.timestamp ?? item.createdAt ?? item.time_created,
+        )}`
       : undefined);
 
   if (!activityId) return null;
 
-  const description =
-    readString(item.description) || readString(item.details) || readString(item.activity);
+  const primaryUser = normalizeUser(item.user);
+  const user =
+    primaryUser.name || primaryUser.id ? primaryUser : normalizeUser(item.created_by);
 
   return {
     ...captureApiTableFields(raw, USER_ACTIVITY_API_TABLE_FIELDS),
     activityId,
-    timestamp: readString(item.timestamp ?? item.createdAt),
-    user: normalizeUser(item.user),
+    timestamp: readString(item.timestamp ?? item.createdAt ?? item.time_created),
+    user,
     description,
-    origin: readString(item.origin) || "unknown",
+    origin: normalizeOrigin(item.origin),
     eventType: readString(item.eventType),
     entityId,
-    quantity: normalizeQuantity(item.quantity),
+    quantity: normalizeQuantity(item.quantity ?? item.amount),
     severity: normalizeSeverity(item.severity),
     routeChange: normalizeRouteChange(item.barcodeRouteChange),
   };

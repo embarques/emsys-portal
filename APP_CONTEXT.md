@@ -736,12 +736,14 @@ Do not confuse:
    **Out of scope for portal:** frontend stays a read-only consumer; do not “fix” by looking up users client-side.
 
 5. **Legacy alignment** — map historical user-activity rows into the new shape without dropping data:
-   - timestamp / user / details → `timestamp` / `user` / `description`
-   - legacy invoice (or similar) → `origin` + `id`
-   - keep `quantity` when present
-   - assign historical `severity` from action/type mapping
+   - `time_created` / `user`|`created_by` / `description_for_user`|`description` → `timestamp` / `user` / `description`
+   - legacy `origin` labels (`Pickup`, `Customer`, `Invoice`) → collection origins (`pickups`, `customers`, `invoices`)
+   - legacy activity row `id` → `legacyActivityId` (upsert key); entity `id` is parsed from the description (`#490153`), not the activity PK
+   - legacy `amount` → `quantity` (including explicit `0.00`)
+   - assign historical `severity` / `eventType` from action/type mapping
    - fallback origin (e.g. `legacy`) when classification is unclear; preserve leftover fields in description or metadata rather than discarding
    - when remapping `user`, follow the `UserRef` shape in item 1 and the TODO in item 4
+   - Import procedure: `docs/contracts/user-activity-migration-instructions.md` (portal) and `emsys-api` `docs/contracts/legacy-to-new-user-activity-migration.md`
 
 6. **List API** (portal directory):
    - `GET /v1/user-activities` — paginated list (default sort `timestamp:desc`)
