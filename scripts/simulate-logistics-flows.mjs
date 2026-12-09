@@ -1192,17 +1192,14 @@ if (!suite.opts.skipPriority && !suite.opts.skipDeliver) {
               );
             }
 
-            const deliveryId =
-              Number(aAssigned?.delivery?.id) ||
-              Number(catalogARow?.delivery?.id) ||
-              Number(
-                rowsOf(
-                  await request("POST", "/deliveries/assigned-barcodes/search?page=1&limit=5&offset=0", {
-                    filters: [{ field: "number", operator: "eq", value: pieceA.number }],
-                  }),
-                ).find((row) => String(row.number) === String(pieceA.number))?.delivery?.id,
-              ) ||
-              0;
+            const onPriorityRoute = (row) => String(row?.route?.id ?? "") === String(priorityRouteId);
+            const assignedCatalog = rowsOf(
+              await request("POST", "/deliveries/assigned-barcodes/search?page=1&limit=5&offset=0", {
+                filters: [{ field: "number", operator: "eq", value: pieceA.number }],
+              }),
+            ).find((row) => String(row.number) === String(pieceA.number) && onPriorityRoute(row));
+            const deliveryId = Number(onPriorityRoute(aAssigned) ? aAssigned?.delivery?.id : 0) ||
+              Number(assignedCatalog?.delivery?.id) || 0;
 
             if (!(deliveryId > 0)) {
               note(
