@@ -8,7 +8,7 @@ import ts from "typescript";
 const require = createRequire(import.meta.url);
 const root = path.resolve(import.meta.dirname, "../..");
 // Compile the feature modules with only the central HTTP boundary replaced.
-function loadFeature(relative, apiClient, invoices) {
+function loadFeature(relative, apiClient, invoices, assignByNumber) {
   const cache = new Map();
   function load(filename) {
     if (cache.has(filename)) return cache.get(filename).exports;
@@ -19,7 +19,19 @@ function loadFeature(relative, apiClient, invoices) {
     }).outputText;
     function localRequire(specifier) {
       if (specifier === "@/lib/invoices/api/invoices-api") return invoices;
-      if (specifier === "@/lib/api/client") return { apiClient };
+      if (specifier === "@/lib/api/client") return {
+        apiClient: {
+          ...apiClient,
+          put: (url, ...args) => {
+            if (!url.endsWith("/by-number")) return apiClient.put(url, ...args);
+            if (assignByNumber) return assignByNumber(url, ...args);
+            throw Object.assign(new Error("Not found"), {
+              isAxiosError: true,
+              response: { status: 404, data: "404 page not found" },
+            });
+          },
+        },
+      };
       if (specifier === "@/lib/pickup-delivery-routes/api/route-business-date-api") return {
         fetchRouteDateGuard: async () => load(path.join(root, "src/lib/pickup-delivery-routes/assignment-policy.ts")).assertAssignableRouteDate,
       };
@@ -38,6 +50,38 @@ function loadFeature(relative, apiClient, invoices) {
 
 const feature = "src/lib/labels/api/barcodes-api.ts";
 const delay = () => new Promise(resolve => setTimeout(resolve, 5));
+
+test("invoice labels with the same numeric sequence are assigned by their distinct printed numbers", async () => {
+  const requests = [];
+  const api = loadFeature(feature, {}, {}, async (url, body) => {
+    requests.push({ url, body });
+    return { success: true, data: { deliveryId: 71, assignedCount: 2, trips: [{ tripNumber: 8 }] } };
+  });
+  const result = await api.assignBarcodesToDailyRoute("next", "Next", [
+    { number: " NY006260005 ", invoiceId: "one", packageSequence: 5 },
+    { number: "NY042260005", invoiceId: "two", packageSequence: 5 },
+  ], undefined, "2099-01-01");
+  assert.deepEqual(requests, [{
+    url: "/invoices/item/barcode/route/next/by-number",
+    body: { barcodeNumbers: ["NY006260005", "NY042260005"] },
+  }]);
+  assert.equal(result.deliveryReady, true);
+  assert.equal(result.assignedCount, 2);
+  assert.equal(result.tripNumber, 8);
+});
+
+test("a structured missing-piece error never retries numeric or catalog writes", async () => {
+  const missing = Object.assign(new Error("Barcode assignment target not found"), {
+    isAxiosError: true,
+    response: { status: 404, data: { message: "Barcode assignment target not found" } },
+  });
+  const api = loadFeature(feature, {
+    put: async () => assert.fail("Unexpected legacy assignment"),
+  }, {}, async () => { throw missing; });
+  await assert.rejects(api.assignBarcodesToDailyRoute("next", "Next", [
+    { number: "NY006260005", invoiceId: "one", packageSequence: 5 },
+  ], undefined, "2099-01-01"), error => error === missing);
+});
 
 function fixture(failInvoice, statusId = 3, routeDate = "2099-01-01") {
   let active = 0;

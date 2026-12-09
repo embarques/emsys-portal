@@ -1,3 +1,4 @@
+import { isAxiosError } from "axios";
 import { BARCODE_API_TABLE_FIELDS } from "@/lib/barcodes/table-fields";
 import {
   assertBarcodeRouteChangeAllowed,
@@ -135,6 +136,7 @@ type ApiBarcodeRouteTrip = {
 
 type ApiBarcodeRouteData = {
   route?: { id?: string; name?: string };
+  deliveryId?: number;
   tripNumber?: number;
   assignedCount?: number;
   trips?: ApiBarcodeRouteTrip[];
@@ -1207,9 +1209,8 @@ async function resolveInvoicePieceId(target: AssignBarcodeToRouteTarget): Promis
 /**
  * Assign barcodes to a daily route.
  *
- * Prefer `PUT /invoices/item/barcode/route/{routeId}` with invoice package-sequence
- * IDs so the API creates the shared-trip numeric `delivery.id` required by Deliver.
- * Fall back to catalog/embed PUTs only when package sequences cannot be resolved.
+ * Use full printed numbers for invoice-owned pieces. Older deployments and
+ * catalog-only rows use the existing compatibility path.
  */
 export async function assignBarcodesToDailyRoute(
   routeId: string,
@@ -1229,6 +1230,36 @@ export async function assignBarcodesToDailyRoute(
 
   const assertRouteDate = await fetchRouteDateGuard(branchId);
   assertRouteDate(routeDate);
+
+  if (targets.every((target) => target.invoiceId?.trim() || target.packageSequence != null)) {
+    const numbers = targets.map((target) => target.number.trim());
+    if (numbers.length > 200) throw new Error(translateCurrent("labels.errors.pieceBatchSize"));
+    if (numbers.some((number) => !number)) throw new Error(translateCurrent("labels.errors.pieceIdInvalid"));
+    if (new Set(numbers).size !== numbers.length) {
+      throw new Error(translateCurrent("labels.errors.pieceIdsDuplicate"));
+    }
+    onProgress?.({ phase: "checking", completed: 0, total: numbers.length });
+    try {
+      const response = await apiClient.put<ApiMutationEnvelope<ApiBarcodeRouteData>>(
+        API_ENDPOINTS.INVOICE_ITEM_BARCODE_ROUTE_BY_NUMBER(trimmedRouteId),
+        { barcodeNumbers: numbers },
+      );
+      assertMutationSuccess(response, translateCurrent("labels.errors.assignInvoiceItemsFailed"));
+      const data = response.data;
+      onProgress?.({ phase: "assigning", completed: numbers.length, total: numbers.length });
+      return {
+        routeId: String(data?.route?.id ?? trimmedRouteId).trim(),
+        routeName: String(data?.route?.name ?? routeName).trim(),
+        tripNumber: readAssignTripNumber(data),
+        assignedCount: Number(data?.assignedCount ?? numbers.length),
+        deliveryReady: (readNumericId(data?.deliveryId) ?? 0) > 0,
+      };
+    } catch (error) {
+      // A registered endpoint returns structured errors, including a missing piece.
+      if (!isAxiosError(error) || error.response?.status !== 404 ||
+        error.response.data !== "404 page not found") throw error;
+    }
+  }
 
   const route = {
     id: trimmedRouteId,

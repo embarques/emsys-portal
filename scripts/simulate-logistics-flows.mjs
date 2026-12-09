@@ -1131,11 +1131,12 @@ if (!suite.opts.skipPriority && !suite.opts.skipDeliver) {
         const catalogAId = Number(catalogARow?.id);
 
         let assignedOk = false;
-        if (priorityRouteId && seqA != null) {
+        if (priorityRouteId && (suite.opts.requireDelivery ? pieceA.number : seqA != null)) {
+          const assignmentPath = `/invoices/item/barcode/route/${priorityRouteId}`;
           const assignOne = await request(
             "PUT",
-            `/invoices/item/barcode/route/${priorityRouteId}`,
-            { barcodeIds: [seqA] },
+            suite.opts.requireDelivery ? `${assignmentPath}/by-number` : assignmentPath,
+            suite.opts.requireDelivery ? { barcodeNumbers: [pieceA.number] } : { barcodeIds: [seqA] },
           );
           if (ok(assignOne)) {
             assignedOk = check("priority assign only piece A to daily route", assignOne);
@@ -1157,7 +1158,7 @@ if (!suite.opts.skipPriority && !suite.opts.skipDeliver) {
             assignedOk = check("priority assign only piece A via catalog PUT", catalogAssign);
           } else {
             fail("priority assign only piece A to daily route", assignOne.status,
-              `label=${pieceA.number} packageSequence=${seqA}: ${suite.errDetail(assignOne)}`);
+              `label=${pieceA.number}: ${suite.errDetail(assignOne)}`);
           }
         } else {
           note("Priority assign/complete skipped — missing delivery route or piece identity");
