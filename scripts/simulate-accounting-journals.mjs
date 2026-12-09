@@ -8,7 +8,7 @@
  *     journal summary, reconciliation/clearance status)
  *   - Reconcile and clear eligible journals
  *   - Reverse journals and confirm invoice/closeout effects restore
- *     (INITIAL-PAYMENT invoices are deleted on cleanup)
+ *     (INITIAL-PAYMENT invoices are voided and their ledger history is retained)
  *   - Priority: clear a pending bank receipt after its entry-day closeout has
  *     already closed; identical requestId retry applies once; invoice balance,
  *     pending-clearance queue, and journal summary agree without reopening the
@@ -33,6 +33,7 @@
  */
 
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { createApiSuite } from "./lib/api-suite.mjs";
 
 const ALL_TYPES = [
@@ -51,6 +52,8 @@ const suite = createApiSuite({
   --skip-clear          Skip bank clearance
   --skip-reconcile      Skip reconciliation
   --skip-after-closeout Skip closed-period clearance priority case
+  --seed-closeout-receipt       Create a disposable invoice and one outstanding bank receipt
+  --closed-receipt <id>         Require after-closeout clearance for this exact receipt
   --amount <n>          Probe amount (default 1.01)
   --only TYPE,TYPE      Subset of ${ALL_TYPES.join(",")}
 `,
@@ -59,6 +62,8 @@ const suite = createApiSuite({
     skipClear: { env: "EMSYS_SIM_SKIP_CLEAR", flag: "--skip-clear" },
     skipReconcile: { env: "EMSYS_SIM_SKIP_RECONCILE", flag: "--skip-reconcile" },
     skipAfterCloseout: { env: "EMSYS_SIM_SKIP_AFTER_CLOSEOUT", flag: "--skip-after-closeout" },
+    seedCloseoutReceipt: { flag: "--seed-closeout-receipt" },
+    closedReceipt: { flag: "--closed-receipt", takesValue: true },
     amount: { env: "EMSYS_SIM_AMOUNT", flag: "--amount", takesValue: true },
     only: { env: "EMSYS_SIM_ONLY", flag: "--only", takesValue: true },
   },
@@ -83,6 +88,12 @@ suite.banner([
 const { request, ok, check, pass, fail, note, rowsOf, stamp } = suite;
 const tag = `MOCK ACCT ${stamp}`;
 const created = []; // { id, type, method, invoiceId?, beforeInvoice? }
+
+if (suite.opts.skipCrud || (suite.opts.closedReceipt &&
+  (suite.opts.seedCloseoutReceipt || suite.opts.skipClear || suite.opts.skipAfterCloseout))) {
+  fail("accounting options", 0, "The simulator writes fixtures. A selected closed receipt needs clearance enabled and cannot be combined with seeding.");
+  suite.finish("Invalid options.");
+}
 
 function money(value) {
   return Math.round(Number(value ?? 0) * 100) / 100;
@@ -181,6 +192,19 @@ if (!branchId) {
   process.exit(1);
 }
 
+if (suite.opts.closedReceipt) {
+  const receipt = await request("GET", `/journals/${encodeURIComponent(suite.opts.closedReceipt)}`);
+  const row = receipt.json?.data;
+  const closeoutId = row?.incomeStatement?.id ?? row?.incomeStatementId;
+  if (ok(receipt) && String(row?.id) === suite.opts.closedReceipt && closeoutId) {
+    await verifyClosedReceipt(row, closeoutId);
+  } else {
+    fail("required closed-period receipt", receipt.status, "The requested journal or its closeout could not be read.");
+  }
+  suite.finish("Closed-period clearance verified.");
+  process.exit(0);
+}
+
 const closeoutRes = await request("GET", `/income-statements/current?branchId=${branchId}`);
 const closeout = ok(closeoutRes) ? closeoutRes.json?.data : null;
 if (!closeout?.id || String(closeout.status ?? "").toLowerCase() !== "open") {
@@ -226,8 +250,9 @@ const invoiceRows = rowsOf(
   }),
 );
 // Prefer a real invoice over leftover MOCK-INV-* rows from prior INITIAL-PAYMENT sims.
+const eligibleInvoices = invoiceRows.filter((row) => !String(row.number ?? "").startsWith("MOCK-CLOSEOUT-"));
 const invoice =
-  invoiceRows.find((row) => !String(row.number ?? "").startsWith("MOCK-INV-")) ?? invoiceRows[0] ?? null;
+  eligibleInvoices.find((row) => !String(row.number ?? "").startsWith("MOCK-INV-")) ?? eligibleInvoices[0] ?? null;
 if (invoice?.id) pass("invoice with balance", `id=${invoice.id} number=${invoice.number} balance=${invoice.balance}`);
 else note("No invoice with balance in branch — invoice-linked types will skip");
 
@@ -277,6 +302,50 @@ async function reverseJournal(id, reason = `${tag} reverse`) {
 console.log("\n=== Snapshot before ===");
 const beforeCount = await closeoutJournalCount(closeout.id);
 pass("active journals in closeout", String(beforeCount));
+if (suite.opts.seedCloseoutReceipt) {
+  if (!cash || !zelle || !bank) {
+    fail("seed closed-period receipt", 0, "Need Cash, Zelle and a bank account.");
+    suite.finish("Receipt could not be seeded.");
+  }
+  const initial = await postJournal("priority closeout fixture invoice", {
+    transactionType: "INITIAL-PAYMENT",
+    amount: 0,
+    paymentMethod: cash,
+    invoice: {
+      number: `MOCK-CLOSEOUT-${stamp}`,
+      cost: money(amount + 10),
+      balance: money(amount + 10),
+    },
+  });
+  const invoiceId = initial.journal?.invoice?.id ?? initial.journal?.invoiceId;
+  if (!invoiceId) {
+    fail("seed closed-period receipt", initial.res.status, "No disposable invoice ID was returned.");
+    suite.finish("Receipt could not be seeded.");
+  }
+  const { journal } = await postJournal("priority closed-period receipt", {
+    transactionType: "PAYMENT",
+    amount,
+    paymentMethod: zelle,
+    paymentAccount: lookup(bank),
+    invoiceId,
+    refNumber: `MOCK-CLOSEOUT-${stamp}`,
+    autoClear: false,
+  });
+  if (journal?.id) {
+    const saved = await request("GET", `/journals/${journal.id}`);
+    const receipt = saved.json?.data;
+    const savedCloseout = receipt?.incomeStatement?.id ?? receipt?.incomeStatementId;
+    if (ok(saved) && receipt?.clearanceStatus === "OUTSTANDING" && Number(savedCloseout) === Number(closeout.id)) {
+      pass("seeded outstanding receipt", `journal=${journal.id} closeout=${savedCloseout} invoice=${invoiceId}; open the next business day's closeout, then run --closed-receipt ${journal.id}`);
+    } else {
+      fail("seeded outstanding receipt", saved.status, `Check journal ${journal.id} and closeout ${savedCloseout ?? "unknown"}.`);
+    }
+  }
+  if (!journal?.id) await voidFixtureInvoice(invoiceId, initial.journal.id);
+  suite.finish("Receipt seeding complete.");
+  process.exit(0);
+}
+
 const beforeInvoice = invoice?.id ? await invoiceTotals(invoice.id) : null;
 if (beforeInvoice) {
   pass("invoice before", `payment=${beforeInvoice.payment} balance=${beforeInvoice.balance}`);
@@ -660,8 +729,7 @@ if (!suite.opts.skipAfterCloseout && !suite.opts.skipClear) {
     }),
   );
 
-  let closedReceipt = null;
-  let closedCloseout = null;
+  let attempted = false;
   for (const statement of closedStatements) {
     const pending = rowsOf(
       await request("POST", "/journals/search?page=1&limit=20&offset=0", {
@@ -671,157 +739,133 @@ if (!suite.opts.skipAfterCloseout && !suite.opts.skipClear) {
           { field: "transactionStatus", operator: "notIn", value: ["VOIDED", "REVERSED"] },
         ],
       }),
-    ).find((row) => isBankMethod(row.paymentMethod?.name) && row.invoice?.id);
+    ).find((row) => row.transactionType === "PAYMENT" && isBankMethod(row.paymentMethod?.name) &&
+      (row.invoice?.id || row.invoiceId) && /priority closed-period receipt$/.test(row.description ?? ""));
     if (pending) {
-      closedReceipt = pending;
-      closedCloseout = statement;
+      attempted = true;
+      await verifyClosedReceipt(pending, statement.id);
       break;
     }
   }
+  if (!attempted) {
+    note("Priority clearance needs an outstanding test receipt in a closed period. Use --seed-closeout-receipt, then --closed-receipt.");
+  }
+}
 
-  if (!closedReceipt?.id || !closedCloseout?.id) {
-    note(
-      "Priority after-closeout clearance skipped — no CLOSED closeout with an outstanding bank invoice receipt in this branch",
-    );
-  } else {
-    pass(
-      "priority found closed-period outstanding bank receipt",
-      `journal=${closedReceipt.id} closeout=${closedCloseout.id} invoice=${closedReceipt.invoice?.id ?? closedReceipt.invoiceId}`,
-    );
-    const invoiceId = closedReceipt.invoice?.id ?? closedReceipt.invoiceId;
-    const beforeInvoice = await invoiceTotals(invoiceId);
-    const beforeQueue = await request("POST", "/journals/search?page=1&limit=1", {
-      filters: [
-        { field: "clearanceStatus", operator: "eq", value: "OUTSTANDING" },
-        { field: "transactionStatus", operator: "notIn", value: ["VOIDED", "REVERSED"] },
-      ],
-    });
-    const beforePendingCount = ok(beforeQueue) ? Number(beforeQueue.json?.total ?? 0) : null;
-    const beforeSummary = await journalSummary([
-      { field: "incomeStatement.id", operator: "eq", value: closedCloseout.id },
+async function verifyClosedReceipt(receipt, closeoutId) {
+  const invoiceId = receipt.invoice?.id ?? receipt.invoiceId;
+  const receiptAmount = Number(receipt.transactionAmount ?? receipt.amount);
+  const statementPath = `/income-statements/${closeoutId}`;
+  const journalPath = `/journals/${receipt.id}`;
+  const summaryPath = `${statementPath}/summary-total`;
+  const label = "priority clearance after closeout";
+  const pendingReceipt = () => request("POST", "/journals/search?page=1&limit=1", {
+    filters: [
+      { field: "id", operator: "eq", value: receipt.id },
+      { field: "clearanceStatus", operator: "eq", value: "OUTSTANDING" },
+    ],
+  });
+
+  const [statement, beforeSummary, invoice, pending] = await Promise.all([
+    request("GET", statementPath),
+    request("GET", summaryPath),
+    invoiceId ? getInvoice(invoiceId) : null,
+    pendingReceipt(),
+  ]);
+  const summary = beforeSummary.json?.data;
+  if (!ok(statement) || String(statement.json?.data?.status).toUpperCase() !== "CLOSED" ||
+    Number(statement.json?.data?.branch?.id) !== branchId ||
+    receipt.transactionType !== "PAYMENT" || receipt.clearanceStatus !== "OUTSTANDING" ||
+    !isBankMethod(receipt.paymentMethod?.name) || !Number.isFinite(receiptAmount) || receiptAmount <= 0 ||
+    !invoice || !Number.isFinite(invoice.balance) || invoice.balance < receiptAmount ||
+    !Number.isFinite(invoice.payment ?? 0) || !ok(pending) ||
+    !rowsOf(pending).some((row) => String(row.id) === String(receipt.id)) ||
+    !ok(beforeSummary) || !Array.isArray(summary?.totals) || !summary.totals.length ||
+    !Number.isSafeInteger(summary?.bankSettlement?.pendingCents) ||
+    !Number.isSafeInteger(summary?.bankSettlement?.clearedCents)) {
+    fail(label, beforeSummary.status, "Need an outstanding bank payment from a closed period in the actor's branch and a complete balance and settlement snapshot.");
+    return;
+  }
+
+  const currency = String(summary.currency ?? "").trim().toUpperCase();
+  const rate = Number(summary.rate);
+  const multiplier = ["", "USD", "DOLLAR", "US", "US$"].includes(currency) || !(rate > 0) ? 1 : rate;
+  const cents = Math.round(receiptAmount * multiplier * 100);
+  const expectedPayment = money((invoice.payment ?? 0) + receiptAmount);
+  const expectedBalance = money(invoice.balance - receiptAmount);
+  const expectedSettlement = {
+    pendingCents: summary.bankSettlement.pendingCents - cents,
+    clearedCents: summary.bankSettlement.clearedCents + cents,
+  };
+
+  const command = { requestId: randomUUID(), ids: [receipt.id] };
+  let verified = true;
+  for (const phase of ["clear", "replay"]) {
+    const result = await request("POST", "/journals/clear", command);
+    if (!check(`${label}: ${phase}`, result)) return;
+
+    const [savedReceipt, latestInvoice, latestSummary, closed, queue] = await Promise.all([
+      request("GET", journalPath),
+      getInvoice(invoiceId),
+      request("GET", summaryPath),
+      request("GET", statementPath),
+      pendingReceipt(),
     ]);
-    const beforeSummaryTotal = ok(beforeSummary.res)
-      ? money(beforeSummary.rows[0]?.total ?? beforeSummary.rows[0]?.amount ?? 0)
-      : null;
-
-    const closedStatusBefore = await request("GET", `/income-statements/${closedCloseout.id}`);
-    const closedStatusName = String(closedStatusBefore.json?.data?.status ?? "").toUpperCase();
-
-    const requestId = randomUUID();
-    const clearCommand = { requestId, ids: [closedReceipt.id] };
-    const clear = await request("POST", "/journals/clear", clearCommand);
-    if (!check("priority clear bank receipt after closeout", clear)) {
-      note(`after-closeout clear rejected — ${suite.errDetail(clear)}`);
+    const after = latestSummary.json?.data;
+    if (ok(savedReceipt) && savedReceipt.json?.data?.clearanceStatus === "CLEARED" &&
+      ok(closed) && String(closed.json?.data?.status).toUpperCase() === "CLOSED" &&
+      ok(queue) && rowsOf(queue).length === 0 &&
+      latestInvoice && money(latestInvoice.balance) === expectedBalance &&
+      money(latestInvoice.payment) === expectedPayment &&
+      ok(latestSummary) && after?.currency === summary.currency && after?.rate === summary.rate &&
+      isDeepStrictEqual(after?.totals, summary.totals) &&
+      isDeepStrictEqual(after?.bankSettlement, expectedSettlement)) {
+      pass(`${label}: ${phase} readback`, `balance=${expectedBalance} pendingCents=${expectedSettlement.pendingCents} clearedCents=${expectedSettlement.clearedCents}`);
     } else {
-      const replay = await request("POST", "/journals/clear", clearCommand);
-      if (ok(replay)) {
-        pass("priority clearance retry applies once (identical requestId)", `HTTP ${replay.status}`);
-      } else {
-        fail("priority clearance retry applies once (identical requestId)", replay.status, suite.errDetail(replay));
-      }
-
-      const cleared = await request("GET", `/journals/${closedReceipt.id}`);
-      const clearedData = cleared.json?.data ?? {};
-      if (String(clearedData.clearanceStatus ?? "").toUpperCase() === "CLEARED") {
-        pass("priority receipt CLEARED after closed-period clear", clearedData.clearanceStatus);
-      } else {
-        fail(
-          "priority receipt CLEARED after closed-period clear",
-          cleared.status,
-          `clearance=${clearedData.clearanceStatus ?? "—"}`,
-        );
-      }
-
-      const afterInvoice = await invoiceTotals(invoiceId);
-      const receiptAmount = money(closedReceipt.amount ?? amount);
-      const expectedBalance = money(beforeInvoice.balance - receiptAmount);
-      const expectedPayment = money(beforeInvoice.payment + receiptAmount);
-      if (near(afterInvoice.balance, expectedBalance) && near(afterInvoice.payment, expectedPayment)) {
-        pass(
-          "priority invoice balance agrees after closed-period clear",
-          `payment=${afterInvoice.payment} balance=${afterInvoice.balance}`,
-        );
-      } else {
-        fail(
-          "priority invoice balance agrees after closed-period clear",
-          0,
-          `got payment=${afterInvoice.payment} balance=${afterInvoice.balance}; expected payment~${expectedPayment} balance~${expectedBalance}`,
-        );
-      }
-
-      // Second clear must not double-apply to the invoice.
-      const afterReplayInvoice = await invoiceTotals(invoiceId);
-      if (
-        near(afterReplayInvoice.balance, afterInvoice.balance) &&
-        near(afterReplayInvoice.payment, afterInvoice.payment)
-      ) {
-        pass("priority retry did not count the receipt twice", `balance=${afterReplayInvoice.balance}`);
-      } else {
-        fail(
-          "priority retry did not count the receipt twice",
-          0,
-          `after clear payment=${afterInvoice.payment} balance=${afterInvoice.balance}; after retry payment=${afterReplayInvoice.payment} balance=${afterReplayInvoice.balance}`,
-        );
-      }
-
-      const afterQueue = await request("POST", "/journals/search?page=1&limit=1", {
-        filters: [
-          { field: "clearanceStatus", operator: "eq", value: "OUTSTANDING" },
-          { field: "transactionStatus", operator: "notIn", value: ["VOIDED", "REVERSED"] },
-        ],
-      });
-      const afterPendingCount = ok(afterQueue) ? Number(afterQueue.json?.total ?? 0) : null;
-      if (beforePendingCount != null && afterPendingCount != null) {
-        if (afterPendingCount === beforePendingCount - 1 || afterPendingCount < beforePendingCount) {
-          pass(
-            "priority pending-clearance queue agrees",
-            `${beforePendingCount} → ${afterPendingCount}`,
-          );
-        } else {
-          fail(
-            "priority pending-clearance queue agrees",
-            0,
-            `${beforePendingCount} → ${afterPendingCount}`,
-          );
-        }
-      }
-
-      const afterSummary = await journalSummary([
-        { field: "incomeStatement.id", operator: "eq", value: closedCloseout.id },
-      ]);
-      if (ok(afterSummary.res) && beforeSummaryTotal != null) {
-        pass(
-          "priority closed-period journal summary readable after clear",
-          `rows=${afterSummary.rows.length}`,
-        );
-      }
-
-      const closedStatusAfter = await request("GET", `/income-statements/${closedCloseout.id}`);
-      const closedStatusAfterName = String(closedStatusAfter.json?.data?.status ?? "").toUpperCase();
-      if (closedStatusAfterName === "CLOSED" && closedStatusName === "CLOSED") {
-        pass("priority clearance did not reopen the closed period", `closeout=${closedCloseout.id}`);
-      } else {
-        fail(
-          "priority clearance did not reopen the closed period",
-          closedStatusAfter.status,
-          `before=${closedStatusName || "—"} after=${closedStatusAfterName || "—"}`,
-        );
-      }
-
-      // Current open closeout must remain the actor's current period.
-      const currentAfter = await request("GET", `/income-statements/current?branchId=${branchId}`);
-      const currentId = currentAfter.json?.data?.id;
-      if (ok(currentAfter) && currentId && Number(currentId) !== Number(closedCloseout.id)) {
-        pass(
-          "priority current open closeout unchanged",
-          `current=${currentId} closed=${closedCloseout.id}`,
-        );
-      } else if (ok(currentAfter) && String(currentAfter.json?.data?.status ?? "").toLowerCase() === "open") {
-        pass("priority current closeout still open", `id=${currentId}`);
-      } else {
-        note(`current closeout after closed-period clear: id=${currentId ?? "—"} status=${currentAfter.json?.data?.status ?? "—"}`);
-      }
+      verified = false;
+      fail(`${label}: ${phase} readback`, latestSummary.status,
+        `Expected a CLOSED period, CLEARED receipt, payment=${expectedPayment}, balance=${expectedBalance}, unchanged registered totals and settlement ${JSON.stringify(expectedSettlement)}.`);
     }
+  }
+  const marker = /^MOCK ACCT (\d+) priority closed-period receipt$/.exec(receipt.description ?? "")?.[1];
+  if (verified && !suite.opts.keep && marker && invoice.number === `MOCK-CLOSEOUT-${marker}`) {
+    const reversed = await reverseJournal(receipt.id, `${tag} cleanup closed-period receipt`);
+    if (check(`cleanup reverse receipt ${receipt.id}`, reversed) && await verifyInactiveJournal(receipt.id)) {
+      await voidFixtureInvoice(invoiceId, receipt.id);
+    }
+  }
+}
+
+async function verifyInactiveJournal(id) {
+  const readback = await request("GET", `/journals/${id}`);
+  const status = readback.json?.data?.transactionStatus;
+  if (ok(readback) && (status === "REVERSED" || status === "VOIDED")) {
+    pass(`cleanup verified journal ${id}`, status);
+    return true;
+  }
+  fail(`cleanup verified journal ${id}`, readback.status, `Expected REVERSED or VOIDED, got ${status ?? "missing status"}.`);
+  return false;
+}
+
+async function voidFixtureInvoice(invoiceId, linkedJournalId) {
+  const result = await request("POST", "/journals", {
+    transactionType: "VOID",
+    invoiceId,
+    paymentMethod: { name: "CASH" },
+    description: `${tag} void fixture invoice`,
+  });
+  if (!check(`cleanup void invoice ${invoiceId}`, result)) return;
+  const [invoice, journal] = await Promise.all([
+    getInvoice(invoiceId),
+    request("GET", `/journals/${linkedJournalId}`),
+  ]);
+  const entry = journal.json?.data;
+  if (invoice?.isVoid === true && ok(journal) &&
+    String(entry?.invoice?.id ?? entry?.invoiceId) === String(invoiceId)) {
+    pass(`cleanup verified void invoice ${invoiceId} and retained journal reference`);
+  } else {
+    fail(`cleanup verified void invoice ${invoiceId} and retained journal reference`, journal.status,
+      "Expected a void invoice and an audit journal still pointing to it.");
   }
 }
 
@@ -835,29 +879,18 @@ if (!suite.opts.keep) {
   for (const row of [...created].reverse()) {
     // INITIAL-PAYMENT / VOID must be managed via invoice endpoints, not /journals/{id}/reverse.
     if (row.type === "INITIAL-PAYMENT") {
-      note(`skip reverse ${row.label} — use invoice endpoints for INITIAL-PAYMENT`);
       const invoiceId = row.createdInvoiceId ?? row.journal?.invoice?.id ?? row.journal?.invoiceId;
       if (invoiceId != null) {
-        const live = await getInvoice(invoiceId);
-        const version = typeof live?.version === "string" ? live.version : undefined;
-        const headers =
-          version && /^v1:[0-9a-f]{64}$/i.test(version) ? { "If-Match": `"${version}"` } : undefined;
-        if (!headers) {
-          note(`skip DELETE /invoices/${invoiceId} (${row.label}) — VERSION_REQUIRED (no If-Match)`);
-        } else {
-          const del = await request("DELETE", `/invoices/${invoiceId}`, undefined, headers);
-          check(`DELETE /invoices/${invoiceId} (${row.label})`, del);
-        }
+        await voidFixtureInvoice(invoiceId, row.id);
+      } else {
+        fail(`cleanup ${row.label}`, 0, "The created invoice ID was not returned.");
       }
       continue;
     }
     const res = await reverseJournal(row.id);
     if (ok(res)) {
       pass(`POST /journals/${row.id}/reverse`, row.label);
-      const read = await request("GET", `/journals/${row.id}`);
-      const status = read.json?.data?.transactionStatus;
-      if (status === "REVERSED" || status === "VOIDED") pass(`journal ${row.id} now ${status}`);
-      else note(`journal ${row.id} after reverse status=${status ?? "—"}`);
+      await verifyInactiveJournal(row.id);
     } else {
       fail(`POST /journals/${row.id}/reverse`, res.status, suite.errDetail(res));
     }
@@ -879,10 +912,10 @@ if (!suite.opts.keep) {
   const finalCount = await closeoutJournalCount(closeout.id);
   if (finalCount != null && beforeCount != null) {
     // Reverse posts an ACTIVE offset journal; originals become REVERSED (excluded).
-    // INITIAL-PAYMENT is left in place (invoice-managed). Net ≈ before + offsets + skipped.
+    // INITIAL-PAYMENT retains its original registration and a VOID audit entry.
     const skippedInitial = created.filter((row) => row.type === "INITIAL-PAYMENT").length;
     const reversed = created.length - skippedInitial;
-    const expectedActive = beforeCount + reversed + skippedInitial;
+    const expectedActive = beforeCount + reversed + skippedInitial * 2;
     if (finalCount === expectedActive || finalCount === beforeCount + created.length) {
       pass(
         "active closeout count after reverse",

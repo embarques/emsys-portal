@@ -99,6 +99,13 @@ Write payload builders live in `src/lib/api/payloads.ts` and each feature's `src
 
 Run `npm run test:unit` for unit tests and `npm run test:browser` for all local browser fixtures. The browser fixtures require Chromium (`npx playwright install chromium`) and use fixture data. `npm run test:keyboard` runs the two focused keyboard test files.
 
+### Required API workflow checks
+
+Set `EMSYS_API_BASE_URL`, `EMSYS_COMPANY_ID`, and a temporary `EMSYS_TOKEN` for an approved disposable environment before running these commands.
+
+- Run `npm run simulate:logistics -- --require-delivery` to require shared-trip assignment and completion of one label. The run verifies the delivered invoice and catalog rows, the untouched sibling, and removal of its disposable resources.
+- Run `npm run simulate:accounting -- --seed-closeout-receipt` while the test branch has an open closeout. It prints the receipt ID and leaves that fixture outstanding. After the branch's business date advances, open the next day's closeout through Daily Income to close the prior one. Run `npm run simulate:accounting -- --closed-receipt <id>` to require clearance and replay against the saved receipt. It checks the queue, invoice balance, closed status, and exact settlement totals while preserving the entry-day totals. Cleanup reverses the receipt and voids the seeded invoice while retaining their audit links.
+
 ## Playwright integration tests
 
 Playwright integration tests use an EMSYS dev session and an approved non-production EMSYS API.

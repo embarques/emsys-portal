@@ -26,6 +26,7 @@
  * Options (same as other API suites):
  *   --company <id>  --base-url <url>  --bearer  --keep  --skip-optimize  --skip-deliver
  *   --skip-priority    Skip priority invoice-delivery + container-delete cases
+ *   --require-delivery Require the invoice→delivery scenario and verified cleanup
  *
  * Cleanup is the default: created fixtures are deleted and borrowed invoice
  * barcode routes are restored unless `--keep` is passed.
@@ -40,11 +41,13 @@ const suite = createApiSuite({
   --skip-optimize     Skip route-optimizer/single
   --skip-deliver      Skip shared-trip assign + delivery completion
   --skip-priority     Skip invoice-label-through-delivery + container-delete cases
+  --require-delivery  Require shared-trip assignment, delivery and catalog readback
 `,
   options: {
     keep: { env: "EMSYS_SIM_KEEP", flag: "--keep" },
     skipOptimize: { env: "EMSYS_SIM_SKIP_OPTIMIZE", flag: "--skip-optimize" },
     skipDeliver: { env: "EMSYS_SIM_SKIP_DELIVER", flag: "--skip-deliver" },
+    requireDelivery: { flag: "--require-delivery" },
     skipPriority: { env: "EMSYS_SIM_SKIP_PRIORITY", flag: "--skip-priority" },
   },
 });
@@ -58,6 +61,14 @@ suite.banner([
 
 const { request, ok, check, pass, fail, note, rowsOf, extractId, stamp } = suite;
 const owned = []; // { path } delete targets
+const priorityBarcodeNumbers = new Set();
+let priorityDeliveryVerified = false;
+
+if (suite.opts.skipCrud || (suite.opts.requireDelivery &&
+  (suite.opts.skipPriority || suite.opts.skipDeliver || suite.opts.keep))) {
+  fail("logistics options", 0, "The simulator writes fixtures. Required delivery also needs priority, delivery and cleanup enabled.");
+  suite.finish("Invalid options.");
+}
 
 async function create(path, body, label) {
   const res = await request("POST", path, body);
@@ -702,7 +713,7 @@ if (barcode?.id) {
 // ---------------------------------------------------------------------------
 let assignedInvoiceBarcode = null;
 let completedDelivery = false;
-if (!suite.opts.skipDeliver) {
+if (!suite.opts.skipDeliver && !suite.opts.requireDelivery) {
   console.log("\n=== Assign delivery barcode (shared trip) ===");
   if (!deliveryRoute?.id) {
     note("No delivery route — assign-to-user skipped");
@@ -816,7 +827,7 @@ if (!suite.opts.skipDeliver) {
 // ---------------------------------------------------------------------------
 // 4) Delivery completion end-to-end
 // ---------------------------------------------------------------------------
-if (!suite.opts.skipDeliver) {
+if (!suite.opts.skipDeliver && !suite.opts.requireDelivery) {
   console.log("\n=== Delivery completion ===");
   const assigned = await request("GET", "/deliveries/assigned-barcodes?limit=10");
   if (ok(assigned)) {
@@ -976,21 +987,60 @@ if (!suite.opts.skipPriority && !suite.opts.skipDeliver) {
     }),
   )[0];
   const employeesForInvoice = rowsOf(await request("GET", "/employees?page=1&limit=5"));
-  const invoiceContainer =
-    toContainerRef(container) ??
-    toContainerRef(deliveryContainerRef) ??
-    toContainerRef(containers[0]);
+  // Invoice numbering requires container names like `66-26` / `812345-26` (not MOCK labels).
+  const numberingName = (c) => String(c?.name ?? c?.number ?? c?.containerNumber ?? "");
+  const looksLikeInvoiceContainer = (c) => /^\d{1,6}-\d{2}$/.test(numberingName(c));
+  let invoiceContainer =
+    [container, deliveryContainerRef, ...(containers ?? [])]
+      .map((c) => toContainerRef(c))
+      .find((c) => looksLikeInvoiceContainer(c)) ?? null;
+  if (!invoiceContainer?.id) {
+    const yy = new Date().getUTCFullYear().toString().slice(-2);
+    const seedName = `${800000 + (Number(String(stamp).replace(/\D/g, "").slice(-5)) % 199999)}-${yy}`;
+    const seeded = await create(
+      "/containers",
+      {
+        name: seedName,
+        containerNumber: seedName,
+        booking: `PW${String(stamp).slice(-8)}`,
+        cost: 0,
+        departureDate: new Date().toISOString(),
+        arrivalDate: new Date().toISOString(),
+        active: true,
+      },
+      "priority create invoice-numbering container",
+    );
+    if (seeded?.id) {
+      invoiceContainer = toContainerRef({
+        id: seeded.id,
+        name: seeded.data?.name ?? seedName,
+        containerNumber: seeded.data?.containerNumber ?? seedName,
+        number: seeded.data?.containerNumber ?? seedName,
+      });
+    }
+  }
   const invoiceEmployee = slim(employeesForInvoice[0] ?? actorEmployee ?? driver);
-  if (!invoiceContainer?.id || !invoiceEmployee?.id || !nyBranch) {
-    note("Priority invoice→delivery skipped — need container + employee + branch");
+  let priorityBranch;
+  let priorityDate;
+  for (const branch of [rdBranch, nyBranch]) {
+    if (!branch?.id) continue;
+    const context = await get(`/income-statements/context?branchId=${branch.id}`);
+    if (String(context?.current?.status).toUpperCase() === "OPEN" && /^\d{4}-\d{2}-\d{2}$/.test(context.today)) {
+      priorityBranch = branch;
+      priorityDate = context.today;
+      break;
+    }
+  }
+  if (!invoiceContainer?.id || !invoiceEmployee?.id || !priorityBranch) {
+    note("Priority invoice→delivery skipped — need a container, employee and a branch with today's open closeout");
   } else {
     const invoiceNumber = `PW-DEL-${stamp}`.slice(0, 24);
     const createdInvoice = await create(
       "/invoices",
       {
         number: invoiceNumber,
-        date: new Date().toISOString().slice(0, 10),
-        branch: branchRef(nyBranch),
+        date: priorityDate,
+        branch: branchRef(priorityBranch),
         cost: 0,
         payment: 0,
         balance: 0,
@@ -1021,8 +1071,11 @@ if (!suite.opts.skipPriority && !suite.opts.skipDeliver) {
     if (priorityInvoiceId) {
       const live = await get(`/invoices/${priorityInvoiceId}`);
       const pieces = (live?.invoiceDetails ?? []).flatMap((detail) => detail?.barcodes ?? []);
-      if (pieces.length < 2) {
-        note(`Priority invoice created but only ${pieces.length} piece(s) — sibling-state check skipped`);
+      for (const piece of pieces) {
+        if (piece.number) priorityBarcodeNumbers.add(String(piece.number));
+      }
+      if (pieces.length !== 2) {
+        note(`Priority invoice created with ${pieces.length} piece(s) — sibling-state check skipped`);
       } else {
         const [pieceA, pieceB] = pieces;
         const priorB = {
@@ -1035,54 +1088,144 @@ if (!suite.opts.skipPriority && !suite.opts.skipDeliver) {
           `${pieceA.number ?? "A"} + ${pieceB.number ?? "B"}`,
         );
 
-        const seqA = Number(pieceA.packageSequence ?? pieceA.id);
-        if (!(deliveryRoute?.id && Number.isSafeInteger(seqA) && seqA > 0)) {
-          note("Priority assign/complete skipped — missing delivery route or package sequence");
-        } else {
+        // Prefer a delivery daily route whose container matches piece A (trip join).
+        const pieceContainer = toContainerRef(pieceA.container) ?? toContainerRef(live?.container);
+        let priorityRouteId = deliveryRoute?.id ?? null;
+        if (
+          pieceContainer?.id &&
+          (suite.opts.requireDelivery || !deliveryRoute?.id || priorityBranch.id !== rdBranch?.id ||
+            Number(deliveryContainerRef?.id) !== Number(pieceContainer.id))
+        ) {
+          const matchedRoute = await create(
+            "/vehicle-routes",
+            {
+              date: `${priorityDate}T00:00:00Z`,
+              routeType: "delivery",
+              branch: branchRef(priorityBranch),
+              vehicle: slim(vehicles[0]),
+              driver: employeeRef(actorEmployee ?? driver),
+              supervisor: employeeRef(actorEmployee ?? driver),
+              helpers: [],
+              employees: [
+                {
+                  id: Number((actorEmployee ?? driver)?.id),
+                  name: String((actorEmployee ?? driver)?.name ?? ""),
+                  roles: ["driver", "supervisor"],
+                },
+              ].filter((row) => Number.isSafeInteger(row.id) && row.id > 0),
+              container: pieceContainer,
+              rate: Math.max(1, Number(deliveryRouteRate) || 1),
+              active: true,
+            },
+            "priority create delivery route for invoice container",
+          );
+          priorityRouteId = matchedRoute?.id ?? null;
+        }
+
+        const seqA = packageSequenceFromInvoice(live, pieceA.number);
+        const catalogARow = rowsOf(
+          await request("POST", "/barcodes/search?page=1&limit=5&offset=0", {
+            filters: [{ field: "number", operator: "eq", value: pieceA.number }],
+          }),
+        ).find((row) => String(row.number) === String(pieceA.number));
+        const catalogAId = Number(catalogARow?.id);
+
+        let assignedOk = false;
+        if (priorityRouteId && (suite.opts.requireDelivery ? pieceA.number : seqA != null)) {
+          const assignmentPath = `/invoices/item/barcode/route/${priorityRouteId}`;
           const assignOne = await request(
             "PUT",
-            `/invoices/item/barcode/route/${deliveryRoute.id}`,
-            { barcodeIds: [seqA] },
+            suite.opts.requireDelivery ? `${assignmentPath}/by-number` : assignmentPath,
+            suite.opts.requireDelivery ? { barcodeNumbers: [pieceA.number] } : { barcodeIds: [seqA] },
           );
-          if (check("priority assign only piece A to daily route", assignOne)) {
+          if (ok(assignOne)) {
+            assignedOk = check("priority assign only piece A to daily route", assignOne);
+          } else if (!suite.opts.requireDelivery && catalogAId > 0) {
+            // ObjectId embeds (small local ids) reject invoice-item uint32 assign.
+            // Catalog PUT still stamps route + CONDUCE for sibling-isolation checks.
+            note(
+              `invoice-item assign rejected for piece A (HTTP ${assignOne.status}) — falling back to catalog PUT`,
+            );
+            const catalogAssign = await request("PUT", `/barcodes/${catalogAId}`, {
+              number: pieceA.number,
+              status: { id: 6, name: "CONDUCE" },
+              route: { id: priorityRouteId },
+              ...(pieceContainer?.id
+                ? { container: { id: pieceContainer.id, name: pieceContainer.name ?? pieceContainer.number } }
+                : {}),
+              scanDate: new Date().toISOString(),
+            });
+            assignedOk = check("priority assign only piece A via catalog PUT", catalogAssign);
+          } else {
+            fail("priority assign only piece A to daily route", assignOne.status,
+              `label=${pieceA.number}: ${suite.errDetail(assignOne)}`);
+          }
+        } else {
+          note("Priority assign/complete skipped — missing delivery route or piece identity");
+        }
+
+        if (assignedOk) {
             const afterAssign = await get(`/invoices/${priorityInvoiceId}`);
             const aAssigned = invoicePieceByNumber(afterAssign, pieceA.number);
             const bAssigned = invoicePieceByNumber(afterAssign, pieceB.number);
-            const deliveryId =
-              Number(aAssigned?.delivery?.id) ||
-              Number(
-                rowsOf(
-                  await request("POST", "/deliveries/assigned-barcodes/search?page=1&limit=5&offset=0", {
-                    filters: [{ field: "number", operator: "eq", value: pieceA.number }],
-                  }),
-                ).find((row) => String(row.number) === String(pieceA.number))?.delivery?.id,
-              ) ||
-              0;
+            if (String(bAssigned?.route?.id ?? "") === String(priorityRouteId)) {
+              note("piece B unexpectedly shared the delivery route before complete");
+            } else {
+              pass(
+                "priority only piece A received the daily route",
+                `B route=${bAssigned?.route?.id ?? "—"} status=${bAssigned?.status?.name ?? priorB.statusName}`,
+              );
+            }
+            const bStatusAfterAssign = Number(bAssigned?.status?.id);
+            if (
+              bStatusAfterAssign === priorB.statusId &&
+              String(bAssigned?.status?.name ?? "") === priorB.statusName
+            ) {
+              pass(
+                "priority sibling piece B unchanged after A assign",
+                priorB.statusName || String(priorB.statusId),
+              );
+            } else {
+              fail(
+                "priority sibling piece B unchanged after A assign",
+                0,
+                `before=${priorB.statusName} after=${bAssigned?.status?.name ?? "—"}`,
+              );
+            }
+
+            const onPriorityRoute = (row) => String(row?.route?.id ?? "") === String(priorityRouteId);
+            const assignedCatalog = rowsOf(
+              await request("POST", "/deliveries/assigned-barcodes/search?page=1&limit=5&offset=0", {
+                filters: [{ field: "number", operator: "eq", value: pieceA.number }],
+              }),
+            ).find((row) => String(row.number) === String(pieceA.number) && onPriorityRoute(row));
+            const deliveryId = Number(onPriorityRoute(aAssigned) ? aAssigned?.delivery?.id : 0) ||
+              Number(assignedCatalog?.delivery?.id) || 0;
 
             if (!(deliveryId > 0)) {
-              note("Priority piece A has no delivery.id after assign — complete skipped");
+              note(
+                "Priority piece A has no delivery.id after assign — complete skipped (ObjectId embeds do not mint shared-trip delivery.id; invoice-item assign required)",
+              );
             } else {
+              if (suite.opts.requireDelivery) owned.push({ path: `/deliveries/${deliveryId}` });
               const policyIds = await loadActivePolicyIds();
               const review = await request(
                 "GET",
                 `/deliveries/${deliveryId}/invoices/${priorityInvoiceId}/items`,
               );
               const reviewBarcodes = ok(review) ? review.json?.data?.barcodes ?? [] : [];
-              const barcodeIds = reviewBarcodes
-                .map((row) => String(row.barcodeId ?? "").trim())
-                .filter((id) => /^[a-f\d]{24}$/i.test(id) && !/^0{24}$/.test(id));
-              const legacyBarcodeIds = reviewBarcodes
-                .map((row) => Number(row.legacyId))
-                .filter((id) => Number.isSafeInteger(id) && id > 0);
-              // Complete only the assigned piece when the review lists both.
-              const selectedIds = barcodeIds.length
-                ? barcodeIds.slice(0, 1)
-                : [];
-              const selectedLegacy = !selectedIds.length && legacyBarcodeIds.length
-                ? legacyBarcodeIds.slice(0, 1)
-                : [];
+              const selected = reviewBarcodes.find((row) =>
+                String(row.number ?? "") === String(pieceA.number) ||
+                (pieceA.barcodeId && row.barcodeId === pieceA.barcodeId),
+              );
+              const barcodeId = String(selected?.barcodeId ?? "").trim();
+              const legacyId = Number(selected?.legacyId);
+              const selectedIds = /^[a-f\d]{24}$/i.test(barcodeId) && !/^0{24}$/.test(barcodeId)
+                ? [barcodeId] : [];
+              const selectedLegacy = !selectedIds.length && Number.isSafeInteger(legacyId) && legacyId > 0
+                ? [legacyId] : [];
               if (!selectedIds.length && !selectedLegacy.length) {
-                note("Priority complete skipped — review returned no barcode identities");
+                note("Priority complete skipped — the review did not identify label A");
               } else {
                 const complete = await request(
                   "POST",
@@ -1123,15 +1266,12 @@ if (!suite.opts.skipPriority && !suite.opts.skipDeliver) {
                       filters: [{ field: "number", operator: "eq", value: pieceA.number }],
                     }),
                   ).find((row) => String(row.number) === String(pieceA.number));
+                  let catalogAgrees = false;
                   if (catalogA) {
                     const catalogStatusId = Number(catalogA.status?.id);
                     const catalogStatusName = String(catalogA.status?.name ?? "").toUpperCase();
-                    if (
-                      catalogStatusId === aStatusId ||
-                      catalogStatusName === aStatusName ||
-                      catalogStatusId === 7 ||
-                      catalogStatusName === "ENTREGADO"
-                    ) {
+                    catalogAgrees = catalogStatusId === 7 || catalogStatusName === "ENTREGADO";
+                    if (catalogAgrees) {
                       pass(
                         "priority barcode directory agrees on piece A",
                         catalogStatusName || String(catalogStatusId),
@@ -1149,33 +1289,29 @@ if (!suite.opts.skipPriority && !suite.opts.skipDeliver) {
 
                   const bStatusId = Number(bReload?.status?.id);
                   const bRouteId = bReload?.route?.id ?? null;
-                  if (
+                  const siblingUnchanged =
                     bStatusId === priorB.statusId &&
                     String(bReload?.status?.name ?? "") === priorB.statusName &&
-                    String(bRouteId ?? "") === String(priorB.routeId ?? "")
-                  ) {
+                    String(bRouteId ?? "") === String(priorB.routeId ?? "");
+                  priorityDeliveryVerified = Boolean(
+                    bAssigned && String(bAssigned.route?.id ?? "") !== String(priorityRouteId) &&
+                    (aStatusId === 7 || aStatusName === "ENTREGADO") && catalogAgrees && siblingUnchanged
+                  );
+                  if (siblingUnchanged) {
                     pass(
-                      "priority sibling piece B kept prior state",
+                      "priority sibling piece B kept prior state after complete",
                       `${priorB.statusName || priorB.statusId} route=${priorB.routeId ?? "—"}`,
                     );
                   } else {
                     fail(
-                      "priority sibling piece B kept prior state",
+                      "priority sibling piece B kept prior state after complete",
                       0,
                       `before=${priorB.statusName}/${priorB.routeId ?? "—"} after=${bReload?.status?.name}/${bRouteId ?? "—"}`,
                     );
                   }
-
-                  // Confirm assign left B unassigned even before complete.
-                  if (String(bAssigned?.route?.id ?? "") === String(deliveryRoute.id)) {
-                    note("piece B unexpectedly shared the delivery route before complete");
-                  } else {
-                    pass("priority only piece A received the daily route", `B route=${bAssigned?.route?.id ?? "—"}`);
-                  }
                 }
               }
             }
-          }
         }
       }
     }
@@ -1185,7 +1321,7 @@ if (!suite.opts.skipPriority && !suite.opts.skipDeliver) {
 // ---------------------------------------------------------------------------
 // Priority case 1: delete a container with assigned labels
 // ---------------------------------------------------------------------------
-if (!suite.opts.skipPriority) {
+if (!suite.opts.skipPriority && !suite.opts.requireDelivery) {
   console.log("\n=== Priority: delete container with assigned labels ===");
   const statusList = rowsOf(await request("GET", "/barcodes/status-options"));
   const unlockedStatus =
@@ -1197,20 +1333,16 @@ if (!suite.opts.skipPriority) {
       filters: [{ field: "status.id", operator: "eq", value: 7 }],
     }),
   ).find((row) => row?.container?.id && Number(row.status?.id) === 7);
-  const unlockedProbe = rowsOf(
-    await request("POST", "/barcodes/search?page=1&limit=20&offset=0", {
-      filters: [
-        { field: "status.id", operator: "neq", value: 7 },
-        { field: "route.id", operator: "eq", value: null },
-      ],
-    }),
-  ).find(
-    (row) =>
-      row?.container?.id &&
-      Number(row.id) > 0 &&
-      Number(row.status?.id) !== 7 &&
-      !hasRoute(row),
-  );
+  const selectedProbe = container && unlockedStatus?.id ? await create(
+    "/barcodes",
+    {
+      number: `MOCKCLEANUP${stamp}`,
+      status: { id: unlockedStatus.id, name: unlockedStatus.name },
+      container: toContainerRef(container),
+    },
+    "priority create disposable deletion-probe barcode",
+  ) : null;
+  const unlockedProbe = selectedProbe?.id ? await get(`/barcodes/${selectedProbe.id}`) : null;
 
   if (lockedProbe?.container?.id && unlockedStatus?.id) {
     // A delivered label on the container must block a free status rewrite for that piece.
@@ -1311,10 +1443,6 @@ if (!suite.opts.skipPriority) {
 // ---------------------------------------------------------------------------
 if (!suite.opts.keep) {
   console.log("\n=== Cleanup ===");
-  if (priorityContainerId) {
-    const delContainer = await request("DELETE", `/containers/${priorityContainerId}`);
-    check(`DELETE leftover priority container ${priorityContainerId}`, delContainer);
-  }
   if (assignedInvoiceBarcode?.number) {
     if (completedDelivery) {
       note(
@@ -1353,9 +1481,46 @@ if (!suite.opts.keep) {
       }
     }
   }
-  for (const entry of [...owned].reverse()) {
+  const cleanupRank = (path) => path.startsWith("/invoices/") ? 0 : path.startsWith("/deliveries/") ? 1 : 2;
+  for (const entry of [...owned].reverse().sort((a, b) => cleanupRank(a.path) - cleanupRank(b.path))) {
+    const existing = await request("GET", entry.path);
+    if (existing.status === 404) continue;
+    if (entry.path.startsWith("/invoices/")) {
+      const live = existing.json?.data;
+      const version = typeof live?.version === "string" ? live.version : undefined;
+      if (!version || !/^v1:[0-9a-f]{64}$/i.test(version)) {
+        fail(`DELETE ${entry.path}`, existing.status, "Missing saved invoice version for If-Match.");
+        continue;
+      }
+      const del = await request("DELETE", entry.path, undefined, { "If-Match": `"${version}"` });
+      check(`DELETE ${entry.path}`, del);
+      continue;
+    }
     const del = await request("DELETE", entry.path);
+    if (entry.path.startsWith("/containers/") && del.status === 404) {
+      note(`DELETE ${entry.path} — already removed`);
+      continue;
+    }
     check(`DELETE ${entry.path}`, del);
+  }
+  for (const { path } of owned) {
+    const readback = await request("GET", path);
+    if (readback.status === 404) pass(`cleanup verified ${path}`);
+    else fail(`cleanup verified ${path}`, readback.status, "Expected HTTP 404 after cleanup.");
+    if (path.startsWith("/containers/")) {
+      const refs = await request("POST", "/barcodes/search?page=1&limit=1&offset=0", {
+        filters: [{ field: "container.id", operator: "eq", value: Number(path.split("/").at(-1)) }],
+      });
+      if (ok(refs) && rowsOf(refs).length === 0) pass(`cleanup verified no barcode references to ${path}`);
+      else fail(`cleanup verified no barcode references to ${path}`, refs.status, "Expected no remaining catalog references.");
+    }
+  }
+  for (const number of priorityBarcodeNumbers) {
+    const readback = await request("POST", "/barcodes/search?page=1&limit=5&offset=0", {
+      filters: [{ field: "number", operator: "eq", value: number }],
+    });
+    if (ok(readback) && rowsOf(readback).length === 0) pass(`cleanup removed catalog barcode ${number}`);
+    else fail(`cleanup removed catalog barcode ${number}`, readback.status, "Expected an empty barcode search.");
   }
 } else if (owned.length || assignedInvoiceBarcode) {
   note(
@@ -1364,4 +1529,7 @@ if (!suite.opts.keep) {
   );
 }
 
+if (suite.opts.requireDelivery && !priorityDeliveryVerified) {
+  fail("required invoice→delivery scenario", 0, "Need shared-trip completion, matching invoice/catalog readback and an unchanged sibling.");
+}
 suite.finish("Logistics flow simulation complete.");

@@ -63,6 +63,8 @@ export const API_ENDPOINTS = {
   INVOICES_CREATE_ASSIGNED: "/invoices/sync/create-assigned",
   INVOICE_POLICIES: "/invoice-policies",
   INVOICE_ITEM_BARCODE_ROUTE: "/invoices/item/barcode/route",
+  INVOICE_ITEM_BARCODE_ROUTE_BY_NUMBER: (routeId: string) =>
+    `/invoices/item/barcode/route/${routeId}/by-number`,
   INVOICE_DETAIL_LABELS: "/invoice/detail/labels",
   INVOICE_DETAIL_BARCODE: "/invoice/detail/barcode",
   INVOICE_DETAIL_BARCODE_STATUSES: "/invoice/detail/barcode/statuses",

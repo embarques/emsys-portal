@@ -6615,6 +6615,10 @@
       },
       "invoicedescription.CreateRequest": {
         "properties": {
+          "id": {
+            "description": "Optional. When set, preserves this numeric id for legacy migration (insert, same-name price upsert, or 409 on name conflict). Omit to allocate the next server id.",
+            "type": "integer"
+          },
           "name": {
             "type": "string"
           },
@@ -32545,11 +32549,33 @@
               }
             }
           },
-          "description": "Invoice description payload; omit id because the API generates it",
+          "description": "Invoice description payload; optional id preserves legacy numeric identity (upsert). Omit id to allocate the next server id.",
           "required": true,
           "x-originalParamName": "body"
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/responses.Success"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/invoicedescription.InvoiceDescription"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Updated existing row with the same id and trimmed name (price upsert)"
+          },
           "201": {
             "content": {
               "application/json": {
@@ -32572,6 +32598,16 @@
             },
             "description": "Created"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/responses.APIResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
           "403": {
             "content": {
               "application/json": {
@@ -32581,6 +32617,16 @@
               }
             },
             "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/responses.APIResponse"
+                }
+              }
+            },
+            "description": "Conflict — id exists with a different name"
           }
         },
         "security": [
