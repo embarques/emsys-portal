@@ -36,6 +36,7 @@ import {
 } from "@/components/app-shell/table-directory-toolbar";
 import { useTranslation } from "@/lib/i18n";
 import { formatFormMutationError } from "@/lib/errors";
+import { formatRoleMutationConflict } from "@/lib/roles/format-role-mutation-error";
 import { useRoleFilterFields } from "@/lib/roles/hooks/use-role-filter-fields";
 import { countCompleteFilterRows } from "@/lib/table/filter-builder";
 import {
@@ -305,7 +306,11 @@ export function RolesWorkspace() {
       closeRoleForm();
       setPage(1);
     } catch (mutationError) {
-      setFormError(formatFormMutationError(mutationError, t));
+      setFormError(
+        formatFormMutationError(mutationError, t, {
+          formatConflict: (error) => formatRoleMutationConflict(error, t),
+        }),
+      );
     }
   }
 

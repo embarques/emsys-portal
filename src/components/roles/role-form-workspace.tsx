@@ -9,6 +9,7 @@ import { useFeedback } from "@/components/app-shell/feedback-provider";
 import { Button } from "@/components/ui/button";
 import { formatFormMutationError, useUserError } from "@/lib/errors";
 import { useTranslation } from "@/lib/i18n";
+import { formatRoleMutationConflict } from "@/lib/roles/format-role-mutation-error";
 import {
   useCreateRole,
   useRole,
@@ -127,7 +128,11 @@ export function RoleFormWorkspace({
       notifyAdded(t("roles.entity"), next.name);
       setFormInstance((value) => value + 1);
     } catch (mutationError) {
-      setFormError(formatFormMutationError(mutationError, t));
+      setFormError(
+        formatFormMutationError(mutationError, t, {
+          formatConflict: (error) => formatRoleMutationConflict(error, t),
+        }),
+      );
     }
   }
 

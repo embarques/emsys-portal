@@ -5,7 +5,9 @@
     "updateFailed": "No se pudo actualizar el rol.",
     "deleteFailed": "No se pudo eliminar el rol.",
     "readCreatedFailed": "No se pudo leer el rol creado.",
-    "readUpdatedFailed": "No se pudo leer el rol actualizado."
+    "readUpdatedFailed": "No se pudo leer el rol actualizado.",
+    "duplicateName": "Ya existe un rol con este nombre. Elija un nombre diferente.",
+    "duplicatePermissions": "Otro rol ya tiene exactamente este conjunto de permisos. Cambie al menos un permiso, o edite ese rol."
   },
   "entity": "Rol",
   "entityPlural": "roles",
@@ -69,7 +71,7 @@
     "duplicateTitle": "Duplicar rol",
     "addDescription": "Asigne un nombre al rol y elija los permisos que debe tener.",
     "editDescription": "Actualice el nombre del rol y elija sus permisos.",
-    "duplicateDescription": "Partiendo de {{name}}. Cambie el nombre y ajuste los permisos, luego guarde como un rol nuevo.",
+    "duplicateDescription": "Partiendo de {{name}}. Cambie el nombre y al menos un permiso antes de guardar: los roles no pueden compartir el mismo conjunto de permisos.",
     "duplicateName": "{{name}} (copia)",
     "notFound": "No se pudo encontrar este rol.",
     "loadError": "No se pudo cargar este rol.",
