@@ -39,11 +39,6 @@ export function notificationComplaintId(complaintId: string) {
   return `complaint:${complaintId}`;
 }
 
-/** Keyed by count so the warning resurfaces whenever the low count changes. */
-export function notificationInvoicePoolLowId(companyId: string | number | null | undefined, remaining: number) {
-  return `invoice-pool-low:${companyId ?? ""}:${remaining}`;
-}
-
 function hashSignature(value: string): string {
   let hash = 5381;
   for (let index = 0; index < value.length; index += 1) {
