@@ -139,6 +139,8 @@ export function useWorkspaceTabs() {
       closeOnSave?: boolean;
       /** Start a new invoice from an appointment's sender/receiver. */
       invoicePrefill?: WorkspaceTabForm["invoicePrefill"];
+      /** Start a new role by duplicating an existing role's permissions. */
+      duplicateFromRoleId?: WorkspaceTabForm["duplicateFromRoleId"];
       /** Pending reconciliation/clearance batch confirmation payload. */
       journalBatch?: WorkspaceTabForm["journalBatch"];
     }) => {
@@ -190,6 +192,7 @@ export function useWorkspaceTabs() {
         params.invoicePrefill,
         params.transactionEntryType,
         params.transactionTabGroup,
+        params.duplicateFromRoleId,
       );
       if (existing) {
         const restartWorkflow = params.transactionEntryType != null || params.transactionTabGroup != null;
@@ -271,6 +274,9 @@ export function useWorkspaceTabs() {
               : {}),
             ...(params.closeOnSave ? { closeOnSave: true } : {}),
             ...(params.invoicePrefill ? { invoicePrefill: params.invoicePrefill } : {}),
+            ...(params.duplicateFromRoleId
+              ? { duplicateFromRoleId: params.duplicateFromRoleId }
+              : {}),
             ...(params.journalBatch ? { journalBatch: params.journalBatch } : {}),
             formNonce: Date.now(),
           },
