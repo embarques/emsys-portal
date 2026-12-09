@@ -39,24 +39,19 @@ import { expandCustomerCountrySearchNode } from "@/lib/customers/customer-countr
 import {
   buildApiAddressPayload,
   buildApiAddressVerificationPayload,
-  buildApiBranchDto,
   buildApiGeoLocationPayload,
   type ApiAddressPayload,
-  type ApiBranchDtoPayload,
 } from "@/lib/api/payloads";
 import type { PaginatedApiEnvelope, PaginatedResult } from "@/lib/api/types";
 import { resolvePaginatedListTotal } from "@/lib/api/types";
 import {
   type AddressGeoLocation,
   type AddressVerification,
-  CUSTOMER_PORTAL_BRANCHES,
   type Customer,
-  type CustomerBranch,
   type CustomerCoreAddress,
   type CustomerFormValues,
   DEFAULT_CUSTOMER_LIST_PARAMS,
   normalizeCustomerType,
-  resolveCustomerBranchId,
   normalizeCustomerAddresses,
   normalizeCustomerFormValues,
   isCustomerAddressOnlyEdit,
@@ -68,7 +63,6 @@ import {
   type CustomerListParams,
   type CustomerSearchResult,
 } from "@/lib/customers/types";
-import { fetchBranches } from "@/lib/branches/api/branches-api";
 import {
   CUSTOMER_BAR_OR_SEARCH_FIELDS,
   CUSTOMER_PARTY_PICKER_OR_SEARCH_FIELDS,
@@ -109,12 +103,6 @@ type ApiAddress = {
   is_primary?: boolean;
 };
 
-type ApiBranch = {
-  id?: number;
-  name?: string;
-  code?: string;
-};
-
 type ApiUser = {
   id?: number | string;
   name?: string;
@@ -125,7 +113,6 @@ type ApiUser = {
 type ApiCustomer = {
  version?: string;
   id?: string;
-  oldID?: number;
   name?: string;
   customerType?: number;
   CustomerType?: number;
@@ -139,7 +126,6 @@ type ApiCustomer = {
   updatedAt?: string;
   notes?: string;
   accountBalance?: number;
-  branch?: ApiBranch;
   /** Canonical audit actor — `core.User { id, name }`. */
   createdBy?: ApiUser | string | number | null;
   updatedBy?: ApiUser | string | number | null;
@@ -165,12 +151,10 @@ type ApiCustomerWritePayload = {
   accountBalance?: number;
   address?: ApiAddressPayload;
   addresses?: ApiAddressPayload[];
-  branch: ApiBranchDtoPayload;
   receivers?: string[];
   id?: string;
   createdAt?: string;
   updatedAt?: string;
-  oldID?: number;
 };
 
 type ApiMutationEnvelope<T = unknown> = PaginatedApiEnvelope<T> & {
@@ -179,10 +163,10 @@ type ApiMutationEnvelope<T = unknown> = PaginatedApiEnvelope<T> & {
   error?: string;
 };
 
-const CUSTOMER_NUMERIC_FIELDS: ReadonlySet<string> = new Set(["branch.id", "createdBy.id", "updatedBy.id", "accountBalance"]);
+const CUSTOMER_NUMERIC_FIELDS: ReadonlySet<string> = new Set(["createdBy.id", "updatedBy.id", "accountBalance"]);
 const CUSTOMER_BOOLEAN_FIELDS: ReadonlySet<string> = new Set(["active"]);
 
-/** Coerces numeric/boolean customer leaf fields to JSON values (branch and user ids are numeric). */
+/** Coerces numeric/boolean customer leaf fields to JSON values (user ids are numeric). */
 function coerceCustomerNumericNode(node: ApiSearchFilterNode): ApiSearchFilterNode {
   if (isApiSearchFilter(node)) {
     if (!CUSTOMER_NUMERIC_FIELDS.has(node.field) && !CUSTOMER_BOOLEAN_FIELDS.has(node.field)) return node;
@@ -350,18 +334,6 @@ export function withTransactionPartyAddressSnapshot<T extends { addresses: Custo
   return { ...party, addresses: snapshotAddresses ?? [] };
 }
 
-function normalizeBranch(raw?: ApiBranch): CustomerBranch {
-  const branch = raw ?? {};
-  const id = resolveCustomerBranchId({ id: readNumericId(branch.id), code: branch.code });
-  const defaults = CUSTOMER_PORTAL_BRANCHES.find((entry) => entry.id === id) ?? CUSTOMER_PORTAL_BRANCHES[0];
-
-  return {
-    id,
-    name: String(branch.name ?? defaults.label).trim(),
-    code: String(branch.code ?? defaults.code).trim(),
-  };
-}
-
 function normalizeReceivers(raw?: string[]): string[] {
   if (!Array.isArray(raw)) return [];
 
@@ -378,13 +350,11 @@ export function normalizeApiCustomer(raw: unknown): Customer | null {
   if (!id) return null;
 
   const addresses = normalizeCustomerAddressesFromApi(item);
-  const branch = normalizeBranch(item.branch);
 
   return {
     ...captureApiTableFields(raw, CUSTOMER_API_TABLE_FIELDS),
     version: item.version,
     id,
-    oldID: readNumericId(item.oldID) ?? null,
     name: String(item.name ?? "").trim(),
     customerType: readCustomerTypeFromApi(item),
     phones: normalizeRecordPhonesFromApi(item),
@@ -395,7 +365,6 @@ export function normalizeApiCustomer(raw: unknown): Customer | null {
     updatedAt: item.updatedAt ?? "",
     notes: String(item.notes ?? "").trim(),
     accountBalance: readAccountBalance(item.accountBalance),
-    branch,
     createdBy: readAuditActor(item.createdBy) ?? readLegacyCreatedById(item.createdByID),
     updatedBy: readAuditActor(item.updatedBy, { preferUsername: true }),
     addresses,
@@ -420,10 +389,7 @@ function normalizePaginatedCustomers(
 }
 
 function hasCustomerChipFilters(params: CustomerListParams): boolean {
-  return (
-    (params.branch !== undefined && params.branch !== "all") ||
-    isCustomerTypeFilterActive(params.customerType)
-  );
+  return isCustomerTypeFilterActive(params.customerType);
 }
 
 function resolveCustomerTypeListFilter(params: CustomerListParams): ApiListFieldFilter | undefined {
@@ -491,7 +457,6 @@ function buildCustomerSearchFilterGroups(params: CustomerListParams): ApiSearchF
     CUSTOMER_TABLE_FILTER_FIELDS,
   );
   const expandedRowFilter = rowFilterNode ? expandCustomerSearchNode(rowFilterNode) : null;
-  const chipFilters: ApiSearchFilterNode[] = [];
 
   if (expandedRowFilter) {
     if (isApiSearchFilter(expandedRowFilter)) {
@@ -501,19 +466,8 @@ function buildCustomerSearchFilterGroups(params: CustomerListParams): ApiSearchF
     }
   }
 
-  if (params.branch !== undefined && params.branch !== "all") {
-    const branchId = Number(params.branch);
-    if (Number.isFinite(branchId)) {
-      chipFilters.push({ field: "branch.id", operator: "eq", value: branchId });
-    }
-  }
-
   if (isCustomerTypeFilterActive(params.customerType)) {
     appendCustomerTypeFilterGroup(groups, params.customerType);
-  }
-
-  if (chipFilters.length > 0) {
-    groups.push({ operator: "and", filters: chipFilters });
   }
 
   return groups;
@@ -527,27 +481,15 @@ function buildCustomerSearchBody(params: CustomerListParams) {
   });
 }
 
-function appendCustomerChipParams(query: string, params: CustomerListParams): string {
-  const searchParams = new URLSearchParams(query);
-
-  if (params.branch !== undefined && params.branch !== "all") {
-    searchParams.set("branchId", String(params.branch));
-  }
-
-  return searchParams.toString();
-}
-
 /** GET /customers — unfiltered list and legacy single-filter fallback. */
 function buildCustomersQuery(params: CustomerListParams): string {
-  const query = buildApiListQuery({
+  return buildApiListQuery({
     page: params.page ?? DEFAULT_CUSTOMER_LIST_PARAMS.page,
     limit: params.limit ?? DEFAULT_CUSTOMER_LIST_PARAMS.limit,
     offset: params.offset,
     sort: params.sort ?? DEFAULT_CUSTOMER_LIST_PARAMS.sort,
     filter: resolveCustomerGetFilter(params) ?? resolveCustomerTypeListFilter(params),
   });
-
-  return appendCustomerChipParams(query, params);
 }
 
 export async function fetchCustomers(
@@ -564,12 +506,6 @@ export async function fetchCustomers(
     normalize: normalizePaginatedCustomers,
   });
 }
-
-/** API wire codes for portal branches when `/branches` is unavailable. */
-const CUSTOMER_BRANCH_API_CODES: Record<number, string> = {
-  1: "NY",
-  2: "RD",
-};
 
 function buildCustomerAddressWriteEntry(
   address: CustomerCoreAddress,
@@ -609,35 +545,6 @@ function buildCustomerAddressesWritePayload(
     .filter((entry): entry is ApiAddressPayload => entry != null);
 }
 
-async function resolveCustomerWriteBranch(branch: CustomerBranch): Promise<CustomerBranch> {
-  try {
-    const branches = await fetchBranches({ page: 1, limit: 100 });
-    const match = branches.items.find((entry) => entry.id === branch.id);
-    if (match?.code?.trim()) {
-      return {
-        id: match.id,
-        name: match.name?.trim() || branch.name,
-        code: match.code.trim(),
-      };
-    }
-  } catch (error) {
-    logApiErrorDev(error, { step: "resolveCustomerWriteBranch", branchId: branch.id });
-  }
-
-  const apiCode = CUSTOMER_BRANCH_API_CODES[branch.id];
-  if (apiCode) {
-    const defaults =
-      CUSTOMER_PORTAL_BRANCHES.find((entry) => entry.id === branch.id) ?? CUSTOMER_PORTAL_BRANCHES[0];
-    return {
-      id: defaults.id,
-      name: defaults.label,
-      code: apiCode,
-    };
-  }
-
-  return branch;
-}
-
 function buildCustomerWritePayload(
   values: CustomerFormValues,
   options: { customerId?: string; addressScalarsOnly?: boolean } = {},
@@ -659,7 +566,6 @@ function buildCustomerWritePayload(
     phone1,
     phones,
     active: true,
-    branch: buildApiBranchDto(values.branch),
   };
 
   // Customer type is set on create only. Updates must not resubmit it — the API
@@ -697,10 +603,6 @@ function buildCustomerWritePayload(
 
   if (options.customerId) {
     payload.id = options.customerId;
-  }
-
-  if (values.oldID != null && values.oldID > 0) {
-    payload.oldID = values.oldID;
   }
 
   if (options.customerId) {
@@ -869,11 +771,7 @@ async function syncNonPrimaryAddressMetadataAfterCreate(
 
 export async function createCustomer(values: CustomerFormValues): Promise<Customer> {
   const syncedValues = normalizeCustomerFormValues(values);
-  const branch = await resolveCustomerWriteBranch(syncedValues.branch);
-  const payload = buildCustomerWritePayload(
-    { ...syncedValues, branch },
-    { addressScalarsOnly: true },
-  );
+  const payload = buildCustomerWritePayload(syncedValues, { addressScalarsOnly: true });
 
   if (process.env.NODE_ENV === "development") {
     console.debug("[EMSYS customer create]", payload);
@@ -903,7 +801,7 @@ export async function updateCustomer(
   // names/phones, which can conflict with legacy duplicate customer records.
   const payload = addressOnly
     ? { id: customerId, addresses: buildCustomerAddressesWritePayload(syncedValues, false) }
-    : buildCustomerWritePayload({ ...syncedValues, branch: await resolveCustomerWriteBranch(syncedValues.branch) }, { customerId });
+    : buildCustomerWritePayload(syncedValues, { customerId });
   const response = await apiClient.put<ApiMutationEnvelope<unknown>>(
     `${API_ENDPOINTS.CUSTOMERS}/${customerId}`,
     payload,
@@ -921,7 +819,6 @@ export async function updateCustomer(
 export async function buildCustomerChangePayload(values: CustomerFormValues): Promise<Record<string, unknown>> {
   const synced = normalizeCustomerFormValues(values);
   validateCustomerFormValues(synced);
-  const branch = await resolveCustomerWriteBranch(synced.branch);
   return {
     name: synced.name.trim(),
     phones: buildApiPhonesPayload(synced.phones),
@@ -930,7 +827,6 @@ export async function buildCustomerChangePayload(values: CustomerFormValues): Pr
     IDNumber: synced.IDNumber.trim(),
     notes: synced.notes.trim(),
     accountBalance: synced.accountBalance,
-    branch: buildApiBranchDto(branch),
     addresses: buildCustomerAddressesWritePayload(synced, false),
     receivers: synced.receivers,
   };

@@ -59,7 +59,7 @@ test("customer edit and independently editable address data send the captured pa
  const load=loader({put:async(...args)=>{calls.push(args);throw conflict;}});
  const api=load("src/lib/customers/api/customers-api.ts");
  const types=load("src/lib/customers/types.ts");
- const values={...types.createEmptyCustomerForm(),id:"650000000000000000000001",version,name:"Customer",phones:[{type:"MOBILE",number:"+13477202093",isPrimary:true}],branch:{id:1,name:"NY",code:"NY"},customerType:1};
+ const values={...types.createEmptyCustomerForm(),id:"650000000000000000000001",version,name:"Customer",phones:[{type:"MOBILE",number:"+13477202093",isPrimary:true}],customerType:1};
  const original=structuredClone(values);
  await assert.rejects(api.updateCustomer(values.id,values),error=>error===conflict);
  assert.deepEqual(calls[0][2],{headers:{"If-Match":'"'+version+'"'}});

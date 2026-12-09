@@ -186,7 +186,6 @@ const ROUTE_PICKUPS_LIMIT = 50;
 
 const EMPTY_CUSTOMER: Customer = {
   id: "",
-  oldID: null,
   name: "—",
   customerType: null,
   phones: createDefaultRecordPhones(),
@@ -197,11 +196,6 @@ const EMPTY_CUSTOMER: Customer = {
   updatedAt: "",
   notes: "",
   accountBalance: 0,
-  branch: {
-    id: 1,
-    name: "USA",
-    code: "NY",
-  },
   createdBy: null,
   updatedBy: null,
   addresses: [],
