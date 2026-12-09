@@ -251,9 +251,13 @@ export async function fetchItemById(itemId: string | number): Promise<Item> {
 }
 
 export async function createItem(values: ItemFormValues): Promise<Item> {
+  const explicitId = readNumericId(values.itemId);
   const response = await apiClient.post<ApiMutationEnvelope<unknown>>(
     API_ENDPOINTS.INVOICE_DESCRIPTIONS,
-    buildItemWritePayload(values),
+    buildItemWritePayload(
+      values,
+      explicitId != null && explicitId > 0 ? { itemId: explicitId } : {},
+    ),
   );
 
   assertMutationSuccess(response, translateCurrent("items.errors.createFailed"));
