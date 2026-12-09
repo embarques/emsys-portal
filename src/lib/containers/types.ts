@@ -9,13 +9,15 @@ import { areFormValuesEquivalent } from "@/lib/forms/are-form-values-equivalent"
 export type Container = ApiTableRecord & {
   id: number;
   name: string;
+  namePre: string;
+  nameYear: string;
   containerNumber: string;
-  booking: string;
+  bookingNumber: string;
   sealNumber: string;
   seal: string;
   itn: string;
   broker: string;
-  company: string;
+  transportCompany: string;
   cost: number;
   departureDate: string;
   arrivalDate: string;
@@ -30,13 +32,15 @@ export type ContainerRecord = Container;
 
 export type ContainerFormValues = {
   id: number;
+  namePre: string;
+  nameYear: string;
   name: string;
   containerNumber: string;
-  booking: string;
+  bookingNumber: string;
   sealNumber: string;
   itn: string;
   broker: string;
-  company: string;
+  transportCompany: string;
   cost: string;
   departureDate: string;
   arrivalDate: string;
@@ -48,12 +52,12 @@ export type ContainerSearchField =
   | "id"
   | "name"
   | "containerNumber"
-  | "booking"
+  | "bookingNumber"
   | "sealNumber"
   | "seal"
   | "itn"
   | "broker"
-  | "company";
+  | "transportCompany";
 
 export type ContainerSearchFilter = ApiListTextSearch;
 
@@ -81,11 +85,11 @@ export const DEFAULT_CONTAINER_LIST_PARAMS = {
 export const CONTAINER_SEARCH_FIELDS: { value: ContainerSearchField; label: string }[] = [
   { value: "name", label: "Container" },
   { value: "containerNumber", label: "Container number" },
-  { value: "booking", label: "Booking number" },
+  { value: "bookingNumber", label: "Booking number" },
   { value: "sealNumber", label: "Seal number" },
   { value: "itn", label: "ITN" },
   { value: "broker", label: "Broker" },
-  { value: "company", label: "Transport company" },
+  { value: "transportCompany", label: "Transport company" },
   { value: "id", label: "Container ID" },
 ];
 
@@ -96,16 +100,29 @@ export const CONTAINER_SEARCH_OPERATORS: { value: ContainerSearchOperator; label
   { value: "neq", label: "Not equals" },
 ];
 
+const CONTAINER_NAME_PATTERN = /^([A-Za-z0-9]+)-(\d{2})$/;
+
+export function parseContainerName(name: string): { namePre: string; nameYear: string } {
+  const trimmed = name.trim();
+  const match = CONTAINER_NAME_PATTERN.exec(trimmed);
+  if (!match) {
+    return { namePre: trimmed, nameYear: "" };
+  }
+  return { namePre: match[1] ?? "", nameYear: match[2] ?? "" };
+}
+
 export function createEmptyContainerForm(): ContainerFormValues {
   return {
     id: 0,
+    namePre: "",
+    nameYear: "",
     name: "",
     containerNumber: "",
-    booking: "",
+    bookingNumber: "",
     sealNumber: "",
     itn: "",
     broker: "",
-    company: "",
+    transportCompany: "",
     cost: "",
     departureDate: "",
     arrivalDate: "",
@@ -146,15 +163,18 @@ export function buildContainerListParams(input: {
 }
 
 export function containerToFormValues(container: Container): ContainerFormValues {
+  const parsed = parseContainerName(container.name);
   return {
     id: container.id,
+    namePre: container.namePre || parsed.namePre,
+    nameYear: container.nameYear || parsed.nameYear,
     name: container.name,
     containerNumber: container.containerNumber,
-    booking: container.booking,
+    bookingNumber: container.bookingNumber,
     sealNumber: container.sealNumber,
     itn: container.itn,
     broker: container.broker,
-    company: container.company,
+    transportCompany: container.transportCompany,
     cost: container.cost > 0 ? container.cost.toFixed(2) : "",
     departureDate: toFormDate(container.departureDate),
     arrivalDate: toFormDate(container.arrivalDate),
@@ -166,19 +186,6 @@ export function areContainerFormValuesEquivalent(
   right: ContainerFormValues,
 ): boolean {
   return areFormValuesEquivalent(left, right);
-}
-
-
-export function suggestNextContainerName(existing: Container[], date = new Date()): string {
-  const yearSuffix = String(date.getFullYear()).slice(-2);
-  const sameYearCodes = existing
-    .map((entry) => entry.name)
-    .filter((code) => code.endsWith(`-${yearSuffix}`))
-    .map((code) => Number.parseInt(code.split("-")[0] ?? "0", 10))
-    .filter((value) => Number.isFinite(value));
-
-  const nextSequence = (sameYearCodes.length > 0 ? Math.max(...sameYearCodes) : 0) + 1;
-  return `${String(nextSequence).padStart(2, "0")}-${yearSuffix}`;
 }
 
 export function toFormDate(value: string): string {
@@ -195,11 +202,11 @@ export function toApiDate(value: string): string {
 }
 
 export function validateContainerFormValues(values: ContainerFormValues): void {
-  if (!values.name.trim()) {
-    throw new Error(translateCurrent("containers.errors.nameRequired"));
+  if (!values.namePre.trim()) {
+    throw new Error(translateCurrent("containers.errors.namePreRequired"));
   }
 
-  if (!values.booking.trim()) {
+  if (!values.bookingNumber.trim()) {
     throw new Error(translateCurrent("containers.errors.bookingRequired"));
   }
 

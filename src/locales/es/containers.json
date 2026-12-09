@@ -6,7 +6,8 @@
     "deleteFailed": "No se pudo eliminar el contenedor.",
     "dateRequired": "La fecha es obligatoria.",
     "nameRequired": "El nombre del contenedor es obligatorio (p. ej., 01-26).",
-    "bookingRequired": "El número de reserva es obligatorio."
+    "bookingRequired": "El número de reserva es obligatorio.",
+    "namePreRequired": "El prefijo del contenedor es obligatorio."
   },
   "entity": "Contenedor",
   "entityPlural": "contenedores",
@@ -47,17 +48,17 @@
     "id": "#",
     "container": "Contenedor",
     "containerNumber": "Número de contenedor",
-    "booking": "Número de reserva",
     "sealNumber": "Número de sello",
     "itn": "ITN",
     "broker": "Agente aduanal",
-    "company": "Empresa de transporte",
     "cost": "Costo",
     "departureDate": "Salida",
     "arrivalDate": "Llegada",
     "barcodeSequence": "Sec. de código de barras",
     "status": "Estado",
-    "capacity": "Capacidad"
+    "capacity": "Capacidad",
+    "bookingNumber": "Número de reserva",
+    "transportCompany": "Empresa de transporte"
   },
   "search": {
     "placeholder": "Buscar contenedores..."
@@ -83,34 +84,40 @@
     "fields": {
       "name": "Contenedor",
       "containerNumber": "Número de contenedor",
-      "booking": "Número de reserva",
       "sealNumber": "Número de sello",
       "itn": "ITN",
       "broker": "Agente aduanal",
-      "company": "Empresa de transporte",
       "cost": "Costo",
       "departureDate": "Fecha de salida",
-      "arrivalDate": "Fecha de llegada"
+      "arrivalDate": "Fecha de llegada",
+      "namePre": "Prefijo",
+      "bookingNumber": "Número de reserva",
+      "transportCompany": "Empresa de transporte"
     },
     "placeholders": {
       "name": "01-26",
       "containerNumber": "SMLUD320939203",
-      "booking": "BKG-2026-00421",
       "sealNumber": "SL-884921",
       "itn": "X20260101234567",
       "broker": "Nombre del agente aduanal",
-      "company": "Naviera o transportista",
-      "cost": "0.00"
+      "cost": "0.00",
+      "namePre": "91",
+      "bookingNumber": "BKG-2026-00421",
+      "transportCompany": "Naviera o transportista"
     },
     "validation": {
-      "nameRequired": "Ingrese un nombre de contenedor (p. ej. 01-26).",
       "bookingRequired": "Ingrese un número de reserva.",
-      "costInvalid": "El costo debe ser un número válido mayor o igual a 0."
+      "costInvalid": "El costo debe ser un número válido mayor o igual a 0.",
+      "namePreRequired": "Ingrese el prefijo del contenedor (número antes del año)."
     },
     "design": {
-      "container": "Confirma el nombre del contenedor, la reserva y los números de identificación.",
+      "container": "Ingrese el prefijo del contenedor y el booking. La API compone el código completo.",
       "logistics": "Registra los contactos de transporte, el costo y las fechas previstas de salida y llegada."
-    }
+    },
+    "nameYearHintCreate": "La API asigna el sufijo del año (por ejemplo -26) al guardar.",
+    "nameYearHintEdit": "El sufijo del año permanece {{year}} si cambia el prefijo.",
+    "namePreviewPending": "{{pre}}-AA (año al guardar)",
+    "namePreviewEmpty": "Se asigna al guardar"
   },
   "view": {
     "shipping": "Información del contenedor",
@@ -147,10 +154,6 @@
         "label": "Número de contenedor",
         "placeholder": "Ingrese número de contenedor…"
       },
-      "booking": {
-        "label": "Número de reserva",
-        "placeholder": "Ingrese número de reserva…"
-      },
       "sealNumber": {
         "label": "Número de sello",
         "placeholder": "Ingrese número de sello…"
@@ -166,10 +169,6 @@
       "broker": {
         "label": "Agente aduanal",
         "placeholder": "Ingrese agente aduanal…"
-      },
-      "company": {
-        "label": "Empresa de transporte",
-        "placeholder": "Ingrese empresa de transporte…"
       },
       "cost": {
         "label": "Costo",
@@ -210,6 +209,14 @@
           "label": "Actualizado por",
           "placeholder": "Escriba el nombre…"
         }
+      },
+      "bookingNumber": {
+        "label": "Número de reserva",
+        "placeholder": "Ingrese número de reserva…"
+      },
+      "transportCompany": {
+        "label": "Empresa de transporte",
+        "placeholder": "Ingrese empresa de transporte…"
       }
     }
   }
