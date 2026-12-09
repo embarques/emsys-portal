@@ -23,6 +23,11 @@ export type Item = ApiTableRecord & {
 };
 
 export type ItemFormValues = {
+  /**
+   * Empty for normal portal creates (API allocates id).
+   * Set to a positive numeric string to preserve a legacy id on
+   * `POST /invoice-descriptions` (migration upsert).
+   */
   itemId: string;
   description: string;
   price: string;
