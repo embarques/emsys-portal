@@ -7,7 +7,6 @@ import {
 const NUMERIC_FIELDS: ReadonlySet<string> = new Set([
   "id",
   "branch.id",
-  "cost",
   "totalLoanGiven",
   "totalPaymentReceived",
   "loanAmountOwed",
