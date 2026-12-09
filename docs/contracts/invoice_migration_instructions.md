@@ -28,8 +28,11 @@ sync/cutover import must honor.
    numbers**, per-piece **status**, and per-piece **container designation**.
 2. Embed barcodes under the correct invoice detail (`invoice_detail_id`).
 3. Resolve sender/receiver via `legacyCustomerId`, not obsolete portal `oldID`.
-4. Map legacy `driver` to EMSYS **pickup supervisor** (not RD delivery route).
-5. Upsert safely so re-runs do not duplicate invoices, details, or barcodes.
+4. Map legacy `driver` to EMSYS **`supervisor`** (invoice responsibility employee —
+   not RD delivery route). Going forward, `supervisor` is the only responsibility
+   field; optional `dailyRoute` may also be stored; **`receivedBy` is dropped**.
+5. Preserve digitizer **`createdBy`** (user) and **`createdAt`**.
+6. Upsert safely so re-runs do not duplicate invoices, details, or barcodes.
 
 ## Prerequisites (import order)
 
@@ -82,7 +85,10 @@ legacy ids (report; do not silently merge).
 | Invoice container | Header `container_designation` / `container_id` → invoice `container`. |
 | Status | Flat legacy string → `{ id, name }` via tenant barcode-status catalog. Missing catalog name → fail row / report (do not invent ids). |
 | Default new labels | EMSYS create default `ALM-NY` applies to **new** portal creates only — imported pieces keep their legacy status. |
-| Supervisor | Legacy `driver` → `supervisor` + `receivedBy.employee`. Not barcode delivery. |
+| Supervisor | Legacy `driver` → **`supervisor` only** (employee responsibility). Not barcode delivery. Do **not** write `receivedBy`. |
+| Daily route | Optional `dailyRoute` / `dailyRouteId`. Legacy import usually omits (no inventing routes). Going forward, when staff pick a daily route, store the route **and** set `supervisor` to that route’s supervisor. |
+| Digitized by | Legacy digitizer user → **`createdBy`**. Always persist **`createdAt`** from legacy create time when present. |
+| `receivedBy` | **Dropped.** Same meaning as `supervisor`; do not dual-write on import or new creates. |
 | Line money | Prefer `list_details.amount` / `price` for `total` / `price`. Barcode-status rows may omit money fields. |
 | Detail text | Prefer `list_details.description` for `name`/`description`; barcode `description` as fallback. |
 | Labels count | `labels` on the detail must equal embedded barcode count after import. |
@@ -110,9 +116,12 @@ legacy ids (report; do not silently merge).
 | `customer_address*` | `sender.address` | `apt` → `apartment`. |
 | `receiver_id` + `receiver` | `receiver` | Resolve `legacyCustomerId` (`c_type` receiver). |
 | `receiver_address*` | `receiver.address` | Destination snapshot. |
-| `driver.id` / `driver.name` | `supervisor` | Employee map; also seed `receivedBy.employee`. |
+| `driver.id` / `driver.name` | `supervisor` | Employee map. Canonical invoice responsibility. Do **not** also write `receivedBy`. |
+| — | `dailyRoute` / `dailyRouteId` | Optional. Omit on legacy import unless a trusted legacy source exists; never invent. |
 | `customer_message` | — | No first-class field; omit or one comment if product requires. |
-| created/modified / digitizer | `createdAt` / `updatedAt` / `createdBy` | Parse when reliable; else import actor for missing digitizer. |
+| `user_id` / `user_name` (digitizer) | `createdBy` | User who digitized the invoice (not the merchandise supervisor). |
+| `createdAt` / `time_created` | `createdAt` | **Required** when present in legacy; parse reliably. Do not substitute import-run clock when source timestamp exists. |
+| `updatedAt` / `time_modified` | `updatedAt` | Parse when present. |
 
 ## Required field map — details
 
@@ -175,8 +184,22 @@ onto `41-25` is incorrect.
 | Line ↔ barcode | Separate APIs | Embedded `invoiceDetails[].barcodes[]` |
 | Status | Flat string | `{ id, name }` catalog |
 | Container | `designation` string | `{ id, name }` |
-| Supervisor | `driver` on invoice | `supervisor` / `receivedBy.employee` |
+| Responsibility | `driver` on invoice | `supervisor` (employee). Optional `dailyRoute`. **`receivedBy` retired.** |
+| Digitized by | legacy `user_*` | `createdBy` user + `createdAt` |
 | Delivery route | `delivery_number` on barcode | Barcode `route` / `delivery` (RD) |
+
+## Going forward (EMSYS-native creates — not legacy ExtJS)
+
+| Field | Meaning |
+| --- | --- |
+| `supervisor` | Employee with invoice merchandise responsibility. Set from **Me** (linked employee), **Employee** picker, or the supervisor of a selected **Daily route**. |
+| `dailyRoute` / `dailyRouteId` | **Optional** NY receive-route snapshot for recordkeeping / insights. When chosen, also set `supervisor` to that route’s supervisor. |
+| `receivedBy` | **Drop.** Duplicate of `supervisor`; do not send on new writes. |
+| `createdBy` | Portal **user** who digitizes the invoice. |
+| `createdAt` | When the invoice was digitized / created. |
+
+Legacy import only needs `driver` → `supervisor` plus digitizer `createdBy` /
+`createdAt`. It should not invent `dailyRoute`.
 
 ## Sync bridge notes / known gaps
 
@@ -199,7 +222,9 @@ and journals. Align implementation with this contract:
 - [ ] Every invoice has `legacyInvoiceId`; re-run adds 0 duplicates.
 - [ ] Invoice numbers preserved; no regenerated numbers for historical rows.
 - [ ] Sender/receiver resolve by `legacyCustomerId`; report missing customers.
-- [ ] Supervisor maps from legacy `driver` when employee exists.
+- [ ] `supervisor` maps from legacy `driver` when employee exists; `receivedBy` not required / not dual-written.
+- [ ] `createdBy` + `createdAt` preserved for digitizer when legacy provides them.
+- [ ] `dailyRoute` omitted on import unless an explicit trusted source exists.
 - [ ] Detail count and totals match `list_details` (spot-check mixed $0 lines).
 - [ ] Every barcode number preserved; labels count === barcode count.
 - [ ] Mixed piece containers (header `41-25` + piece `92-26`) preserved.
@@ -233,7 +258,9 @@ EMSYS expectations after import:
 - `legacyInvoiceId = 244031`, `number = "492910"`
 - `cost = 95`, `payment = 0`, `balance = 95`, `paidStatus = "OPEN"`, `paidRegion = "NY"`
 - `container.name = "41-25"`
-- `supervisor` from employee 143
+- `supervisor` from employee 143 (no `receivedBy`)
+- `createdBy` / `createdAt` from legacy digitizer + create time when present
+- `dailyRoute` omitted unless a trusted legacy source exists
 - Two details; barcodes `ET041250464` (`ALM-NY`, `41-25`) and `ET041250465`
   (`EN TRANSITO`, `92-26`)
 
