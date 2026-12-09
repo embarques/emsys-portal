@@ -18,6 +18,8 @@
     "add": "New role",
     "edit": "Edit role",
     "editNamed": "Edit {{name}}",
+    "duplicate": "Duplicate",
+    "duplicateNamed": "Duplicate {{name}}",
     "view": "View"
   },
   "stats": {
@@ -64,8 +66,11 @@
   "form": {
     "addTitle": "Add role",
     "editTitle": "Edit role",
+    "duplicateTitle": "Duplicate role",
     "addDescription": "Name the role and choose the permissions it should have.",
     "editDescription": "Update the role name and choose its permissions.",
+    "duplicateDescription": "Starting from {{name}}. Rename and adjust permissions, then save as a new role.",
+    "duplicateName": "{{name}} Copy",
     "notFound": "This role could not be found.",
     "loadError": "This role could not be loaded.",
     "sections": {

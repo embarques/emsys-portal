@@ -1,6 +1,6 @@
 "use client";
 
-import { Info, Shield } from "lucide-react";
+import { Copy, Info, Shield } from "lucide-react";
 
 import { RolePermissionsEditor } from "@/components/roles/role-permissions-editor";
 import {
@@ -12,6 +12,7 @@ import {
   RecordViewSheetHeader,
   RecordViewSheetSection,
 } from "@/components/app-shell/record-view-sheet";
+import { Button } from "@/components/ui/button";
 import { formatAuditDateTime } from "@/lib/audit/display";
 import { useTranslation } from "@/lib/i18n";
 import { truncateRoleId } from "@/lib/roles/display";
@@ -24,7 +25,9 @@ type RoleViewSheetProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onEdit: (role: Role) => void;
+  onDuplicate: (role: Role) => void;
   onDelete: (role: Role) => void;
+  duplicateDisabled?: boolean;
 };
 
 export function RoleViewSheet({
@@ -33,7 +36,9 @@ export function RoleViewSheet({
   open,
   onOpenChange,
   onEdit,
+  onDuplicate,
   onDelete,
+  duplicateDisabled = false,
 }: RoleViewSheetProps) {
   const { t } = useTranslation();
 
@@ -95,6 +100,18 @@ export function RoleViewSheet({
           onEdit={() => onEdit(role)}
           onDelete={() => onDelete(role)}
           deleteDisabled={role.systemRole}
+          leading={
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={duplicateDisabled}
+              onClick={() => onDuplicate(role)}
+            >
+              <Copy className="h-4 w-4" />
+              {t("roles.actions.duplicate")}
+            </Button>
+          }
         />
       </RecordViewSheetContent>
     </RecordViewSheet>

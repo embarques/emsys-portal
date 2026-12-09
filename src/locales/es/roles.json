@@ -18,6 +18,8 @@
     "add": "Nuevo rol",
     "edit": "Editar rol",
     "editNamed": "Editar {{name}}",
+    "duplicate": "Duplicar",
+    "duplicateNamed": "Duplicar {{name}}",
     "view": "Ver"
   },
   "stats": {
@@ -64,8 +66,11 @@
   "form": {
     "addTitle": "Agregar rol",
     "editTitle": "Editar rol",
+    "duplicateTitle": "Duplicar rol",
     "addDescription": "Asigne un nombre al rol y elija los permisos que debe tener.",
     "editDescription": "Actualice el nombre del rol y elija sus permisos.",
+    "duplicateDescription": "Partiendo de {{name}}. Cambie el nombre y ajuste los permisos, luego guarde como un rol nuevo.",
+    "duplicateName": "{{name}} (copia)",
     "notFound": "No se pudo encontrar este rol.",
     "loadError": "No se pudo cargar este rol.",
     "sections": {

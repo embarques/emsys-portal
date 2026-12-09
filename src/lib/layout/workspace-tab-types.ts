@@ -55,6 +55,8 @@ export type WorkspaceTabForm = {
   focusBarcodeId?: string;
   /** New invoice started from an appointment (sender/receiver come from it). */
   invoicePrefill?: InvoiceAppointmentPrefill;
+  /** New role started by duplicating an existing role's permissions. */
+  duplicateFromRoleId?: string;
   /** Bumped when re-opening an existing form tab so the wizard remounts at a new step. */
   formNonce?: number;
   /**

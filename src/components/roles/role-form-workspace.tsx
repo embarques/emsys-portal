@@ -18,6 +18,7 @@ import {
 import { mergePermissionCatalogEntries } from "@/lib/roles/permissions-catalog";
 import {
   createEmptyRoleForm,
+  roleToDuplicateFormValues,
   roleToFormValues,
   type RoleFormValues,
   areRoleFormValuesEquivalent,
@@ -28,10 +29,16 @@ import {
 } from "@/lib/layout/hooks/use-workspace-tabs";
 import type { WorkspaceFormHostProps } from "@/lib/layout/workspace-form-registry";
 
-export function RoleFormWorkspace({ tabId, mode, entityId }: WorkspaceFormHostProps) {
+export function RoleFormWorkspace({
+  tabId,
+  mode,
+  entityId,
+  duplicateFromRoleId,
+}: WorkspaceFormHostProps) {
   const { t } = useTranslation();
   const { toErrorMessage } = useUserError();
   const isEditing = mode === "edit";
+  const isDuplicating = !isEditing && Boolean(duplicateFromRoleId);
   const { notifyAdded, notifyUpdated, notifySuccess } = useFeedback();
   const { closeFormTabAndReturn } = useWorkspaceTabs();
   const updateTabLabel = useUpdateWorkspaceTabLabel();
@@ -40,17 +47,19 @@ export function RoleFormWorkspace({ tabId, mode, entityId }: WorkspaceFormHostPr
   const updateMutation = useUpdateRole();
   const permissionCatalogQuery = useRolePermissionCatalog();
   const detailQuery = useRole(isEditing ? (entityId ?? null) : null);
+  const sourceQuery = useRole(isDuplicating ? (duplicateFromRoleId ?? null) : null);
 
   const [formError, setFormError] = useState<string | null>(null);
   const [formInstance, setFormInstance] = useState(0);
 
   const editing = isEditing ? (detailQuery.data ?? null) : null;
+  const sourceRole = isDuplicating ? (sourceQuery.data ?? null) : null;
   const isSaving = createMutation.isPending || updateMutation.isPending;
 
-  const assignedPermissionCatalog = useMemo(() => {
-    if (!editing) return [];
+  const assignedPermissions = editing?.permissions ?? sourceRole?.permissions ?? [];
 
-    return editing.permissions
+  const assignedPermissionCatalog = useMemo(() => {
+    return assignedPermissions
       .filter((permission) => permission.group)
       .map((permission) => ({
         id: permission.id,
@@ -58,7 +67,7 @@ export function RoleFormWorkspace({ tabId, mode, entityId }: WorkspaceFormHostPr
         label: permission.label ?? permission.value,
         group: permission.group!,
       }));
-  }, [editing]);
+  }, [assignedPermissions]);
 
   const basePermissionCatalog = useMemo(() => {
     if (permissionCatalogQuery.data) return permissionCatalogQuery.data;
@@ -67,15 +76,35 @@ export function RoleFormWorkspace({ tabId, mode, entityId }: WorkspaceFormHostPr
   }, [assignedPermissionCatalog, permissionCatalogQuery.data, permissionCatalogQuery.isError]);
 
   const permissionCatalog = useMemo(() => {
-    if (!editing) return basePermissionCatalog;
-    return mergePermissionCatalogEntries(basePermissionCatalog, editing.permissions);
-  }, [basePermissionCatalog, editing]);
+    if (assignedPermissions.length === 0) return basePermissionCatalog;
+    return mergePermissionCatalogEntries(basePermissionCatalog, assignedPermissions);
+  }, [assignedPermissions, basePermissionCatalog]);
 
   useEffect(() => {
     if (isEditing && editing?.name) {
       updateTabLabel(tabId, t("roles.actions.editNamed", { name: editing.name }));
+      return;
     }
-  }, [editing?.name, isEditing, tabId, t, updateTabLabel]);
+    if (isDuplicating && sourceRole?.name) {
+      updateTabLabel(tabId, t("roles.actions.duplicateNamed", { name: sourceRole.name }));
+    }
+  }, [
+    editing?.name,
+    isDuplicating,
+    isEditing,
+    sourceRole?.name,
+    tabId,
+    t,
+    updateTabLabel,
+  ]);
+
+  const duplicateInitialValues = useMemo(() => {
+    if (!sourceRole) return null;
+    return roleToDuplicateFormValues(
+      sourceRole,
+      t("roles.form.duplicateName", { name: sourceRole.name }),
+    );
+  }, [sourceRole, t]);
 
   async function save(values: RoleFormValues) {
     setFormError(null);
@@ -113,6 +142,17 @@ export function RoleFormWorkspace({ tabId, mode, entityId }: WorkspaceFormHostPr
     );
   }
 
+  if (isDuplicating && sourceQuery.isLoading) {
+    return (
+      <FormTabShell title={t("roles.form.duplicateTitle")}>
+        <div className="flex flex-1 items-center justify-center gap-2 px-5 py-16 text-sm text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" />
+          {t("roles.loading.role")}
+        </div>
+      </FormTabShell>
+    );
+  }
+
   if (isEditing && (detailQuery.isError || !editing)) {
     const message = detailQuery.isError
       ? toErrorMessage(detailQuery.error)
@@ -129,16 +169,46 @@ export function RoleFormWorkspace({ tabId, mode, entityId }: WorkspaceFormHostPr
     );
   }
 
+  if (isDuplicating && (sourceQuery.isError || !sourceRole || !duplicateInitialValues)) {
+    const message = sourceQuery.isError
+      ? toErrorMessage(sourceQuery.error)
+      : t("roles.form.notFound");
+    return (
+      <FormTabShell title={t("roles.form.duplicateTitle")}>
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-5 py-16 text-center">
+          <p className="text-sm text-destructive">{message}</p>
+          <Button variant="outline" onClick={() => closeFormTabAndReturn(tabId)}>
+            {t("common.actions.close")}
+          </Button>
+        </div>
+      </FormTabShell>
+    );
+  }
+
+  const formTitle = isEditing
+    ? t("roles.form.editTitle")
+    : isDuplicating
+      ? t("roles.form.duplicateTitle")
+      : t("roles.form.addTitle");
+  const formDescription = isEditing && editing
+    ? editing.name
+    : isDuplicating && sourceRole
+      ? t("roles.form.duplicateDescription", { name: sourceRole.name })
+      : t("roles.form.addDescription");
+  const initialValues = isEditing && editing
+    ? roleToFormValues(editing)
+    : duplicateInitialValues ?? createEmptyRoleForm();
+  const formKey = isEditing
+    ? (editing?.roleId ?? "edit")
+    : isDuplicating
+      ? `duplicate-${duplicateFromRoleId}-${formInstance}`
+      : `new-${formInstance}`;
+
   return (
-    <FormTabShell
-      title={isEditing ? t("roles.form.editTitle") : t("roles.form.addTitle")}
-      description={
-        isEditing && editing ? editing.name : t("roles.form.addDescription")
-      }
-    >
+    <FormTabShell title={formTitle} description={formDescription}>
       <RoleForm
-        key={isEditing ? (editing?.roleId ?? "edit") : `new-${formInstance}`}
-        initialValues={isEditing && editing ? roleToFormValues(editing) : createEmptyRoleForm()}
+        key={formKey}
+        initialValues={initialValues}
         permissionCatalog={permissionCatalog}
         error={formError}
         isSubmitting={isSaving || permissionCatalogQuery.isLoading}
