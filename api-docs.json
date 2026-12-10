@@ -2342,9 +2342,6 @@
           "branch": {
             "$ref": "#/components/schemas/core.BranchDTO"
           },
-          "cost": {
-            "type": "number"
-          },
           "department": {
             "type": "string"
           },
@@ -2394,9 +2391,6 @@
           },
           "branch": {
             "$ref": "#/components/schemas/core.BranchDTO"
-          },
-          "cost": {
-            "type": "number"
           },
           "createdAt": {
             "type": "string"
@@ -19483,7 +19477,7 @@
     },
     "/employees/search": {
       "post": {
-        "description": "Accepted filter fields: active, address.address1, address.address2, address.apartment, address.city, address.country, address.state, address.zipcode, branch.code, branch.id, branch.name, cost, createdAt, createdBy.id, createdBy.name, department, email, endDate, id, loanAmountOwed, name, phones.isPrimary, phones.number, phones.type, startDate, title, totalLoanGiven, totalPaymentReceived, updatedAt, updatedBy.id, updatedBy.name, user.id, user.name.\nAdvanced search for employees with nested AND/OR filter groups in the request body (Stripe-style search). Returns the same array shape as List all.",
+        "description": "Accepted filter fields: active, address.address1, address.address2, address.apartment, address.city, address.country, address.state, address.zipcode, branch.code, branch.id, branch.name, createdAt, createdBy.id, createdBy.name, department, email, endDate, id, loanAmountOwed, name, phones.isPrimary, phones.number, phones.type, startDate, title, totalLoanGiven, totalPaymentReceived, updatedAt, updatedBy.id, updatedBy.name, user.id, user.name.\nAdvanced search for employees with nested AND/OR filter groups in the request body (Stripe-style search). Returns the same array shape as List all.",
         "parameters": [
           {
             "description": "1-based page number",
