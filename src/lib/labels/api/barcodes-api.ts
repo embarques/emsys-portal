@@ -1,3 +1,4 @@
+import { isAxiosError } from "axios";
 import { BARCODE_API_TABLE_FIELDS } from "@/lib/barcodes/table-fields";
 import {
   assertBarcodeRouteChangeAllowed,
@@ -389,8 +390,7 @@ function applyClearedRouteToBarcode(
   },
 ): Barcode {
   if (payload.route !== null) return barcode;
-  // Prefer DELETE /barcodes/{id}/route (and fixed PUT route:null readback). Keep this
-  // normalize so a successful clear never leaves a stale route in client cache.
+  // Invoice PUT has no barcode mutation response, so project its requested clear.
   return {
     ...barcode,
     route: null,
@@ -415,33 +415,26 @@ function sameBarcodeStatus(
  * Clear a catalog barcode daily-route assignment via `DELETE /barcodes/{id}/route`
  * (same logistics as PUT with `route: null`; preferred when proxies strip JSON null).
  */
-export async function clearBarcodeRouteAssignment(
-  id: number,
-  existing?: Barcode,
-): Promise<Barcode> {
-  if (!(id > 0)) {
-    throw new Error(translateCurrent("labels.errors.updateFailed"));
-  }
+async function clearBarcodeRouteAssignment(id: number): Promise<Barcode> {
   const response = await apiClient.delete<ApiMutationEnvelope<unknown>>(
     API_ENDPOINTS.BARCODE_ROUTE(id),
   );
   assertMutationSuccess(response, translateCurrent("labels.errors.updateFailed"));
-  const normalized =
-    normalizeBarcode(response.data) ??
-    ({
-      id,
-      number: existing?.number ?? "",
-      status: existing?.status ?? null,
-      container: existing?.container ?? null,
-      route: null,
-      delivery: null,
-    } satisfies Barcode);
-  return applyClearedRouteToBarcode(normalized, { route: null, status: existing?.status ?? null });
+  return requireClearedBarcode(response.data, id);
+}
+
+function requireClearedBarcode(data: unknown, id: number): Barcode {
+  const barcode = normalizeBarcode(data);
+  if (barcode?.id !== id || barcode.route !== null) {
+    throw new Error(translateCurrent("labels.errors.updateFailed"));
+  }
+  return barcode;
 }
 
 function isMissingRouteEndpointError(error: unknown): boolean {
-  const status = normalizeApiError(error).status;
-  return status === 404 || status === 405;
+  if (!isAxiosError<ApiMutationEnvelope>(error)) return false;
+  const { status, data } = error.response ?? {};
+  return status === 405 || (status === 404 && data?.message !== "BARCODE_NOT_FOUND");
 }
 
 function resolveLogisticsStatus(
@@ -483,12 +476,17 @@ export async function updateBarcode(id: number, payload: BarcodeLogisticsPayload
   // PUT route:null when the endpoint is not deployed yet.
   const routeOnlyClear =
     nextPayload.route === null &&
-    sameBarcodeStatus(nextPayload.status, saved?.status ?? existing?.status) &&
+    saved &&
+    nextPayload.number === saved.number &&
+    nextPayload.description === undefined &&
+    nextPayload.delivery === undefined &&
+    nextPayload.scanDate === undefined &&
+    (nextPayload.status === undefined || sameBarcodeStatus(nextPayload.status, saved.status)) &&
     (nextPayload.container === undefined ||
-      Number(nextPayload.container?.id) === Number(saved?.container?.id ?? existing?.container?.id));
+      nextPayload.container.id === saved.container?.id);
   if (routeOnlyClear && id > 0) {
     try {
-      return await clearBarcodeRouteAssignment(id, saved ?? existing);
+      return await clearBarcodeRouteAssignment(id);
     } catch (error) {
       if (!isMissingRouteEndpointError(error)) throw error;
     }
@@ -499,17 +497,18 @@ export async function updateBarcode(id: number, payload: BarcodeLogisticsPayload
     nextPayload,
   );
   assertMutationSuccess(response, translateCurrent("labels.errors.updateFailed"));
+  if (nextPayload.route === null) {
+    return requireClearedBarcode(response.data, id);
+  }
 
-  const normalized =
-    normalizeBarcode(response.data) ?? {
-      id,
-      number: nextPayload.number,
-      status: nextPayload.status ?? existing?.status ?? null,
-      container: nextPayload.container ?? existing?.container ?? null,
-      route: null,
-      delivery: null,
-    };
-  return applyClearedRouteToBarcode(normalized, nextPayload);
+  return normalizeBarcode(response.data) ?? {
+    id,
+    number: nextPayload.number,
+    status: nextPayload.status ?? existing?.status ?? null,
+    container: nextPayload.container ?? existing?.container ?? null,
+    route: null,
+    delivery: null,
+  };
 }
 
 async function resolveBarcodeWriteTarget(

@@ -1,5 +1,8 @@
 import { translateCurrent } from "@/lib/i18n/translate-current";
+import { PERMISSIONS } from "@/lib/auth/permissions";
+import { canEditDirectly } from "@/lib/change-requests/permissions";
 import { CONDUCE_BARCODE_STATUS } from "@/lib/labels/types";
+import type { Barcode } from "@/lib/labels/types";
 
 export function isDeliveredBarcode(status: { id?: number; name?: string } | null | undefined): boolean {
   return status?.id === 7 || status?.name?.trim().toUpperCase() === "ENTREGADO";
@@ -22,10 +25,7 @@ export function isDevRdBarcode(status: { id?: number; name?: string } | null | u
   return status?.id === 5 || status?.name?.trim().toUpperCase() === "DEV-RD";
 }
 
-/**
- * Already ALM-RD or DEV-RD — unassigning the daily route only clears `route`
- * and does not need a return-status choice.
- */
+/** Warehouse and returned statuses used by the package tracker's route history. */
 export function hasUnassignRouteReturnStatus(
   status: { id?: number; name?: string } | null | undefined,
 ): boolean {
@@ -63,6 +63,18 @@ export function canUnassignBarcodeRoute(barcode: {
   route?: { id?: string | null; name?: string | null; routeId?: string | null } | null;
 }): boolean {
   return barcodeHasAssignedRoute(barcode.route) && !isDeliveredBarcode(barcode.status);
+}
+
+export function canUserUnassignBarcodeRoute(
+  barcode: Barcode,
+  hasPermission: (name: string, resourceType: string) => boolean,
+): boolean {
+  if (!canEditDirectly(hasPermission) || !canUnassignBarcodeRoute(barcode)) return false;
+  const { packagesUpdate, invoicesView, invoicesUpdate } = PERMISSIONS;
+  if (barcode.id > 0) return hasPermission(packagesUpdate.name, packagesUpdate.resourceType);
+  return Boolean(barcode.invoiceId?.trim()) &&
+    hasPermission(invoicesView.name, invoicesView.resourceType) &&
+    hasPermission(invoicesUpdate.name, invoicesUpdate.resourceType);
 }
 
 export function barcodeStatusesMatch(
