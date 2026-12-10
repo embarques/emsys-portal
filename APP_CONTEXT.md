@@ -247,6 +247,8 @@ Scanned numbers are merchandise labels that originated on an invoice. Resolve by
 
 Delivered merchandise labels retain the daily route that delivered them; their route cannot be reassigned or removed. Completed appointments likewise retain the route that completed them. New route assignments must use a daily route dated today or later. Incomplete appointments can be moved onto another valid daily route (assign overwrites the previous route) or unassigned; every explicit assignment clears stop order (`orderNumber`) for re-optimization. Authoritative business timezone and remaining barcode route-removal contract notes: `docs/backend-api-gaps.md`.
 
+API PR #424 adds `DELETE /v1/barcodes/{id}/route` for catalog barcodes. The Portal uses DELETE for route-only clears and `PUT /v1/barcodes/{id}` with `route: null` for combined edits such as a clear with a scan timestamp. Both require the labels update and direct-edit grants. An unfinished piece assigned to a daily route returns to DEV-RD and loses its route, delivery and trip number. A piece linked only to a legacy numeric delivery keeps that association.
+
 ### Inventory
 
 Inventory manages the company's **internal supplies and materials**, separate from customer merchandise. Stock belongs to persistent warehouse, employee, vehicle or route-crew holders. Current wire models are in `.reference/emsys-api/docs/swagger.json`; remaining integration work is in `docs/inventory-workflow.md`.
