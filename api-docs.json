@@ -952,13 +952,10 @@
           "barcodeSequence": {
             "type": "integer"
           },
-          "booking": {
+          "bookingNumber": {
             "type": "string"
           },
           "broker": {
-            "type": "string"
-          },
-          "company": {
             "type": "string"
           },
           "containerNumber": {
@@ -1000,6 +997,9 @@
           "senderDocType": {
             "type": "string"
           },
+          "transportCompany": {
+            "type": "string"
+          },
           "updatedAt": {
             "type": "string"
           },
@@ -1015,6 +1015,9 @@
             "type": "string"
           },
           "booking": {
+            "type": "string"
+          },
+          "bookingNumber": {
             "type": "string"
           },
           "broker": {
@@ -1038,6 +1041,9 @@
           "name": {
             "type": "string"
           },
+          "namePre": {
+            "type": "string"
+          },
           "receiverDocType": {
             "type": "string"
           },
@@ -1049,6 +1055,9 @@
           },
           "senderDocType": {
             "type": "string"
+          },
+          "transportCompany": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -1059,6 +1068,59 @@
             "type": "string"
           },
           "start": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "container.UpdateRequest": {
+        "properties": {
+          "arrivalDate": {
+            "type": "string"
+          },
+          "booking": {
+            "type": "string"
+          },
+          "bookingNumber": {
+            "type": "string"
+          },
+          "broker": {
+            "type": "string"
+          },
+          "company": {
+            "type": "string"
+          },
+          "containerNumber": {
+            "type": "string"
+          },
+          "cost": {
+            "type": "number"
+          },
+          "departureDate": {
+            "type": "string"
+          },
+          "itn": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "namePre": {
+            "type": "string"
+          },
+          "receiverDocType": {
+            "type": "string"
+          },
+          "seal": {
+            "type": "string"
+          },
+          "sealNumber": {
+            "type": "string"
+          },
+          "senderDocType": {
+            "type": "string"
+          },
+          "transportCompany": {
             "type": "string"
           }
         },
@@ -2342,9 +2404,6 @@
           "branch": {
             "$ref": "#/components/schemas/core.BranchDTO"
           },
-          "cost": {
-            "type": "number"
-          },
           "department": {
             "type": "string"
           },
@@ -2394,9 +2453,6 @@
           },
           "branch": {
             "$ref": "#/components/schemas/core.BranchDTO"
-          },
-          "cost": {
-            "type": "number"
           },
           "createdAt": {
             "type": "string"
@@ -14713,7 +14769,7 @@
         ]
       },
       "post": {
-        "description": "Requires container create permission.",
+        "description": "Requires container create permission. Send namePre; the API appends the system year suffix to build name. Imports may send a full historical name. Sequences and id are server-generated.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -14722,7 +14778,7 @@
               }
             }
           },
-          "description": "Container payload; omit id because the API generates it",
+          "description": "Container payload; omit id; prefer namePre + bookingNumber",
           "required": true,
           "x-originalParamName": "body"
         },
@@ -14749,6 +14805,16 @@
             },
             "description": "Created"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/responses.APIResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
           "403": {
             "content": {
               "application/json": {
@@ -14758,6 +14824,16 @@
               }
             },
             "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/responses.APIResponse"
+                }
+              }
+            },
+            "description": "Conflict"
           }
         },
         "security": [
@@ -14776,7 +14852,7 @@
     },
     "/containers/search": {
       "post": {
-        "description": "Accepted filter fields: arrivalDate, booking, broker, company, containerNumber, cost, createdAt, createdBy.id, createdBy.name, departureDate, id, itn, name, receiver_doc_type, seal, sealNumber, sender_doc_type, updatedAt, updatedBy.id, updatedBy.name.\nAdvanced search for containers with nested AND/OR filter groups in the request body (Stripe-style search). Returns the same array shape as List all. Default sort is id desc.",
+        "description": "Accepted filter fields: arrivalDate, barcodeSequence, booking, bookingNumber, broker, company, containerNumber, cost, createdAt, createdBy.id, createdBy.name, deliverySequence, departureDate, id, itn, name, receiver_doc_type, seal, sealNumber, sender_doc_type, transportCompany, updatedAt, updatedBy.id, updatedBy.name.\nAccepted sort fields: arrivalDate, booking, bookingNumber, broker, company, containerNumber, cost, createdAt, createdBy.id, createdBy.name, departureDate, id, itn, name, receiver_doc_type, seal, sealNumber, sender_doc_type, transportCompany, updatedAt, updatedBy.id, updatedBy.name.\nbarcodeSequence and deliverySequence accept JSON numbers with eq, neq, in, notIn, gt, gte, lt and lte. Zero matches stored zero. Explicit sorts append id in the last sort direction unless already provided.\nAdvanced search for containers with nested AND/OR filter groups in the request body (Stripe-style search). Returns the same array shape as List all. Default sort is id desc.",
         "parameters": [
           {
             "description": "1-based page number",
@@ -15070,7 +15146,7 @@
         ]
       },
       "put": {
-        "description": "Requires container update permission.",
+        "description": "Requires container update permission. namePre rebuilds name using the existing year suffix. barcodeSequence and deliverySequence are preserved server-side.",
         "parameters": [
           {
             "description": "Container ID",
@@ -15086,7 +15162,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/container.Container"
+                "$ref": "#/components/schemas/container.UpdateRequest"
               }
             }
           },
@@ -15117,6 +15193,16 @@
             },
             "description": "OK"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/responses.APIResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
           "403": {
             "content": {
               "application/json": {
@@ -15136,6 +15222,16 @@
               }
             },
             "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/responses.APIResponse"
+                }
+              }
+            },
+            "description": "Conflict"
           }
         },
         "security": [
@@ -19483,7 +19579,7 @@
     },
     "/employees/search": {
       "post": {
-        "description": "Accepted filter fields: active, address.address1, address.address2, address.apartment, address.city, address.country, address.state, address.zipcode, branch.code, branch.id, branch.name, cost, createdAt, createdBy.id, createdBy.name, department, email, endDate, id, loanAmountOwed, name, phones.isPrimary, phones.number, phones.type, startDate, title, totalLoanGiven, totalPaymentReceived, updatedAt, updatedBy.id, updatedBy.name, user.id, user.name.\nAdvanced search for employees with nested AND/OR filter groups in the request body (Stripe-style search). Returns the same array shape as List all.",
+        "description": "Accepted filter fields: active, address.address1, address.address2, address.apartment, address.city, address.country, address.state, address.zipcode, branch.code, branch.id, branch.name, createdAt, createdBy.id, createdBy.name, department, email, endDate, id, loanAmountOwed, name, phones.isPrimary, phones.number, phones.type, startDate, title, totalLoanGiven, totalPaymentReceived, updatedAt, updatedBy.id, updatedBy.name, user.id, user.name.\nAdvanced search for employees with nested AND/OR filter groups in the request body (Stripe-style search). Returns the same array shape as List all.",
         "parameters": [
           {
             "description": "1-based page number",

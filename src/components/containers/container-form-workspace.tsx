@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 
 import { ContainerForm } from "@/components/containers/container-form";
@@ -10,14 +10,12 @@ import { Button } from "@/components/ui/button";
 import { formatFormMutationError, useUserError } from "@/lib/errors";
 import {
   useContainer,
-  useContainerPicker,
   useCreateContainer,
   useUpdateContainer,
 } from "@/lib/containers/hooks/use-containers";
 import {
   createEmptyContainerForm,
   containerToFormValues,
-  suggestNextContainerName,
   type ContainerFormValues,
   areContainerFormValuesEquivalent,
 } from "@/lib/containers/types";
@@ -41,18 +39,12 @@ export function ContainerFormWorkspace({ tabId, mode, entityId, closeOnSave }: W
   const createMutation = useCreateContainer();
   const updateMutation = useUpdateContainer();
   const detailQuery = useContainer(isEditing ? numericId : null);
-  const pickerQuery = useContainerPicker(200, { enabled: !isEditing });
 
   const [formError, setFormError] = useState<string | null>(null);
   const [formInstance, setFormInstance] = useState(0);
 
   const editing = isEditing ? (detailQuery.data ?? null) : null;
   const isSaving = createMutation.isPending || updateMutation.isPending;
-
-  const suggestedContainerName = useMemo(
-    () => (isEditing ? undefined : suggestNextContainerName(pickerQuery.data?.items ?? [])),
-    [isEditing, pickerQuery.data?.items],
-  );
 
   useEffect(() => {
     if (isEditing && editing?.name) {
@@ -128,7 +120,6 @@ export function ContainerFormWorkspace({ tabId, mode, entityId, closeOnSave }: W
           isEditing && editing ? containerToFormValues(editing) : createEmptyContainerForm()
         }
         isEditing={isEditing}
-        suggestedContainerName={suggestedContainerName}
         submitLabel={isEditing ? t("common.actions.saveChanges") : t("containers.actions.add")}
         externalError={formError}
         isSubmitting={isSaving}
