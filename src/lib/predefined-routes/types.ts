@@ -1,14 +1,14 @@
 import { areFormValuesEquivalent } from "@/lib/forms/are-form-values-equivalent";
 import { formatRouteCities, parseRouteCities } from "@/lib/predefined-routes/utils/route-cities";
 
-/** Legacy-system route: a named, comma-separated list of the cities / ZIP codes it covers. */
+/** Named coverage filter: comma-separated cities, ZIP codes, and ZIP ranges. */
 export type PredefinedRoute = {
   id: number;
   name: string;
   content: string;
 };
 
-/** One editable row in the route form (a city or a ZIP code). */
+/** One editable row in the route form (a city, ZIP code, or ZIP range). */
 export type PredefinedRouteCityEntry = { value: string };
 
 export type PredefinedRouteFormValues = {

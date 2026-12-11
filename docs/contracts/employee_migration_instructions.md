@@ -40,20 +40,38 @@ identity strategy below.
 
 ## Identity and upsert key
 
-| Decision | Rule |
-| --- | --- |
-| Preferred | Preserve legacy numeric `id` as EMSYS employee `id` when the import/API path allows explicit ids. Downstream route/invoice/supervisor snapshots often expect a stable numeric employee id. |
-| Fallback | If the API always allocates a new id, store `legacyEmployeeId = <legacy id>` (Mongo/import key only; same pattern as customer `legacyCustomerId`) and upsert by that field. Record the old→new id map for later migrations. |
-| Re-run | Upsert by preserved `id` **or** by `legacyEmployeeId`. Never insert a second employee for the same legacy id. |
+EMSYS allocates the employee ID. The API's operations CLI saves the employee
+and its legacy-to-EMSYS ID mapping in one transaction. Its tenant collection,
+`legacy_employee_id_mappings`, is separate from employee documents, so edits in
+the Portal preserve the mapping. The public employee API does not accept or
+return `legacyEmployeeId`.
 
-Report unresolved / colliding ids in the import review before marking the
-company complete.
+### Durable mapping
+
+Each entry is uniquely keyed by the target company ID, source system
+(`tenares`), and legacy employee ID. Back up the mapping collection with the
+tenant database and retain it for later migrations. A CLI report can be exported
+for downstream jobs, and the persistent collection remains the source of truth.
+
+### Import and rerun
+
+1. Assemble all source pages into one frozen JSON extract. Run the read-only
+   preview using the [API import commands](https://github.com/embarques/emsys-api/blob/dev/CLI.md#tenares-employee-import).
+2. Review the results, apply with the UID of a prepared tenant audit user, and
+   record the mapping export and source extract in the cutover log. Keep both
+   in restricted storage.
+3. After an interruption, rerun the same command with the same extract. A
+   committed row reports `existing` and retains any Portal edits. A mapping
+   whose employee is missing requires manual reconciliation.
+4. Route, invoice, delivery, inventory, complaint, and loan imports must resolve
+   each legacy employee from the same company and source. Stop records with
+   missing mappings for review.
 
 ## Required field map
 
 | Legacy (Tenares) | Target (EMSYS) | Rule |
 | --- | --- | --- |
-| `id` | `id` **or** `legacyEmployeeId` | See identity above. Keep the numeric Tenares employee id somewhere durable. |
+| `id` | `legacyEmployeeId` in the migration store | Pair the Tenares ID with the EMSYS ID returned by the API. |
 | `name` | `name` | Trim. Required. Reject empty / whitespace-only names in dry-run. |
 | `title` | `title` | Trim. Must match an active employee-title catalog **name** after catalog strategy (below). Required. |
 | `department` | `department` | Trim. Must match an active employee-department catalog **name** after catalog strategy. Required. |
@@ -67,7 +85,7 @@ company complete.
 | `branch_id` | `branch.id` | Required. Must resolve to an existing branch (1 NY / 2 RD for Tenares). |
 | `branch_name` | `branch.name` | Prefer the live EMSYS branch name for that id; use legacy name only as a fallback / review hint. |
 | — | `branch.code` | Set from the EMSYS branch record (`NY`, `RD`, …), not from legacy (legacy has no code). |
-| `date_hire` | `startDate` | Parse when present; `null` / blank → omit or `""`. |
+| `date_hire` | `startDate` | Use `YYYY-MM-DD` or RFC3339 when present. Blank and null dates are omitted. |
 
 ### Phones
 
@@ -163,7 +181,7 @@ Publish an explicit map, for example:
 | `department: warehouse` | `Warehouse` |
 | `department: office` | `Administration` or `Customer Service` — **must be decided** |
 
-Do not ship Option B without a signed remap table. Unmapped values fail dry-run.
+Approve the remap table and apply it to the frozen extract before running the CLI. Unmapped values fail the preview.
 
 ## Defaults for fields not on the legacy list
 
@@ -186,7 +204,7 @@ Do not ship Option B without a signed remap table. Unmapped values fail dry-run.
 | Loan balances | **Out of scope** (separate accounting migration). |
 | Daily route roles (driver / supervisor / helper) | **Out of scope.** Roles live on dated daily routes, not on the employee master. |
 | Renaming people | Do not “fix” nicknames (PUPY, BEJE, …) on import; staff can edit later. |
-| Duplicate display names | Allowed if legacy ids differ (sample has two `PUPY` rows). Identity is `id` / `legacyEmployeeId`, not name. |
+| Duplicate display names | Allowed if legacy IDs differ (sample has two `PUPY` rows). Resolve identity through the company- and source-scoped mapping. |
 
 ## List API differences (source pagination)
 
@@ -205,17 +223,18 @@ Import against the full `totalCount`, not a single page. Prefer a stable sort
 
 For each company/tenant, produce:
 
-1. Source count vs would-be upsert count.
+1. Source count and counts of mapped rows, proposed creates, and rows needing
+   reconciliation.
 2. Distinct `title` / `department` values and whether each exists in (or maps to)
    the catalogs.
 3. Distinct `branch_id` values and resolution to EMSYS branches.
 4. Rows with empty `name`, missing `branch_id`, or unmapped catalog values.
 5. Duplicate names (informational only).
 6. Phone normalize failures.
-7. Identity collisions (legacy id already bound to a different employee).
+7. Duplicate source IDs and mappings whose target employee is missing.
 
-Stop the company migration for manual reconciliation if required fields fail or
-catalog/branch coverage is incomplete.
+Stop the company migration for manual reconciliation if required fields fail,
+catalog or branch coverage is incomplete, or identity conflicts are unresolved.
 
 ## Acceptance checklist
 
@@ -223,7 +242,16 @@ catalog/branch coverage is incomplete.
 - [ ] Departments catalog ready (same).
 - [ ] Branches `1` / `2` (or company-specific map) resolve with correct `code`.
 - [ ] Dry-run clean for name, branch, title, department.
-- [ ] Upsert by stable identity; second run adds **0** new employees for the same source set.
+- [ ] Verify each imported legacy ID has a completed mapping to the correct EMSYS
+      employee in the company.
+- [ ] In a non-production rehearsal, edit a mapped employee normally and verify
+      the map still resolves the same EMSYS ID. Rerun the import against the same
+      source set and confirm **0** new employees.
+- [ ] Verify interrupted imports can be resumed and that a downstream migration
+      resolves the expected EMSYS employee ID from the map.
+- [ ] In the Portal, check that an imported employee appears in the expected
+      branch directory, opens and saves normally, and shows up in an assignment
+      picker when active and eligible for that workflow.
 - [ ] Spot-check reshape, e.g. legacy id `6` BRONELY:
   - `title` / `department` as decided by catalog strategy
   - `branch.id === 1`, `branch.code === "NY"`
@@ -232,8 +260,9 @@ catalog/branch coverage is incomplete.
   - `active === true`, `user == null`, loan fields at defaults
 - [ ] Spot-check RD row (e.g. id `10` IVO): `branch.id === 2`, `branch.code === "RD"`, `address.country === "DO"`.
 - [ ] Confirm `num_line` was not persisted.
-- [ ] Record in the company go-live log: catalog strategy (A/B), identity mode
-      (preserve id vs `legacyEmployeeId`), source extract timestamp, row counts.
+- [ ] Record the catalog strategy (A/B), source extract timestamp, row counts,
+      mapping store location, and any identity exceptions in the company
+      go-live log.
 
 ## Example transform
 
@@ -259,11 +288,10 @@ Legacy (Tenares list row):
 }
 ```
 
-EMSYS write shape (Option A — preserve catalog strings; preserve numeric id):
+Employee fields written by the CLI with Option A catalog strings:
 
 ```json
 {
-  "id": 6,
   "name": "BRONELY",
   "title": "supervisor",
   "department": "driver",
@@ -279,6 +307,19 @@ EMSYS write shape (Option A — preserve catalog strings; preserve numeric id):
     "zipcode": ""
   },
   "phones": []
+}
+```
+
+If EMSYS allocates employee ID `412`, the CLI records this ID pair. The JSON
+report groups it under the company and source system:
+
+```json
+{
+  "companyId": "<target company ID>",
+  "sourceSystem": "tenares",
+  "rows": [
+    { "legacyEmployeeId": 6, "emsysEmployeeId": 412, "status": "created" }
+  ]
 }
 ```
 

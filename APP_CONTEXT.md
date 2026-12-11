@@ -253,6 +253,8 @@ Scanned numbers are merchandise labels that originated on an invoice. Resolve by
 
 Delivered merchandise labels retain the daily route that delivered them; their route cannot be reassigned or removed. Completed appointments likewise retain the route that completed them. New route assignments must use a daily route dated today or later. Incomplete appointments can be moved onto another valid daily route (assign overwrites the previous route) or unassigned; every explicit assignment clears stop order (`orderNumber`) for re-optimization. Authoritative business timezone and remaining barcode route-removal contract notes: `docs/backend-api-gaps.md`.
 
+API PR #424 adds `DELETE /v1/barcodes/{id}/route` for catalog barcodes. The Portal uses DELETE for route-only clears and `PUT /v1/barcodes/{id}` with `route: null` for combined edits such as a clear with a scan timestamp. Both require the labels update and direct-edit grants. An unfinished piece assigned to a daily route returns to DEV-RD and loses its route, delivery and trip number. A piece linked only to a legacy numeric delivery keeps that association.
+
 ### Inventory
 
 Inventory manages the company's **internal supplies and materials**, separate from customer merchandise. Stock belongs to persistent warehouse, employee, vehicle or route-crew holders. Current wire models are in `.reference/emsys-api/docs/swagger.json`; remaining integration work is in `docs/inventory-workflow.md`.
@@ -298,7 +300,7 @@ A new daily route can start from a previous day’s configuration. Copying to an
 
 The same employee can be driver and supervisor, or driver, or supervisor, or helper. A helper holds only the helper role. Every daily route needs exactly one supervisor and one driver (they can be the same person); the portal blocks saving with missing or multiple lead-role holders, and the API enforces the same. Financial assignment displays the route supervisor rather than offering a separate supervisor choice. Ambiguous legacy crews must be corrected before new financial assignment.
 
-**Predefined routes** (`/predefined-routes`) are reusable named coverage filters for Appointments, separate from route crews and daily routes. The catalog opens from the **Predefined routes** header action on Appointments and from the Routes submenu. The list shows ID, name, Cities, and ZIP codes. The form retains one ordered mixed city/ZIP textbox list. Data is persisted through `/v1/predefined-routes` in the tenant `predefined_routes` collection. The appointment Route selector (below advanced filters) sends `predefinedRoute.id`; the API matches the customer sender address city OR ZIP and combines this restriction with existing filters using AND before counting/pagination. Add is available beside the selector; Edit/Delete are only in the catalog (selection header and view-sheet footer; row click opens view). Migration follow-up: `docs/predefined-routes.md`; API shapes: `.reference/emsys-api/docs/swagger.json`.
+**Predefined routes** (`/predefined-routes`) are reusable named coverage filters for Appointments, separate from route crews and daily routes. The catalog opens from the **Predefined routes** header action on Appointments and from the Routes submenu. The list shows ID, name, Cities, and ZIP codes (including inclusive `NNNNN-NNNNN` ranges). The form retains one ordered mixed city/ZIP/ZIP-range textbox list. Data is persisted through `/v1/predefined-routes` in the tenant `predefined_routes` collection. The appointment Route selector (below advanced filters) sends `predefinedRoute.id`; the API matches the customer sender address city (case-insensitive) OR exact ZIP OR ZIP range and combines this restriction with existing filters using AND before counting/pagination. Add is available beside the selector; Edit/Delete are only in the catalog (selection header and view-sheet footer; row click opens view). Tenares `list_routes` maps 1:1 with preserved ids — see `docs/contracts/predefined_routes_migration_instructions.md`; API shapes: `.reference/emsys-api/docs/swagger.json`.
 
 Route concepts and wire-model boundaries:
 
@@ -622,6 +624,8 @@ They are not required for an invoice. They simply provide a convenient shortcut 
 Containers manages the shipping containers used to transport customer merchandise.
 
 Invoices and their associated merchandise can be organized into containers so the system can track which shipments are being transported together and where they are in the shipping process.
+
+Identity code `name` is `{namePre}-{yy}` (for example `91-26`). Staff enter **`namePre`**; the API assigns the system business-year suffix on create. Edits may change the prefix and other logistics fields (`bookingNumber`, `transportCompany`, seal, dates, …) while keeping the existing year and server-owned `barcodeSequence` / `deliverySequence`. Legacy import maps `designation` → `name`, `booking_number` → `bookingNumber`, `trans_company` → `transportCompany` — see `docs/contracts/container_migration_instructions.md`.
 
 The containers page KPI **Average value per container** is the mean **invoice merchandise total** (not container shipping `cost`) across containers that **departed** in the selected rolling window (`7d`, `30d`, `3m`, `6m`, `1y`). The portal reads `GET /v1/containers/stats/average-value?period=…`.
 

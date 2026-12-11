@@ -1,3 +1,4 @@
+import { areFormValuesEquivalent } from "@/lib/forms/are-form-values-equivalent";
 import { ORDER_API_TABLE_FIELDS } from "@/lib/orders/table-fields";
 import { translateCurrent } from "@/lib/i18n/translate-current";
 import { fetchRouteDateGuard } from "@/lib/pickup-delivery-routes/api/route-business-date-api";
@@ -144,7 +145,6 @@ type ApiPickupWritePayload = {
   receivers: ApiPickupCustomerRef[];
   purpose?: string;
   comments?: ApiComment[];
-  sector?: { id: number; name?: string };
   employee?: ApiPickupEmployeeRef;
   completed?: boolean;
   route?: ApiRouteRef | null;
@@ -782,6 +782,8 @@ export async function fetchPickupApiRecord(orderId: string): Promise<ApiPickup> 
 const PICKUP_UPDATE_OMIT_KEYS = new Set([
   "id",
   "oldID",
+  "sector",
+  "driver",
   "createdAt",
   "createdBy",
   "updatedAt",
@@ -1046,14 +1048,15 @@ function buildApiCommentsFromFormValues(values: OrderFormValues): ApiComment[] {
   });
 }
 
-function buildPickupWritePayload(values: OrderFormValues): ApiPickupWritePayload {
+function buildPickupWritePayload(
+  values: OrderFormValues,
+  previousComments?: OrderFormValues["comments"],
+): ApiPickupWritePayload {
   if (!values.sender) {
     throw new Error("Sender is required.");
   }
 
   const date = values.date.trim() || new Date().toISOString().slice(0, 10);
-  const purpose = deriveOrderPurpose(values.comments);
-  const comments = buildApiCommentsFromFormValues(values);
 
   const payload: ApiPickupWritePayload = {
     date,
@@ -1068,16 +1071,15 @@ function buildPickupWritePayload(values: OrderFormValues): ApiPickupWritePayload
     ),
   };
 
-  if (purpose) {
-    payload.purpose = purpose;
-  }
-
-  if (comments.length > 0) {
-    payload.comments = comments;
-  }
-
-  if (values.sectorId !== "" && values.sectorId > 0) {
-    payload.sector = { id: values.sectorId };
+  if (!previousComments || !areFormValuesEquivalent(
+    values.comments.filter((comment) => comment.purpose.trim()),
+    previousComments.filter((comment) => comment.purpose.trim()),
+  )) {
+    const purpose = deriveOrderPurpose(values.comments);
+    if (purpose || previousComments) {
+      payload.purpose = purpose;
+    }
+    payload.comments = !purpose && previousComments ? [] : buildApiCommentsFromFormValues(values);
   }
 
   if (values.employeeId !== "" && values.employeeId > 0) {
@@ -1181,10 +1183,14 @@ export async function createOrder(
   return resolveCreatedOrder(values, response);
 }
 
-export async function updateOrder(orderId: string, values: OrderFormValues): Promise<Order> {
+export async function updateOrder(
+  orderId: string,
+  values: OrderFormValues,
+  previousComments?: OrderFormValues["comments"],
+): Promise<Order> {
   const response = await apiClient.put<ApiMutationEnvelope<unknown>>(
     `${API_ENDPOINTS.PICKUPS}/${orderId}`,
-    buildPickupWritePayload(values),
+    buildPickupWritePayload(values, previousComments),
   );
 
   assertMutationSuccess(response, "Unable to update pickup.");
