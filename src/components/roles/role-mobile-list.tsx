@@ -30,6 +30,7 @@ type RoleMobileListProps = {
   onPageChange: (page: number) => void;
   onOpen: (role: Role) => void;
   onEdit: (role: Role) => void;
+  onDuplicate: (role: Role) => void;
   onDelete: (role: Role | Role[]) => void;
   onSelectedIdsChange: (ids: string[]) => void;
   onAddRole: () => void;
@@ -55,6 +56,7 @@ export function RoleMobileList({
   onPageChange,
   onOpen,
   onEdit,
+  onDuplicate,
   onDelete,
   onSelectedIdsChange,
   onAddRole,
@@ -141,10 +143,15 @@ export function RoleMobileList({
         pageRowIds={roles.map((role) => role.roleId)}
         canViewOrEdit={selectedIds.length === 1}
         deleteDisabled={selectedRoles.some((role) => role.systemRole)}
+        duplicateDisabled={addDisabled}
         onSelectedIdsChange={onSelectedIdsChange}
         onEdit={() => {
           const role = selectedRoles[0];
           if (role) onEdit(role);
+        }}
+        onDuplicate={() => {
+          const role = selectedRoles[0];
+          if (role) onDuplicate(role);
         }}
         onDelete={() => onDelete(selectedRoles)}
       />
@@ -166,8 +173,10 @@ export function RoleMobileList({
                 role={role}
                 selected={selectedIds.includes(role.roleId)}
                 selectionMode={selectionMode}
+                duplicateDisabled={addDisabled}
                 onOpen={onOpen}
                 onEdit={onEdit}
+                onDuplicate={onDuplicate}
                 onDelete={onDelete}
                 onToggleSelected={toggleSelected}
               />

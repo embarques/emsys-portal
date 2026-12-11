@@ -8,7 +8,7 @@
   },
   "entity": "Artículo",
   "entityPlural": "artículos",
-  "title": "Artículos",
+  "title": "Artículos de factura",
   "pages": {
     "description": "Atajos opcionales de mercancía que los trabajadores pueden seleccionar al crear facturas."
   },

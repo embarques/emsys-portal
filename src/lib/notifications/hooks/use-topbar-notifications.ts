@@ -6,11 +6,9 @@ import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 import { useComplaintNotifications } from "@/lib/complaints/hooks/use-complaints";
 import type { ComplaintNotification } from "@/lib/complaints/types";
-import { useInvoicePoolLowStock } from "@/lib/invoices/hooks/use-invoice-pool-low-stock";
 import {
   notificationActivityId,
   notificationComplaintId,
-  notificationInvoicePoolLowId,
   notificationVehicleComplianceDueId,
 } from "@/lib/notifications/seen-store";
 import { useUserActivities } from "@/lib/user-activities/hooks/use-user-activities";
@@ -24,14 +22,6 @@ export type NotificationItem =
       kind: "rare-activity";
       href: "/user-activities";
       activity: UserActivity;
-      createdAt: string;
-    }
-  | {
-      id: string;
-      kind: "invoice-pool-low";
-      href: "/invoices/reserved";
-      remaining: number;
-      threshold: number;
       createdAt: string;
     }
   | {
@@ -70,7 +60,6 @@ export function useTopbarNotifications(options: { enabled?: boolean } = {}) {
   const activitiesQuery = useUserActivities(RARE_ACTIVITY_PARAMS, {
     enabled: enabled && canViewActivities,
   });
-  const invoicePool = useInvoicePoolLowStock();
   const vehicleCompliance = useVehicleComplianceDue({ enabled });
   const complaintsQuery = useComplaintNotifications(enabled);
 
@@ -100,17 +89,6 @@ export function useTopbarNotifications(options: { enabled?: boolean } = {}) {
 
     next.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-    if (enabled && invoicePool.isLow && invoicePool.remaining !== null && invoicePool.threshold !== null) {
-      next.unshift({
-        id: notificationInvoicePoolLowId(invoicePool.companyId, invoicePool.remaining),
-        kind: "invoice-pool-low",
-        href: "/invoices/reserved",
-        remaining: invoicePool.remaining,
-        threshold: invoicePool.threshold,
-        createdAt: new Date(invoicePool.updatedAt).toISOString(),
-      });
-    }
-
     if (enabled && vehicleCompliance.items.length > 0) {
       next.unshift({
         id: notificationVehicleComplianceDueId(
@@ -126,7 +104,7 @@ export function useTopbarNotifications(options: { enabled?: boolean } = {}) {
     }
 
     return next;
-  }, [activitiesQuery.data?.items, complaintsQuery.data, enabled, invoicePool.companyId, invoicePool.isLow, invoicePool.remaining, invoicePool.threshold, invoicePool.updatedAt, vehicleCompliance.companyId, vehicleCompliance.items, vehicleCompliance.today, vehicleCompliance.updatedAt]);
+  }, [activitiesQuery.data?.items, complaintsQuery.data, enabled, vehicleCompliance.companyId, vehicleCompliance.items, vehicleCompliance.today, vehicleCompliance.updatedAt]);
 
   return {
     items,
