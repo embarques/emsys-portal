@@ -37,10 +37,7 @@ import { queryKeys } from "@/lib/query/query-keys";
 import { CUSTOMER_PARTY_SEARCH_MIN_LENGTH } from "@/lib/customers/search-fields";
 
 function hasCustomerChipFilters(params: CustomerListParams): boolean {
-  return (
-    (params.branch !== undefined && params.branch !== "all") ||
-    isCustomerTypeFilterActive(params.customerType)
-  );
+  return isCustomerTypeFilterActive(params.customerType);
 }
 
 function isCustomerListFiltered(params: CustomerListParams): boolean {

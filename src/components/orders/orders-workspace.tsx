@@ -681,7 +681,8 @@ export function OrdersWorkspace({
     }
     try {
       if (formMode === "edit" && editingOrder) {
-        if (areOrderFormValuesEquivalent(values, orderToFormValues(editingOrder))) {
+        const savedValues = orderToFormValues(editingOrder);
+        if (areOrderFormValuesEquivalent(values, savedValues)) {
           notifySuccess(t("common.form.noChanges"));
           setFormMode(null);
           setEditingOrder(null);
@@ -691,6 +692,7 @@ export function OrdersWorkspace({
         const nextOrder = await updateOrderMutation.mutateAsync({
           orderId: getOrderRecordId(editingOrder),
           values,
+          previousComments: savedValues.comments,
         });
         notifyUpdated(t("orders.entity"), formatOrderId(nextOrder));
       } else {

@@ -955,7 +955,6 @@ function orderPartyToInvoiceFormCustomer(
 
   return {
     id: party.clientId ?? party.id,
-    oldID: null,
     name: party.name.trim() || "—",
     customerType,
     phones: party.phones.map((phone) => ({
@@ -971,7 +970,6 @@ function orderPartyToInvoiceFormCustomer(
     updatedAt: "",
     notes: "",
     accountBalance: 0,
-    branch: { id: 0, name: "", code: "" },
     createdBy: null,
     updatedBy: null,
     addresses: resolvedAddresses,
