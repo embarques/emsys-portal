@@ -3,7 +3,8 @@
 Import each Tenares invoice-description row into the tenant invoice-description
 catalog for the company cutover.
 
-Source: `GET /api/invoices/list_descriptions_paginated/` (Tenares ExtJS list).  
+Source: `GET /api/invoices/list_descriptions_paginated/` (Tenares ExtJS list).
+
 Target: EMSYS invoice description / `GET|POST /v1/invoice-descriptions`
 (`emsys-api`).
 
