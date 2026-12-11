@@ -1,15 +1,17 @@
 import type { ApiTableField } from "@/lib/table/api-table-fields";
 
-/** Directory coverage for .reference/emsys-api/docs/swagger.json definitions["container.Container"]. */
+/** Directory coverage for container.Container — bookingNumber / transportCompany are canonical. */
 export const CONTAINER_API_TABLE_FIELDS = [
   // Customs report configuration is not an additional directory column.
   { field: "receiverDocType", column: false },
   { field: "senderDocType", column: false },
   { field: "arrivalDate", format: "date" },
   { field: "barcodeSequence" },
-  { field: "booking" },
+  { field: "bookingNumber" },
+  { field: "booking", column: false },
   { field: "broker" },
-  { field: "company" },
+  { field: "transportCompany" },
+  { field: "company", column: false },
   { field: "containerNumber" },
   { field: "cost" },
   { field: "createdAt", format: "date" },
