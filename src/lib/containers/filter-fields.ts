@@ -35,7 +35,7 @@ export const CONTAINER_TABLE_FILTER_FIELDS: TableFilterFieldDefinition[] = [
     placeholder: "Enter container number…",
   },
   {
-    field: "booking",
+    field: "bookingNumber",
     label: "Booking number",
     operators: [...TEXT_OPERATORS],
     valueType: "text",
@@ -70,7 +70,7 @@ export const CONTAINER_TABLE_FILTER_FIELDS: TableFilterFieldDefinition[] = [
     placeholder: "Enter broker…",
   },
   {
-    field: "company",
+    field: "transportCompany",
     label: "Transport company",
     operators: [...TEXT_OPERATORS],
     valueType: "text",

@@ -619,6 +619,8 @@ Containers manages the shipping containers used to transport customer merchandis
 
 Invoices and their associated merchandise can be organized into containers so the system can track which shipments are being transported together and where they are in the shipping process.
 
+Identity code `name` is `{namePre}-{yy}` (for example `91-26`). Staff enter **`namePre`**; the API assigns the system business-year suffix on create. Edits may change the prefix and other logistics fields (`bookingNumber`, `transportCompany`, seal, dates, …) while keeping the existing year and server-owned `barcodeSequence` / `deliverySequence`. Legacy import maps `designation` → `name`, `booking_number` → `bookingNumber`, `trans_company` → `transportCompany` — see `docs/contracts/container_migration_instructions.md`.
+
 The containers page KPI **Average value per container** is the mean **invoice merchandise total** (not container shipping `cost`) across containers that **departed** in the selected rolling window (`7d`, `30d`, `3m`, `6m`, `1y`). The portal reads `GET /v1/containers/stats/average-value?period=…`.
 
 That aggregation:
