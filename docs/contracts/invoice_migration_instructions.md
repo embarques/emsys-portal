@@ -17,7 +17,7 @@ The live bridge pulls recent non-void invoice headers, detail and barcode snapsh
 
 ## Prepare a non-production tenant
 
-1. Create a disposable tenant with the required branches, users, customer and employee maps, container IDs/designations, and barcode status catalog. Verify the unique invoice-number index. The optional [invoice-description catalog](./invoice_description_migration_instructions.md) can be imported independently.
+1. Create a disposable tenant with the required branches, users, customer and employee maps, container IDs/designations, and barcode status catalog. Follow the [container migration guide](./container_migration_instructions.md) before migrating linked invoices and pieces. Verify the unique invoice-number index. The optional [invoice-description catalog](./invoice_description_migration_instructions.md) can be imported independently.
 2. Freeze and inventory the source. Record window, timezone, filters, counts, totals, explicit exclusions, and checksum. Scan for duplicate invoice IDs or numbers, duplicate printed barcodes, and unmapped people, containers or statuses.
 3. Verify the importing operator's branch and the tenant’s legacy sync flag. The API requires the selected company header, a Firebase Bearer credential and invoice open permission plus the named `canSyncLegacyInvoices` grant. The preview, `GET /v1/invoices/legacy-sync/preview`, counts recent headers. Use the API runbook for pagination, retry and partial-commit handling.
 4. Confirm canonical ownership before enabling staff writes. Legacy `driver` supplies the invoice supervisor snapshot; legacy digitizer supplies `createdBy`. The calling user’s branch is used by the bridge. Where people or branches have been remapped, reconcile the recorded snapshots or use an approved crosswalk during the historical import. Keep the native `dailyRoute` optional. New writes use `supervisor` and omit `receivedBy`.
@@ -45,6 +45,19 @@ The live bridge pulls recent non-void invoice headers, detail and barcode snapsh
 | Repeat | Re-run the same source batch in the disposable tenant. Verify no duplicate invoices, detail IDs, printed pieces, catalog rows or financial entries and that stable ObjectIDs still match. Compare an untouched control tenant. |
 
 A useful mixed-container rehearsal has an invoice header in `41-25`, with one original label in `41-25` / `ALM-NY` and a second in `92-26` / `EN TRANSITO`. Test a name-only piece designation and a piece with an explicit container ID. When a piece has no container evidence, the bridge falls back to the header container.
+
+### Payment readback
+
+1. Rehearse an open invoice with a discount and a fully paid invoice. Record
+   the legacy amounts paid and due, the API header and `paymentSummary`, and
+   the Portal's posted balance.
+2. Compare receipts awaiting clearance separately using journal evidence.
+   Confirm they affect the expected balance after clearance while the posted
+   balance waits for settlement.
+3. On API versions that omit `paymentSummary`, Portal uses the balance derived
+   from charges, discounts and posted payments when it differs from the
+   header. Investigate discrepancies before signoff and keep the source
+   figures and reconciliation in the manifest.
 
 ## Signoff
 
