@@ -952,13 +952,10 @@
           "barcodeSequence": {
             "type": "integer"
           },
-          "booking": {
+          "bookingNumber": {
             "type": "string"
           },
           "broker": {
-            "type": "string"
-          },
-          "company": {
             "type": "string"
           },
           "containerNumber": {
@@ -1000,6 +997,9 @@
           "senderDocType": {
             "type": "string"
           },
+          "transportCompany": {
+            "type": "string"
+          },
           "updatedAt": {
             "type": "string"
           },
@@ -1015,6 +1015,9 @@
             "type": "string"
           },
           "booking": {
+            "type": "string"
+          },
+          "bookingNumber": {
             "type": "string"
           },
           "broker": {
@@ -1038,6 +1041,9 @@
           "name": {
             "type": "string"
           },
+          "namePre": {
+            "type": "string"
+          },
           "receiverDocType": {
             "type": "string"
           },
@@ -1049,6 +1055,9 @@
           },
           "senderDocType": {
             "type": "string"
+          },
+          "transportCompany": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -1059,6 +1068,59 @@
             "type": "string"
           },
           "start": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "container.UpdateRequest": {
+        "properties": {
+          "arrivalDate": {
+            "type": "string"
+          },
+          "booking": {
+            "type": "string"
+          },
+          "bookingNumber": {
+            "type": "string"
+          },
+          "broker": {
+            "type": "string"
+          },
+          "company": {
+            "type": "string"
+          },
+          "containerNumber": {
+            "type": "string"
+          },
+          "cost": {
+            "type": "number"
+          },
+          "departureDate": {
+            "type": "string"
+          },
+          "itn": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "namePre": {
+            "type": "string"
+          },
+          "receiverDocType": {
+            "type": "string"
+          },
+          "seal": {
+            "type": "string"
+          },
+          "sealNumber": {
+            "type": "string"
+          },
+          "senderDocType": {
+            "type": "string"
+          },
+          "transportCompany": {
             "type": "string"
           }
         },
@@ -2342,9 +2404,6 @@
           "branch": {
             "$ref": "#/components/schemas/core.BranchDTO"
           },
-          "cost": {
-            "type": "number"
-          },
           "department": {
             "type": "string"
           },
@@ -2394,9 +2453,6 @@
           },
           "branch": {
             "$ref": "#/components/schemas/core.BranchDTO"
-          },
-          "cost": {
-            "type": "number"
           },
           "createdAt": {
             "type": "string"
@@ -6615,10 +6671,16 @@
       },
       "invoicedescription.CreateRequest": {
         "properties": {
+          "id": {
+            "maximum": 65535,
+            "minimum": 1,
+            "type": "integer"
+          },
           "name": {
             "type": "string"
           },
           "price": {
+            "minimum": 0,
             "type": "number"
           }
         },
@@ -8561,6 +8623,17 @@
         },
         "type": "object"
       },
+      "pickup.LegacySnapshotRef": {
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "pickup.LegacySyncPreview": {
         "properties": {
           "lastSyncedAt": {
@@ -8629,6 +8702,14 @@
           "date": {
             "type": "string"
           },
+          "driver": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/pickup.LegacySnapshotRef"
+              }
+            ],
+            "readOnly": true
+          },
           "id": {
             "type": "integer"
           },
@@ -8658,6 +8739,15 @@
           },
           "route": {
             "$ref": "#/components/schemas/core.RouteReference"
+          },
+          "sector": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/pickup.LegacySnapshotRef"
+              }
+            ],
+            "description": "Sector and Driver are legacy Tenares snapshots for historical reference only.\nThey are not day-to-day assignment fields (use daily routes instead).",
+            "readOnly": true
           },
           "sender": {
             "$ref": "#/components/schemas/core.CustomerParty"
@@ -8762,6 +8852,13 @@
           },
           "updatedAt": {
             "type": "string"
+          },
+          "zipcodeRanges": {
+            "items": {
+              "type": "string"
+            },
+            "readOnly": true,
+            "type": "array"
           },
           "zipcodes": {
             "items": {
@@ -14713,7 +14810,7 @@
         ]
       },
       "post": {
-        "description": "Requires container create permission.",
+        "description": "Requires container create permission. Send namePre; the API appends the system year suffix to build name. Imports may send a full historical name. Sequences and id are server-generated.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -14722,7 +14819,7 @@
               }
             }
           },
-          "description": "Container payload; omit id because the API generates it",
+          "description": "Container payload; omit id; prefer namePre + bookingNumber",
           "required": true,
           "x-originalParamName": "body"
         },
@@ -14749,6 +14846,16 @@
             },
             "description": "Created"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/responses.APIResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
           "403": {
             "content": {
               "application/json": {
@@ -14758,6 +14865,16 @@
               }
             },
             "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/responses.APIResponse"
+                }
+              }
+            },
+            "description": "Conflict"
           }
         },
         "security": [
@@ -14776,7 +14893,7 @@
     },
     "/containers/search": {
       "post": {
-        "description": "Accepted filter fields: arrivalDate, booking, broker, company, containerNumber, cost, createdAt, createdBy.id, createdBy.name, departureDate, id, itn, name, receiver_doc_type, seal, sealNumber, sender_doc_type, updatedAt, updatedBy.id, updatedBy.name.\nAdvanced search for containers with nested AND/OR filter groups in the request body (Stripe-style search). Returns the same array shape as List all. Default sort is id desc.",
+        "description": "Accepted filter fields: arrivalDate, barcodeSequence, booking, bookingNumber, broker, company, containerNumber, cost, createdAt, createdBy.id, createdBy.name, deliverySequence, departureDate, id, itn, name, receiver_doc_type, seal, sealNumber, sender_doc_type, transportCompany, updatedAt, updatedBy.id, updatedBy.name.\nAccepted sort fields: arrivalDate, booking, bookingNumber, broker, company, containerNumber, cost, createdAt, createdBy.id, createdBy.name, departureDate, id, itn, name, receiver_doc_type, seal, sealNumber, sender_doc_type, transportCompany, updatedAt, updatedBy.id, updatedBy.name.\nbarcodeSequence and deliverySequence accept JSON numbers with eq, neq, in, notIn, gt, gte, lt and lte. Zero matches stored zero. Explicit sorts append id in the last sort direction unless already provided.\nAdvanced search for containers with nested AND/OR filter groups in the request body (Stripe-style search). Returns the same array shape as List all. Default sort is id desc.",
         "parameters": [
           {
             "description": "1-based page number",
@@ -15070,7 +15187,7 @@
         ]
       },
       "put": {
-        "description": "Requires container update permission.",
+        "description": "Requires container update permission. namePre rebuilds name using the existing year suffix. barcodeSequence and deliverySequence are preserved server-side.",
         "parameters": [
           {
             "description": "Container ID",
@@ -15086,7 +15203,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/container.Container"
+                "$ref": "#/components/schemas/container.UpdateRequest"
               }
             }
           },
@@ -15117,6 +15234,16 @@
             },
             "description": "OK"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/responses.APIResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
           "403": {
             "content": {
               "application/json": {
@@ -15136,6 +15263,16 @@
               }
             },
             "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/responses.APIResponse"
+                }
+              }
+            },
+            "description": "Conflict"
           }
         },
         "security": [
@@ -19483,7 +19620,7 @@
     },
     "/employees/search": {
       "post": {
-        "description": "Accepted filter fields: active, address.address1, address.address2, address.apartment, address.city, address.country, address.state, address.zipcode, branch.code, branch.id, branch.name, cost, createdAt, createdBy.id, createdBy.name, department, email, endDate, id, loanAmountOwed, name, phones.isPrimary, phones.number, phones.type, startDate, title, totalLoanGiven, totalPaymentReceived, updatedAt, updatedBy.id, updatedBy.name, user.id, user.name.\nAdvanced search for employees with nested AND/OR filter groups in the request body (Stripe-style search). Returns the same array shape as List all.",
+        "description": "Accepted filter fields: active, address.address1, address.address2, address.apartment, address.city, address.country, address.state, address.zipcode, branch.code, branch.id, branch.name, createdAt, createdBy.id, createdBy.name, department, email, endDate, id, loanAmountOwed, name, phones.isPrimary, phones.number, phones.type, startDate, title, totalLoanGiven, totalPaymentReceived, updatedAt, updatedBy.id, updatedBy.name, user.id, user.name.\nAdvanced search for employees with nested AND/OR filter groups in the request body (Stripe-style search). Returns the same array shape as List all.",
         "parameters": [
           {
             "description": "1-based page number",
@@ -32536,7 +32673,7 @@
         ]
       },
       "post": {
-        "description": "Requires settings create permission.",
+        "description": "Requires settings create permission. Omit id to allocate the next server id. When id is provided, preserves that numeric id for legacy migration: inserts when missing, returns the existing row when unchanged, updates price with settings update permission when the trimmed name matches, or returns 409 when the same id already has a different name.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -32545,11 +32682,33 @@
               }
             }
           },
-          "description": "Invoice description payload; omit id because the API generates it",
+          "description": "Invoice description payload; optional id preserves legacy numeric identity and requires an explicit price",
           "required": true,
           "x-originalParamName": "body"
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/responses.Success"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/invoicedescription.InvoiceDescription"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
           "201": {
             "content": {
               "application/json": {
@@ -32572,6 +32731,16 @@
             },
             "description": "Created"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/responses.APIResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
           "403": {
             "content": {
               "application/json": {
@@ -32581,6 +32750,16 @@
               }
             },
             "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/responses.APIResponse"
+                }
+              }
+            },
+            "description": "Conflict"
           }
         },
         "security": [
@@ -33793,7 +33972,7 @@
     },
     "/invoices/legacy-sync": {
       "post": {
-        "description": "Requires canSyncLegacyInvoices permission. Imports legacy invoice headers, details, and barcodes, then upserts them by legacy IDs.",
+        "description": "Requires canSyncLegacyInvoices permission. Pulls recent non-void legacy invoices and selected journal rows. Upserts barcode-derived details, invoice links and barcode catalog rows together per invoice. This is a recent sync, not a complete cutover.",
         "parameters": [
           {
             "description": "Legacy invoice offset",
@@ -33846,6 +34025,16 @@
               }
             },
             "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/responses.APIResponse"
+                }
+              }
+            },
+            "description": "Conflict"
           }
         },
         "security": [
@@ -39031,7 +39220,7 @@
     },
     "/pickups": {
       "get": {
-        "description": "canViewPickup permits all tenant appointments; canViewAssignedAppointments permits only the authenticated employee pickup routes. Returns incomplete pickups by default for the current company tenant (Stripe-style list endpoint). Optional query filters and pagination apply. Default sort is date desc, sender city asc, sender address1 asc. predefinedRoute.id eq/neq resolves a tenant predefined route and matches sender address city OR ZIP before counting and pagination. For nested AND/OR filters, use Search (`POST /pickups/search`).",
+        "description": "canViewPickup permits all tenant appointments; canViewAssignedAppointments permits only the authenticated employee pickup routes. Returns incomplete pickups by default for the current company tenant (Stripe-style list endpoint). Optional query filters and pagination apply. Default sort is date desc, sender city asc, sender address1 asc. predefinedRoute.id eq/neq resolves a tenant predefined route and matches sender address city, exact ZIP, or inclusive ZIP range before counting and pagination. For nested AND/OR filters, use Search (`POST /pickups/search`).",
         "parameters": [
           {
             "description": "Filter: field name on the resource (allowed fields vary)",
@@ -39427,7 +39616,7 @@
     },
     "/pickups/search": {
       "post": {
-        "description": "Accepted filter fields: branch.code, branch.id, branch.name, comments.description, comments.purpose, comments.quantity, comments.unit, completed, completedAt, completedBy.id, createdAt, createdBy.id, createdBy.name, dailyRoute.date, dailyRoute.driver.id, dailyRoute.helpers.id, dailyRoute.id, dailyRoute.supervisor.id, dailyRoute.vehicle.id, date, employee.id, employee.name, id, legacySyncStatus, orderNumber, predefinedRoute.id, purpose, receivers.address.address1, receivers.address.address2, receivers.address.apartment, receivers.address.city, receivers.address.country, receivers.address.state, receivers.address.zipcode, receivers.addresses.address1, receivers.addresses.address2, receivers.addresses.apartment, receivers.addresses.city, receivers.addresses.country, receivers.addresses.state, receivers.addresses.zipcode, receivers.id, receivers.name, receivers.phone, receivers.phone1, receivers.phone2, receivers.phones.isPrimary, receivers.phones.number, receivers.phones.type, route.id, route.name, sector.id, sector.name, sender.address.address1, sender.address.address2, sender.address.apartment, sender.address.city, sender.address.country, sender.address.state, sender.address.zipcode, sender.addresses.address1, sender.addresses.address2, sender.addresses.apartment, sender.addresses.city, sender.addresses.country, sender.addresses.state, sender.addresses.zipcode, sender.id, sender.name, sender.phone, sender.phone1, sender.phone2, sender.phones.isPrimary, sender.phones.number, sender.phones.type, updatedAt, updatedBy.id, updatedBy.name.\ncanViewPickup permits all tenant appointments; canViewAssignedAppointments permits only the authenticated employee pickup routes. Advanced search for pickups with nested AND/OR filter groups in the request body (Stripe-style search). Returns incomplete pickups by default unless completed is supplied in the query or body. Default sort is date desc, sender city asc, sender address1 asc. predefinedRoute.id eq/neq resolves a tenant predefined route and matches sender address city OR ZIP before counting and pagination.",
+        "description": "Accepted filter fields: branch.code, branch.id, branch.name, comments.description, comments.purpose, comments.quantity, comments.unit, completed, completedAt, completedBy.id, completedBy.name, createdAt, createdBy.id, createdBy.name, dailyRoute.date, dailyRoute.driver.id, dailyRoute.helpers.id, dailyRoute.id, dailyRoute.supervisor.id, dailyRoute.vehicle.id, date, employee.id, employee.name, id, legacySyncError, legacySyncStatus, legacySyncedAt, orderNumber, predefinedRoute.id, purpose, receivers.address.address1, receivers.address.address2, receivers.address.apartment, receivers.address.city, receivers.address.country, receivers.address.state, receivers.address.zipcode, receivers.addresses.address1, receivers.addresses.address2, receivers.addresses.apartment, receivers.addresses.city, receivers.addresses.country, receivers.addresses.state, receivers.addresses.zipcode, receivers.id, receivers.name, receivers.phone, receivers.phone1, receivers.phone2, receivers.phones.isPrimary, receivers.phones.number, receivers.phones.type, route.id, route.name, sector.id, sector.name, sender.address.address1, sender.address.address2, sender.address.apartment, sender.address.city, sender.address.country, sender.address.state, sender.address.zipcode, sender.addresses.address1, sender.addresses.address2, sender.addresses.apartment, sender.addresses.city, sender.addresses.country, sender.addresses.state, sender.addresses.zipcode, sender.id, sender.name, sender.phone, sender.phone1, sender.phone2, sender.phones.isPrimary, sender.phones.number, sender.phones.type, updatedAt, updatedBy.id, updatedBy.name.\nAccepted sort fields: branch.code, branch.id, branch.name, comments.description, comments.purpose, comments.quantity, comments.unit, completed, completedAt, completedBy.id, completedBy.name, createdAt, createdBy.id, createdBy.name, dailyRoute.date, dailyRoute.driver.id, dailyRoute.helpers.id, dailyRoute.id, dailyRoute.supervisor.id, dailyRoute.vehicle.id, date, employee.id, employee.name, id, legacySyncError, legacySyncStatus, legacySyncedAt, orderNumber, predefinedRoute.id, purpose, receivers.address.address1, receivers.address.address2, receivers.address.apartment, receivers.address.city, receivers.address.country, receivers.address.state, receivers.address.zipcode, receivers.addresses.address1, receivers.addresses.address2, receivers.addresses.apartment, receivers.addresses.city, receivers.addresses.country, receivers.addresses.state, receivers.addresses.zipcode, receivers.id, receivers.name, receivers.phone, receivers.phone1, receivers.phone2, receivers.phones.isPrimary, receivers.phones.number, receivers.phones.type, route.id, route.name, sector.id, sector.name, sender.address.address1, sender.address.address2, sender.address.apartment, sender.address.city, sender.address.country, sender.address.state, sender.address.zipcode, sender.addresses.address1, sender.addresses.address2, sender.addresses.apartment, sender.addresses.city, sender.addresses.country, sender.addresses.state, sender.addresses.zipcode, sender.id, sender.name, sender.phone, sender.phone1, sender.phone2, sender.phones.isPrimary, sender.phones.number, sender.phones.type, updatedAt, updatedBy.id, updatedBy.name.\nUse route.id with operator neq and a JSON null value to select appointments on a daily route, including ObjectID assignments without a route name.\ncanViewPickup permits all tenant appointments; canViewAssignedAppointments permits only the authenticated employee pickup routes. Advanced search for pickups with nested AND/OR filter groups in the request body (Stripe-style search). Returns incomplete pickups by default unless completed is supplied in the query or body. Default sort is date desc, sender city asc, sender address1 asc. predefinedRoute.id eq/neq resolves a tenant predefined route and matches sender address city, exact ZIP, or inclusive ZIP range before counting and pagination.",
         "parameters": [
           {
             "description": "1-based page number",
@@ -39531,7 +39720,7 @@
     },
     "/pickups/sync/search": {
       "post": {
-        "description": "Accepted filter fields: branch.code, branch.id, branch.name, comments.description, comments.purpose, comments.quantity, comments.unit, completed, completedAt, completedBy.id, createdAt, createdBy.id, createdBy.name, dailyRoute.date, dailyRoute.driver.id, dailyRoute.helpers.id, dailyRoute.id, dailyRoute.supervisor.id, dailyRoute.vehicle.id, date, employee.id, employee.name, id, legacySyncStatus, orderNumber, predefinedRoute.id, purpose, receivers.address.address1, receivers.address.address2, receivers.address.apartment, receivers.address.city, receivers.address.country, receivers.address.state, receivers.address.zipcode, receivers.addresses.address1, receivers.addresses.address2, receivers.addresses.apartment, receivers.addresses.city, receivers.addresses.country, receivers.addresses.state, receivers.addresses.zipcode, receivers.id, receivers.name, receivers.phone, receivers.phone1, receivers.phone2, receivers.phones.isPrimary, receivers.phones.number, receivers.phones.type, route.id, route.name, sector.id, sector.name, sender.address.address1, sender.address.address2, sender.address.apartment, sender.address.city, sender.address.country, sender.address.state, sender.address.zipcode, sender.addresses.address1, sender.addresses.address2, sender.addresses.apartment, sender.addresses.city, sender.addresses.country, sender.addresses.state, sender.addresses.zipcode, sender.id, sender.name, sender.phone, sender.phone1, sender.phone2, sender.phones.isPrimary, sender.phones.number, sender.phones.type, updatedAt, updatedBy.id, updatedBy.name.\nSame filters, pagination and assigned-route authorization as POST /pickups/search. Each item includes its opaque revision, avoiding per-pickup detail requests. Does not change ordinary search responses.",
+        "description": "Accepted filter fields: branch.code, branch.id, branch.name, comments.description, comments.purpose, comments.quantity, comments.unit, completed, completedAt, completedBy.id, completedBy.name, createdAt, createdBy.id, createdBy.name, dailyRoute.date, dailyRoute.driver.id, dailyRoute.helpers.id, dailyRoute.id, dailyRoute.supervisor.id, dailyRoute.vehicle.id, date, employee.id, employee.name, id, legacySyncError, legacySyncStatus, legacySyncedAt, orderNumber, predefinedRoute.id, purpose, receivers.address.address1, receivers.address.address2, receivers.address.apartment, receivers.address.city, receivers.address.country, receivers.address.state, receivers.address.zipcode, receivers.addresses.address1, receivers.addresses.address2, receivers.addresses.apartment, receivers.addresses.city, receivers.addresses.country, receivers.addresses.state, receivers.addresses.zipcode, receivers.id, receivers.name, receivers.phone, receivers.phone1, receivers.phone2, receivers.phones.isPrimary, receivers.phones.number, receivers.phones.type, route.id, route.name, sector.id, sector.name, sender.address.address1, sender.address.address2, sender.address.apartment, sender.address.city, sender.address.country, sender.address.state, sender.address.zipcode, sender.addresses.address1, sender.addresses.address2, sender.addresses.apartment, sender.addresses.city, sender.addresses.country, sender.addresses.state, sender.addresses.zipcode, sender.id, sender.name, sender.phone, sender.phone1, sender.phone2, sender.phones.isPrimary, sender.phones.number, sender.phones.type, updatedAt, updatedBy.id, updatedBy.name.\nAccepted sort fields: branch.code, branch.id, branch.name, comments.description, comments.purpose, comments.quantity, comments.unit, completed, completedAt, completedBy.id, completedBy.name, createdAt, createdBy.id, createdBy.name, dailyRoute.date, dailyRoute.driver.id, dailyRoute.helpers.id, dailyRoute.id, dailyRoute.supervisor.id, dailyRoute.vehicle.id, date, employee.id, employee.name, id, legacySyncError, legacySyncStatus, legacySyncedAt, orderNumber, predefinedRoute.id, purpose, receivers.address.address1, receivers.address.address2, receivers.address.apartment, receivers.address.city, receivers.address.country, receivers.address.state, receivers.address.zipcode, receivers.addresses.address1, receivers.addresses.address2, receivers.addresses.apartment, receivers.addresses.city, receivers.addresses.country, receivers.addresses.state, receivers.addresses.zipcode, receivers.id, receivers.name, receivers.phone, receivers.phone1, receivers.phone2, receivers.phones.isPrimary, receivers.phones.number, receivers.phones.type, route.id, route.name, sector.id, sector.name, sender.address.address1, sender.address.address2, sender.address.apartment, sender.address.city, sender.address.country, sender.address.state, sender.address.zipcode, sender.addresses.address1, sender.addresses.address2, sender.addresses.apartment, sender.addresses.city, sender.addresses.country, sender.addresses.state, sender.addresses.zipcode, sender.id, sender.name, sender.phone, sender.phone1, sender.phone2, sender.phones.isPrimary, sender.phones.number, sender.phones.type, updatedAt, updatedBy.id, updatedBy.name.\nSame filters, pagination and assigned-route authorization as POST /pickups/search. Each item includes its opaque revision, avoiding per-pickup detail requests. Does not change ordinary search responses.",
         "parameters": [
           {
             "description": "Completed status",
@@ -40341,7 +40530,7 @@
         ]
       },
       "post": {
-        "description": "Requires predefined_route create permission. Send name and comma-separated content; the API preserves mixed entry order and derives read-only cities and zipcodes arrays.",
+        "description": "Requires predefined_route create permission. Send name and comma-separated content; the API preserves mixed entry order and derives read-only cities, zipcodes, and zipcodeRanges arrays. ZIP ranges use NNNNN-NNNNN.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -40646,7 +40835,7 @@
         ]
       },
       "put": {
-        "description": "Requires predefined_route update permission. Send name and mixed city/ZIP content; cities and zipcodes are derived by the API.",
+        "description": "Requires predefined_route update permission. Send name and mixed city/ZIP/ZIP-range content; cities, zipcodes, and zipcodeRanges are derived by the API.",
         "parameters": [
           {
             "description": "Predefined route ID",

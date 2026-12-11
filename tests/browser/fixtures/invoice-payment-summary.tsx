@@ -18,6 +18,7 @@ declare global {
       paymentSummary?: InvoicePaymentSummary;
       payment: number;
       balance: number;
+      discount?: number;
       paidStatus: string;
       hasAccountingEntries?: boolean;
       canDelete?: boolean;
@@ -43,7 +44,7 @@ function Fixture() {
     paymentLocation: "usa",
     paidStatus: state.paidStatus,
     cost: 1000,
-    discount: 0,
+    discount: state.discount ?? 0,
     amountPaid: state.payment,
     balance: state.balance,
     paymentSummary: state.paymentSummary,

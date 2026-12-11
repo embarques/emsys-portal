@@ -100,8 +100,6 @@ export type CustomerAuditActor = {
 export type Customer = ApiTableRecord & {
   version?: string;
   id: string;
-  /** Legacy numeric customer ID from the EMSYS API. */
-  oldID: number | null;
   name: string;
   customerType: number | null;
   phones: RecordPhone[];
@@ -113,7 +111,6 @@ export type Customer = ApiTableRecord & {
   notes: string;
   /** Stored customer balance returned by the API; the portal does not derive it from accounting records. */
   accountBalance: number;
-  branch: CustomerBranch;
   createdBy: CustomerAuditActor | null;
   updatedBy: CustomerAuditActor | null;
   addresses: CustomerCoreAddress[];
@@ -171,7 +168,6 @@ export type CustomerAddressFormValues = {
 export type CustomerFormValues = {
   version?: string;
   id: string;
-  oldID: number | null;
   name: string;
   customerType: number | null;
   phones: RecordPhone[];
@@ -181,7 +177,6 @@ export type CustomerFormValues = {
   notes: string;
   /** Stored API `accountBalance`; display-only — not edited or derived in the portal. */
   accountBalance: number;
-  branch: CustomerBranch;
   addresses: CustomerCoreAddress[];
   receivers: string[];
   createdBy: CustomerAuditActor | null;
@@ -199,10 +194,6 @@ export function validateCustomerFormValues(values: CustomerFormValues): void {
 
   if (findDuplicateCustomerPhoneIndex(values.phones) >= 0) {
     throw new Error("Duplicate phone numbers are not allowed.");
-  }
-
-  if (!values.branch?.id || values.branch.id <= 0) {
-    throw new Error("branch is required.");
   }
 
   if (values.customerType !== CUSTOMER_TYPE_SENDER && values.customerType !== CUSTOMER_TYPE_RECEIVER) {
@@ -260,18 +251,9 @@ export function findDuplicateCustomerAddressIndex(addresses: CustomerCoreAddress
   return -1;
 }
 
-export type CustomerBranchFilter = number | "all";
-
 export type CustomerFilterState = {
   query: string;
   rows: TableFilterRowState[];
-};
-
-/** @deprecated Chip filters — use CustomerFilterState.rows instead. */
-export type CustomerLegacyChipFilterState = {
-  query: string;
-  branch: CustomerBranchFilter;
-  customerType: number | "all";
 };
 
 /** Matches GET /customers filter operators from the API spec. */
@@ -285,7 +267,6 @@ export type CustomerSearchField =
   | "IDNumber"
   | "address.address1"
   | "customerType"
-  | "branch.id"
   | "createdAt"
   | "updatedAt"
   | "createdBy.name"
@@ -303,7 +284,6 @@ export type CustomerListParams = {
   sort?: ApiListSortInput;
   search?: CustomerSearchFilter;
   filterRows?: TableFilterRowState[];
-  branch?: CustomerBranchFilter;
   customerType?: number | "all";
   /** Override the OR fields used for an unscoped bar search (defaults to CUSTOMER_BAR_OR_SEARCH_FIELDS). */
   orFields?: readonly string[];
@@ -318,11 +298,6 @@ export const DEFAULT_CUSTOMER_LIST_PARAMS = {
 
 /** Customers directory table opens newest-first; pickers keep `DEFAULT_CUSTOMER_LIST_PARAMS.sort`. */
 export const DEFAULT_CUSTOMER_DIRECTORY_SORT = "createdAt:desc";
-
-const BRANCH_ID_TO_PORTAL: Record<number, CustomerPortalBranch> = {
-  1: "usa",
-  2: "dr",
-};
 
 const BRANCH_CODE_TO_PORTAL: Record<string, CustomerPortalBranch> = {
   NY: "usa",
@@ -409,7 +384,7 @@ export function normalizeCustomerType(value: number | null | undefined): number 
 
 export function normalizeCustomerFormValues(values: CustomerFormValues): CustomerFormValues {
   return {
-    ...applyCustomerTypeBranch({
+    ...applyCustomerTypeCountry({
       ...values,
       active: true,
       customerType: normalizeCustomerType(values.customerType),
@@ -453,11 +428,6 @@ function comparableCustomerFormValues(values: CustomerFormValues) {
     IDNumber: normalized.IDNumber.trim(),
     notes: normalized.notes.trim(),
     accountBalance: normalized.accountBalance,
-    branch: {
-      id: normalized.branch.id,
-      name: normalized.branch.name.trim(),
-      code: normalized.branch.code.trim(),
-    },
     addresses: normalizeCustomerAddresses(normalized.addresses)
       .filter(coreAddressHasContent)
       .map(comparableCustomerAddress),
@@ -637,36 +607,42 @@ export function getDefaultCustomerTypeForBranchCode(code: string | null | undefi
     : CUSTOMER_TYPE_SENDER;
 }
 
+/** @deprecated Prefer getDefaultCountryForCustomerType — portal branch is not stored on customers. */
 export function getDefaultCountryForPortalBranch(portal: CustomerPortalBranch): string {
   return portal === "dr" ? "DO" : "US";
 }
 
-export function applyCustomerTypeBranch(values: CustomerFormValues): CustomerFormValues {
-  const portal = getPortalBranchForCustomerType(values.customerType);
-  const branch = createCustomerBranchFromPortal(portal);
-  const defaultCountry = getDefaultCountryForPortalBranch(portal);
+/** Sender → US; receiver → DO. */
+export function getDefaultCountryForCustomerType(customerType: number | null | undefined): string {
+  return isCustomerReceiverType(customerType) ? "DO" : "US";
+}
+
+/** Apply address country defaults from customerType (no customer branch). */
+export function applyCustomerTypeCountry(values: CustomerFormValues): CustomerFormValues {
+  const defaultCountry = getDefaultCountryForCustomerType(values.customerType);
 
   return {
     ...values,
-    branch,
     addresses: values.addresses.map((entry) => ({ ...entry, country: defaultCountry })),
   };
+}
+
+/** @deprecated Use applyCustomerTypeCountry. */
+export function applyCustomerTypeBranch(values: CustomerFormValues): CustomerFormValues {
+  return applyCustomerTypeCountry(values);
 }
 
 export function createEmptyCustomerForm(
   customerType: number = CUSTOMER_TYPE_SENDER,
 ): CustomerFormValues {
   const normalizedType = normalizeCustomerType(customerType);
-  const portal = getPortalBranchForCustomerType(normalizedType);
-  const branch = createCustomerBranchFromPortal(portal);
   const address = createEmptyCustomerCoreAddress(
-    getDefaultCountryForPortalBranch(portal),
+    getDefaultCountryForCustomerType(normalizedType),
     true,
   );
 
   return {
     id: "",
-    oldID: null,
     name: "",
     customerType: normalizedType,
     phones: createDefaultRecordPhones(),
@@ -675,7 +651,6 @@ export function createEmptyCustomerForm(
     IDNumber: "",
     notes: "",
     accountBalance: 0,
-    branch,
     addresses: [address],
     receivers: [],
     createdBy: null,
@@ -746,22 +721,16 @@ export function getCustomerSearchSort(
       return `IDNumber:${direction}`;
     case "customerType":
       return `customerType:${direction}`;
-    case "branch.id":
-      return `branch.id:${direction}`;
     default:
       return `name:${direction}`;
   }
 }
 
-export function getCustomerPortalBranch(customer: Pick<Customer, "branch" | "addresses">): CustomerPortalBranch {
-  if (BRANCH_ID_TO_PORTAL[customer.branch.id]) {
-    return BRANCH_ID_TO_PORTAL[customer.branch.id];
-  }
-
-  const code = customer.branch.code.trim().toUpperCase();
-  if (code && BRANCH_CODE_TO_PORTAL[code]) {
-    return BRANCH_CODE_TO_PORTAL[code];
-  }
+/** Resolve a portal branch label from address country / customer type (customers no longer store branch). */
+export function getCustomerPortalBranch(
+  customer: Pick<Customer, "customerType" | "addresses">,
+): CustomerPortalBranch {
+  if (isCustomerReceiverType(customer.customerType)) return "dr";
 
   const country = getCustomerPrimaryCoreAddress(customer).country.trim().toUpperCase();
   if (country === "DO" || country === "DR") {
@@ -854,7 +823,6 @@ export function customerToFormValues(customer: Customer): CustomerFormValues {
   return normalizeCustomerFormValues({
     version: customer.version,
     id: customer.id,
-    oldID: customer.oldID,
     name: customer.name,
     customerType: customer.customerType,
     phones: customer.phones.map((phone) => ({ ...phone })),
@@ -863,7 +831,6 @@ export function customerToFormValues(customer: Customer): CustomerFormValues {
     IDNumber: customer.IDNumber,
     notes: customer.notes,
     accountBalance: customer.accountBalance,
-    branch: { ...customer.branch },
     addresses: customer.addresses.map((entry) => ({ ...entry })),
     receivers: [...customer.receivers],
     createdBy: customer.createdBy ? { ...customer.createdBy } : null,

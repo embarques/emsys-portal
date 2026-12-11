@@ -99,6 +99,18 @@ Write payload builders live in `src/lib/api/payloads.ts` and each feature's `src
 
 Run `npm run test:unit` for unit tests and `npm run test:browser` for all local browser fixtures. The browser fixtures require Chromium (`npx playwright install chromium`) and use fixture data. `npm run test:keyboard` runs the two focused keyboard test files.
 
+### Barcode route unassignment
+
+Use a loopback API backed by a disposable test company and an existing assignable RD delivery route. Set `EMSYS_TOKEN` for a fixture operator with route view, labels create/view/update/delete, and direct-edit permission. Set `EMSYS_BARCODE_ROUTE_DENIED_TOKEN` for a different fixture operator who can view the barcode but lacks labels update or direct-edit permission. The run checks 403 and unchanged assignment for the restricted operator, checks a successful clear and fresh readback for both methods, then verifies fixture cleanup.
+
+```bash
+npm run simulate:logistics -- --verify-barcode-unassign --bearer \
+  --base-url http://127.0.0.1:8080/v1 --company '<fixture-company-id>' \
+  --daily-route-id '<fixture-daily-route-id>'
+```
+
+Run the focused Portal permission fixture with `node --test tests/browser/barcode-route-unassign.test.mjs`.
+
 ## Playwright integration tests
 
 Playwright integration tests use an EMSYS dev session and an approved non-production EMSYS API.

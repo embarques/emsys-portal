@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import {
+  Copy,
   KeyRound,
   Plus,
   Shield,
@@ -22,6 +23,10 @@ import {
   DirectoryInsightsToggle,
 } from "@/components/app-shell/directory-insights-flip";
 
+import {
+  TableSelectionActionItem,
+  TableSelectionActionsMenu,
+} from "@/components/app-shell/table-selection-actions-menu";
 import { TableSelectionToolbar } from "@/components/app-shell/table-selection-toolbar";
 import { TableSearchInput } from "@/components/app-shell/table-search-input";
 import { TableAdvancedFilterBuilder } from "@/components/app-shell/table-advanced-filter-builder";
@@ -31,6 +36,7 @@ import {
 } from "@/components/app-shell/table-directory-toolbar";
 import { useTranslation } from "@/lib/i18n";
 import { formatFormMutationError } from "@/lib/errors";
+import { formatRoleMutationConflict } from "@/lib/roles/format-role-mutation-error";
 import { useRoleFilterFields } from "@/lib/roles/hooks/use-role-filter-fields";
 import { countCompleteFilterRows } from "@/lib/table/filter-builder";
 import {
@@ -84,6 +90,7 @@ import {
   DEFAULT_ROLE_LIST_PARAMS,
   buildRoleListParams,
   createEmptyRoleForm,
+  roleToDuplicateFormValues,
   roleToFormValues,
   type Role,
   type RoleFilterState,
@@ -113,6 +120,7 @@ export function RolesWorkspace() {
   const [viewRole, setViewRole] = useState<Role | null>(null);
   const [formMode, setFormMode] = useState<"add" | "edit" | null>(null);
   const [editingRole, setEditingRole] = useState<Role | null>(null);
+  const [duplicateSourceRole, setDuplicateSourceRole] = useState<Role | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Role | Role[] | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -176,10 +184,11 @@ export function RolesWorkspace() {
     permissionCatalogQuery.isError,
   ]);
 
+  const formSourceRole = editingRole ?? duplicateSourceRole;
   const permissionCatalog = useMemo(() => {
-    if (!editingRole) return basePermissionCatalog;
-    return mergePermissionCatalogEntries(basePermissionCatalog, editingRole.permissions);
-  }, [basePermissionCatalog, editingRole]);
+    if (!formSourceRole) return basePermissionCatalog;
+    return mergePermissionCatalogEntries(basePermissionCatalog, formSourceRole.permissions);
+  }, [basePermissionCatalog, formSourceRole]);
   const isSaving =
     createRoleMutation.isPending ||
     updateRoleMutation.isPending ||
@@ -223,6 +232,7 @@ export function RolesWorkspace() {
       return;
     }
     setEditingRole(null);
+    setDuplicateSourceRole(null);
     setFormMode("add");
     setFormError(null);
   }
@@ -240,8 +250,35 @@ export function RolesWorkspace() {
       return;
     }
     setEditingRole(role);
+    setDuplicateSourceRole(null);
     setFormMode("edit");
     setViewRole(null);
+    setFormError(null);
+  }
+
+  function openDuplicateForm(role: Role) {
+    if (isDesktopTabs) {
+      setViewRole(null);
+      openFormTab({
+        feature: "roles",
+        baseHref: "/roles",
+        mode: "add",
+        duplicateFromRoleId: role.roleId,
+        label: t("roles.actions.duplicateNamed", { name: role.name }),
+      });
+      return;
+    }
+    setEditingRole(null);
+    setDuplicateSourceRole(role);
+    setFormMode("add");
+    setViewRole(null);
+    setFormError(null);
+  }
+
+  function closeRoleForm() {
+    setFormMode(null);
+    setEditingRole(null);
+    setDuplicateSourceRole(null);
     setFormError(null);
   }
 
@@ -252,8 +289,7 @@ export function RolesWorkspace() {
       if (formMode === "edit" && editingRole) {
         if (areRoleFormValuesEquivalent(values, roleToFormValues(editingRole))) {
           notifySuccess(t("common.form.noChanges"));
-          setFormMode(null);
-          setEditingRole(null);
+          closeRoleForm();
           return;
         }
 
@@ -267,12 +303,14 @@ export function RolesWorkspace() {
         notifyAdded(t("roles.entity"), nextRole.name);
       }
 
-      setFormMode(null);
-      setEditingRole(null);
-      setFormError(null);
+      closeRoleForm();
       setPage(1);
     } catch (mutationError) {
-      setFormError(formatFormMutationError(mutationError, t));
+      setFormError(
+        formatFormMutationError(mutationError, t, {
+          formatConflict: (error) => formatRoleMutationConflict(error, t),
+        }),
+      );
     }
   }
 
@@ -476,6 +514,7 @@ export function RolesWorkspace() {
         onPageChange={setPage}
         onOpen={setViewRole}
         onEdit={openEditForm}
+        onDuplicate={openDuplicateForm}
         onDelete={(roleOrRoles) => {
           setFormError(null);
           setDeleteTarget(roleOrRoles);
@@ -537,6 +576,20 @@ export function RolesWorkspace() {
           deleteDisabled={
             isSaving || roles.some((role) => selectedIds.includes(role.roleId) && role.systemRole)
           }
+          actions={
+            <TableSelectionActionsMenu hidden={selectedIds.length !== 1}>
+              <TableSelectionActionItem
+                disabled={addDisabled}
+                onSelect={() => {
+                  const role = pageRoles.find((entry) => entry.roleId === selectedIds[0]);
+                  if (role) openDuplicateForm(role);
+                }}
+              >
+                <Copy className="size-4" />
+                {t("roles.actions.duplicate")}
+              </TableSelectionActionItem>
+            </TableSelectionActionsMenu>
+          }
         />
 
         {rolesQuery.isLoading ? (
@@ -596,6 +649,8 @@ export function RolesWorkspace() {
           if (!open) setViewRole(null);
         }}
         onEdit={openEditForm}
+        onDuplicate={openDuplicateForm}
+        duplicateDisabled={addDisabled}
         onDelete={(role) => {
           setFormError(null);
           setViewRole(null);
@@ -606,35 +661,47 @@ export function RolesWorkspace() {
       <Sheet
         open={formMode !== null}
         onOpenChange={(open) => {
-          if (!open) {
-            setFormMode(null);
-            setFormError(null);
-          }
+          if (!open) closeRoleForm();
         }}
       >
         <SheetContent className="flex w-full max-w-full flex-col p-0 sm:w-[560px] sm:max-w-[90vw]">
           <SheetHeader className="shrink-0 border-b bg-primary px-6 py-5 pr-16 text-primary-foreground sm:bg-background sm:text-foreground">
             <SheetTitle>
-              {formMode === "edit" ? t("roles.form.editTitle") : t("roles.form.addTitle")}
+              {formMode === "edit"
+                ? t("roles.form.editTitle")
+                : duplicateSourceRole
+                  ? t("roles.form.duplicateTitle")
+                  : t("roles.form.addTitle")}
             </SheetTitle>
             <SheetDescription>
-              {formMode === "edit" ? t("roles.form.editDescription") : t("roles.form.addDescription")}
+              {formMode === "edit"
+                ? t("roles.form.editDescription")
+                : duplicateSourceRole
+                  ? t("roles.form.duplicateDescription", { name: duplicateSourceRole.name })
+                  : t("roles.form.addDescription")}
             </SheetDescription>
           </SheetHeader>
           <RoleForm
-            key={editingRole?.roleId ?? "new"}
+            key={
+              editingRole?.roleId
+                ?? (duplicateSourceRole ? `duplicate-${duplicateSourceRole.roleId}` : "new")
+            }
             initialValues={
-              formMode === "edit" && editingRole ? roleToFormValues(editingRole) : createEmptyRoleForm()
+              formMode === "edit" && editingRole
+                ? roleToFormValues(editingRole)
+                : duplicateSourceRole
+                  ? roleToDuplicateFormValues(
+                      duplicateSourceRole,
+                      t("roles.form.duplicateName", { name: duplicateSourceRole.name }),
+                    )
+                  : createEmptyRoleForm()
             }
             permissionCatalog={permissionCatalog}
             error={formError}
             isSubmitting={isSaving || permissionCatalogQuery.isLoading}
             submitLabel={formMode === "edit" ? t("common.actions.saveChanges") : t("roles.actions.add")}
             onSubmit={saveRole}
-            onCancel={() => {
-              setFormMode(null);
-              setFormError(null);
-            }}
+            onCancel={closeRoleForm}
           />
         </SheetContent>
       </Sheet>

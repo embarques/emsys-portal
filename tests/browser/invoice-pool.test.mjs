@@ -134,10 +134,10 @@ test("user selection is separate from generation and does not require an employe
  } finally { await page.close(); }
 });
 
-test("Assign invoices navigation labels resolve in both supported languages", async () => {
- for (const [locale,label] of [["en","Assign invoices"],["es","Asignar facturas"]]) {
+test("Invoice items navigation labels resolve in both supported languages", async () => {
+ for (const [locale,label] of [["en","Invoice items"],["es","Artículos de factura"]]) {
   const catalog = JSON.parse(await readFile(`src/locales/${locale}/navigation.json`,"utf8"));
-  assert.equal(catalog.items.reservedInvoices,label);
+  assert.equal(catalog.items.items,label);
  }
 });
 
