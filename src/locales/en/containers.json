@@ -108,7 +108,8 @@
     "validation": {
       "bookingRequired": "Enter a booking number.",
       "costInvalid": "Cost must be a valid number greater than or equal to 0.",
-      "namePreRequired": "Enter the container prefix (number before the year)."
+      "namePreRequired": "Enter the container prefix before the year suffix.",
+      "namePreInvalid": "Use only letters A–Z and digits 0–9 in the prefix."
     },
     "design": {
       "container": "Enter the container prefix and booking. The full code is composed by the API.",

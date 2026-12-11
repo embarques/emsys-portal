@@ -108,7 +108,8 @@
     "validation": {
       "bookingRequired": "Ingrese un número de reserva.",
       "costInvalid": "El costo debe ser un número válido mayor o igual a 0.",
-      "namePreRequired": "Ingrese el prefijo del contenedor (número antes del año)."
+      "namePreRequired": "Ingrese el prefijo del contenedor antes del sufijo del año.",
+      "namePreInvalid": "Use solo letras de la A a la Z y dígitos del 0 al 9 en el prefijo."
     },
     "design": {
       "container": "Ingrese el prefijo del contenedor y el booking. La API compone el código completo.",

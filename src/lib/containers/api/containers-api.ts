@@ -94,7 +94,6 @@ type ApiContainerWritePayload = {
   cost?: number;
   departureDate?: string;
   arrivalDate?: string;
-  id?: number;
 };
 
 type ApiMutationEnvelope<T = unknown> = PaginatedApiEnvelope<T> & {
@@ -228,10 +227,7 @@ function normalizePaginatedContainers(payload: PaginatedApiEnvelope<unknown[]>):
   };
 }
 
-function buildContainerWritePayload(
-  values: ContainerFormValues,
-  options: { containerId?: number } = {},
-): ApiContainerWritePayload {
+function buildContainerWritePayload(values: ContainerFormValues): ApiContainerWritePayload {
   validateContainerFormValues(values);
 
   const containerNumber = values.containerNumber.trim().toUpperCase();
@@ -245,10 +241,6 @@ function buildContainerWritePayload(
     namePre: values.namePre.trim(),
     bookingNumber: values.bookingNumber.trim(),
   };
-
-  if (options.containerId) {
-    payload.id = options.containerId;
-  }
 
   // Keep full name on update when the API still accepts it as a repair path.
   if (values.name.trim()) {
@@ -404,7 +396,7 @@ export async function updateContainer(
   const numericId = parseContainerPathId(containerId);
   const response = await apiClient.put<ApiMutationEnvelope<unknown>>(
     `${API_ENDPOINTS.CONTAINERS}/${numericId}`,
-    buildContainerWritePayload(values, { containerId: numericId }),
+    buildContainerWritePayload(values),
   );
 
   assertMutationSuccess(response, translateCurrent("containers.errors.updateFailed"));

@@ -3,7 +3,8 @@
 Import each Tenares shipping-container row into the tenant `containers`
 collection for the company cutover.
 
-Source: `GET /api/containers/list/paginated/` (Tenares ExtJS list).  
+Source: `GET /api/containers/list/paginated/` (Tenares ExtJS list).
+
 Target: EMSYS container document / `GET|POST|PUT /v1/containers` (`emsys-api`).
 
 Portal model reference: `src/lib/containers/types.ts`, adapters in
@@ -37,14 +38,22 @@ value or `0` and let EMSYS allocate forward.
 
 ## Identity and upsert key
 
-| Decision | Rule |
-| --- | --- |
-| Preferred | Preserve legacy numeric `id` as EMSYS container `id` when the import path allows explicit ids. Invoices/barcodes/deliveries reference `container.id`. |
-| Fallback | If the API always allocates a new id, store `legacyContainerId = <legacy id>` and keep an old→new map for later migrations. |
-| Re-run | Upsert by preserved `id` **or** by `legacyContainerId`. Never insert a second container for the same legacy id. |
-| Name uniqueness | `name` (e.g. `92-26`) must be unique per tenant after import. |
+Preserve each source container's numeric ID as MongoDB `_id` in a fresh or
+reconciled tenant. The API exposes this ID as `id`. Import containers first, then
+store the same numeric ID in invoice, barcode, and delivery `container._id`
+references. Repeat the offline import by upserting on the same `_id`.
 
-Report colliding ids / duplicate designations before marking the company complete.
+Use a frozen extract and pause day-forward writes and legacy sync during the
+transfer. Compare source and target IDs and case-insensitive designations first.
+An overlapping ID is safe only when it identifies the same container. Stop for
+reconciliation if it belongs to a different container or if any designations
+collide. After import, run the API's company-scoped `db migrate` to install the
+unique name index and backfill canonical fields.
+
+If IDs cannot be preserved, plan a separate cutover using a durable map keyed by
+company, source system, and legacy container ID. Every dependent importer and
+ongoing legacy sync must resolve that map before writing references. This guide
+rehearses the ID-preserving path.
 
 ## Identity code (`name`)
 
@@ -58,28 +67,28 @@ Legacy splits the code into three fields; EMSYS stores one composed `name`.
 
 ### Day-forward create (after cutover)
 
-- Client sends **`namePre`** only (the number/string before the hyphen).
+- The client sends the prefix as `namePre` using letters A–Z and digits 0–9.
 - API appends the system business-year suffix (`26` from `2026` in the API
   timezone) and stores `name = "{namePre}-{yy}"`.
-- Client must **not** invent the year; portal suggestion helpers are not the
-  source of truth.
+- The API supplies the year. Duplicate designations return a conflict after the
+  tenant name index is installed.
 - After create, staff may edit `namePre` and other mutable fields. On pre edit,
   the API keeps the **existing year suffix** from the stored `name` and
   rebuilds `name`. `barcodeSequence` / `deliverySequence` stay server-owned and
   are never client-overwritten on update.
 
-### Import create
+### Historical designation
 
-- Send full legacy `designation` as `name` (import override) so historical year
-  suffixes are preserved (do not re-stamp every 2025 box as `-26`).
-- Optionally also send `namePre` for validation; if both are present, `name`
-  wins when it matches `{pre}-{yy}`.
+For the offline import, copy the full legacy designation into `name` so historical
+year suffixes survive cutover. The API also accepts a full historical `name` on
+create, but it always allocates a new container ID and starts its own counters.
+Use the offline import when retaining a legacy ID or existing sequences.
 
 ## Required field map
 
 | Legacy (Tenares) | Target (EMSYS) | Rule |
 | --- | --- | --- |
-| `id` | `id` **or** `legacyContainerId` | See identity above. |
+| `id` | MongoDB `_id` (API `id`) | Preserve the numeric ID in the offline import. |
 | `designation` | `name` | Trim. Required for import. |
 | `designation_pre` | validate only | Must match prefix of `name` when both present. |
 | `year` | validate only | Must match suffix of `name` when both present. |
@@ -89,7 +98,7 @@ Legacy splits the code into three fields; EMSYS stores one composed `name`.
 | `trans_company` | `transportCompany` | Trim. Example `PORT-EX`. |
 | `broker` | `broker` | Trim; blank string → omit or `""`. |
 | `cost` | `cost` | Number. `0` may be stored or omitted. |
-| `departure_date` | `departureDate` | `YYYY-MM-DD` → `YYYY-MM-DDT00:00:00Z`. `null` → omit. |
+| `departure_date` | `departureDate` | Store the business date as a BSON date at UTC midnight. Omit null dates. |
 | `arrival_date` | `arrivalDate` | Same as departure. |
 | — | `itn` | Not on legacy list. Leave empty unless a richer legacy detail feed exists. |
 | — | `barcodeSequence` | See Sequences. |
@@ -119,8 +128,9 @@ rollout; API migrate promotes BSON aliases.
 | `barcodeSequence` | Per-container counter used when minting the next merchandise barcode piece for this box | Seed from the highest embedded piece sequence already issued for this container in legacy data. If unknown and no barcodes yet, `0`. Wrong seed → duplicate piece ids / wrong printed numbers. |
 | `deliverySequence` | Per-container counter for delivery numbers (e.g. `10-86-26`) | Seed from the highest delivery number sequence for this container. If unknown, `0` / let API reconcile. |
 
-After import, prefer the API tenant container migration / sequence reconciler so
-counts match barcode and delivery collections.
+After import, run the API tenant migration to reconcile both counters. If
+barcodes were skipped or deleted, a document count is only a lower bound. Retain
+the highest issued piece sequence from the source.
 
 Do **not** let portal or import jobs decrement sequences. Updates must preserve
 existing counters (API already ignores client sequence overwrites on PUT).
@@ -146,19 +156,18 @@ Legacy list row:
 }
 ```
 
-EMSYS write (import):
+EMSYS document for the offline import:
 
 ```json
 {
-  "id": 1418,
+  "_id": 1418,
   "name": "91-26",
-  "namePre": "91",
   "containerNumber": "SMLU-850830-9",
   "bookingNumber": "9339926-A",
   "sealNumber": "UL-788994-1",
   "transportCompany": "PORT-EX",
   "cost": 0,
-  "departureDate": "2026-12-07T00:00:00Z"
+  "departureDate": { "$date": "2026-12-07T00:00:00Z" }
 }
 ```
 
@@ -187,13 +196,13 @@ sequence counters.
 
 ## Validation checklist (dry-run)
 
-- [ ] Every row has non-empty `designation` / mappable `name`
+- [ ] Every designation matches the alphanumeric prefix and two-digit year format
 - [ ] `designation_pre` + `year` match `designation` when present
 - [ ] No duplicate `id` or `name` in the import set
 - [ ] `booking_number` present for rows that must be editable in the portal
 - [ ] Dates parse; nulls omitted
 - [ ] Sequence seeds ≥ max legacy piece / delivery usage per container
-- [ ] Old→new id map exported when ids cannot be preserved
+- [ ] Target IDs and case-insensitive names checked for collisions before import
 
 ## Post-import
 
@@ -203,7 +212,12 @@ sequence counters.
    API year suffix.
 4. Edit `namePre` on that container; confirm year suffix is unchanged and
    sequences are unchanged.
-5. Run API container field coverage / migrate if legacy aliases remain.
+5. Rerun the container field migration and confirm it changes zero records.
+6. Verify the next issued barcode and delivery sequences advance beyond their
+   historical values. Confirm the next new container ID exceeds the imported IDs.
+
+See `docs/operations/containers-name-pre-booking.md` in [API PR #435](https://github.com/embarques/emsys-api/pull/435/files)
+for the server-side checks.
 
 ## Out of scope
 

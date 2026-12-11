@@ -1,7 +1,7 @@
 "use client";
 
 import { Container, Ship } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { useFormEnterNavigation } from "@/hooks/use-form-enter-navigation";
 import { FormBody, FormFooter, FormSection } from "@/components/forms/form-shell";
@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { useTranslation } from "@/lib/i18n";
 import {
   createEmptyContainerForm,
+  isContainerNamePrefix,
   type ContainerFormValues,
 } from "@/lib/containers/types";
 
@@ -37,6 +38,9 @@ export function ContainerForm({
   const [values, setValues] = useState<ContainerFormValues>(initialValues ?? createEmptyContainerForm());
   const [validationError, setValidationError] = useState<string | null>(null);
   const handleEnterNavigation = useFormEnterNavigation();
+  const prefixHintId = useId();
+  const prefixErrorId = useId();
+  const prefixInvalid = validationError === "containers.form.validation.namePreInvalid";
 
   useEffect(() => {
     setValues(initialValues ?? createEmptyContainerForm());
@@ -50,17 +54,21 @@ export function ContainerForm({
 
   function getValidationError(): string | null {
     if (!values.namePre.trim()) {
-      return t("containers.form.validation.namePreRequired");
+      return "containers.form.validation.namePreRequired";
+    }
+
+    if (!isContainerNamePrefix(values.namePre)) {
+      return "containers.form.validation.namePreInvalid";
     }
 
     if (!values.bookingNumber.trim()) {
-      return t("containers.form.validation.bookingRequired");
+      return "containers.form.validation.bookingRequired";
     }
 
     if (values.cost.trim()) {
       const cost = Number(values.cost);
       if (!Number.isFinite(cost) || cost < 0) {
-        return t("containers.form.validation.costInvalid");
+        return "containers.form.validation.costInvalid";
       }
     }
 
@@ -106,13 +114,20 @@ export function ContainerForm({
                   value={values.namePre}
                   onChange={(event) => updateField("namePre", event.target.value)}
                   placeholder={t("containers.form.placeholders.namePre")}
+                  aria-invalid={prefixInvalid}
+                  aria-describedby={prefixInvalid ? `${prefixHintId} ${prefixErrorId}` : prefixHintId}
                   required
                 />
-                <p className="text-muted-foreground text-xs">
+                <p id={prefixHintId} className="text-muted-foreground text-xs">
                   {isEditing
                     ? t("containers.form.nameYearHintEdit", { year: values.nameYear || "—" })
                     : t("containers.form.nameYearHintCreate")}
                 </p>
+                {prefixInvalid ? (
+                  <p id={prefixErrorId} role="alert" className="text-destructive text-sm">
+                    {t("containers.form.validation.namePreInvalid")}
+                  </p>
+                ) : null}
               </div>
 
               <div className="space-y-1">
@@ -230,7 +245,7 @@ export function ContainerForm({
       </FormBody>
 
       <FormFooter
-        error={validationError ?? externalError}
+        error={prefixInvalid ? null : validationError ? t(validationError) : externalError}
         submitLabel={submitLabel}
         isSubmitting={isSubmitting}
         onCancel={onCancel}

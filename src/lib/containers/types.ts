@@ -102,6 +102,10 @@ export const CONTAINER_SEARCH_OPERATORS: { value: ContainerSearchOperator; label
 
 const CONTAINER_NAME_PATTERN = /^([A-Za-z0-9]+)-(\d{2})$/;
 
+export function isContainerNamePrefix(value: string): boolean {
+  return /^[A-Za-z0-9]+$/.test(value.trim());
+}
+
 export function parseContainerName(name: string): { namePre: string; nameYear: string } {
   const trimmed = name.trim();
   const match = CONTAINER_NAME_PATTERN.exec(trimmed);
@@ -204,6 +208,10 @@ export function toApiDate(value: string): string {
 export function validateContainerFormValues(values: ContainerFormValues): void {
   if (!values.namePre.trim()) {
     throw new Error(translateCurrent("containers.errors.namePreRequired"));
+  }
+
+  if (!isContainerNamePrefix(values.namePre)) {
+    throw new Error(translateCurrent("containers.form.validation.namePreInvalid"));
   }
 
   if (!values.bookingNumber.trim()) {
