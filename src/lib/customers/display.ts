@@ -201,10 +201,7 @@ export function formatPartyPhoneList(phones: CustomerPhone[]): string {
 }
 
 export function formatCustomerBranchLabel(customer: Customer): string {
-  const portalBranch = getCustomerPortalBranch(customer);
-  const branchLabel = getCustomerBranchLabel(portalBranch);
-  const details = [customer.branch.name, customer.branch.code].filter(Boolean).join(" · ");
-  return details ? `${branchLabel} (${details})` : branchLabel;
+  return getCustomerBranchLabel(getCustomerPortalBranch(customer));
 }
 
 export function formatReceiversSummary(customer: Pick<Customer, "receivers">): string {
@@ -246,8 +243,6 @@ export function customerMatchesQuery(customer: Customer, query: string): boolean
     customer.notes,
     String(customer.accountBalance),
     ...addressFields,
-    customer.branch.code,
-    customer.branch.name,
     clientType ? getClientTypeLabel(clientType) : "",
     customer.customerType != null ? String(customer.customerType) : "",
     ...customer.receivers,

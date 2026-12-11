@@ -5,7 +5,7 @@ const NUMERIC_OPERATORS = ["eq", "neq", "gte", "lte", "gt", "lt"] as const;
 const DATE_OPERATORS = ["eq", "neq", "gte", "lte"] as const;
 
 /**
- * Advanced filter fields for employees. `id`, `cost`, and `active` are coerced to
+ * Advanced filter fields for employees. `id` and `active` are coerced to
  * number/boolean in `expandEmployeeFilterNode` because the strict API requires JSON
  * numbers/booleans for those fields. Branch filtering uses `branch.code` (a string)
  * because employee records only carry `branch.code`, not `branch.id`.
@@ -101,13 +101,6 @@ export const EMPLOYEE_TABLE_FILTER_FIELDS: TableFilterFieldDefinition[] = [
     operators: ["eq", "neq"],
     valueType: "select",
     optionsSource: "branches",
-  },
-  {
-    field: "cost",
-    label: "Cost",
-    operators: [...NUMERIC_OPERATORS],
-    valueType: "text",
-    placeholder: "Enter amount…",
   },
   {
     field: "createdAt",

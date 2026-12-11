@@ -21,7 +21,7 @@ import type { PredefinedRoute } from "@/lib/predefined-routes/types";
 import { parseRouteCities } from "@/lib/predefined-routes/utils/route-cities";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { PERMISSIONS } from "@/lib/auth/permissions";
-import { isRouteZipCode } from "@/lib/orders/predefined-route-filter";
+import { isRouteZipEntry } from "@/lib/orders/predefined-route-filter";
 import { queryKeys } from "@/lib/query/query-keys";
 import { useCatalogBulkDelete } from "@/lib/table/hooks/use-catalog-bulk-delete";
 import { useCatalogTable } from "@/lib/table/hooks/use-catalog-table";
@@ -68,7 +68,7 @@ export function PredefinedRoutesWorkspace() {
       sortable: false,
       copyable: false,
       defaultWidth: 280,
-      renderCell: (item) => <PredefinedRouteCoverageCell entries={parseRouteCities(item.content).filter((entry) => !isRouteZipCode(entry))} />,
+      renderCell: (item) => <PredefinedRouteCoverageCell entries={parseRouteCities(item.content).filter((entry) => !isRouteZipEntry(entry))} />,
     },
     {
       id: "zipcodes",
@@ -76,7 +76,7 @@ export function PredefinedRoutesWorkspace() {
       sortable: false,
       copyable: false,
       defaultWidth: 240,
-      renderCell: (item) => <PredefinedRouteCoverageCell entries={parseRouteCities(item.content).filter(isRouteZipCode)} />,
+      renderCell: (item) => <PredefinedRouteCoverageCell entries={parseRouteCities(item.content).filter(isRouteZipEntry)} />,
     },
   ], [t]);
   const columnLayout = useColumnVisibility("predefined-routes-catalog-v1", columns);

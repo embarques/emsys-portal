@@ -59,7 +59,6 @@
     "address.city": "Ciudad",
     "address.state": "Estado",
     "address.country": "País",
-    "cost": "Costo",
     "totalLoanGiven": "Total de préstamos otorgados",
     "totalPaymentReceived": "Total de pagos recibidos",
     "loanAmountOwed": "Préstamo pendiente",
@@ -141,7 +140,6 @@
       "title": "Cargo",
       "startDate": "Fecha de inicio",
       "endDate": "Fecha de fin",
-      "cost": "Costo",
       "branch": "Sucursal",
       "address1": "Dirección línea 1",
       "address2": "Dirección línea 2",
@@ -260,10 +258,6 @@
           "label": "Sucursal",
           "placeholder": "Seleccionar sucursal…"
         }
-      },
-      "cost": {
-        "label": "Costo",
-        "placeholder": "Ingrese monto…"
       },
       "createdAt": {
         "label": "Creado el",

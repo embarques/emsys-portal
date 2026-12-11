@@ -31,8 +31,9 @@ const accounts = [
   { id: 2, name: "Expenses", displayName: "Expenses", type: "EXPENSE" },
   { id: 3, name: "Sales", displayName: "Sales", type: "REVENUE" },
   { id: 4, name: "Bank", displayName: "Bank", type: "BANK" },
-  { id: 5, name: "Settlement", displayName: "Settlement", type: "BANK" },
-  { id: 6, name: "Reserve", displayName: "Reserve", type: "BANK" },
+  { id: 5, name: "Settlement", displayName: "Settlement", type: "BANK", parentAccount: { id: 4, name: "Bank" } },
+  { id: 6, name: "Reserve", displayName: "Reserve", type: "BANK", parentAccount: { id: 4, name: "Bank" } },
+  { id: 7, name: "Operating", displayName: "Operating", type: "BANK", parentAccount: { id: 4, name: "Bank" } },
 ] as ChartAccount[];
 const paymentMethods = [{ id: 1, name: "CASH" }, { id: 2, name: "CHECK" }, { id: 3, name: "ZELLE" }];
 const statementDefaults = { date: "2026-10-10", branchId: 1, branchCode: "NY", branchName: "New York", currency: "USD", rate: 1 };
@@ -56,6 +57,9 @@ export function DailyIncomeFixture({ transaction = false }: { transaction?: bool
     transactionType: (document.documentElement.dataset.transactionType ?? "EXPENSE") as JournalTransactionType,
     amount: document.documentElement.dataset.transactionType === "INITIAL-PAYMENT" ? 0 : 25, refNumber: "", description: "", employeeId: 1, employeeName: "Maria",
     ...(document.documentElement.dataset.ready === "true" ? { invoiceId: "test-invoice", invoiceNumber: "80430", invoiceCost: 100, invoiceBalance: 100, inventoryDirection: "dispatched" as const, inventoryHolderEmployees: [{ id: 1, name: "Maria" }], inventoryItemId: "test-item", inventoryItemName: "Tape", inventoryQuantity: 1, inventoryUnitPrice: 25, inventoryTotal: 25 } : {}),
+    ...(document.documentElement.dataset.transactionType === "INITIAL-PAYMENT" && document.documentElement.dataset.ready === "true"
+      ? { invoiceResponsibility: { employee: { id: 1, name: "Maria" } } }
+      : {}),
     accountId: 2, accountName: "Expenses", sourceAccountId: 1, sourceAccountName: "Cash",
     paymentMethodId: 1, paymentMethodName: "CASH",
   }));
@@ -71,7 +75,7 @@ export function DailyIncomeFixture({ transaction = false }: { transaction?: bool
             const steps = getTransactionFormSteps(defaults.transactionType);
             setStep(steps[steps.indexOf(step ?? "assignment") + 1] ?? "review");
           }}
-          employees={[]} accounts={accounts} bankAccounts={[accounts[3]]} invoices={[]}
+          employees={defaults.transactionType === "INITIAL-PAYMENT" ? wizardEmployees : []} accounts={accounts} bankAccounts={[accounts[3]]} invoices={[]}
           paymentMethods={paymentMethods} statementBranchId={1} onSubmit={() => { setSubmitted((n) => n + 1); }}
         />
         <button id="save" form="transaction" type="submit">Save</button>
@@ -82,6 +86,11 @@ export function DailyIncomeFixture({ transaction = false }: { transaction?: bool
     </DailyIncomeProviders>
   );
 }
+
+const wizardEmployees = [
+  { ...createEmptyEmployeeForm(), id: 1, name: "Maria", department: "Office", title: "Clerk", active: true, branch: branches[0] },
+  { ...createEmptyEmployeeForm(), id: 2, name: "Rosa", department: "Office", title: "Clerk", active: true, branch: branches[0] },
+] as Employee[];
 
 const wizardInvoices = [{
   invoiceId: "inv-1", invoiceNumber: "80430", lineItems: [], cost: 200, discount: 20, amountPaid: 50, balance: 130,
@@ -94,9 +103,9 @@ export function DailyIncomeWizardFixture() {
   return (
     <DailyIncomeProviders>
       {/* Tab presentation uses flex-1/min-h-0; give the harness a definite box so type tiles lay out. */}
-      <div className="@container flex h-[720px] w-full min-w-[1100px] flex-col">
-        <AddTransactionWizard open presentation="tab" mode="add" employees={[{ ...createEmptyEmployeeForm(), id: 1, name: "Maria", department: "Office", title: "Clerk", active: true, branch: branches[0] } as Employee]}
-          statementBranchId={1} accounts={accounts} bankAccounts={[accounts[3], accounts[4], accounts[5]]} invoices={wizardInvoices} paymentMethods={wizardPaymentMethods} isSubmitting={false}
+      <div className="@container flex h-[720px] w-full min-w-0 flex-col">
+        <AddTransactionWizard open presentation="tab" mode="add" employees={wizardEmployees}
+          statementBranchId={1} accounts={accounts} bankAccounts={accounts.filter((account) => account.type === "BANK")} invoices={wizardInvoices} paymentMethods={wizardPaymentMethods} isSubmitting={false}
           onSubmit={async () => { setSubmitted(n => n + 1); }} onCancel={() => {}} />
       </div>
       <output id="submitted">{submitted}</output>

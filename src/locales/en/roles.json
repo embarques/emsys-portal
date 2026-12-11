@@ -5,7 +5,9 @@
     "updateFailed": "Unable to update role.",
     "deleteFailed": "Unable to delete role.",
     "readCreatedFailed": "Unable to read the created role.",
-    "readUpdatedFailed": "Unable to read the updated role."
+    "readUpdatedFailed": "Unable to read the updated role.",
+    "duplicateName": "A role with this name already exists. Choose a different name.",
+    "duplicatePermissions": "Another role already has this exact set of permissions. Change at least one permission, or edit that role instead."
   },
   "entity": "Role",
   "entityPlural": "roles",
@@ -18,6 +20,8 @@
     "add": "New role",
     "edit": "Edit role",
     "editNamed": "Edit {{name}}",
+    "duplicate": "Duplicate",
+    "duplicateNamed": "Duplicate {{name}}",
     "view": "View"
   },
   "stats": {
@@ -64,8 +68,11 @@
   "form": {
     "addTitle": "Add role",
     "editTitle": "Edit role",
+    "duplicateTitle": "Duplicate role",
     "addDescription": "Name the role and choose the permissions it should have.",
     "editDescription": "Update the role name and choose its permissions.",
+    "duplicateDescription": "Starting from {{name}}. Rename and change at least one permission before saving — roles cannot share the same permission set.",
+    "duplicateName": "{{name}} Copy",
     "notFound": "This role could not be found.",
     "loadError": "This role could not be loaded.",
     "sections": {

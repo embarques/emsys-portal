@@ -48,6 +48,7 @@ const WorkspaceTabPanel = memo(function WorkspaceTabPanel({ tab, active }: Works
               initialWizardStep={tab.form.initialWizardStep}
               focusBarcodeId={tab.form.focusBarcodeId}
               invoicePrefill={tab.form.invoicePrefill}
+              duplicateFromRoleId={tab.form.duplicateFromRoleId}
               formNonce={tab.form.formNonce}
               closeOnSave={tab.form.closeOnSave}
               journalBatch={tab.form.journalBatch}

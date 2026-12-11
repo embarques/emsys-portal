@@ -644,6 +644,7 @@ export function DailyIncomeTransactionForm({
       <SearchableSelect
         inlineOptionsLimit={activeStep && !debouncedInvoiceQuery ? QUICK_SELECT_OPTIONS_LIMIT : undefined}
         id="journal-invoice"
+        aria-invalid={!selectedInvoicePaidOff && Boolean(errors.invoiceId)}
         value={creatingDiscoveredInvoice ? CREATE_NEW_INVOICE_VALUE : (invoiceId ?? "")}
         onValueChange={(next) => {
           if (allowInvoiceDiscovery && next === CREATE_NEW_INVOICE_VALUE) {

@@ -18,7 +18,7 @@ before(async () => {
   const compiler = webpackPackage.webpack({
     mode: "development", devtool: false,
     plugins: [
-      new webpackPackage.webpack.DefinePlugin({ "process.env": JSON.stringify({ NODE_ENV: "development", NEXT_PUBLIC_PAYMENT_ACCOUNTS_ENABLED: process.env.NEXT_PUBLIC_PAYMENT_ACCOUNTS_ENABLED }) }),
+      new webpackPackage.webpack.DefinePlugin({ "process.env": JSON.stringify({ NODE_ENV: "development", NEXT_PUBLIC_INVENTORY_ENABLED: "true", NEXT_PUBLIC_PAYMENT_ACCOUNTS_ENABLED: process.env.NEXT_PUBLIC_PAYMENT_ACCOUNTS_ENABLED }) }),
       // The fixture is injected as one inline script, so lazy chunks cannot be fetched.
       new webpackPackage.webpack.optimize.LimitChunkCountPlugin({ maxChunks: 1 }),
     ],
@@ -63,52 +63,50 @@ function typeSelectorButton(page, key) {
   return page.locator(`[data-type-option][data-group="${key}"]`).filter({ visible: true }).first();
 }
 
-/** Income → Invoice Payment; flat root Invoice Surcharge | Invoice Discount. */
 async function chooseInvoiceTransactionType(page, type) {
   if (type === "PAYMENT" || type === "INITIAL-PAYMENT") {
     await typeSelectorButton(page, "income").click();
     await typeSelectorButton(page, "invoicePayment").click();
-    if (type === "INITIAL-PAYMENT") {
-      await page.locator("#journal-invoice").click();
-      await page.getByRole("option", { name: "accounting.dailyIncome.form.placeholders.createNewInvoice" }).click();
-    }
-  } else if (type === "SURCHARGE") {
-    await typeSelectorButton(page, "invoiceSurcharge").click();
-  } else if (type === "DISCOUNT") {
-    await typeSelectorButton(page, "invoiceDiscount").click();
   } else {
-    await typeSelectorButton(page, type).click();
+    await typeSelectorButton(page, type === "DISCOUNT" ? "invoiceDiscount" : "invoiceSurcharge").click();
   }
-  await page.locator("#journal-employee-source-employee").click();
-  await page.getByRole("radio", { name: /Maria/ }).click();
+  await assignToMaria(page);
+  if (type === "INITIAL-PAYMENT") {
+    await selectWizardInvoice(page, "accounting.dailyIncome.form.placeholders.createNewInvoice");
+  }
 }
 
-/** Cash/bank channel first; bank reveals `#journal-payment` for non-cash methods. */
+function wizardContinue(page) {
+  return page.getByTestId("transaction-wizard").locator('button[type="submit"][form]');
+}
+
+function wizardPrevious(page) {
+  return page.getByRole("button", { name: "common.actions.previous", exact: true });
+}
+
+async function selectWizardInvoice(page, name) {
+  await chooseWizardOption(page, "#journal-invoice", name);
+}
+
+async function chooseWizardOption(page, selector, name) {
+  const field = page.locator(selector);
+  await field.waitFor();
+  if (await field.getAttribute("role") === "radio") {
+    await page.locator(`[id^="${selector.slice(1)}"][role="radio"]`).filter({ hasText: name }).click();
+  } else {
+    await field.click();
+    await page.getByRole("option", { name }).click();
+  }
+}
+
 async function selectBankPaymentMethod(page, methodName) {
-  const bankChannel = page.locator("#journal-payment-channel-bank");
-  if (await bankChannel.count()) {
-    await bankChannel.click();
-  }
-  const payment = page.locator("#journal-payment");
-  await payment.waitFor();
-  await payment.click();
-  await page.getByRole("option", { name: methodName, exact: true }).click();
+  await page.locator("#journal-payment-channel-bank").click();
+  await chooseWizardOption(page, "#journal-payment", methodName);
 }
 
-/** Default assignee is creator; switch to employee (fixture auto-selects Maria). */
 async function assignToMaria(page) {
-  // Tab-presentation duplicates can leave zero-size clones; force the first control.
-  await page.locator("#journal-employee-source-employee").first().click({ force: true });
-  const employee = page.locator("#journal-employee").first();
-  await employee.waitFor({ state: "attached" });
-  if ((await employee.getAttribute("role")) === "radio") {
-    if ((await employee.getAttribute("aria-checked")) !== "true") {
-      await employee.click({ force: true });
-    }
-    return;
-  }
-  await employee.click({ force: true });
-  await page.getByRole("option", { name: /Maria/ }).click();
+  await page.locator("#journal-employee-source-employee").click();
+  await chooseWizardOption(page, "#journal-employee", /Maria/);
 }
 
 async function fixture(width = 1280, kind = "select", settings = {}) {
@@ -118,7 +116,7 @@ async function fixture(width = 1280, kind = "select", settings = {}) {
   await page.setContent('<div id="root"></div>');
   await page.evaluate((kind) => { document.documentElement.dataset.fixture = kind; }, kind);
   await page.evaluate((settings) => Object.assign(document.documentElement.dataset, settings), settings);
-  if (settings.styled) {
+  if (kind === "wizard" || settings.styled) {
     // Full Tailwind owns `.hidden` / `@2xl:` container variants. A blunt
     // `.hidden{display:none}` shim would keep type-selector tiles at 0×0.
     const cssPath = path.resolve("src/app/globals.css");
@@ -429,13 +427,15 @@ for (const width of [1280, 390]) {
       assert.equal(await page.locator("#journal-invoice-sender").textContent(), "Ana Sender");
       assert.equal(await page.locator("#journal-invoice-receiver").textContent(), "Luis Receiver");
       await page.locator("#journal-amount").fill("20");
+      await wizardContinue(page).click();
       await selectBankPaymentMethod(page, "CHECK");
-      await page.locator("#journal-bank-account").click();
-      await page.getByRole("option", {name: /Bank/}).click();
+      await chooseWizardOption(page, "#journal-bank-account", "Operating");
       await page.locator("#journal-check-number").fill("000123");
+      await wizardContinue(page).click();
       await page.getByRole("button", {name: "accounting.dailyIncome.wizard.saveTransaction", exact: true}).click();
       await page.waitForFunction(() => document.getElementById("submitted").textContent === "1");
-      assert.equal(await page.locator("#journal-payment").inputValue(), "CHECK");
+      assert.equal(await page.locator("#journal-payment").getAttribute("aria-checked"), "true");
+      assert.match(await page.locator("#journal-payment").textContent(), /CHECK/);
       assert.equal(await page.getByRole("radio", { name: /Maria/ }).getAttribute("aria-checked"), "true");
       assert.equal(await page.locator("#journal-check-number").inputValue(), "");
       assert.equal(await page.locator("#journal-invoice-cost").count(), 0);
@@ -451,21 +451,20 @@ test("assigned to switches between employee and daily route segments", async () 
     const creatorSegment = page.locator("#journal-employee-source-creator");
     const employeeSegment = page.locator("#journal-employee-source-employee");
     const routeSegment = page.locator("#journal-employee-source-route");
-    assert.equal(await creatorSegment.first().getAttribute("aria-checked"), "true");
-    await employeeSegment.first().click({ force: true });
-    assert.equal(await employeeSegment.first().getAttribute("aria-checked"), "true");
-    assert.equal(await page.locator("#journal-employee").first().count(), 1);
-    await page.waitForTimeout(100);
-    assert.equal(await page.evaluate(() => document.activeElement?.id), "journal-employee");
+    assert.equal(await creatorSegment.getAttribute("aria-checked"), "true");
+    await employeeSegment.click();
+    assert.equal(await employeeSegment.getAttribute("aria-checked"), "true");
+    assert.equal(await page.locator("#journal-employee").count(), 1);
+    await page.waitForFunction(() => document.activeElement?.id === "journal-employee");
     assert.equal(await page.getByRole("option", { name: /Maria/ }).count(), 0);
-    await routeSegment.first().click({ force: true });
-    assert.equal(await routeSegment.first().getAttribute("aria-checked"), "true");
-    assert.equal(await page.locator("#journal-route").first().count(), 1);
+    await routeSegment.click();
+    assert.equal(await routeSegment.getAttribute("aria-checked"), "true");
+    assert.equal(await page.locator("#journal-route").count(), 1);
     assert.equal(await page.locator("#journal-employee").count(), 0);
     await page.waitForFunction(() => document.activeElement?.id === "journal-route");
     await page.keyboard.press("Escape");
-    await employeeSegment.first().click({ force: true });
-    assert.equal(await page.locator("#journal-employee").first().count(), 1);
+    await employeeSegment.click();
+    assert.equal(await page.locator("#journal-employee").count(), 1);
     assert.equal(await page.locator("#journal-route").count(), 0);
     await page.waitForFunction(() => document.activeElement?.id === "journal-employee");
   } finally { await page.close(); }
@@ -477,8 +476,7 @@ test("invalid transaction focuses the missing invoice without submitting", async
     await typeCategory(page, "income").click();
     await typeCategory(page, "invoicePayment").click();
     await assignToMaria(page);
-    await page.locator("#journal-amount").fill("20");
-    await page.getByRole("button", {name: "accounting.dailyIncome.wizard.saveTransaction", exact: true}).click();
+    await wizardContinue(page).click();
     await page.waitForFunction(() => document.activeElement?.id === "journal-invoice");
     assert.equal(await page.locator("#submitted").textContent(), "0");
     assert.equal(await page.locator("#journal-invoice").getAttribute("aria-invalid"), "true");
@@ -490,15 +488,22 @@ test("changing transaction categories preserves the selected employee and paymen
   try {
     await typeCategory(page, "income").click();
     await typeCategory(page, "invoicePayment").click();
-    await page.locator("#journal-invoice").click();
-    await page.getByRole("option", { name: "accounting.dailyIncome.form.placeholders.createNewInvoice" }).click();
     await assignToMaria(page);
+    await selectWizardInvoice(page, /80430/);
+    await page.locator("#journal-amount").fill("20");
+    await wizardContinue(page).click();
     await selectBankPaymentMethod(page, "CHECK");
-    await page.getByRole("button", {name: "accounting.dailyIncome.wizard.changeType", exact: true}).click();
-    await typeCategory(page, "invoiceSurcharge").click();
-    await page.waitForFunction(() => document.querySelector('#journal-employee-source-employee[aria-checked="true"]'));
-    assert.equal(await page.getByRole("radio", { name: /Maria/ }).getAttribute("aria-checked"), "true");
-    assert.equal(await page.locator("#journal-payment").inputValue(), "CHECK");
+    await page.getByRole("navigation", { name: "accounting.dailyIncome.wizard.description" })
+      .getByRole("button").first().click();
+    await typeCategory(page, "otherIncome").click();
+    assert.equal(await page.locator("#journal-employee").getAttribute("aria-checked"), "true");
+    assert.match(await page.locator("#journal-employee").textContent(), /Maria/);
+    await wizardContinue(page).click();
+    await chooseWizardOption(page, "#journal-account", /Sales/);
+    await page.locator("#journal-amount").fill("20");
+    await wizardContinue(page).click();
+    assert.equal(await page.locator("#journal-payment").getAttribute("aria-checked"), "true");
+    assert.match(await page.locator("#journal-payment").textContent(), /CHECK/);
     assert.equal(await page.locator("#submitted").textContent(), "0");
   } finally { await page.close(); }
 });
@@ -646,47 +651,43 @@ const typeCategory = (page, key) => typeSelectorButton(page, key);
 
 test("transaction categories drill into leaves and open workflows", async () => {
   const page = await fixture(1280, "wizard", { styled: true });
-  const back = () => page.getByRole("button", { name: "accounting.dailyIncome.wizard.typeSelector.back", exact: true }).click();
   try {
     assert.equal(await page.locator('[data-type-option][data-tile][data-group]').filter({ visible: true }).count(), 6, "root tiles");
     assert.equal(await page.locator('[data-type-option][data-tile][data-group="invoiceSurcharge"], [data-type-option][data-tile][data-group="invoiceDiscount"]').filter({ visible: true }).count(), 2, "flat invoice adjustment tiles");
     await typeCategory(page, "income").click();
     assert.equal(await page.locator('[data-type-option][data-tile][data-group="invoicePayment"], [data-type-option][data-tile][data-group="otherIncome"]').filter({ visible: true }).count(), 2, "income leaves");
     await typeCategory(page, "invoicePayment").click();
-    assert.equal(await page.locator("#journal-invoice").count(), 1, "invoicePayment opens discovery");
-    const changeType = page.getByRole("button", { name: "accounting.dailyIncome.wizard.changeType", exact: true });
-    await changeType.click();
-    await typeCategory(page, "loans").click();
-    await typeCategory(page, "loanIssue").click();
-    assert.equal(await page.locator("#loan-entry").textContent(), "issue");
-    await changeType.click();
-    await typeCategory(page, "loans").click();
-    await typeCategory(page, "loanPayment").click();
-    assert.equal(await page.locator("#loan-entry").textContent(), "payment");
-    await changeType.click();
-    const transactionsRoot = page.locator('[data-type-option][data-group="transactions"]').filter({ visible: true });
-    if (await transactionsRoot.count()) {
-      await transactionsRoot.click();
-      await typeCategory(page, "inventoryPayment").click();
-      assert.equal(await page.locator("#inventory-panel").textContent(), "inline");
-      await page.getByRole("button", { name: "Start inventory save", exact: true }).click();
-      assert.equal(await changeType.isDisabled(), true);
-    } else {
-      assert.equal(await page.locator('[data-type-option][data-group="transfers"]').filter({ visible: true }).count(), 1);
-    }
-    assert.equal(await page.locator("#submitted").textContent(), "0");
+    await assignToMaria(page);
+    await page.locator("#journal-invoice").waitFor();
   } finally { await page.close(); }
+
+  for (const [choice, entry] of [["loanIssue", "issue"], ["loanPayment", "payment"]]) {
+    const loan = await fixture(1280, "wizard", { styled: true });
+    try {
+      await typeCategory(loan, "loans").click();
+      await typeCategory(loan, choice).click();
+      assert.equal(await loan.locator("#loan-entry").textContent(), entry);
+    } finally { await loan.close(); }
+  }
+
+  const inventory = await fixture(1280, "wizard", { styled: true });
+  try {
+    await typeCategory(inventory, "transactions").click();
+    await typeCategory(inventory, "inventoryPayment").click();
+    assert.equal(await inventory.locator("#inventory-panel").textContent(), "inline");
+    await inventory.getByRole("button", { name: "Start inventory save", exact: true }).click();
+    await inventory.getByRole("button", { name: "Back from inventory payment" }).click();
+    assert.equal(await inventory.locator("#inventory-panel").isVisible(), true, "saving prevents leaving inventory payment");
+    assert.equal(await inventory.locator("#submitted").textContent(), "0");
+  } finally { await inventory.close(); }
+
   const denied = await fixture(1280, "wizard", { inventoryAccess: "false", loanAccess: "false", styled: true });
   try {
-    const deniedTransactions = denied.locator('[data-type-option][data-group="transactions"]').filter({ visible: true });
-    if (await deniedTransactions.count()) {
-      await deniedTransactions.click();
-      assert.equal(await typeCategory(denied, "inventoryPayment").isDisabled(), true);
-      await back();
-    }
-    await typeCategory(denied, "loans").click();
-    assert.equal(await typeCategory(denied, "loanIssue").isDisabled(), true);
-    assert.equal(await typeCategory(denied, "loanPayment").isDisabled(), true);
+    await typeCategory(denied, "transactions").click();
+    assert.equal(await typeCategory(denied, "inventoryPayment").isDisabled(), true);
+    await denied.getByRole("button", { name: "accounting.dailyIncome.wizard.typeSelector.back", exact: true }).click();
+    assert.equal(await typeCategory(denied, "loans").isDisabled(), true);
+    assert.equal(await denied.locator("#loan-entry").count(), 0);
   } finally { await denied.close(); }
 });
 
@@ -712,14 +713,15 @@ test("payment-method refetch preserves the open transaction and typed draft", as
   try {
     await typeCategory(page, "income").click();
     await typeCategory(page, "invoicePayment").click();
-    await page.locator("#journal-invoice").click();
-    await page.getByRole("option", { name: "accounting.dailyIncome.form.placeholders.createNewInvoice" }).click();
-    await page.locator("#journal-employee").click();
-    await page.getByRole("option", {name: /Maria/}).click();
-    await page.locator("#journal-invoice-cost").fill("123.45");
+    await assignToMaria(page);
+    await selectWizardInvoice(page, /80430/);
+    await page.locator("#journal-amount").fill("123.45");
     await page.getByRole("button", {name: "Refresh payment methods", exact: true}).click();
-    assert.match(await page.locator("#journal-invoice-cost").inputValue(), /123\.45/);
-    assert.equal(await page.locator("#journal-employee").inputValue(), "Maria");
+    assert.match(await page.locator("#journal-amount").inputValue(), /123\.45/);
+    await wizardPrevious(page).click();
+    const selectedEmployee = page.locator("#journal-employee");
+    assert.equal(await selectedEmployee.getAttribute("aria-checked"), "true");
+    assert.match(await selectedEmployee.textContent(), /Maria/);
     assert.equal(await page.locator("#submitted").textContent(), "0");
   } finally { await page.close(); }
 });
@@ -767,7 +769,7 @@ for (const kind of ["DISCOUNT", "SURCHARGE"]) {
       const page = await fixture(width, "wizard", { styled: true });
       try {
         await chooseInvoiceTransactionType(page, kind);
-        await page.getByRole("radio").filter({ hasText: "80430" }).click();
+        await selectWizardInvoice(page, /80430/);
         const section = page.locator("[data-form-section]").filter({ has: page.locator("#journal-invoice") });
         assert.equal(await section.locator("#journal-invoice-sender").textContent(), "Ana Sender");
         assert.equal(await section.locator("#journal-invoice-receiver").textContent(), "Luis Receiver");
@@ -827,33 +829,10 @@ for (const width of [1280, 390]) {
     try {
       await typeSelectorButton(page, "income").click();
       await typeSelectorButton(page, "invoicePayment").click();
-      await page.locator("#journal-invoice").click();
-      await page.getByRole("option", { name: "accounting.dailyIncome.form.placeholders.createNewInvoice" }).click();
-      await page.locator("#journal-employee").click();
-      await page.getByRole("option", { name: /Maria/ }).click();
+      await assignToMaria(page);
+      await selectWizardInvoice(page, "accounting.dailyIncome.form.placeholders.createNewInvoice");
       const section = page.locator("[data-form-section]").filter({ has: page.locator("#journal-invoice-cost") });
       assert.equal(await section.locator("#journal-invoice-number-mode").count(), 1);
-      for (const side of ["sender", "receiver"]) {
-        assert.equal(await section.locator(`#journal-${side}-mode`).count(), 1);
-        assert.equal(await page.locator(`#journal-${side}-mode-skip`).getAttribute("aria-checked"), "true");
-        assert.equal(await page.locator(`#journal-${side}`).count(), 0);
-      }
-      const senderModeBox = await page.locator("#journal-sender-mode").boundingBox();
-      const receiverModeBox = await page.locator("#journal-receiver-mode").boundingBox();
-      assert.ok(Math.abs(senderModeBox.y - receiverModeBox.y) < 1);
-      assert.ok(receiverModeBox.x > senderModeBox.x);
-      await page.locator("#journal-sender-mode-include").click();
-      await page.locator("#journal-sender").click();
-      await page.getByRole("option", { name: /Test sender/ }).click();
-      await page.locator("#journal-sender-mode-skip").click();
-      assert.equal(await page.locator("#journal-sender").count(), 0);
-      await page.locator("#journal-sender-mode-include").click();
-      assert.doesNotMatch(await page.locator("#journal-sender").evaluate(el => el instanceof HTMLInputElement ? el.value : el.textContent), /Test sender/);
-      await page.locator("#journal-sender-mode-skip").click();
-      await page.locator("#journal-receiver-mode-include").click();
-      assert.equal(await section.locator("#journal-receiver").isVisible(), true);
-      await page.locator("#journal-receiver-mode-skip").click();
-      assert.equal(await page.locator("#journal-receiver").count(), 0);
       await page.locator("#journal-invoice-cost").fill("200");
       if (width >= 768) {
         await page.locator("#journal-invoice-cost").press("Enter");
@@ -878,13 +857,37 @@ for (const width of [1280, 390]) {
       await page.waitForFunction(() => document.getElementById("journal-amount").getAttribute("aria-invalid") === "false");
       assert.match(await page.locator("#journal-invoice-balance").inputValue(), /180\.00/);
       await page.locator("#journal-amount").fill("20");
+      await wizardContinue(page).click();
       await selectBankPaymentMethod(page, "ZELLE");
-      assert.equal(await page.locator("#journal-auto-clear").getAttribute("aria-checked"), "false");
+      assert.equal(await page.locator("#journal-auto-clear-yes").getAttribute("aria-checked"), "false");
       assert.equal(await page.getByText("accounting.dailyIncome.form.fields.bankPaymentAutoClearHint", { exact: true }).isVisible(), true);
-      await page.locator("#journal-auto-clear").click();
-      assert.equal(await page.locator("#journal-auto-clear").getAttribute("aria-checked"), "true");
+      await page.locator("#journal-auto-clear-yes").click();
+      assert.equal(await page.locator("#journal-auto-clear-yes").getAttribute("aria-checked"), "true");
       await selectBankPaymentMethod(page, "CHECK");
-      assert.equal(await page.locator("#journal-auto-clear").getAttribute("aria-checked"), "false");
+      assert.equal(await page.locator("#journal-auto-clear-yes").getAttribute("aria-checked"), "false");
+      await chooseWizardOption(page, "#journal-bank-account", "Operating");
+      await page.locator("#journal-check-number").fill("000123");
+      await wizardContinue(page).click();
+      for (const side of ["sender", "receiver"]) {
+        assert.equal(await page.locator(`#journal-${side}-mode`).count(), 1);
+        assert.equal(await page.locator(`#journal-${side}-mode-skip`).getAttribute("aria-checked"), "true");
+        assert.equal(await page.locator(`#journal-${side}`).count(), 0);
+      }
+      const senderModeBox = await page.locator("#journal-sender-mode").boundingBox();
+      const receiverModeBox = await page.locator("#journal-receiver-mode").boundingBox();
+      assert.ok(receiverModeBox.y >= senderModeBox.y + senderModeBox.height);
+      await page.locator("#journal-sender-mode-include").click();
+      await page.locator("#journal-sender").click();
+      await page.getByRole("option", { name: /Test sender/ }).click();
+      await page.locator("#journal-sender-mode-skip").click();
+      assert.equal(await page.locator("#journal-sender").count(), 0);
+      await page.locator("#journal-sender-mode-include").click();
+      assert.doesNotMatch(await page.locator("#journal-sender").evaluate(el => el instanceof HTMLInputElement ? el.value : el.textContent), /Test sender/);
+      await page.locator("#journal-sender-mode-skip").click();
+      await page.locator("#journal-receiver-mode-include").click();
+      assert.equal(await page.locator("#journal-receiver").isVisible(), true);
+      await page.locator("#journal-receiver-mode-skip").click();
+      assert.equal(await page.locator("#journal-receiver").count(), 0);
       assert.equal(await page.locator("#submitted").textContent(), "0");
     } finally { await page.close(); }
   });
@@ -895,7 +898,7 @@ for (const width of [1280, 390]) {
     const page = await fixture(width, "wizard", { styled: true });
     try {
       await chooseInvoiceTransactionType(page, "PAYMENT");
-      await page.getByRole("radio").filter({ hasText: "80430" }).click();
+      await selectWizardInvoice(page, /80430/);
       await page.locator("#journal-amount").fill("20");
       assert.match(await page.locator("#journal-invoice-balance").textContent(), /130\.00/);
       assert.match(await page.locator("#journal-invoice-new-balance").textContent(), /110\.00/);
@@ -911,26 +914,29 @@ for (const width of [1280, 390]) {
       assert.equal(await page.locator("#journal-amount").inputValue(), "130");
       assert.equal(await fullBalance.getAttribute("aria-pressed"), "true");
       await page.locator("#journal-amount").fill("20");
+      await wizardContinue(page).click();
       await selectBankPaymentMethod(page, "ZELLE");
+      await wizardPrevious(page).click();
       assert.equal(await page.getByText("accounting.dailyIncome.form.hints.balanceAfterClearance", { exact: true }).isVisible(), true);
+      await wizardContinue(page).click();
       assert.equal(await page.getByText("accounting.dailyIncome.form.fields.bankPaymentAutoClearHint", { exact: true }).isVisible(), true);
-      const autoClear = page.locator("#journal-auto-clear");
+      const autoClear = page.locator("#journal-auto-clear-yes");
       assert.equal(await autoClear.getAttribute("aria-checked"), "false");
       await autoClear.click();
       assert.equal(await autoClear.getAttribute("aria-checked"), "true");
-      await page.locator("#journal-bank-account").click();
-      await page.getByRole("option", { name: "Settlement", exact: true }).click();
+      await chooseWizardOption(page, "#journal-bank-account", "Settlement");
       assert.equal(await autoClear.getAttribute("aria-checked"), "false");
-      await page.locator("#journal-bank-account").click();
-      await page.getByRole("option", { name: "Reserve", exact: true }).click();
+      await chooseWizardOption(page, "#journal-bank-account", "Reserve");
       await autoClear.click();
       assert.equal(await autoClear.getAttribute("aria-checked"), "true");
       await selectBankPaymentMethod(page, "CHECK");
       assert.equal(await autoClear.getAttribute("aria-checked"), "false");
+      await wizardPrevious(page).click();
       assert.match(await page.locator("#journal-invoice-new-balance").textContent(), /110\.00/);
       await page.locator("#journal-amount").fill("0");
       assert.match(await page.locator("#journal-invoice-new-balance").textContent(), /130\.00/);
       await page.locator("#journal-amount").fill("20");
+      await wizardContinue(page).click();
       await page.evaluate(() => { window.denyClearance = true; });
       await selectBankPaymentMethod(page, "ZELLE");
       assert.equal(await autoClear.count(), 0);
@@ -953,21 +959,20 @@ for (const transactionType of ["SALES", "EXPENSE"]) {
         } else {
           await typeSelectorButton(page, "expenses").click();
         }
-        await page.locator("#journal-employee").click();
-        await page.getByRole("option", { name: /Maria/ }).click();
+        await assignToMaria(page);
+        await chooseWizardOption(page, "#journal-account", transactionType === "EXPENSE" ? /Expenses/ : /Sales/);
         await page.locator("#journal-amount").fill("20");
+        await wizardContinue(page).click();
         await selectBankPaymentMethod(page, "ZELLE");
-        const autoClear = page.locator("#journal-auto-clear");
+        const autoClear = page.locator("#journal-auto-clear-yes");
         assert.equal(await autoClear.getAttribute("aria-checked"), "false");
         assert.equal(await page.getByText("accounting.dailyIncome.form.fields.autoClearTransaction", { exact: true }).isVisible(), true);
         assert.equal(await page.getByText("accounting.dailyIncome.form.fields.bankTransactionAutoClearHint", { exact: true }).isVisible(), true);
-        const account = page.locator(transactionType === "EXPENSE" ? "#journal-source" : "#journal-bank-account");
-        await account.click();
-        await page.getByRole("option", { name: "Settlement", exact: true }).click();
+        const account = transactionType === "EXPENSE" ? "#journal-source" : "#journal-bank-account";
+        await chooseWizardOption(page, account, "Settlement");
         await autoClear.click();
         assert.equal(await autoClear.getAttribute("aria-checked"), "true");
-        await account.click();
-        await page.getByRole("option", { name: "Reserve", exact: true }).click();
+        await chooseWizardOption(page, account, "Reserve");
         assert.equal(await autoClear.getAttribute("aria-checked"), "false");
         await page.evaluate(() => { window.denyClearance = true; });
         await selectBankPaymentMethod(page, "CHECK");
