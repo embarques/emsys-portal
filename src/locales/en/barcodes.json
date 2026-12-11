@@ -1,5 +1,6 @@
 {
   "errors": {
+    "incompleteContainerCatalog": "The full container barcode list could not be loaded. Try again.",
     "numberRequired": "Barcode number is required.",
     "selectValidStatus": "Select a valid status.",
     "selectValidContainer": "Select a valid container.",

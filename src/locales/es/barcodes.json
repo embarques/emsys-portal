@@ -1,5 +1,6 @@
 {
   "errors": {
+    "incompleteContainerCatalog": "No se pudo cargar la lista completa de códigos de barras del contenedor. Inténtalo de nuevo.",
     "numberRequired": "El número de código de barras es obligatorio.",
     "selectValidStatus": "Seleccione un estado válido.",
     "selectValidContainer": "Seleccione un contenedor válido.",

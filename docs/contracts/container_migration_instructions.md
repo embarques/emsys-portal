@@ -47,8 +47,10 @@ Use a frozen extract and pause day-forward writes and legacy sync during the
 transfer. Compare source and target IDs and case-insensitive designations first.
 An overlapping ID is safe only when it identifies the same container. Stop for
 reconciliation if it belongs to a different container or if any designations
-collide. After import, run the API's company-scoped `db migrate` to install the
-unique name index and backfill canonical fields.
+collide. After import, use the API CLI that includes the delivered-barcode
+delete guard and run `./bin/emsys-cli db migrate --company <companyObjectID>`.
+This installs the unique name index and the catalog and invoice-detail
+barcode lookup indexes, and backfills canonical fields.
 
 If IDs cannot be preserved, plan a separate cutover using a durable map keyed by
 company, source system, and legacy container ID. Every dependent importer and
@@ -216,8 +218,15 @@ sequence counters.
 6. Verify the next issued barcode and delivery sequences advance beyond their
    historical values. Confirm the next new container ID exceeds the imported IDs.
 
-See `docs/operations/containers-name-pre-booking.md` in [API PR #435](https://github.com/embarques/emsys-api/pull/435/files)
-for the server-side checks.
+7. Rehearse the deletion guard in the disposable tenant. Put a delivered label
+   after the first catalog page and retain the previous designation on its
+   barcode snapshot. Verify Portal finds it by container ID. Simulate a failed
+   or incomplete catalog page and confirm deletion stays disabled. Verify
+   EMSYS API returns `409 Conflict` for a delivered piece in the catalog or
+   embedded invoice details.
+
+See the [API container operations guide](https://github.com/embarques/emsys-api/blob/f79169b9e62851cea40757c90a6fef18e635214e/docs/operations/containers-name-pre-booking.md#delete)
+for the server-side guard and index rollout.
 
 ## Out of scope
 
