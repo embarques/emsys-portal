@@ -4,7 +4,8 @@ Import Tenares pickup routes into the tenant `predefined_routes` collection for
 the company cutover. These are appointment coverage filters (city / ZIP / ZIP
 range), not daily routes or route crews.
 
-Source: `GET /api/pickup/list_routes/` (Tenares ExtJS list).  
+Source: `GET /api/pickup/list_routes/` (Tenares ExtJS list).
+
 Target: EMSYS predefined route document / `GET|POST /v1/predefined-routes`
 (`emsys-api`).
 
@@ -40,8 +41,8 @@ Portal model: `src/lib/predefined-routes/types.ts`. Business context:
 | --- | --- |
 | Required | Preserve legacy numeric `id` as EMSYS predefined route `_id` / `id`. |
 | Create | `POST /v1/predefined-routes` with explicit `id` in the body (API allocates only when `id` is omitted / `0`). |
-| Re-run | Upsert by `id`. Never insert a second document for the same legacy id. |
-| Counter | After import, bump the tenant `counters` entry for `predefined_routes` to at least `max(imported id)` (legacy max is **13**, so set sequence ≥ **14**) so later portal creates do not collide. |
+| Re-run | Compare the saved route by ID and skip it if it matches. Update that ID only after confirming it identifies the same route. Stop on an unrelated ID collision. |
+| Counter | The API allocates above the highest existing ID and the `predefined_routes_id` counter. After importing through ID **13** into a fresh tenant, the next ID is **14**. |
 
 ## Reviewed 1:1 map (Tenares → EMSYS)
 
@@ -89,7 +90,8 @@ Append to `content` (same mixed ordered list) and PUT the route:
 Rules:
 
 - Exact ZIP: `NNNNN` or ZIP+4 `NNNNN-NNNN`.
-- Range: `NNNNN-NNNNN` with start ≤ end (inclusive). Distinct from ZIP+4.
+- Range: `NNNNN-NNNNN` with start ≤ end (inclusive). An appointment matches
+  only a valid five-digit ZIP or ZIP+4 whose five-digit prefix is in the range.
 - Cities remain free text; appointment city match is case-insensitive.
 
 ## Required field map
@@ -105,12 +107,15 @@ Rules:
 
 1. Dry-run: build the nine payloads above; report duplicate ids, empty names, and
    any existing `predefined_routes` documents that collide.
-2. Upsert each route with explicit `id` (POST create, or replace-on-conflict
-   strategy approved for the tenant).
-3. Bump `counters.predefined_routes` (or equivalent NextNumericID key) to ≥ 14.
+2. Create each missing route with its explicit `id`. On a rerun, compare the
+   saved name and ordered coverage and skip matching records. Reconcile any
+   conflicts before updating an existing ID.
+3. In a disposable tenant, create one route without an ID and verify its
+   allocation is above the highest imported ID.
 4. Smoke: Appointments → Route filter → each imported id returns pickups whose
    sender city matches (case-insensitive) or sender ZIP matches exact / range
-   entries once ZIPs are added.
+   entries once ZIPs are added. Verify both range boundaries, ZIP+4 values inside
+   the range, and exclusion of malformed values.
 5. Confirm catalog `/predefined-routes` lists all nine rows with expected cities
    columns; ZIP column empty until ZIPs are added.
 
