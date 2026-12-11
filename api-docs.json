@@ -8617,6 +8617,17 @@
         },
         "type": "object"
       },
+      "pickup.LegacySnapshotRef": {
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "pickup.LegacySyncPreview": {
         "properties": {
           "lastSyncedAt": {
@@ -8685,6 +8696,14 @@
           "date": {
             "type": "string"
           },
+          "driver": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/pickup.LegacySnapshotRef"
+              }
+            ],
+            "readOnly": true
+          },
           "id": {
             "type": "integer"
           },
@@ -8714,6 +8733,15 @@
           },
           "route": {
             "$ref": "#/components/schemas/core.RouteReference"
+          },
+          "sector": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/pickup.LegacySnapshotRef"
+              }
+            ],
+            "description": "Sector and Driver are legacy Tenares snapshots for historical reference only.\nThey are not day-to-day assignment fields (use daily routes instead).",
+            "readOnly": true
           },
           "sender": {
             "$ref": "#/components/schemas/core.CustomerParty"
