@@ -53,7 +53,10 @@ export function ContainerViewSheet({
         <RecordViewSheetBody>
           <RecordViewSheetSection icon={ContainerIcon} title={t("containers.form.sections.container")}>
             <RecordViewSheetDetailRow label={t("containers.form.fields.name")} value={container.name.trim() || dash} />
-            <RecordViewSheetDetailRow label={t("containers.form.fields.booking")} value={container.booking.trim() || dash} />
+            <RecordViewSheetDetailRow
+              label={t("containers.form.fields.bookingNumber")}
+              value={container.bookingNumber.trim() || dash}
+            />
             <RecordViewSheetDetailRow label={t("containers.form.fields.sealNumber")} value={container.sealNumber || dash} />
             <RecordViewSheetDetailRow label={t("containers.form.fields.itn")} value={container.itn || dash} />
             <RecordViewSheetDetailRow label={t("containers.view.containerId")} value={formatContainerId(container.id)} />
@@ -65,7 +68,10 @@ export function ContainerViewSheet({
 
           <RecordViewSheetSection icon={Ship} title={t("containers.form.sections.logistics")}>
             <RecordViewSheetDetailRow label={t("containers.form.fields.broker")} value={container.broker || dash} />
-            <RecordViewSheetDetailRow label={t("containers.form.fields.company")} value={container.company || dash} />
+            <RecordViewSheetDetailRow
+              label={t("containers.form.fields.transportCompany")}
+              value={container.transportCompany || dash}
+            />
             <RecordViewSheetDetailRow label={t("containers.form.fields.cost")} value={formatOptionalContainerCost(container.cost)} />
             <RecordViewSheetDetailRow
               label={t("containers.form.fields.departureDate")}
