@@ -147,3 +147,41 @@ test("mixed entries preserve order and ZIP leading zeros for display and editing
  assert.deepEqual(types.toPredefinedRoutePayload(form),{name:original.name,content:original.content});
  assert.deepEqual(load("src/lib/orders/predefined-route-filter.ts").splitPredefinedRouteEntries(original.content),{cities:["Kendall","Cutler Bay"],zips:["02119","33030-1234"]});
 });
+
+test("appointment mutations send charge for Payment and preserve untouched imported comments", async () => {
+  const imported = {
+    id: 24,
+    date: "2026-12-09",
+    purpose: "PICKUP,CHARGE,COMMENT",
+    sender: { id: "000000000000000000000147", name: "Fixture sender", customerType: 1 },
+    branch: { id: 1, code: "NY", name: "Fixture branch" },
+    sector: { id: 1, name: "TODOS" },
+    driver: { id: 42, name: "Legacy driver" },
+    comments: [{ purpose: "comment", unit: "", quantity: 0, description: "RECOGER 1 CAJA, COBRAR 25." }],
+  };
+  const { calls, client } = createRecordingClient(() => ({ success: true, data: imported }));
+  const load = createLoader(client);
+  const api = load(ordersApi);
+  const types = load("src/lib/orders/types.ts");
+  const existing = await api.fetchOrderById("24");
+  const draft = types.orderToFormValues(existing);
+
+  await api.updateOrder("24", { ...draft, date: "2026-12-10" }, draft.comments);
+  const dateEdit = calls.find(([method]) => method === "put")[2];
+  assert.equal(dateEdit.date, "2026-12-10");
+  for (const key of ["purpose", "comments", "sector", "driver"]) {
+    assert.equal(Object.hasOwn(dateEdit, key), false, key);
+  }
+
+  const payment = { purpose: "PAYMENT", itemType: "", customItem: "", quantity: "", description: "Collect balance" };
+  await api.createOrder({ ...draft, id: 0, comments: [payment] });
+  const created = calls.find(([method]) => method === "post")[2];
+  assert.equal(created.purpose, "CHARGE");
+  assert.equal(created.comments[0].purpose, "charge");
+  assert.equal(Object.hasOwn(created, "sector"), false);
+
+  await api.updateOrder("24", { ...draft, comments: [] }, draft.comments);
+  const clearEdit = calls.filter(([method]) => method === "put").at(-1)[2];
+  assert.equal(clearEdit.purpose, "");
+  assert.deepEqual(clearEdit.comments, []);
+});

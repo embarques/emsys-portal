@@ -3,7 +3,8 @@
 Import each Tenares pickup row into the tenant `pickups` collection for the
 company cutover.
 
-Source: `GET /api/pickup/sql/list_paginated/` (Tenares ExtJS list).  
+Source: `GET /api/pickup/sql/list_paginated/` (Tenares ExtJS list).
+
 Target: EMSYS pickup / appointment document (`GET|POST /v1/pickups`,
 `emsys-api` `pickup.Pickup`).
 
@@ -30,11 +31,11 @@ Related: [customer_migration_instructions.md](./customer_migration_instructions.
 ## Prerequisites (import order)
 
 1. **Company / tenant** exists; `x-company-id` is correct for the import job.
-2. **Branches** exist (`1` NY / `2` RD for Tenares).
+2. **Branches** exist (`1` NY / `2` RD for Tenares). Check that source branch IDs match the selected tenant before import.
 3. **Customers** imported (or upserted) with `legacyCustomerId` =
    Tenares `sender_id` / `receiver_id` per the customer migration contract.
-4. Optional: **Users** resolved for `created_by` when you choose to map actors;
-   otherwise omit / system actor and report gaps.
+4. The existing sync records the authenticated import operator on new appointments.
+   An offline cutover may map source `created_by` when a verified user mapping is available.
 
 Do **not** invent daily routes, predefined routes, or stop order as part of
 this import. Those are EMSYS-native workflows applied after cutover.
@@ -63,7 +64,7 @@ this import. Those are EMSYS-native workflows applied after cutover.
 | Legacy (Tenares) | Target (EMSYS) | Rule |
 | --- | --- | --- |
 | `id` | `legacyPickupId` | Upsert key. |
-| `pickup_date` | `date` | Calendar day (`YYYY-MM-DD`). |
+| `pickup_date` | `date` | Calendar day (`YYYY-MM-DD`). A missing or invalid date skips the row. |
 | `pickup_created` / `pickup_modified` | `createdAt` / `updatedAt` | Parse when reliable; else import clock. |
 | `completed` | `completed` | Boolean. Open-work cutover uses `completed: false` (`filter completed=n`). |
 | `purpose` | `purpose` | **Verbatim** CSV keyword string. |
@@ -72,10 +73,10 @@ this import. Those are EMSYS-native workflows applied after cutover.
 | `sender_phone1` | sender phones (if refreshing) | Prefer customer record; snapshot may carry list phone. |
 | `sender_address_*` | `sender.address` | `address1`, `address2` (dirty OK), `apartment` ← `apt`, `city`, `zipcode`. |
 | `receiver_id` / `receiver_*` | `receivers[]` | Only when present; same `legacyCustomerId` pattern. Often null on NY pending pickups. |
-| `branch_id` / `branch_name` / `branch_code` | `branch` | Prefer live EMSYS branch for that id; legacy name/code as fallback. |
+| `branch_id` / `branch_name` / `branch_code` | `branch` | The sync uses the legacy branch snapshot. Verify its ID against the target registry before import. |
 | `sector_id` / `sector_name` | `sector` `{ id, name }` | Historical snapshot only. |
 | `driver_id` / `driver_name` | `driver` `{ id, name }` | Historical snapshot only; null/empty → omit. |
-| `created_by` | `createdBy` | Best-effort user map; else omit / import actor. |
+| `created_by` | `createdBy` | The sync uses the authenticated import actor. Resolve legacy users separately if cutover requires original attribution. |
 
 ## Comments shape (canonical)
 
@@ -110,8 +111,10 @@ Legacy (and imported) order-level `purpose` may include:
 | `ESTIMATE` | Estimate |
 | `CHARGE` | Payment |
 
-When the portal **writes** a Payment comment purpose, send API comment purpose
-`charge` and include `CHARGE` in the derived order-level `purpose` string.
+When the portal writes a Payment comment, it sends comment purpose `charge`
+and includes `CHARGE` in the derived order-level purpose. An edit that leaves
+the comments unchanged omits both fields so the API preserves the imported text
+and purpose.
 
 ## Sector and driver (legacy only)
 
@@ -143,6 +146,13 @@ When the portal **writes** a Payment comment purpose, send API comment purpose
 
 ## Sync bridge note
 
-`POST /v1/pickups/legacy-sync` (and preview/retry) should follow the same
-comment and purpose rules when pulling from Tenares. Portal permission:
-`pickup:canSyncLegacyPickups`.
+The preview counts open legacy appointments for the current single-day sync
+window. `POST /v1/pickups/legacy-sync` imports that window. The retry endpoint
+pushes an individual EMSYS appointment to the legacy API and requires
+`canUpdatePickup`. Preview and import require `pickup:canSyncLegacyPickups`.
+
+For a full historical or open-backlog cutover, prepare and validate a separate
+frozen extract across the required dates. The daily preview does not certify
+backlog coverage. Check skipped rows before cutover. Concurrent reruns use the
+same tenant pickup ID, keep EMSYS route assignments, and leave completed or
+voided appointments closed.
