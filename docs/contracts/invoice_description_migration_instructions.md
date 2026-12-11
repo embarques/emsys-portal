@@ -28,7 +28,7 @@ are **not** inventory SKUs (`/inventory/items`) and **not** barcode labels.
 1. **Company / tenant** exists and `x-company-id` is correct for the import job.
 2. Deploy the API that accepts optional `id` on `POST /invoice-descriptions`
    (preserve-id upsert): missing id → insert; same trimmed `name` → update
-   `price`; different `name` on that id → **409**. Portal `createItem` sends
+   `price` when authorized; different `name` on that id → **409**. Portal `createItem` sends
    `id` when `ItemFormValues.itemId` is set.
 3. Do **not** depend on branches, employees, or users for this catalog. Rows are
    company-scoped only.
@@ -46,7 +46,7 @@ portal already detects in `normalizeInvoiceLineItems`).
 | Write | `POST /v1/invoice-descriptions` with body `{ id, name, price }` (`name` ← trimmed legacy `description`). |
 | Re-run | Same POST: upsert by preserved `id`. Never insert a second row for the same legacy id. |
 | Collision | API returns **409** if that `id` already has a **different** trimmed `name`. Fail the row and report it; do not silently overwrite. |
-| Same id + same name | API updates `price` (and keeps trimmed name) → **200**. Treat as success. |
+| Same ID and trimmed name | An unchanged replay returns **200** with no write. A price change requires `settings:update` and returns **200** after persisting the price. Without that grant it returns **403**. |
 | First insert | API returns **201**. |
 
 Report unresolved / colliding ids in the import review before marking the
@@ -56,7 +56,7 @@ company complete.
 
 | Legacy (Tenares) | Target (EMSYS) | Rule |
 | --- | --- | --- |
-| `id` | `id` | Required. Positive integer. Preserve as-is. |
+| `id` | `id` | Required in import input. Integer from 1 through 65535. Preserve as-is. Omit only for ordinary native creation, which allocates an ID server-side. |
 | `description` | `name` | Trim leading/trailing whitespace. Required after trim. Reject empty / whitespace-only in dry-run. |
 | `price` | `price` | Number ≥ 0. `null` / missing → `0`. Reject non-finite values. Keep `0` (most legacy rows are zero; price is usually set on the invoice line). |
 
@@ -151,6 +151,25 @@ For each company/tenant, produce:
 
 Stop the company migration for manual reconciliation if required fields fail or
 id collisions appear.
+
+## Rehearsal and recovery
+
+1. Freeze the export and record tenant, timestamp, page offsets, count and
+   checksum. Validate each ID once, reconcile existing target rows by ID, and
+   capture the prior prices for any approved changes. Do not proceed while
+   source IDs or target names conflict.
+2. POST each approved merchandise row to `/v1/invoice-descriptions`, including
+   both explicit `id` and `price` (send `0` when appropriate). Log the source
+   ID and HTTP result without storing credentials.
+3. Read back with `GET /v1/invoice-descriptions/{id}`. Retry an interrupted
+   batch with the same inputs. Stop on **400**, **403** or **409** and review
+   the row before resuming. Partial batches can have committed earlier rows.
+4. Verify a matching ID with a different name returns **409** without writing,
+   an unchanged replay keeps timestamps, and a native POST without `id` can
+   still allocate a distinct ID. Confirm a second tenant did not change.
+5. For rollback, restore the disposable snapshot or use the manifest to undo
+   only the inserted rows and price changes attributable to the rehearsal.
+   Keep any native writes outside the import manifest.
 
 ## Acceptance checklist
 

@@ -251,16 +251,32 @@ export async function fetchItemById(itemId: string | number): Promise<Item> {
 }
 
 export async function createItem(values: ItemFormValues): Promise<Item> {
-  const explicitId = readNumericId(values.itemId);
+  let explicitId: number | undefined;
+  if (values.itemId) {
+    const sourceId = values.itemId.trim();
+    explicitId = Number(sourceId);
+    if (!/^\d+$/.test(sourceId) || explicitId < 1 || explicitId > 65535) {
+      throw new Error("Invalid item ID.");
+    }
+  }
   const response = await apiClient.post<ApiMutationEnvelope<unknown>>(
     API_ENDPOINTS.INVOICE_DESCRIPTIONS,
-    buildItemWritePayload(
-      values,
-      explicitId != null && explicitId > 0 ? { itemId: explicitId } : {},
-    ),
+    buildItemWritePayload(values, { itemId: explicitId }),
   );
 
   assertMutationSuccess(response, translateCurrent("items.errors.createFailed"));
+
+  const item = extractItemFromMutationResponse(response.data);
+  const returnedId = extractCreatedItemId(response);
+  if (explicitId !== undefined && returnedId !== null && returnedId !== explicitId) {
+    throw new Error(translateCurrent("items.errors.createFailed"));
+  }
+  if (item?.description) {
+    return item;
+  }
+  if (explicitId !== undefined) {
+    return fetchItemById(explicitId);
+  }
 
   return resolveCreatedItem(values, response);
 }
