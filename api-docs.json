@@ -6671,10 +6671,16 @@
       },
       "invoicedescription.CreateRequest": {
         "properties": {
+          "id": {
+            "maximum": 65535,
+            "minimum": 1,
+            "type": "integer"
+          },
           "name": {
             "type": "string"
           },
           "price": {
+            "minimum": 0,
             "type": "number"
           }
         },
@@ -32667,7 +32673,7 @@
         ]
       },
       "post": {
-        "description": "Requires settings create permission.",
+        "description": "Requires settings create permission. Omit id to allocate the next server id. When id is provided, preserves that numeric id for legacy migration: inserts when missing, returns the existing row when unchanged, updates price with settings update permission when the trimmed name matches, or returns 409 when the same id already has a different name.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -32676,11 +32682,33 @@
               }
             }
           },
-          "description": "Invoice description payload; omit id because the API generates it",
+          "description": "Invoice description payload; optional id preserves legacy numeric identity and requires an explicit price",
           "required": true,
           "x-originalParamName": "body"
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/responses.Success"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/invoicedescription.InvoiceDescription"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
           "201": {
             "content": {
               "application/json": {
@@ -32703,6 +32731,16 @@
             },
             "description": "Created"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/responses.APIResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
           "403": {
             "content": {
               "application/json": {
@@ -32712,6 +32750,16 @@
               }
             },
             "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/responses.APIResponse"
+                }
+              }
+            },
+            "description": "Conflict"
           }
         },
         "security": [
@@ -33924,7 +33972,7 @@
     },
     "/invoices/legacy-sync": {
       "post": {
-        "description": "Requires canSyncLegacyInvoices permission. Imports legacy invoice headers, details, and barcodes, then upserts them by legacy IDs.",
+        "description": "Requires canSyncLegacyInvoices permission. Pulls recent non-void legacy invoices and selected journal rows. Upserts barcode-derived details, invoice links and barcode catalog rows together per invoice. This is a recent sync, not a complete cutover.",
         "parameters": [
           {
             "description": "Legacy invoice offset",
@@ -33977,6 +34025,16 @@
               }
             },
             "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/responses.APIResponse"
+                }
+              }
+            },
+            "description": "Conflict"
           }
         },
         "security": [

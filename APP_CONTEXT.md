@@ -141,7 +141,13 @@ Responsibility changes do not post revenue or change invoice balances.
 
 Later Daily Income journals (payment / surcharge / discount) choose their own assignee (employee, daily-route supervisor, or “me”) case by case. They must **not** inherit `invoice.dailyRoute` for reconciliation ownership. If a later journal selects a daily route, that journal’s supervisor is accountable for **that transaction only**.
 
-Legacy `driver` identifies the pickup supervisor. Older clients can still supply `receivedBy` and `employee`. Historical invoices can lack pickup details. A reserved number has an assigned user (`allocation.userId`) and a device receipt timestamp (`receivedAt`). Both belong to the number handoff.
+Legacy `driver` identifies the pickup supervisor (`supervisor`). Going forward,
+invoice responsibility is **`supervisor`** (Me / employee / daily-route supervisor)
+plus optional **`dailyRoute`**. **`receivedBy` is dropped** — it meant the same
+employee assignment. `createdBy` is the user who digitizes the invoice;
+`createdAt` is when it was digitized. Historical invoices can lack pickup
+details. A reserved number has an assigned user (`allocation.userId`) and a
+device receipt timestamp (`receivedAt`). Both belong to the number handoff.
 
 Invoice comments are free-text notes owned by the invoice and can be posted from
 the invoice sheet in Invoices or Barcodes, including invoices without a linked
