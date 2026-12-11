@@ -141,11 +141,11 @@ test("a deleted route returns an error instead of removing its restriction", asy
 test("mixed entries preserve order and ZIP leading zeros for display and editing", () => {
  const load=createLoader();
  const types=load("src/lib/predefined-routes/types.ts");
- const original={id:1,name:"Mixed",content:"Kendall, 02119, Cutler Bay, 33030-1234"};
+ const original={id:1,name:"Mixed",content:"Kendall, 02119, Cutler Bay, 33030-1234, 01001-01004"};
  const form=types.predefinedRouteToFormValues(original);
- assert.deepEqual(form.cities.map(entry=>entry.value),["Kendall","02119","Cutler Bay","33030-1234"]);
+ assert.deepEqual(form.cities.map(entry=>entry.value),["Kendall","02119","Cutler Bay","33030-1234","01001-01004"]);
  assert.deepEqual(types.toPredefinedRoutePayload(form),{name:original.name,content:original.content});
- assert.deepEqual(load("src/lib/orders/predefined-route-filter.ts").splitPredefinedRouteEntries(original.content),{cities:["Kendall","Cutler Bay"],zips:["02119","33030-1234"]});
+ assert.deepEqual(load("src/lib/orders/predefined-route-filter.ts").splitPredefinedRouteEntries(original.content),{cities:["Kendall","Cutler Bay"],zips:["02119","33030-1234"],zipRanges:["01001-01004"]});
 });
 
 test("appointment mutations send charge for Payment and preserve untouched imported comments", async () => {

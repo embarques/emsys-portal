@@ -13,7 +13,7 @@ import {
 } from "@/components/app-shell/record-view-sheet";
 import { Badge } from "@/components/ui/badge";
 import { useTranslation } from "@/lib/i18n";
-import { isRouteZipCode } from "@/lib/orders/predefined-route-filter";
+import { isRouteZipEntry } from "@/lib/orders/predefined-route-filter";
 import type { PredefinedRoute } from "@/lib/predefined-routes/types";
 import { parseRouteCities } from "@/lib/predefined-routes/utils/route-cities";
 
@@ -59,8 +59,8 @@ export function PredefinedRouteViewSheet({
   if (!route) return null;
 
   const entries = parseRouteCities(route.content);
-  const cities = entries.filter((entry) => !isRouteZipCode(entry));
-  const zipcodes = entries.filter(isRouteZipCode);
+  const cities = entries.filter((entry) => !isRouteZipEntry(entry));
+  const zipcodes = entries.filter(isRouteZipEntry);
 
   return (
     <RecordViewSheet open={open} onOpenChange={onOpenChange}>

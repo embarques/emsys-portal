@@ -25,7 +25,9 @@ export function PredefinedRouteDialog({
   const handleEnterNavigation = useFormEnterNavigation();
   const { errors } = state.form.formState;
   const citiesError = errors.cities?.root ?? (errors.cities?.message ? errors.cities : undefined);
-  const hasRowErrors = Array.isArray(errors.cities) && errors.cities.some((entry) => entry?.value);
+  const rowErrorMessage = Array.isArray(errors.cities)
+    ? errors.cities.find((entry) => entry?.value?.message)?.value?.message
+    : undefined;
 
   return (
     <Dialog open={state.open} onOpenChange={state.setOpen}>
@@ -73,11 +75,11 @@ export function PredefinedRouteDialog({
             />
             {citiesError ? (
               <p role="alert" className="text-sm text-destructive">
-                {t("predefinedRoutes.form.errors.citiesRequired")}
+                {t(String(citiesError.message ?? "predefinedRoutes.form.errors.citiesRequired"))}
               </p>
-            ) : hasRowErrors ? (
+            ) : rowErrorMessage ? (
               <p role="alert" className="text-sm text-destructive">
-                {t("predefinedRoutes.form.errors.cityComma")}
+                {t(String(rowErrorMessage))}
               </p>
             ) : null}
           </div>

@@ -73,11 +73,11 @@ for (const width of [320,390,1280]) {
    await page.getByRole("button",{name:"New predefined route",exact:true}).click();
    const dialog=page.getByRole("dialog");
    await dialog.getByLabel("Route name",{exact:false}).fill("Boston");
-   await dialog.getByRole("textbox").nth(1).fill("Boston, 02119, Lynn");
+   await dialog.getByRole("textbox").nth(1).fill("Boston, 02119, 01001-01004, Lynn");
    await page.screenshot({path:path.join(tmpdir(),`emsys-predefined-form-${width}.png`)});
    await dialog.getByRole("button",{name:"Save",exact:true}).click();
    await dialog.waitFor({state:"hidden"});
-   assert.deepEqual(await page.evaluate(()=>window.savedRoute),{name:"Boston",content:"Boston, 02119, Lynn"});
+   assert.deepEqual(await page.evaluate(()=>window.savedRoute),{name:"Boston",content:"Boston, 02119, 01001-01004, Lynn"});
    assert.equal(await page.locator("output").textContent(),"15");
    await page.screenshot({path:path.join(tmpdir(),`emsys-predefined-filter-${width}.png`)});
    assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll("body *")].filter(el=>el.getBoundingClientRect().right>innerWidth+1).map(el=>({tag:el.tagName,cls:el.className,right:el.getBoundingClientRect().right})).slice(0,8)),[]);
