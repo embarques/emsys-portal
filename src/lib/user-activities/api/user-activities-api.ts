@@ -136,7 +136,7 @@ function normalizeUser(raw: ApiUser | string | undefined): UserActivityUser {
 
   return {
     id: readStringId(raw.id) ?? "",
-    name: readString(raw.fullName ?? raw.userName ?? raw.name ?? raw.email),
+    name: readString(raw.name ?? raw.fullName ?? raw.userName ?? raw.email),
   };
 }
 
@@ -162,17 +162,28 @@ function normalizeRouteChange(raw: ApiBarcodeRouteChange | null | undefined): Us
 }
 
 function normalizeQuantity(value: unknown): number | null {
-  if (value == null || value === "") return null;
+  if ((typeof value !== "string" && typeof value !== "number") ||
+      (typeof value === "string" && !value.trim())) return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
 
 const LEGACY_ORIGIN_ALIASES: Record<string, string> = {
   pickup: "pickups",
+  appointment: "pickups",
+  appointments: "pickups",
+  order: "pickups",
+  orders: "pickups",
   customer: "customers",
+  client: "customers",
+  clients: "customers",
   invoice: "invoices",
+  factura: "invoices",
+  facturas: "invoices",
   journal: "journals",
   barcode: "barcodes",
+  label: "barcodes",
+  labels: "barcodes",
   container: "containers",
   route: "routes",
   vehicle: "vehicles",
@@ -182,11 +193,13 @@ const LEGACY_ORIGIN_ALIASES: Record<string, string> = {
   complaint: "complaints",
 };
 
-function normalizeOrigin(value: unknown): string {
+function normalizeOrigin(value: unknown, legacy: boolean): string {
   const raw = readString(value);
-  if (!raw) return "unknown";
-  const aliased = LEGACY_ORIGIN_ALIASES[raw.toLowerCase()];
-  return aliased ?? raw;
+  if (!legacy) return raw || "unknown";
+  const key = raw.toLowerCase();
+  return Object.hasOwn(LEGACY_ORIGIN_ALIASES, key)
+    ? LEGACY_ORIGIN_ALIASES[key]
+    : key || "legacy";
 }
 
 function isLegacyListShape(item: ApiUserActivity): boolean {
@@ -201,14 +214,8 @@ function isLegacyListShape(item: ApiUserActivity): boolean {
 function parseLegacyEntityIdFromDescription(description: string): string {
   const hash = description.match(/#\s*(\d+)/);
   if (hash?.[1]) return hash[1];
-  const paren = description.match(/\(#\s*(\d+)\)/);
-  if (paren?.[1]) return paren[1];
-  const bulk = description.match(/(?:marcada\s+completa[^:]*:|completada[^:]*:)\s*([\d,\s]+)/i);
-  if (bulk?.[1]) {
-    const first = bulk[1].split(",")[0]?.trim();
-    if (first) return first;
-  }
-  return "";
+  const bulk = description.match(/(?:marcada\s+completa[^:]*:|completada[^:]*:)\s*(\d+)/i);
+  return bulk?.[1] ?? "";
 }
 
 /**
@@ -219,10 +226,12 @@ export function normalizeUserActivity(raw: unknown): UserActivity | null {
   if (!raw || typeof raw !== "object") return null;
 
   const item = raw as ApiUserActivity;
-  const legacyShape = isLegacyListShape(item);
-  const documentId = readStringId(item._id) ?? readStringId(item.activityId);
+  const documentId = readStringId(item.activityId) ?? readStringId(item._id);
+  const legacyShape = !documentId && isLegacyListShape(item);
+  const origin = normalizeOrigin(item.origin, legacyShape);
+  const timestamp = readString(item.timestamp ?? item.createdAt ?? item.time_created);
   const description =
-    readString(item.description_for_user) ||
+    (legacyShape && readString(item.description_for_user)) ||
     readString(item.description) ||
     readString(item.details) ||
     readString(item.activity);
@@ -236,18 +245,13 @@ export function normalizeUserActivity(raw: unknown): UserActivity | null {
     : readStringId(item.entityId) ??
       readStringId(item.recordId) ??
       readStringId(item.documentId) ??
-      (documentId ? readStringId(item.id) : undefined) ??
       readStringId(item.id) ??
       "";
 
   const activityId =
     documentId ??
     (legacyShape ? readStringId(item.id) : undefined) ??
-    (entityId
-      ? `activity:${normalizeOrigin(item.origin)}:${entityId}:${readString(
-          item.timestamp ?? item.createdAt ?? item.time_created,
-        )}`
-      : undefined);
+    (entityId ? `activity:${origin}:${entityId}:${timestamp}` : undefined);
 
   if (!activityId) return null;
 
@@ -258,13 +262,13 @@ export function normalizeUserActivity(raw: unknown): UserActivity | null {
   return {
     ...captureApiTableFields(raw, USER_ACTIVITY_API_TABLE_FIELDS),
     activityId,
-    timestamp: readString(item.timestamp ?? item.createdAt ?? item.time_created),
+    timestamp,
     user,
     description,
-    origin: normalizeOrigin(item.origin),
+    origin,
     eventType: readString(item.eventType),
     entityId,
-    quantity: normalizeQuantity(item.quantity ?? item.amount),
+    quantity: normalizeQuantity(legacyShape ? item.amount : item.quantity),
     severity: normalizeSeverity(item.severity),
     routeChange: normalizeRouteChange(item.barcodeRouteChange),
   };

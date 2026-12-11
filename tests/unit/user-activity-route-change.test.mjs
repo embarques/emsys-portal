@@ -73,3 +73,73 @@ test("legacy pickup create keeps activity id separate from entity id", () => {
   assert.equal(activity.origin, "pickups");
   assert.equal(activity.quantity, 0);
 });
+
+test("list and search preserve migrated API identities, actor name, severity and zero quantity", async () => {
+  const wire = {
+    activityId: "675715fe5567444ff61a1c52",
+    id: "336183",
+    timestamp: "2026-12-09T19:08:01.973Z",
+    user: { id: "17", name: "actor@example.test", userName: "legacy-actor" },
+    description: "La recogida #336183 fue creada",
+    origin: "pickups",
+    quantity: 0,
+    severity: "common",
+    eventType: "PICKUP_CREATED",
+  };
+  const calls = [];
+  const client = {
+    async get(path) {
+      calls.push({ method: "GET", path });
+      return { data: [wire], total: 1 };
+    },
+    async post(path, body) {
+      calls.push({ method: "POST", path, body });
+      return { data: [wire], total: 1 };
+    },
+  };
+  const loadWithClient = createPortalLoader({ apiClient: client });
+  const { fetchUserActivities } = loadWithClient("src/lib/user-activities/api/user-activities-api.ts");
+  const { buildUserActivityListParams } = loadWithClient("src/lib/user-activities/types.ts");
+
+  const list = await fetchUserActivities();
+  const search = await fetchUserActivities(buildUserActivityListParams({ page: 1, query: "336183" }));
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].method, "GET");
+  assert.match(calls[0].path, /^\/user-activities\?/);
+  assert.equal(calls[1].method, "POST");
+  assert.match(calls[1].path, /^\/user-activities\/search\?/);
+  assert.match(JSON.stringify(calls[1].body), /336183/);
+  assert.deepEqual(search, list);
+  const [activity] = list.items;
+  assert.equal(activity.activityId, "675715fe5567444ff61a1c52");
+  assert.equal(activity.entityId, "336183");
+  assert.deepEqual(activity.user, { id: "17", name: "actor@example.test" });
+  assert.equal(activity.timestamp, "2026-12-09T19:08:01.973Z");
+  assert.equal(activity.quantity, 0);
+  assert.equal(activity.severity, "common");
+  assert.equal(activity.eventType, "PICKUP_CREATED");
+});
+
+test("canonical activity fields win when a response includes source aliases", () => {
+  const activity = normalizeUserActivity({
+    activityId: "activity-1", id: "entity-1", origin: "invoice",
+    description: "API description", description_for_user: "Legacy description",
+    quantity: null, amount: "180.00", severity: "rare",
+  });
+  assert.equal(activity.activityId, "activity-1");
+  assert.equal(activity.entityId, "entity-1");
+  assert.equal(activity.origin, "invoice");
+  assert.equal(activity.description, "API description");
+  assert.equal(activity.quantity, null);
+  assert.equal(activity.severity, "rare");
+});
+
+test("raw fallback keeps its activity key when no entity can be parsed", () => {
+  const activity = normalizeUserActivity({
+    id: 4547850, created_by: "actor", amount: " ", origin: "Constructor",
+  });
+  assert.equal(activity.activityId, "4547850");
+  assert.equal(activity.entityId, "");
+  assert.equal(activity.origin, "constructor");
+  assert.equal(activity.quantity, null);
+});
