@@ -4,15 +4,21 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DailyIncomeTransactionForm } from "@/components/accounting/daily-income-transaction-form";
 import { AddTransactionWizard } from "@/components/accounting/add-transaction-wizard";
 import type { DailyIncomeJournalValues } from "@/lib/accounting/daily-income/types";
+import { BrowserFixtureProviders } from "./browser-fixture-providers";
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const initialValues: DailyIncomeJournalValues = { transactionType: "SALES", amount: 25, accountId: 3, accountName: "Sales", refNumber: "", refNumberMode: "system", description: "Preserve this note", paymentMethodId: 1, paymentMethodName: "CASH" };
+const defaults = {
+  initialValues, employees: [],
+  accounts: [{ id: 3, name: "Sales", displayName: "Sales", type: "REVENUE" as const, description: "", systemAccount: false, branchAccount: false, default: false }],
+  bankAccounts: [], invoices: [], paymentMethods: [{ id: 1, name: "CASH" }], statementBranchId: 1,
+};
 function Fixture() {
   const [attempts, setAttempts] = useState(0);
   const [saved, setSaved] = useState("");
   const [error, setError] = useState<string | null>(null);
   const props = {
-    initialValues, employees: [], accounts: [{id:3,name:"Sales",displayName:"Sales",type:"REVENUE" as const,description:"",systemAccount:false,branchAccount:false,default:false}], bankAccounts: [], invoices: [], paymentMethods: [{id:1,name:"CASH"}], statementBranchId: 1,
+    ...defaults,
     onSubmit: async (values: DailyIncomeJournalValues) => {
       setAttempts(count => count + 1);
       if (attempts === 0 && document.documentElement.dataset.failure === "rejected") {
@@ -33,4 +39,4 @@ function Fixture() {
     <output id="attempts">{attempts}</output><output id="saved">{saved}</output>
   </QueryClientProvider>;
 }
-createRoot(document.getElementById("root")!).render(<Fixture/>);
+createRoot(document.getElementById("root")!).render(<BrowserFixtureProviders><Fixture /></BrowserFixtureProviders>);

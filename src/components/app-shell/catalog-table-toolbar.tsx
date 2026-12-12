@@ -73,7 +73,7 @@ export function CatalogTableToolbar<T>({
           {filterExtras}
         </TableAdvancedFilterPanel>
       }
-      search={<TableSearchInput value={state.query} onChange={state.setQuery} placeholder={searchPlaceholder} />}
+      search={<TableSearchInput value={state.query} onChange={state.setQuery} isLoading={state.isSearching} placeholder={searchPlaceholder} />}
     />
   );
 }

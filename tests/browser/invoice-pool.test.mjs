@@ -22,6 +22,7 @@ before(async () => {
     output: { path: directory, filename: "fixture.js" },
     resolve: { extensions: [".tsx", ".ts", ".js"], alias: {
       "@/lib/auth/hooks/use-auth$": hooks,
+      "@/providers/auth-provider$": hooks,
       "@/lib/store/hooks$": hooks,
       "@/lib/api/client$": hooks,
       "@/lib/api/axios$": hooks,
@@ -68,7 +69,7 @@ async function generateNumbers(page) {
 
 test("reserved page presents available, assigned and downloaded numbers",async()=>{
  const page=await fixture();try{
-  await page.getByRole("heading",{name:"Assign invoices"}).waitFor();
+  await page.getByRole("heading",{name:"Assign invoice numbers"}).waitFor();
   await page.getByText("INV-102",{exact:true}).waitFor();
   assert.equal(await page.getByRole("checkbox",{name:"Select INV-102",exact:true}).isDisabled(),true);
   await page.screenshot({path:"/tmp/emsys-invoice-pool-portal.png",fullPage:true});
@@ -115,7 +116,7 @@ test("only unused unclaimed assignments can be returned",async()=>{
 test("user selection is separate from generation and does not require an employee", async () => {
  const page = await fixture();
  try {
-  await page.getByRole("heading", {name:"Assign invoices"}).waitFor();
+  await page.getByRole("heading", {name:"Assign invoice numbers"}).waitFor();
   await page.getByRole("checkbox", {name:"Select INV-100",exact:true}).check();
   await page.getByRole("button", {name:"Assign selected",exact:true}).click();
   const dialog = page.getByRole("dialog");
@@ -223,7 +224,7 @@ test("advanced column filters preserve AND/OR logic and clear stale selections",
  try {
   await page.getByRole("checkbox", {name:"Select INV-100",exact:true}).check();
   await page.getByRole("button", {name:"Filter",exact:true}).click();
-  await chooseFilter(page, 1, "User", "Equals", "Company pool");
+  await chooseFilter(page, 1, "Number assignee", "Equals", "Company pool");
   await page.waitForFunction(() => window.poolSearches?.length === 1);
   await page.getByText("INV-100", {exact:true}).waitFor();
   assert.equal(await page.getByText("INV-101", {exact:true}).count(), 0);
@@ -255,7 +256,7 @@ test("advanced user values search remotely and share the initial user lookup", a
   assert.deepEqual(await page.evaluate(() => window.poolUserQueries), [""]);
   await page.getByRole("button", {name:"Filter",exact:true}).click();
   await page.getByLabel("Filter field 1", {exact:true}).click();
-  await page.getByRole("option", {name:"User",exact:true}).click();
+  await page.getByRole("option", {name:"Number assignee",exact:true}).click();
   await page.getByLabel("Filter condition 1", {exact:true}).click();
   await page.getByRole("option", {name:"Equals",exact:true}).click();
   const filter = page.getByLabel("Filter value 1", {exact:true});

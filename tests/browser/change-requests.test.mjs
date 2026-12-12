@@ -66,10 +66,12 @@ test("change requests validate effective actions, serialize submits, preserve re
     assert.equal((await denied.evaluate(() => window.changeCalls)).filter(call => call.body).length, 0);
     await denied.close();
 
-    const viewer = await open({ viewerOnly: true });
+    const viewer = await open({ viewerOnly: true, denyRequest: true });
     await viewer.getByText(label("empty"), { exact: true }).waitFor();
-    assert.equal(await viewer.locator("form").count(), 0);
-    assert.equal((await viewer.evaluate(() => window.changeCalls)).filter(call => call.url.includes("/target")).length, 0);
+    await viewer.getByRole("button", { name: label("submit"), exact: true }).waitFor();
+    assert.equal(await viewer.getByRole("button", { name: label("submit"), exact: true }).isDisabled(), true);
+    assert.equal(await viewer.getByRole("button", { name: label("review"), exact: true }).count(), 0);
+    assert.equal((await viewer.evaluate(() => window.changeCalls)).filter(call => call.body).length, 0);
     await viewer.close();
 
     const reviewer = await open({ reviewer: true, staleReview: true });

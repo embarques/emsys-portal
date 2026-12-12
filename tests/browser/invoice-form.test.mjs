@@ -5,10 +5,13 @@ import path from "node:path";
 import { before, after, test } from "node:test";
 import { chromium } from "@playwright/test";
 import webpackPackage from "next/dist/compiled/webpack/webpack.js";
+import postcss from "postcss";
+import tailwind from "@tailwindcss/postcss";
 
 let browser;
 let directory;
 let script;
+let css;
 before(async () => {
   directory = await mkdtemp(path.join(tmpdir(), "emsys-invoice-form-test-"));
   const hooks = path.resolve("tests/browser/fixtures/invoice-form-hooks.ts");
@@ -49,6 +52,8 @@ before(async () => {
     });
   }));
   script = await readFile(path.join(directory, "fixture.js"), "utf8");
+  const cssPath = path.resolve("src/app/globals.css");
+  css = (await postcss([tailwind()]).process(await readFile(cssPath, "utf8"), { from: cssPath })).css;
   browser = await chromium.launch();
 });
 after(async () => {
@@ -64,9 +69,9 @@ async function fixture({ manualNumber = true, step = 1, assigned = false } = {})
   await page.evaluate((step) => { document.documentElement.dataset.step = String(step); }, step);
   await page.evaluate((assigned) => { document.documentElement.dataset.assigned = String(assigned); }, assigned);
   if (!manualNumber) await page.evaluate(() => { window.readOnly = true; });
-  await page.addStyleTag({ content: ".hidden {display:none}" });
+  await page.addStyleTag({ content: css });
   await page.addScriptTag({ content: script });
-  await page.locator(step === 3 ? '[id$="-description"]' : step === 2 ? (assigned ? "#receiverId, #pickupReceiverId" : "#pickupId") : "#routeId").first().waitFor();
+  await page.locator(step === 3 ? '[id$="-description"]' : step === 2 ? (assigned ? "#receiverId, #pickupReceiverId" : "#pickupId") : "#invoiceNumber-mode").first().waitFor();
   return page;
 }
 
@@ -133,7 +138,8 @@ test("assigned invoice receiver selection supports saved receivers and directory
     await page.locator("#receiverId").fill("Elena");
     await page.getByRole("option", { name: /Elena Receiver/ }).getByText("Elena Receiver", { exact: true }).click();
     await page.waitForFunction(() => document.getElementById("selected-receiver")?.textContent === "receiver-elena");
-    assert.equal(await page.locator("#pickupId, #senderId").count(), 0);
+    assert.match(await page.locator("#pickupId").inputValue(), /^#102\b/);
+    assert.equal(await page.locator("#senderId").isEnabled(), true);
   } finally { await page.close(); }
 });
 
@@ -153,11 +159,14 @@ const focusedId = (page, id) => page.waitForFunction((id) => document.activeElem
 test("selecting a daily route supplies its pickup supervisor", async () => {
   const page = await fixture();
   try {
+    await page.getByRole("radio", { name: "invoices.form.fields.pickupSourceRoute" }).click();
     await page.locator("#routeId").click();
     await page.getByRole("option", { name: /North route/ }).click();
     await page.locator("#pickupEmployeeId").waitFor({ state: "detached" });
     assert.match(await page.locator("body").innerText(), /Ana Warehouse/);
     await page.locator("#routeId").locator("..").getByRole("button", { name: /clearSelection/ }).click();
+    await page.getByText("invoices.form.fields.responsibleSupervisor", { exact: true }).waitFor({ state: "detached" });
+    await page.getByRole("radio", { name: "invoices.form.fields.pickupSourceSupervisor" }).click();
     await page.locator("#pickupEmployeeId").waitFor();
   } finally { await page.close(); }
 });
@@ -180,7 +189,8 @@ test("without manual number permission the locked invoice number mode still rece
 test("choosing Enter your own invoice number shows the number input below the segments", async () => {
   const page = await fixture();
   try {
-    // Manual numbering is the default when the user has permission.
+    assert.equal(await page.locator("#invoiceNumber-mode-system").getAttribute("aria-checked"), "true");
+    await page.locator("#invoiceNumber-mode-custom").click();
     assert.equal(await page.locator("#invoiceNumber-mode-custom").getAttribute("aria-checked"), "true");
     assert.equal(await page.locator("#invoiceNumber").count(), 1);
     const segments = await page.locator("#invoiceNumber-mode").boundingBox();
@@ -191,7 +201,7 @@ test("choosing Enter your own invoice number shows the number input below the se
     await page.locator("#invoiceNumber").waitFor({ state: "detached" });
     assert.equal(await page.locator("#invoiceNumber-mode-system").getAttribute("aria-checked"), "true");
 
-    await page.locator("#invoiceNumber-mode-custom").click();
+    await page.locator("#invoiceNumber-mode-system").press("ArrowRight");
     await focusedId(page, "invoiceNumber");
   } finally { await page.close(); }
 });
@@ -199,6 +209,7 @@ test("choosing Enter your own invoice number shows the number input below the se
 test("appointment routes open newest route date first even when an older route was created later", async () => {
   const page = await fixture();
   try {
+    await page.getByRole("radio", { name: "invoices.form.fields.pickupSourceRoute" }).click();
     await page.locator("#routeId").click();
     await focusedId(page, "routeId");
     await page.getByRole("option", { name: /North route/ }).waitFor();
@@ -268,7 +279,7 @@ test("clicking an added line item opens it for editing in a highlighted panel", 
     await page.locator(`[id="${firstId}-total"]`).press("Enter");
     assert.equal(await page.locator("section[data-editing]").count(), 0);
 
-    await page.locator("article", { hasText: "Box" }).click();
+    await page.getByRole("row").getByText("Box", { exact: true }).click();
     await page.locator("section[data-editing]").waitFor();
     assert.equal(await page.locator(`[id="${firstId}-description"]`).inputValue(), "Box");
     assert.equal(await page.locator(`[id="${firstId}-quantity"]`).inputValue(), "2");
@@ -278,6 +289,7 @@ test("clicking an added line item opens it for editing in a highlighted panel", 
 test("typing an employee name and pressing Enter selects it and focuses Next", async () => {
   const page = await fixture();
   try {
+    await page.getByRole("radio", { name: "invoices.form.fields.pickupSourceSupervisor" }).click();
     await page.locator("#pickupEmployeeId").click();
     await focusedId(page, "pickupEmployeeId");
     await page.keyboard.type("Ana");

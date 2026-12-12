@@ -315,9 +315,10 @@ export function DailyIncomeTransactionForm({
       if (!initialInvoiceId) return null;
       if (current?.invoiceId === initialInvoiceId) return current;
       if (preselectedInvoice?.invoiceId === initialInvoiceId) return preselectedInvoice;
-      return invoices.find((invoice) => invoice.invoiceId === initialInvoiceId) ?? null;
+      // The current lookup list is read separately when rendering the selected invoice.
+      return null;
     });
-  }, [initialValues, initialTransactionType, invoices, preselectedInvoice, reset]);
+  }, [initialValues, initialTransactionType, preselectedInvoice, reset]);
 
   useEffect(() => {
     if (!focusSecondFieldSignal) return;

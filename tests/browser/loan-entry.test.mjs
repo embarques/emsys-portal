@@ -12,7 +12,7 @@ test("loan entry uses dedicated create/payment mutations and retains failed paym
   try {
     const fixtures = path.resolve("tests/browser/fixtures");
     const hooks = path.join(fixtures, "loan-entry-hooks.ts");
-    const aliases = Object.fromEntries(["@/lib/api/axios", "@/lib/api/api-error", "@/lib/accounting/daily-income/hooks", "@/lib/accounting/loans/hooks", "@/lib/auth/hooks/use-auth", "@/lib/store/store", "@/components/app-shell/feedback-provider"].map((key) => [`${key}$`, hooks]));
+    const aliases = Object.fromEntries(["@/lib/api/axios", "@/lib/accounting/daily-income/hooks", "@/lib/accounting/loans/hooks", "@/lib/auth/hooks/use-auth", "@/providers/auth-provider", "@/lib/store/store", "@/lib/users/hooks/use-users", "@/lib/employees/hooks/use-employees", "@/components/app-shell/feedback-provider"].map((key) => [`${key}$`, hooks]));
     const compiler = webpackPackage.webpack({ mode: "development", devtool: false,
       plugins: [new webpackPackage.webpack.DefinePlugin({ "process.env": JSON.stringify({ NODE_ENV: "development" }) })],
       entry: path.join(fixtures, "loan-entry.tsx"), output: { path: directory, filename: "fixture.js" },
@@ -36,7 +36,7 @@ test("loan entry uses dedicated create/payment mutations and retains failed paym
     await dialog.getByRole("button", { name: "Next", exact: true }).click();
     await dialog.locator("#loan-account").click();
     await page.getByRole("option", { name: "Employee loans (New York)", exact: true }).click();
-    await dialog.getByRole("combobox", { name: "Source asset account", exact: false }).click();
+    await dialog.locator("#loan-source-account").click();
     await page.getByRole("option", { name: "Cash", exact: true }).click();
     await dialog.getByLabel("Principal amount", { exact: false }).fill("250");
     await dialog.getByRole("button", { name: "Next", exact: true }).click();
@@ -60,10 +60,10 @@ test("loan entry uses dedicated create/payment mutations and retains failed paym
     const requests = await page.evaluate(() => window.loanEntryRequests);
     assert.deepEqual(requests.map((request) => request.kind), ["issue", "payment", "payment"]);
     assert.equal(requests[0].values.principalAmount, 250);
-    assert.equal(requests[0].values.sourceAccountId, 3);
+    assert.equal(requests[0].values.sourceAccountId, 1);
     assert.equal(requests[2].values.employeeId, 1);
     assert.equal(requests[2].values.amount, 25);
-    assert.equal(requests[2].values.receivedAccountId, 3);
+    assert.equal(requests[2].values.receivedAccountId, 1);
     assert.equal(requests[2].values.loanId, "loan-1");
   } finally { await browser?.close(); await rm(directory, { recursive: true, force: true }); }
 });

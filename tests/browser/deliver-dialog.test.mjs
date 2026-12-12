@@ -29,6 +29,7 @@ before(async () => {
       extensions: [".tsx", ".ts", ".js"],
       alias: {
         "@/lib/auth/hooks/use-auth$": hooks,
+        "@/providers/auth-provider$": hooks,
         "@/lib/invoices/api/invoices-api$": hooks,
         "@/lib/accounting/daily-income/api$": hooks,
         "@/lib/users/api/users-api$": hooks,
@@ -621,6 +622,7 @@ test("driver can record a cash payment from balance review", async () => {
   try {
     await page.locator("#journal-amount").waitFor();
     assert.equal(await page.locator("form form").count(), 0);
+    await page.locator("#journal-employee-source-employee").click();
     await page.locator("#journal-employee").click();
     await page.getByRole("option", { name: /Driver/ }).click();
     await page.getByRole("button", { name: "deliveries.wizard.balance.recordPayment", exact: true }).click();
@@ -638,13 +640,14 @@ for (const loseResponse of [false, true]) test(`an uncleared driver payment leav
   const page = await fixture({ wizardBalance: 50, wizardLosePaymentResponse: loseResponse });
   try {
     await page.locator("#journal-amount").waitFor();
+    await page.locator("#journal-employee-source-employee").click();
     await page.locator("#journal-employee").click();
     await page.getByRole("option", { name: /Driver/ }).click();
-    await page.locator("#journal-payment").click();
-    await page.getByRole("option", { name: "CHECK", exact: true }).click();
-    await page.locator("#journal-check-number").fill("000123");
+    await page.locator("#journal-payment-channel-bank").click();
+    await page.locator("#journal-check-number").waitFor();
     await page.locator("#journal-bank-account").click();
     await page.getByRole("option", { name: /Delivery bank/ }).click();
+    await page.locator("#journal-check-number").fill("000123");
     await page.getByRole("button", { name: "deliveries.wizard.balance.recordPayment", exact: true }).click();
     if (loseResponse) {
       await page.getByText("Response lost after payment committed", {exact: true}).waitFor();
