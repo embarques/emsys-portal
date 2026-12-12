@@ -1,4 +1,5 @@
 import type { TranslateFn } from "@/lib/feedback/messages";
+import englishTableFields from "@/locales/en/table-fields.json";
 
 const EXACT_LABELS: Record<string, string> = {
   uid: "UID",
@@ -126,7 +127,7 @@ function readLabel(labels: Record<string, string>, key: string): string | undefi
 const ENGLISH_RESOLVER: ColumnLabelResolver = {
   exact: (key) => readLabel(EXACT_LABELS, key),
   parent: (key) => readLabel(PARENT_LABELS, key),
-  word: () => undefined,
+  word: (key) => readLabel(englishTableFields.columns.words, key),
   idSuffix: (label) => `${label} ID`,
   nested: (parent, child) => `${parent} ${child}`,
 };
@@ -150,7 +151,7 @@ function createLocalizedResolver(t: TranslateFn): ColumnLabelResolver {
   return {
     exact: (key) => lookup("exact", key, EXACT_LABELS),
     parent: (key) => lookup("parent", key, PARENT_LABELS),
-    word: (key) => lookup("words", key),
+    word: (key) => lookup("words", key, englishTableFields.columns.words),
     idSuffix: (label) => t("tableFields.columns.idSuffix", { label, labelLower: lowerFirstLetter(label) }),
     nested: (parent, child) =>
       t("tableFields.columns.nested", { parent, child, parentLower: lowerFirstLetter(parent) }),

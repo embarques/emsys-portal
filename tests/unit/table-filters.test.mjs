@@ -87,7 +87,7 @@ const directorySearchCases = [
     resource: "containers",
     file: "src/lib/containers/api/containers-api.ts",
     method: "fetchContainers",
-    mainFields: ["name", "containerNumber", "booking", "sealNumber", "itn"],
+    mainFields: ["name", "containerNumber", "bookingNumber", "sealNumber", "itn"],
     rows: [row("cost", "gte", "0"), row("departureDateRange", "eq", "2026-11-01 to 2026-11-13")],
     advanced: [
       { field: "cost", operator: "gte", value: 0 },

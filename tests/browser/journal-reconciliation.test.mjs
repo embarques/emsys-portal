@@ -22,6 +22,7 @@ test("journal reconciliation allows mixed select with method steps; clearance ke
    resolve:{extensions:[".tsx",".ts",".js"],alias:{
     "@/lib/accounting/daily-income/hooks$":path.join(fixtures,"journal-auth.ts"),
     "@/lib/auth/hooks/use-auth$":path.join(fixtures,"journal-auth.ts"),
+    "@/providers/auth-provider$":path.join(fixtures,"journal-auth.ts"),
     "@/lib/store/hooks$":path.join(fixtures,"journal-auth.ts"),
     "@/lib/api/client$":path.join(fixtures,"journal-api.ts"),
     "@/lib/i18n$":path.join(fixtures,"journal-i18n.ts"),
@@ -56,15 +57,16 @@ test("journal reconciliation allows mixed select with method steps; clearance ke
   await page.getByRole("heading",{name:"accounting.journalReconciliation.workflow.methodSteps.stepTitle",exact:true}).waitFor();
   await page.getByRole("heading",{name:"accounting.journalReconciliation.summaryTitle",exact:true}).waitFor();
   await page.getByText("accounting.journalReconciliation.statement.sections.receiptIncome",{exact:true}).waitFor();
+  const confirmationRow = page.getByRole("row").filter({ has: page.getByRole("cell", { name: "TXN-A1", exact: true }) });
   for (const value of ["INV-26-001475","TXN-A1","CASH","100.00","25.00","55.00"]) {
-    await page.getByRole("cell",{name:value,exact:true}).waitFor();
+    await confirmationRow.getByRole("cell",{name:value,exact:true}).first().waitFor();
   }
   await page.getByRole("button",{name:reconcileStep,exact:true}).click();
   await page.getByRole("alert").waitFor();
   await page.getByRole("button",{name:reconcileStep,exact:true}).click();
   await page.getByText("accounting.journalReconciliation.batchComplete",{exact:true}).waitFor();
-  assert.equal(await page.getByRole("button",{name:reconcileStep,exact:true}).isDisabled(),true);
-  await page.getByRole("button",{name:"common.actions.cancel",exact:true}).click();
+  assert.equal(await page.getByRole("button",{name:reconcileStep,exact:true}).count(),0);
+  await page.getByRole("button",{name:"common.actions.close",exact:true}).click();
   const calls=await page.evaluate(()=>window.journalCalls);
   const approvals=calls.filter(call=>call.url==="/journals/reconcile");
   assert.equal(approvals.length,2);
@@ -84,7 +86,7 @@ test("journal reconciliation allows mixed select with method steps; clearance ke
   const retry=incomplete.getByRole("button",{name:"accounting.journalReconciliation.workflow.methodSteps.reconcileStep",exact:true});
   await retry.click();
   await incomplete.getByText("accounting.journalReconciliation.batchComplete",{exact:true}).waitFor();
-  assert.equal(await retry.isDisabled(),true);
+  assert.equal(await retry.count(),0);
   const partialCalls=await incomplete.evaluate(()=>window.journalCalls.filter(call=>call.url==="/journals/reconcile"));
   assert.equal(partialCalls.length,1);
   assert.deepEqual(partialCalls[0].body.ids,["650000000000000000000001"]);
@@ -109,8 +111,8 @@ test("journal reconciliation allows mixed select with method steps; clearance ke
   assert.ok((await firstRow.innerText()).includes("$20.00"));
   await daily.getByRole("checkbox",{name:"Select TXN-A1",exact:true}).check();
   const toolbar=daily.getByRole("toolbar",{name:"common.table.selectionActionsGroup"});
-  await toolbar.getByRole("button",{name:"common.actions.view",exact:true}).click();
-  assert.equal(await daily.locator("body").getAttribute("data-viewed-journal"),"650000000000000000000001");
+  await firstRow.getByText("TXN-A1", { exact: true }).click();
+  await daily.locator('body[data-viewed-journal="650000000000000000000001"]').waitFor();
   await toolbar.getByRole("button",{name:"accounting.dailyIncome.actions.printReceipt",exact:true}).click();
   assert.equal(await daily.locator("body").getAttribute("data-receipt-journal"),"650000000000000000000001");
   await daily.waitForFunction(()=>document.querySelector("dd")?.textContent==="25.00");
@@ -141,8 +143,8 @@ test("journal reconciliation allows mixed select with method steps; clearance ke
   await clearance.getByRole("button",{name:"accounting.journalClearance.clearSelected",exact:true}).click();
   await clearance.getByText("accounting.journalClearance.batchComplete",{exact:true}).waitFor();
   await confirmList.getByRole("cell",{name:"TXN-A1",exact:true}).waitFor();
-  assert.equal(await clearance.getByRole("button",{name:"accounting.journalClearance.clearSelected",exact:true}).isDisabled(),true);
-  await clearance.getByRole("button",{name:"common.actions.cancel",exact:true}).click();
+  assert.equal(await clearance.getByRole("button",{name:"accounting.journalClearance.clearSelected",exact:true}).count(),0);
+  await clearance.getByRole("button",{name:"common.actions.close",exact:true}).click();
   const clearanceCalls=await clearance.evaluate(()=>window.journalCalls);
   const settlements=clearanceCalls.filter(call=>call.url==="/journals/clear");
   assert.equal(settlements.length,2);

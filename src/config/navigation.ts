@@ -1,5 +1,4 @@
 import {
-  FileText,
   Banknote,
   Barcode,
   Tags,
@@ -129,19 +128,12 @@ export const invoiceNavigationItems: NavigationItem[] = [
     permission: PERMISSIONS.invoicePoliciesList,
   },
   {
-    labelKey: "navigation.items.reservedInvoices",
-    href: "/invoices/reserved",
-    icon: FileText,
-    permission: PERMISSIONS.invoicePoolView,
+    labelKey: "navigation.items.items",
+    href: "/items",
+    icon: Layers,
+    permission: PERMISSIONS.invoiceItemsView,
   },
 ];
-
-const itemsItem: NavigationItem = {
-  labelKey: "navigation.items.items",
-  href: "/items",
-  icon: Layers,
-  permission: PERMISSIONS.invoiceItemsView,
-};
 
 const containersItem: NavigationItem = {
   labelKey: "navigation.items.containers",
@@ -411,7 +403,7 @@ export const navigationSections: NavigationSection[] = [
   },
   {
     id: "reference",
-    groups: [itemsItem, vehiclesItem, customersItem].map(navigationItemToGroup),
+    groups: [vehiclesItem, customersItem].map(navigationItemToGroup),
   },
   {
     id: "admin",

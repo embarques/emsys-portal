@@ -281,7 +281,9 @@
     "systemRole": "Rol del sistema",
     "accountBalance": "Balance de cuenta",
     "eventType": "Tipo de evento",
-    "barcodeRouteChange.previous.id": "ID de ruta anterior"
+    "barcodeRouteChange.previous.id": "ID de ruta anterior",
+    "bookingNumber": "Número de reserva",
+    "transportCompany": "Compañía de transporte"
   },
   "placeholders": {
     "dateFormat": "AAAA-MM-DD",
@@ -570,7 +572,9 @@
       "journal": "Transacción",
       "loan": "Préstamo",
       "currency": "Moneda",
-      "company": "Compañía"
+      "company": "Compañía",
+      "bookingNumber": "Reserva",
+      "transportCompany": "Compañía"
     }
   },
   "table": {

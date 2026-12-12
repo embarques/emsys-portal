@@ -1,7 +1,7 @@
 "use client";
 
 import { Container, Ship } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { useFormEnterNavigation } from "@/hooks/use-form-enter-navigation";
 import { FormBody, FormFooter, FormSection } from "@/components/forms/form-shell";
@@ -11,13 +11,13 @@ import { Label } from "@/components/ui/label";
 import { useTranslation } from "@/lib/i18n";
 import {
   createEmptyContainerForm,
+  isContainerNamePrefix,
   type ContainerFormValues,
 } from "@/lib/containers/types";
 
 type ContainerFormProps = {
   initialValues?: ContainerFormValues;
   isEditing?: boolean;
-  suggestedContainerName?: string;
   submitLabel: string;
   isSubmitting?: boolean;
   externalError?: string | null;
@@ -28,7 +28,6 @@ type ContainerFormProps = {
 export function ContainerForm({
   initialValues,
   isEditing = false,
-  suggestedContainerName,
   submitLabel,
   isSubmitting = false,
   externalError = null,
@@ -39,16 +38,14 @@ export function ContainerForm({
   const [values, setValues] = useState<ContainerFormValues>(initialValues ?? createEmptyContainerForm());
   const [validationError, setValidationError] = useState<string | null>(null);
   const handleEnterNavigation = useFormEnterNavigation();
+  const prefixHintId = useId();
+  const prefixErrorId = useId();
+  const prefixInvalid = validationError === "containers.form.validation.namePreInvalid";
 
   useEffect(() => {
-    const base = initialValues ?? createEmptyContainerForm();
-    setValues(
-      !isEditing && suggestedContainerName && !base.name
-        ? { ...base, name: suggestedContainerName }
-        : base,
-    );
+    setValues(initialValues ?? createEmptyContainerForm());
     setValidationError(null);
-  }, [initialValues, isEditing, suggestedContainerName]);
+  }, [initialValues]);
 
   function updateField<K extends keyof ContainerFormValues>(key: K, value: ContainerFormValues[K]) {
     setValues((current) => ({ ...current, [key]: value }));
@@ -56,18 +53,22 @@ export function ContainerForm({
   }
 
   function getValidationError(): string | null {
-    if (!values.name.trim()) {
-      return t("containers.form.validation.nameRequired");
+    if (!values.namePre.trim()) {
+      return "containers.form.validation.namePreRequired";
     }
 
-    if (!values.booking.trim()) {
-      return t("containers.form.validation.bookingRequired");
+    if (!isContainerNamePrefix(values.namePre)) {
+      return "containers.form.validation.namePreInvalid";
+    }
+
+    if (!values.bookingNumber.trim()) {
+      return "containers.form.validation.bookingRequired";
     }
 
     if (values.cost.trim()) {
       const cost = Number(values.cost);
       if (!Number.isFinite(cost) || cost < 0) {
-        return t("containers.form.validation.costInvalid");
+        return "containers.form.validation.costInvalid";
       }
     }
 
@@ -86,23 +87,52 @@ export function ContainerForm({
     onSubmit(values);
   }
 
+  const composedPreview =
+    values.namePre.trim() && values.nameYear
+      ? `${values.namePre.trim()}-${values.nameYear}`
+      : values.namePre.trim()
+        ? t("containers.form.namePreviewPending", { pre: values.namePre.trim() })
+        : t("containers.form.namePreviewEmpty");
+
   return (
     <form onSubmit={handleSubmit} onKeyDown={handleEnterNavigation} className="flex min-h-0 flex-1 flex-col">
       <FormBody workflow isBusy={isSubmitting}>
         <div className="grid items-start gap-5 @4xl:grid-cols-2">
-          <FormSection variant="card" icon={Container} title={`01 · ${t("containers.form.sections.container")}`} description={t("containers.form.design.container")}>
+          <FormSection
+            variant="card"
+            icon={Container}
+            title={`01 · ${t("containers.form.sections.container")}`}
+            description={t("containers.form.design.container")}
+          >
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1">
-                <Label htmlFor="name">
-                  {t("containers.form.fields.name")} <span className="text-destructive">*</span>
+                <Label htmlFor="namePre">
+                  {t("containers.form.fields.namePre")} <span className="text-destructive">*</span>
                 </Label>
                 <Input
-                  id="name"
-                  value={values.name}
-                  onChange={(event) => updateField("name", event.target.value)}
-                  placeholder={t("containers.form.placeholders.name")}
+                  id="namePre"
+                  value={values.namePre}
+                  onChange={(event) => updateField("namePre", event.target.value)}
+                  placeholder={t("containers.form.placeholders.namePre")}
+                  aria-invalid={prefixInvalid}
+                  aria-describedby={prefixInvalid ? `${prefixHintId} ${prefixErrorId}` : prefixHintId}
                   required
                 />
+                <p id={prefixHintId} className="text-muted-foreground text-xs">
+                  {isEditing
+                    ? t("containers.form.nameYearHintEdit", { year: values.nameYear || "—" })
+                    : t("containers.form.nameYearHintCreate")}
+                </p>
+                {prefixInvalid ? (
+                  <p id={prefixErrorId} role="alert" className="text-destructive text-sm">
+                    {t("containers.form.validation.namePreInvalid")}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="namePreview">{t("containers.form.fields.name")}</Label>
+                <Input id="namePreview" value={composedPreview} readOnly className="bg-muted/40 font-mono text-xs" />
               </div>
 
               <div className="space-y-1">
@@ -117,14 +147,14 @@ export function ContainerForm({
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="booking">
-                  {t("containers.form.fields.booking")} <span className="text-destructive">*</span>
+                <Label htmlFor="bookingNumber">
+                  {t("containers.form.fields.bookingNumber")} <span className="text-destructive">*</span>
                 </Label>
                 <Input
-                  id="booking"
-                  value={values.booking}
-                  onChange={(event) => updateField("booking", event.target.value)}
-                  placeholder={t("containers.form.placeholders.booking")}
+                  id="bookingNumber"
+                  value={values.bookingNumber}
+                  onChange={(event) => updateField("bookingNumber", event.target.value)}
+                  placeholder={t("containers.form.placeholders.bookingNumber")}
                   required
                 />
               </div>
@@ -152,7 +182,12 @@ export function ContainerForm({
             </div>
           </FormSection>
 
-          <FormSection variant="card" icon={Ship} title={`02 · ${t("containers.form.sections.logistics")}`} description={t("containers.form.design.logistics")}>
+          <FormSection
+            variant="card"
+            icon={Ship}
+            title={`02 · ${t("containers.form.sections.logistics")}`}
+            description={t("containers.form.design.logistics")}
+          >
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label htmlFor="broker">{t("containers.form.fields.broker")}</Label>
@@ -165,12 +200,12 @@ export function ContainerForm({
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="company">{t("containers.form.fields.company")}</Label>
+                <Label htmlFor="transportCompany">{t("containers.form.fields.transportCompany")}</Label>
                 <Input
-                  id="company"
-                  value={values.company}
-                  onChange={(event) => updateField("company", event.target.value)}
-                  placeholder={t("containers.form.placeholders.company")}
+                  id="transportCompany"
+                  value={values.transportCompany}
+                  onChange={(event) => updateField("transportCompany", event.target.value)}
+                  placeholder={t("containers.form.placeholders.transportCompany")}
                 />
               </div>
 
@@ -210,7 +245,7 @@ export function ContainerForm({
       </FormBody>
 
       <FormFooter
-        error={validationError ?? externalError}
+        error={prefixInvalid ? null : validationError ? t(validationError) : externalError}
         submitLabel={submitLabel}
         isSubmitting={isSubmitting}
         onCancel={onCancel}

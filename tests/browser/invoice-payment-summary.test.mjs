@@ -98,8 +98,14 @@ test("invoice footer groups payment, surcharge, and discount actions", async () 
     assert.equal(await payment.count(), 1);
     assert.equal(await surcharge.count(), 1);
     assert.equal(await discount.count(), 1);
-    const positions = await Promise.all([payment, surcharge, discount].map((item) => item.evaluate((node) => [...node.parentElement.children].indexOf(node))));
-    assert.deepEqual(positions, [4, 5, 6]);
+    // Order and grouping matter; absolute sibling indexes drift when edit/comment
+    // actions or separators are added ahead of this financial block.
+    const [paymentNode, surchargeNode, discountNode] = await Promise.all(
+      [payment, surcharge, discount].map((item) => item.elementHandle()),
+    );
+    assert.ok(await page.evaluate(([first, second, third]) =>
+      first.nextElementSibling === second && second.nextElementSibling === third,
+    [paymentNode, surchargeNode, discountNode]), "financial actions must be adjacent in payment, surcharge, discount order");
     await surcharge.click();
     assert.equal(await page.getByLabel("Selected financial action").innerText(), "SURCHARGE");
   } finally { await page.close(); }
@@ -117,9 +123,11 @@ test("a fully pending receipt keeps the invoice open until it posts", async () =
   } finally { await page.close(); }
 });
 
-for (const [status, balance] of [["OPEN", 300], ["CLOSED", 0]]) {
+// When paymentSummary is absent, a reconciled legacy balance agrees with
+// cost minus the discount and posted payment.
+for (const [status, balance, payment, discount] of [["OPEN", 300, 600, 100], ["CLOSED", 0, 1000, 0]]) {
   test(`legacy ${status} invoice uses stored balance and omits pending row`, async () => {
-    const page = await fixture({ paidStatus: status, balance, paymentSummary: undefined });
+    const page = await fixture({ paidStatus: status, balance, payment, discount, paymentSummary: undefined });
     try {
       assert.equal(await rowValue(page, "Outstanding Balance").innerText(), `$${balance}.00`);
       assert.equal(await page.getByText("Payments pending clearance", { exact: true }).count(), 0);

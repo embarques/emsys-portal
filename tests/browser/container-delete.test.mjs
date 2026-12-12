@@ -129,6 +129,17 @@ test("a locked label on a later page blocks all status writes and deletion", asy
   }
 });
 
+test("a catalog load error leaves deletion unavailable", async () => {
+  const message = "The full container barcode list could not be loaded. Try again.";
+  const page = await fixture({ containerCatalogError: message });
+  try {
+    await page.getByText(message, { exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Delete", exact: true }).isDisabled(), true);
+    assert.deepEqual(await page.evaluate(() => window.barcodeUpdateCalls), []);
+    assert.equal(await page.evaluate(() => window.deleteConfirmed), 0);
+  } finally { await page.close(); }
+});
+
 test("a partial status update blocks deletion", async () => {
   const page = await fixture({
     failBarcodeUpdatesAfter: 1,

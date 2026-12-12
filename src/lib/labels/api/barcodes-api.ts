@@ -129,6 +129,7 @@ export type InvoiceItemBarcodeRoute = {
 };
 
 type ApiBarcodeRouteTrip = {
+  deliveryId?: number;
   container?: { id?: number; name?: string };
   tripNumber?: number;
   assignedCount?: number;
@@ -151,6 +152,16 @@ function readAssignTripNumber(data: ApiBarcodeRouteData | null | undefined): num
     if (value != null && value > 0) return value;
   }
   return 0;
+}
+
+function hasSharedAssignmentDelivery(data: ApiBarcodeRouteData | null | undefined): boolean {
+  const isDeliveryId = (value: number | undefined) =>
+    typeof value === "number" && Number.isInteger(value) && value > 0 && value <= 0xffffffff;
+  if (isDeliveryId(data?.deliveryId)) return true;
+
+  const trips = data?.trips ?? [];
+  const deliveryId = trips[0]?.deliveryId;
+  return isDeliveryId(deliveryId) && trips.every((trip) => trip.deliveryId === deliveryId);
 }
 
 /**
@@ -391,8 +402,7 @@ function applyClearedRouteToBarcode(
   },
 ): Barcode {
   if (payload.route !== null) return barcode;
-  // Prefer DELETE /barcodes/{id}/route (and fixed PUT route:null readback). Keep this
-  // normalize so a successful clear never leaves a stale route in client cache.
+  // Invoice PUT has no barcode mutation response, so project its requested clear.
   return {
     ...barcode,
     route: null,
@@ -417,33 +427,26 @@ function sameBarcodeStatus(
  * Clear a catalog barcode daily-route assignment via `DELETE /barcodes/{id}/route`
  * (same logistics as PUT with `route: null`; preferred when proxies strip JSON null).
  */
-export async function clearBarcodeRouteAssignment(
-  id: number,
-  existing?: Barcode,
-): Promise<Barcode> {
-  if (!(id > 0)) {
-    throw new Error(translateCurrent("labels.errors.updateFailed"));
-  }
+async function clearBarcodeRouteAssignment(id: number): Promise<Barcode> {
   const response = await apiClient.delete<ApiMutationEnvelope<unknown>>(
     API_ENDPOINTS.BARCODE_ROUTE(id),
   );
   assertMutationSuccess(response, translateCurrent("labels.errors.updateFailed"));
-  const normalized =
-    normalizeBarcode(response.data) ??
-    ({
-      id,
-      number: existing?.number ?? "",
-      status: existing?.status ?? null,
-      container: existing?.container ?? null,
-      route: null,
-      delivery: null,
-    } satisfies Barcode);
-  return applyClearedRouteToBarcode(normalized, { route: null, status: existing?.status ?? null });
+  return requireClearedBarcode(response.data, id);
+}
+
+function requireClearedBarcode(data: unknown, id: number): Barcode {
+  const barcode = normalizeBarcode(data);
+  if (barcode?.id !== id || barcode.route !== null) {
+    throw new Error(translateCurrent("labels.errors.updateFailed"));
+  }
+  return barcode;
 }
 
 function isMissingRouteEndpointError(error: unknown): boolean {
-  const status = normalizeApiError(error).status;
-  return status === 404 || status === 405;
+  if (!isAxiosError<ApiMutationEnvelope>(error)) return false;
+  const { status, data } = error.response ?? {};
+  return status === 405 || (status === 404 && data?.message !== "BARCODE_NOT_FOUND");
 }
 
 function resolveLogisticsStatus(
@@ -485,12 +488,17 @@ export async function updateBarcode(id: number, payload: BarcodeLogisticsPayload
   // PUT route:null when the endpoint is not deployed yet.
   const routeOnlyClear =
     nextPayload.route === null &&
-    sameBarcodeStatus(nextPayload.status, saved?.status ?? existing?.status) &&
+    saved &&
+    nextPayload.number === saved.number &&
+    nextPayload.description === undefined &&
+    nextPayload.delivery === undefined &&
+    nextPayload.scanDate === undefined &&
+    (nextPayload.status === undefined || sameBarcodeStatus(nextPayload.status, saved.status)) &&
     (nextPayload.container === undefined ||
-      Number(nextPayload.container?.id) === Number(saved?.container?.id ?? existing?.container?.id));
+      nextPayload.container.id === saved.container?.id);
   if (routeOnlyClear && id > 0) {
     try {
-      return await clearBarcodeRouteAssignment(id, saved ?? existing);
+      return await clearBarcodeRouteAssignment(id);
     } catch (error) {
       if (!isMissingRouteEndpointError(error)) throw error;
     }
@@ -501,17 +509,18 @@ export async function updateBarcode(id: number, payload: BarcodeLogisticsPayload
     nextPayload,
   );
   assertMutationSuccess(response, translateCurrent("labels.errors.updateFailed"));
+  if (nextPayload.route === null) {
+    return requireClearedBarcode(response.data, id);
+  }
 
-  const normalized =
-    normalizeBarcode(response.data) ?? {
-      id,
-      number: nextPayload.number,
-      status: nextPayload.status ?? existing?.status ?? null,
-      container: nextPayload.container ?? existing?.container ?? null,
-      route: null,
-      delivery: null,
-    };
-  return applyClearedRouteToBarcode(normalized, nextPayload);
+  return normalizeBarcode(response.data) ?? {
+    id,
+    number: nextPayload.number,
+    status: nextPayload.status ?? existing?.status ?? null,
+    container: nextPayload.container ?? existing?.container ?? null,
+    route: null,
+    delivery: null,
+  };
 }
 
 async function resolveBarcodeWriteTarget(
@@ -1071,8 +1080,7 @@ export async function assignInvoiceItemBarcodesToRoute(
     routeName: String(data?.route?.name ?? "").trim(),
     tripNumber: readAssignTripNumber(data),
     assignedCount: Number(data?.assignedCount ?? ids.length),
-    // Caller verifies after shared-trip assign; default false for this raw helper.
-    deliveryReady: false,
+    deliveryReady: hasSharedAssignmentDelivery(data),
   };
 }
 
@@ -1231,14 +1239,17 @@ export async function assignBarcodesToDailyRoute(
   const assertRouteDate = await fetchRouteDateGuard(branchId);
   assertRouteDate(routeDate);
 
-  if (targets.every((target) => target.invoiceId?.trim() || target.packageSequence != null)) {
-    const numbers = targets.map((target) => target.number.trim());
+  const invoiceTargets = targets.filter((target) => target.invoiceId?.trim() || target.packageSequence != null);
+  let sharedAssignment: InvoiceItemBarcodeRoute | undefined;
+  let remainingTargets = targets;
+  if (invoiceTargets.length > 0) {
+    const numbers = invoiceTargets.map((target) => target.number.trim());
     if (numbers.length > 200) throw new Error(translateCurrent("labels.errors.pieceBatchSize"));
     if (numbers.some((number) => !number)) throw new Error(translateCurrent("labels.errors.pieceIdInvalid"));
     if (new Set(numbers).size !== numbers.length) {
       throw new Error(translateCurrent("labels.errors.pieceIdsDuplicate"));
     }
-    onProgress?.({ phase: "checking", completed: 0, total: numbers.length });
+    onProgress?.({ phase: "checking", completed: 0, total: targets.length });
     try {
       const response = await apiClient.put<ApiMutationEnvelope<ApiBarcodeRouteData>>(
         API_ENDPOINTS.INVOICE_ITEM_BARCODE_ROUTE_BY_NUMBER(trimmedRouteId),
@@ -1246,19 +1257,32 @@ export async function assignBarcodesToDailyRoute(
       );
       assertMutationSuccess(response, translateCurrent("labels.errors.assignInvoiceItemsFailed"));
       const data = response.data;
-      onProgress?.({ phase: "assigning", completed: numbers.length, total: numbers.length });
-      return {
+      sharedAssignment = {
         routeId: String(data?.route?.id ?? trimmedRouteId).trim(),
         routeName: String(data?.route?.name ?? routeName).trim(),
         tripNumber: readAssignTripNumber(data),
         assignedCount: Number(data?.assignedCount ?? numbers.length),
-        deliveryReady: (readNumericId(data?.deliveryId) ?? 0) > 0,
+        deliveryReady: hasSharedAssignmentDelivery(data),
       };
+      onProgress?.({ phase: "assigning", completed: numbers.length, total: targets.length });
+      if (invoiceTargets.length === targets.length) return sharedAssignment;
+
+      const assignedTargets = new Set(invoiceTargets);
+      remainingTargets = targets.filter((target) => !assignedTargets.has(target));
     } catch (error) {
       // A registered endpoint returns structured errors, including a missing piece.
       if (!isAxiosError(error) || error.response?.status !== 404 ||
         error.response.data !== "404 page not found") throw error;
     }
+  }
+
+  function remainingAssignmentError(message: string, assigned = sharedAssignment?.assignedCount ?? 0, cause?: unknown): Error {
+    if (assigned === 0) return new Error(message);
+    return new Error(translateCurrent("labels.errors.partialAssign", {
+      assigned,
+      total: targets.length,
+      message,
+    }), { cause });
   }
 
   const route = {
@@ -1268,9 +1292,9 @@ export async function assignBarcodesToDailyRoute(
 
   const pieceIds: number[] = [];
   const fallbackTargets: AssignBarcodeToRouteTarget[] = [];
-  let checked = 0;
-  onProgress?.({ phase: "checking", completed: 0, total: targets.length });
-  const resolved = await runSettledWithConcurrency(targets, {
+  let checked = sharedAssignment?.assignedCount ?? 0;
+  onProgress?.({ phase: "checking", completed: checked, total: targets.length });
+  const resolved = await runSettledWithConcurrency(remainingTargets, {
     concurrency: 4,
     getId: (target) => target.number,
     run: async (target) => {
@@ -1282,11 +1306,11 @@ export async function assignBarcodesToDailyRoute(
     },
   });
   if (resolved.failedIds.length > 0) {
-    throw new Error(resolved.firstErrorMessage ?? translateCurrent("labels.errors.checkFailed"));
+    throw remainingAssignmentError(resolved.firstErrorMessage ?? translateCurrent("labels.errors.checkFailed"));
   }
 
   // Shared-trip path: one bulk assign creates/joins numeric delivery for Deliver.
-  if (pieceIds.length === targets.length && fallbackTargets.length === 0) {
+  if (!sharedAssignment && pieceIds.length === targets.length && fallbackTargets.length === 0) {
     onProgress?.({ phase: "assigning", completed: 0, total: pieceIds.length });
     const result = await assignInvoiceItemBarcodesToRoute(
       trimmedRouteId,
@@ -1295,14 +1319,22 @@ export async function assignBarcodesToDailyRoute(
       branchId,
     );
     onProgress?.({ phase: "assigning", completed: pieceIds.length, total: pieceIds.length });
-    const deliveryReady = await verifyAssignedDeliveryReady(targets);
+    const deliveryReady = result.deliveryReady || await verifyAssignedDeliveryReady(targets);
     return { ...result, deliveryReady };
   }
 
+  let numericAssignment: InvoiceItemBarcodeRoute | undefined;
   if (pieceIds.length > 0) {
-    onProgress?.({ phase: "assigning", completed: 0, total: targets.length });
-    await assignInvoiceItemBarcodesToRoute(trimmedRouteId, pieceIds, routeDate, branchId);
+    onProgress?.({ phase: "assigning", completed: sharedAssignment?.assignedCount ?? 0, total: targets.length });
+    try {
+      numericAssignment = await assignInvoiceItemBarcodesToRoute(trimmedRouteId, pieceIds, routeDate, branchId);
+    } catch (error) {
+      if (!sharedAssignment?.assignedCount) throw error;
+      throw remainingAssignmentError(normalizeApiError(error).message, sharedAssignment.assignedCount, error);
+    }
   }
+
+  const sharedAssignedCount = (sharedAssignment?.assignedCount ?? 0) + (numericAssignment?.assignedCount ?? 0);
 
   const catalogIds: number[] = [];
   const embeddedTargets: AssignBarcodeToRouteTarget[] = [];
@@ -1324,18 +1356,16 @@ export async function assignBarcodesToDailyRoute(
   });
 
   if (checkedTargets.failedIds.length > 0) {
-    throw new Error(checkedTargets.firstErrorMessage ?? translateCurrent("labels.errors.checkFailed"));
+    throw remainingAssignmentError(checkedTargets.firstErrorMessage ?? translateCurrent("labels.errors.checkFailed"), sharedAssignedCount);
   }
 
   if (unresolved.length > 0) {
-    throw new Error(
-      translateCurrent("labels.errors.notFoundForRoute", {
-        numbers: `${unresolved.slice(0, 3).join(", ")}${unresolved.length > 3 ? "…" : ""}`,
-      }),
-    );
+    throw remainingAssignmentError(translateCurrent("labels.errors.notFoundForRoute", {
+      numbers: `${unresolved.slice(0, 3).join(", ")}${unresolved.length > 3 ? "…" : ""}`,
+    }), sharedAssignedCount);
   }
 
-  let assignedCount = 0;
+  let assignedCount = sharedAssignedCount;
 
   const embeddedByInvoice = new Map<string, AssignBarcodeToRouteTarget[]>();
   for (const target of embeddedTargets) {
@@ -1402,8 +1432,8 @@ export async function assignBarcodesToDailyRoute(
     });
   }
 
-  const total = jobs.reduce((sum, job) => sum + job.count, 0);
-  let completed = 0;
+  const total = jobs.reduce((sum, job) => sum + job.count, sharedAssignedCount);
+  let completed = sharedAssignedCount;
   onProgress?.({ phase: "assigning", completed, total });
   const settled = await runSettledWithConcurrency(jobs, {
     concurrency: 4,
@@ -1429,12 +1459,12 @@ export async function assignBarcodesToDailyRoute(
   }
 
   // Catalog/embed fallbacks stamp route (+ CONDUCE) but do not mint shared-trip delivery.id.
-  const deliveryReady =
-    pieceIds.length > 0 ? await verifyAssignedDeliveryReady(targets) : false;
+  const deliveryReady = sharedAssignment?.deliveryReady || numericAssignment?.deliveryReady ||
+    (pieceIds.length > 0 && await verifyAssignedDeliveryReady(remainingTargets));
   return {
     routeId: trimmedRouteId,
-    routeName: route.name,
-    tripNumber: 0,
+    routeName: sharedAssignment?.routeName || numericAssignment?.routeName || route.name,
+    tripNumber: sharedAssignment?.tripNumber ?? numericAssignment?.tripNumber ?? 0,
     assignedCount,
     deliveryReady,
   };

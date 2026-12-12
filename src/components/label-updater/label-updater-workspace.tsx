@@ -495,7 +495,7 @@ export function LabelUpdaterWorkspace() {
                         ...containers.map((container) => ({
                           value: String(container.id),
                           label: formatContainerLabel(container),
-                          keywords: [container.name, container.containerNumber, container.booking],
+                          keywords: [container.name, container.containerNumber, container.bookingNumber],
                         })),
                       ]}
                     />

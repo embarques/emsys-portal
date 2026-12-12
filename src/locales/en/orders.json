@@ -299,10 +299,12 @@
     },
     "purposes": {
       "PAYMENT": "Payment",
+      "CHARGE": "Payment",
       "ESTIMATE": "Estimate",
       "TAKE": "Take",
       "PICKUP": "Pickup",
-      "OTHER": "Other"
+      "OTHER": "Other",
+      "COMMENT": "Other"
     },
     "items": {
       "box": "Box",

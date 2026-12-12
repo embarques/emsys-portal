@@ -299,10 +299,12 @@
     },
     "purposes": {
       "PAYMENT": "Pago",
+      "CHARGE": "Pago",
       "ESTIMATE": "Estimado",
       "TAKE": "Llevar",
       "PICKUP": "Recoger",
-      "OTHER": "Otro"
+      "OTHER": "Otro",
+      "COMMENT": "Otro"
     },
     "items": {
       "box": "Caja",

@@ -120,7 +120,6 @@ type ApiEmployee = {
   endDate?: string;
   address?: ApiAddress;
   branch?: ApiBranch;
-  cost?: number;
   loanAmountOwed?: number;
   loanBalanceUpdated?: string;
   phone1?: string[] | string | number;
@@ -148,7 +147,6 @@ type ApiEmployeeWritePayload = {
   branch: ApiBranchRefPayload;
   email?: string;
   address?: ApiAddressPayload;
-  cost?: number;
   startDate?: string;
   endDate?: string;
   loanAmountOwed?: number;
@@ -219,7 +217,6 @@ function normalizeEmployee(raw: unknown): Employee | null {
     address: normalizeAddress(item.address),
     phones: normalizeRecordPhonesFromApi(item),
     email: String(item.email ?? "").trim(),
-    cost: Number(item.cost ?? 0),
     loanAmountOwed: Number(item.loanAmountOwed ?? 0),
     loanBalanceUpdated: item.loanBalanceUpdated ?? "",
     totalLoanGiven: Number(item.totalLoanGiven ?? 0),
@@ -288,10 +285,6 @@ function buildEmployeeWritePayload(
 
   if (options.id != null) {
     payload.id = options.id;
-  }
-
-  if (Number.isFinite(values.cost) && values.cost !== 0) {
-    payload.cost = values.cost;
   }
 
   if (values.startDate.trim()) {

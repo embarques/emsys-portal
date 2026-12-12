@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Edit, Shield, Trash2 } from "lucide-react";
+import { Check, Copy, Edit, Shield, Trash2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,8 +14,10 @@ type RoleMobileRowProps = {
   role: Role;
   selected: boolean;
   selectionMode: boolean;
+  duplicateDisabled?: boolean;
   onOpen: (role: Role) => void;
   onEdit: (role: Role) => void;
+  onDuplicate: (role: Role) => void;
   onDelete: (role: Role) => void;
   onToggleSelected: (roleId: string, checked: boolean) => void;
 };
@@ -24,8 +26,10 @@ export function RoleMobileRow({
   role,
   selected,
   selectionMode,
+  duplicateDisabled = false,
   onOpen,
   onEdit,
+  onDuplicate,
   onDelete,
   onToggleSelected,
 }: RoleMobileRowProps) {
@@ -80,7 +84,17 @@ export function RoleMobileRow({
         </button>
       </div>
 
-      <div className={cn("mt-5 flex justify-end gap-2", selectionMode && "hidden")}>
+      <div className={cn("mt-5 flex flex-wrap justify-end gap-2", selectionMode && "hidden")}>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 rounded-xl"
+          disabled={duplicateDisabled}
+          onClick={() => onDuplicate(role)}
+        >
+          <Copy className="size-4" />
+          {t("roles.actions.duplicate")}
+        </Button>
         <Button
           type="button"
           variant="outline"

@@ -65,8 +65,6 @@ import {
 import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 import { useWorkspaceTabs } from "@/lib/layout/hooks/use-workspace-tabs";
-import { formatBranchFilterLabel } from "@/lib/branches/display";
-import { useBranchPicker } from "@/lib/branches/hooks/use-branches";
 import { DEFAULT_CUSTOMER_DIRECTORY_SORT, buildCustomerListParams, CUSTOMER_TYPE_OPTIONS, CUSTOMER_TYPE_RECEIVER, CUSTOMER_TYPE_SENDER, getCustomerClientType, type Customer, type CustomerFilterState } from "@/lib/customers/types";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useTranslation } from "@/lib/i18n";
@@ -153,9 +151,6 @@ export function CustomersWorkspace() {
   );
 
   const { data, isLoading, isError, error, isFetching, isPending } = useCustomers(listParams);
-  const { data: branchesData, isLoading: branchesLoading } = useBranchPicker(200, {
-    enabled: filtersOpen,
-  });
   const stats = useCustomerStats();
   const deleteCustomersMutation = useDeleteCustomers();
 
@@ -258,13 +253,6 @@ export function CustomersWorkspace() {
       checked ? [...current, customerId] : current.filter((entry) => entry !== customerId),
     );
   }
-
-  const branchFilterOptions = useMemo(() => {
-    return (branchesData?.items ?? []).map((branch) => ({
-      value: String(branch.id),
-      label: formatBranchFilterLabel(branch),
-    }));
-  }, [branchesData?.items]);
 
   const customerTypeFilterOptions = useMemo(() => {
     return CUSTOMER_TYPE_OPTIONS.map((option) => {
@@ -478,9 +466,7 @@ export function CustomersWorkspace() {
         activeFilterCount={activeFilterCount}
         hasActiveFilters={hasActiveFilters}
         customerFilterFields={customerFilterFields}
-        branchFilterOptions={branchFilterOptions}
         customerTypeFilterOptions={customerTypeFilterOptions}
-        branchesLoading={branchesLoading}
         selectedIds={selectedIds}
         canCreate={canCreateCustomers}
         canUpdate={canUpdateCustomers}
@@ -569,7 +555,6 @@ export function CustomersWorkspace() {
                   rows={filters.rows}
                   fields={customerFilterFields}
                   dynamicOptions={{
-                    branches: branchesLoading ? [] : branchFilterOptions,
                     customerTypes: customerTypeFilterOptions,
                   }}
                   onChange={(rows) => {

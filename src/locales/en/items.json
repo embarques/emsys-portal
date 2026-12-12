@@ -8,7 +8,7 @@
   },
   "entity": "Item",
   "entityPlural": "items",
-  "title": "Items",
+  "title": "Invoice items",
   "pages": {
     "description": "Optional merchandise shortcuts workers can select when creating invoices."
   },

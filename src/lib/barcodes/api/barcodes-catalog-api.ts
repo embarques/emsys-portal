@@ -149,16 +149,40 @@ async function buildBarcodeWritePayload(
   return payload;
 }
 
-export async function fetchBarcodes(params: BarcodeListParams = {}): Promise<PaginatedResult<Barcode>> {
+function incompleteContainerCatalog(): Error {
+  return new Error(translateCurrent("barcodes.errors.incompleteContainerCatalog"));
+}
+
+export async function fetchBarcodes(
+  params: BarcodeListParams = {},
+  requireComplete = false,
+): Promise<PaginatedResult<Barcode>> {
+  const page = params.page ?? DEFAULT_BARCODE_LIST_PARAMS.page;
   return fetchPaginatedResourceList({
     endpoint: API_ENDPOINTS.BARCODES,
-    page: params.page ?? DEFAULT_BARCODE_LIST_PARAMS.page,
+    page,
     limit: params.limit ?? DEFAULT_BARCODE_LIST_PARAMS.limit,
     offset: params.offset,
     isFiltered: hasBarcodeListFilters(params),
     buildGetQuery: () => buildBarcodesQuery(params),
     buildSearchBody: () => buildBarcodeSearchBody(params),
-    normalize: normalizePaginatedBarcodes,
+    normalize: (payload) => {
+      const result = normalizePaginatedBarcodes(payload);
+      if (
+        requireComplete &&
+        (payload.success !== true ||
+          payload.page !== page ||
+          payload.total !== result.total ||
+          !Number.isSafeInteger(result.total) ||
+          result.total < 0 ||
+          (Array.isArray(payload.data)
+            ? payload.data.length !== result.items.length
+            : payload.data !== null || result.total !== 0))
+      ) {
+        throw incompleteContainerCatalog();
+      }
+      return result;
+    },
   });
 }
 
@@ -185,20 +209,7 @@ export function buildBarcodeContainerFilterRows(container: {
 }): TableFilterRowState[] {
   if (!Number.isFinite(container.id) || container.id <= 0) return [];
 
-  const name = container.name.trim();
-  // Prefer `container.id` (precise). Fall back to name for APIs that only index the label.
-  if (name) {
-    return [
-      {
-        id: createFilterRowId(),
-        join: "and",
-        field: "container.name",
-        operator: "eq",
-        value: name,
-      },
-    ];
-  }
-
+  // Renaming a container does not change the ID on its embedded barcode snapshots.
   return [
     {
       id: createFilterRowId(),
@@ -210,13 +221,16 @@ export function buildBarcodeContainerFilterRows(container: {
   ];
 }
 
-async function fetchAllBarcodesForFilterRows(filterRows: TableFilterRowState[]): Promise<Barcode[]> {
+async function fetchAllBarcodesForFilterRows(
+  filterRows: TableFilterRowState[],
+  requireComplete = false,
+): Promise<Barcode[]> {
   if (filterRows.length === 0) return [];
 
   const limit = 100;
   let page = 1;
   const items: Barcode[] = [];
-  let total = 0;
+  let total: number | undefined;
 
   while (true) {
     const result = await fetchBarcodes({
@@ -224,8 +238,16 @@ async function fetchAllBarcodesForFilterRows(filterRows: TableFilterRowState[]):
       limit,
       sort: DEFAULT_BARCODE_LIST_PARAMS.sort,
       filterRows,
-    });
+    }, requireComplete);
     items.push(...result.items);
+    if (
+      requireComplete &&
+      ((total != null && result.total !== total) ||
+        items.length > result.total ||
+        (result.items.length === 0 && items.length < result.total))
+    ) {
+      throw incompleteContainerCatalog();
+    }
     total = result.total;
     if (items.length >= total || result.items.length === 0) break;
     page += 1;
@@ -268,8 +290,8 @@ export async function fetchAllBarcodesByContainer(container: {
 }): Promise<Barcode[]> {
   if (!Number.isFinite(container.id) || container.id <= 0) return [];
 
-  const items = await fetchAllBarcodesForFilterRows(buildBarcodeContainerFilterRows(container));
-  // Name search can collide; keep only barcodes whose container id matches.
+  const items = await fetchAllBarcodesForFilterRows(buildBarcodeContainerFilterRows(container), true);
+  // Keep the result scoped to the requested container even if a response includes extra rows.
   return items.filter((barcode) => barcode.container?.id === container.id);
 }
 

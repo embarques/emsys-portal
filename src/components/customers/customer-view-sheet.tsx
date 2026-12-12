@@ -131,18 +131,6 @@ export function CustomerViewSheet({
           <RecordViewSheetSection title={t("customers.view.system")} icon={Info}>
             <RecordViewSheetDetailRow label={t("customers.view.customerId")} value={resolvedCustomer.id} />
             <RecordViewSheetDetailRow
-              label={t("customers.view.branchName")}
-              value={resolvedCustomer.branch.name || dash}
-            />
-            <RecordViewSheetDetailRow
-              label={t("customers.view.branchCode")}
-              value={resolvedCustomer.branch.code || dash}
-            />
-            <RecordViewSheetDetailRow
-              label={t("customers.view.branchId")}
-              value={String(resolvedCustomer.branch.id)}
-            />
-            <RecordViewSheetDetailRow
               label={t("customers.view.createdBy")}
               value={formatCustomerAuditActor(resolvedCustomer.createdBy)}
             />

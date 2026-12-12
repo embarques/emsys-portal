@@ -21,6 +21,7 @@ import { CONTAINER_BAR_OR_SEARCH_FIELDS } from "@/lib/containers/search-fields";
 import type { PaginatedApiEnvelope, PaginatedResult } from "@/lib/api/types";
 import {
   DEFAULT_CONTAINER_LIST_PARAMS,
+  parseContainerName,
   toApiDate,
   validateContainerFormValues,
   type Container,
@@ -61,12 +62,15 @@ function buildContainersQuery(params: ContainerListParams): string {
 type ApiContainer = {
   id?: number;
   name?: string;
+  namePre?: string;
   containerNumber?: string;
+  bookingNumber?: string;
   booking?: string;
   sealNumber?: string;
   seal?: string;
   itn?: string;
   broker?: string;
+  transportCompany?: string;
   company?: string;
   cost?: number;
   departureDate?: string;
@@ -77,19 +81,19 @@ type ApiContainer = {
   updatedAt?: string;
 };
 
-/** POST/PUT /containers — see .reference/emsys-api/docs/swagger.json */
+/** POST/PUT /containers — canonical write fields; see docs/backend-handoffs/containers.md */
 type ApiContainerWritePayload = {
-  name: string;
-  booking: string;
+  namePre: string;
+  bookingNumber: string;
+  name?: string;
   containerNumber?: string;
   sealNumber?: string;
   itn?: string;
   broker?: string;
-  company?: string;
+  transportCompany?: string;
   cost?: number;
   departureDate?: string;
   arrivalDate?: string;
-  id?: number;
 };
 
 type ApiMutationEnvelope<T = unknown> = PaginatedApiEnvelope<T> & {
@@ -140,15 +144,22 @@ function normalizeContainer(raw: unknown): Container | null {
     "numeroContenedor",
     "numero_contenedor",
   );
-  const booking = readContainerString(item, "booking", "bookingNumber", "booking_number", "numeroBooking");
+  const bookingNumber = readContainerString(
+    item,
+    "bookingNumber",
+    "booking",
+    "booking_number",
+    "numeroBooking",
+  );
   const sealValue = readContainerString(item, "sealNumber", "seal_number", "seal", "numeroSello", "numero_sello");
   const itn = readContainerString(item, "itn", "ITN", "internalTransactionNumber", "internal_transaction_number");
   const broker = readContainerString(item, "broker", "customsBroker", "customs_broker", "agenteAduanal");
-  const company = readContainerString(
+  const transportCompany = readContainerString(
     item,
-    "company",
     "transportCompany",
     "transport_company",
+    "company",
+    "trans_company",
     "carrier",
     "shippingCompany",
     "shipping_company",
@@ -161,18 +172,26 @@ function normalizeContainer(raw: unknown): Container | null {
     "fecha_salida",
   );
   const arrivalDate = readContainerString(item, "arrivalDate", "arrival_date", "fechaLlegada", "fecha_llegada");
+  const name =
+    readContainerString(item, "name", "designation", "containerName", "container_name") ||
+    String(item.name ?? "").trim();
+  const parsedName = parseContainerName(name);
+  const namePre = readContainerString(item, "namePre", "designation_pre", "designationPre") || parsedName.namePre;
+  const nameYear = parsedName.nameYear;
 
   return {
     ...captureApiTableFields(raw, CONTAINER_API_TABLE_FIELDS),
     id,
-    name: readContainerString(item, "name", "containerName", "container_name") || String(item.name ?? "").trim(),
+    name,
+    namePre,
+    nameYear,
     containerNumber: containerNumber.toUpperCase(),
-    booking,
+    bookingNumber,
     sealNumber: sealValue,
     seal: sealValue,
     itn,
     broker,
-    company,
+    transportCompany,
     cost: readContainerNumber(item, "cost", "containerCost", "container_cost"),
     departureDate,
     arrivalDate,
@@ -208,26 +227,24 @@ function normalizePaginatedContainers(payload: PaginatedApiEnvelope<unknown[]>):
   };
 }
 
-function buildContainerWritePayload(
-  values: ContainerFormValues,
-  options: { containerId?: number } = {},
-): ApiContainerWritePayload {
+function buildContainerWritePayload(values: ContainerFormValues): ApiContainerWritePayload {
   validateContainerFormValues(values);
 
   const containerNumber = values.containerNumber.trim().toUpperCase();
   const sealNumber = values.sealNumber.trim();
   const itn = values.itn.trim();
   const broker = values.broker.trim();
-  const company = values.company.trim();
+  const transportCompany = values.transportCompany.trim();
   const costValue = values.cost.trim();
 
   const payload: ApiContainerWritePayload = {
-    name: values.name.trim(),
-    booking: values.booking.trim(),
+    namePre: values.namePre.trim(),
+    bookingNumber: values.bookingNumber.trim(),
   };
 
-  if (options.containerId) {
-    payload.id = options.containerId;
+  // Keep full name on update when the API still accepts it as a repair path.
+  if (values.name.trim()) {
+    payload.name = values.name.trim();
   }
 
   if (containerNumber) {
@@ -246,8 +263,8 @@ function buildContainerWritePayload(
     payload.broker = broker;
   }
 
-  if (company) {
-    payload.company = company;
+  if (transportCompany) {
+    payload.transportCompany = transportCompany;
   }
 
   if (costValue) {
@@ -379,7 +396,7 @@ export async function updateContainer(
   const numericId = parseContainerPathId(containerId);
   const response = await apiClient.put<ApiMutationEnvelope<unknown>>(
     `${API_ENDPOINTS.CONTAINERS}/${numericId}`,
-    buildContainerWritePayload(values, { containerId: numericId }),
+    buildContainerWritePayload(values),
   );
 
   assertMutationSuccess(response, translateCurrent("containers.errors.updateFailed"));

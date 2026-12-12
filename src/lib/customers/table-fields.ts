@@ -18,7 +18,6 @@ export const CUSTOMER_API_TABLE_FIELDS = [
   { field: "updatedAt", format: "date", defaultVisible: false },
   { field: "updatedBy", defaultVisible: false },
   { field: "active", defaultVisible: false },
-  { field: "branch", defaultVisible: false },
   { field: "id", defaultVisible: false },
   { field: "receivers", defaultVisible: false },
 ] as const satisfies readonly ApiTableField[];

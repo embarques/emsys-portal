@@ -71,7 +71,6 @@ import {
   buildContainerListParams,
   containerToFormValues,
   createEmptyContainerForm,
-  suggestNextContainerName,
   type Container as ContainerRecord,
   type ContainerFilterState,
   type ContainerFormValues,
@@ -143,11 +142,6 @@ export function ContainersWorkspace() {
   useTableSelectionReset<number>(
     buildTableSelectionResetKey(debouncedQuery, filters.rows),
     setSelectedIds,
-  );
-
-  const suggestedContainerName = useMemo(
-    () => suggestNextContainerName(containers),
-    [containers],
   );
 
   function toggleSelectAll(checked: boolean) {
@@ -282,9 +276,9 @@ export function ContainersWorkspace() {
       renderCell: (container) => container.containerNumber || t("common.empty.dash"),
     },
     {
-      id: "booking",
-      label: t("containers.columns.booking"),
-      renderCell: (container) => container.booking,
+      id: "bookingNumber",
+      label: t("containers.columns.bookingNumber"),
+      renderCell: (container) => container.bookingNumber,
     },
     {
       id: "sealNumber",
@@ -303,9 +297,9 @@ export function ContainersWorkspace() {
       renderCell: (container) => container.broker || t("common.empty.dash"),
     },
     {
-      id: "company",
-      label: t("containers.columns.company"),
-      renderCell: (container) => container.company || t("common.empty.dash"),
+      id: "transportCompany",
+      label: t("containers.columns.transportCompany"),
+      renderCell: (container) => container.transportCompany || t("common.empty.dash"),
     },
     {
       id: "cost",
@@ -597,7 +591,6 @@ export function ContainersWorkspace() {
                 : createEmptyContainerForm()
             }
             isEditing={formMode === "edit"}
-            suggestedContainerName={formMode === "add" ? suggestedContainerName : undefined}
             submitLabel={
               formMode === "edit" ? t("common.actions.saveChanges") : t("containers.actions.add")
             }

@@ -103,13 +103,6 @@ export const CUSTOMER_TABLE_FILTER_FIELDS: TableFilterFieldDefinition[] = [
     optionsSource: "customerTypes",
   },
   {
-    field: "branch.id",
-    label: "Branch",
-    operators: ["eq", "neq"],
-    valueType: "select",
-    optionsSource: "branches",
-  },
-  {
     field: "accountBalance",
     label: "Account balance",
     operators: ["eq", "neq", "gte", "lte"],

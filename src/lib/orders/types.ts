@@ -90,6 +90,8 @@ const KNOWN_ITEM_VALUES = new Set<string>(["box", "barrel", "tape"]);
 /** Map any stored/legacy comment purpose keyword onto a canonical dropdown value. */
 const COMMENT_PURPOSE_BY_KEYWORD: Record<string, OrderCommentPurpose> = {
   PAYMENT: "PAYMENT",
+  /** Legacy / API keyword; portal UI keeps the Payment label. */
+  CHARGE: "PAYMENT",
   ESTIMATE: "ESTIMATE",
   TAKE: "TAKE",
   PICKUP: "PICKUP",
@@ -109,11 +111,15 @@ export function normalizeOrderCommentPurpose(purpose: string): OrderCommentPurpo
   return COMMENT_PURPOSE_BY_KEYWORD[keyword] ?? "OTHER";
 }
 
-/** Wire value for a comment purpose: the backend stores free-text comments as lowercase "comment". */
+/**
+ * Wire value for a comment purpose.
+ * Free-text comments use lowercase "comment"; Payment uses legacy-compatible "charge".
+ */
 export function toApiCommentPurpose(purpose: string): string {
   const keyword = purpose.trim().toUpperCase();
   if (!keyword) return "";
   if (keyword === "OTHER" || keyword === "COMMENT") return "comment";
+  if (keyword === "PAYMENT" || keyword === "CHARGE") return "charge";
   return keyword.toLowerCase();
 }
 
@@ -368,11 +374,16 @@ export function resolveOrderCommentUnit(comment: OrderCommentFormValues): string
   return comment.itemType;
 }
 
-/** "OTHER" comments are stored as the legacy "COMMENT" purpose keyword. */
+/**
+ * Order-level purpose keywords stored on the appointment.
+ * OTHER → COMMENT; Payment → CHARGE (legacy/API spelling).
+ */
 function orderCommentPurposeKeyword(purpose: string): string {
   const keyword = purpose.trim().toUpperCase();
   if (!keyword) return "";
-  return keyword === "OTHER" ? "COMMENT" : keyword;
+  if (keyword === "OTHER") return "COMMENT";
+  if (keyword === "PAYMENT") return "CHARGE";
+  return keyword;
 }
 
 /**

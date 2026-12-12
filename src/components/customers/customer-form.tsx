@@ -38,7 +38,7 @@ import {
 import { useTranslation } from "@/lib/i18n";
 import { type DominicanCity } from "@/lib/customers/dominican-cities";
 import {
-  applyCustomerTypeBranch,
+  applyCustomerTypeCountry,
   applyPlaceToCoreAddress,
   clearCoreAddressVerification,
   coreAddressHasContent,
@@ -48,8 +48,7 @@ import {
   findDuplicateCustomerAddressIndex,
   findDuplicateCustomerPhoneIndex,
   getCustomerAddressDuplicateKey,
-  getDefaultCountryForPortalBranch,
-  getPortalBranchForCustomerType,
+  getDefaultCountryForCustomerType,
   isAddressVerified,
   normalizeCustomerFormValues,
   normalizeCustomerType,
@@ -273,7 +272,7 @@ export function CustomerForm({
   ) {
     setValues((current) => {
       const next = { ...current, [key]: value };
-      return key === "customerType" ? applyCustomerTypeBranch(next) : next;
+      return key === "customerType" ? applyCustomerTypeCountry(next) : next;
     });
     setFormError(null);
   }
@@ -292,9 +291,9 @@ export function CustomerForm({
     }
 
     setValues((current) => {
-      const next = applyCustomerTypeBranch({ ...current, customerType: nextType });
+      const next = applyCustomerTypeCountry({ ...current, customerType: nextType });
       const emptyAddress = createEmptyCustomerCoreAddress(
-        getDefaultCountryForPortalBranch(getPortalBranchForCustomerType(nextType)),
+        getDefaultCountryForCustomerType(nextType),
         true,
       );
 

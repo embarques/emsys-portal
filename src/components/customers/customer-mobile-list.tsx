@@ -58,9 +58,7 @@ type CustomerMobileListProps = {
   activeFilterCount: number;
   hasActiveFilters: boolean;
   customerFilterFields: FilterField[];
-  branchFilterOptions: FilterOption[];
   customerTypeFilterOptions: FilterOption[];
-  branchesLoading: boolean;
   selectedIds: string[];
   canCreate: boolean;
   canUpdate: boolean;
@@ -213,9 +211,7 @@ export function CustomerMobileList({
   activeFilterCount,
   hasActiveFilters,
   customerFilterFields,
-  branchFilterOptions,
   customerTypeFilterOptions,
-  branchesLoading,
   selectedIds,
   canCreate,
   canUpdate,
@@ -292,7 +288,6 @@ export function CustomerMobileList({
             rows={filters.rows}
             fields={customerFilterFields}
             dynamicOptions={{
-              branches: branchesLoading ? [] : branchFilterOptions,
               customerTypes: customerTypeFilterOptions,
             }}
             onChange={onFilterRowsChange}

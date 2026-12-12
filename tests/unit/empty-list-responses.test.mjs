@@ -74,3 +74,34 @@ test("inventory workflow lists treat null data as empty but still reject malform
   });
   await assert.rejects(() => api.listWorkflow("holders", {}), /listContract/);
 });
+
+test("invoice-description creation preserves a valid legacy ID and zero price", async () => {
+  const requests = [];
+  const api = loadFeature("src/lib/items/api/items-api.ts", {
+    apiClient: {
+      post: async (path, payload) => {
+        requests.push({ path, payload });
+        return { success: true, data: { id: payload.id ?? 49, name: payload.name, price: payload.price } };
+      },
+    },
+  });
+
+  const values = { itemId: "48", description: " BOX ", price: "0" };
+  assert.equal((await api.createItem(values)).itemId, "48");
+  assert.equal((await api.createItem({ ...values, itemId: "" })).itemId, "49");
+  assert.deepEqual(requests, [
+    { path: "/invoice-descriptions", payload: { id: 48, name: "BOX", price: 0 } },
+    { path: "/invoice-descriptions", payload: { name: "BOX", price: 0 } },
+  ]);
+});
+
+test("invalid explicit invoice-description IDs send no create request", async () => {
+  let writes = 0;
+  const api = loadFeature("src/lib/items/api/items-api.ts", {
+    apiClient: { post: async () => { writes++; } },
+  });
+  for (const itemId of ["0", " ", "-2", "1.5", "0x30", "1e2", "ABC", "65536"]) {
+    await assert.rejects(() => api.createItem({ itemId, description: "BOX", price: "0" }), /Invalid item ID/);
+  }
+  assert.equal(writes, 0);
+});

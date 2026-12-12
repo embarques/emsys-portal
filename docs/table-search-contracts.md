@@ -50,7 +50,7 @@ These are initial desired sets, not the entire backend allow-list.
 | Reserved invoice numbers | `number` | `allocation.userId`, `claimed`, `createdAt`, `reservedAt`, `receivedAt` | `number`, `createdAt`, `reservedAt`, `receivedAt` |
 | Barcodes | `number`, `invoice.number`, `description` | `status.id`, `container.id`, `route.id`, `delivery.id`, `scanDate`, `createdAt`, `updatedAt`, `createdBy.id` | `number`, `invoice.number`, `createdAt`, `scanDate` |
 | Route Deliveries | `number`, `invoice.number`, `name`, `sender.name`, `receiver.name`, `sender.phones.number`, `receiver.phones.number`, `receiver.address.address1`, `receiver.address.city` | `route.id`, `delivery.id`, `container.name`, `receiver.address.state`, `invoice.balance`, `route.rate` | `number`, `invoice.number`, `receiver.address.city`, `receiver.address.state`, `receiver.name` |
-| Shipping containers | `name`, `containerNumber`, `booking`, `sealNumber`, `itn` | `company`, `broker`, `cost`, `departureDate`, `arrivalDate`, `barcodeSequence`, `deliverySequence`, `createdAt` | `name`, `containerNumber`, `departureDate`, `arrivalDate`, `cost`, `createdAt` |
+| Shipping containers | `name`, `containerNumber`, `bookingNumber`, `sealNumber`, `itn` | `transportCompany`, `broker`, `cost`, `departureDate`, `arrivalDate`, `barcodeSequence`, `deliverySequence`, `createdAt` | `name`, `containerNumber`, `departureDate`, `arrivalDate`, `cost`, `createdAt` |
 | Daily delivery/pickup routes | `name`, `vehicle.name`, `employees.name` | `date`, `routeType`, `branch.id`, `vehicle.id`, `employees.id`, `employees.roles`, `active`, `container.id`, `rate` | `name`, `date`, `branch.code`, `vehicle.name`, `routeType` |
 | Reusable route crews | `employees.name` | `branch.id`, `employees.id`, `createdAt`, `createdBy.id`, `updatedAt` | `branch.code`, `createdAt`, `updatedAt` |
 | Predefined route templates | `name` | `content`, `createdAt`, `updatedAt` | `name`, `createdAt`, `updatedAt` |
@@ -60,7 +60,7 @@ These are initial desired sets, not the entire backend allow-list.
 
 | Table | Main search | Additional advanced filters | User sorts |
 | --- | --- | --- | --- |
-| Employees | `name`, `email`, `phones.number` | `title`, `department`, `active`, `branch.id`, `startDate`, `endDate`, `totalLoanGiven`, `totalPaymentReceived`, `loanAmountOwed`, `cost`, `createdAt` | `name`, `startDate`, `department`, `title`, `loanAmountOwed`, `createdAt` |
+| Employees | `name`, `email`, `phones.number` | `title`, `department`, `active`, `branch.id`, `startDate`, `endDate`, `totalLoanGiven`, `totalPaymentReceived`, `loanAmountOwed`, `createdAt` | `name`, `startDate`, `department`, `title`, `loanAmountOwed`, `createdAt` |
 | Employee titles | `name`, `translations.en`, `translations.es` | `active`, `createdAt`, `updatedAt` | `name`, `createdAt`, `updatedAt` |
 | Employee departments | `name`, `translations.en`, `translations.es` | `active`, `createdAt`, `updatedAt` | `name`, `createdAt`, `updatedAt` |
 | Users | `name`, `email` | `active`, `role.id`, `branch.id`, `uid`, `startTime`, `endTime`, `createdAt` | `name`, `email`, `createdAt`, `updatedAt` |

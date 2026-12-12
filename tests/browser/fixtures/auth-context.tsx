@@ -12,11 +12,12 @@ subscribeAuthQueryBoundary(client);
 let pendingRefresh: Promise<string | null> | null = null;
 let pendingLogout: Promise<void> | null = null;
 let pendingDevLogin: Promise<string> | null = null;
+const authContextTest = {};
 function Inspect() {
   const auth = useAuth();
   const rows = useQuery({ queryKey: ["invoices"], queryFn: () => new Promise<string>(() => {}), placeholderData: keepPreviousData });
   useEffect(() => {
-    Object.assign(window, { authContextTest: { ...authBoundary,
+    Object.assign(authContextTest, { ...authBoundary,
       _queryClient: client,
       signOut: auth.signOut,
       startLogout: () => { pendingLogout = auth.signOut(); },
@@ -39,13 +40,15 @@ function Inspect() {
           queryKey: ["slow-search", store.getState().auth.companyId ?? "company-a"],
           queryFn: () => promise,
         });
+        void pending.catch(() => {});
         return {
           pending,
           resolve: (rows: Array<{ id: string }>) => resolve(rows),
         };
       },
       hasQueryData: (key: unknown[]) => client.getQueryData(key) !== undefined,
-    } });
+    });
+    Object.assign(window, { authContextTest });
   }, [auth]);
   return <><span id="invoice-data">{rows.data ?? "empty"}</span><output id="auth-status" data-ready={!auth.loading && !auth.roleLoading}>
     {JSON.stringify({ actorId: auth.user?.uid ?? null, companyId: auth.companyId, authenticated: auth.isAuthenticated })}

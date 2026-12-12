@@ -2,7 +2,7 @@
 
 Source: `.reference/emsys-api/docs/swagger.json` (emsys-api reference clone) → `definitions` (Swagger 2) or `components.schemas` (OpenAPI 3). Regenerate and verify with `node scripts/audit-api-table-columns.mjs --write`.
 
-The 26 table/catalog surfaces below cover 450 schema/compatibility fields. Metadata distinguishes existing columns, optional columns and intentionally omitted raw fields. Existing column layouts, storage keys and user preferences are preserved.
+The 26 table/catalog surfaces below cover 449 schema/compatibility fields. Metadata distinguishes existing columns, optional columns and intentionally omitted raw fields. Existing column layouts, storage keys and user preferences are preserved.
 
 For fields with columns, nested values stay within their owning column and existing business renderers retain their formatting. Fields marked `column: false` are intentionally not copied into raw table display data; typed feature models/actions remain unchanged. Missing values display a dash; zero and false remain distinct. Response schema coverage never enables unsupported sorting.
 
@@ -16,7 +16,7 @@ For fields with columns, nested values stay within their owning column and exist
 | `container.Container` | [containers-workspace.tsx](../src/components/containers/containers-workspace.tsx) | 20 | `createdBy`, `deliverySequence`, `updatedBy` | `receiverDocType`, `senderDocType` |
 | `customer.Customer` | [customers-workspace.tsx](../src/components/customers/customers-workspace.tsx) | 17 | `active`, `branch`, `id`, `receivers` | `version` |
 | `deposit.Deposit, zelle_payment.ZellePayment, credit_card_payment.CreditCardPayment` | [clearable-payments-workspace.tsx](../src/components/accounting/clearable-payments-workspace.tsx) | 15 | `clearedAt`, `id`, `journal`, `updatedAt`, `updatedBy` | `clearedBy`, `reversedAt` |
-| `employee.Employee` | [employees-workspace.tsx](../src/components/employees/employees-workspace.tsx) | 21 | `address`, `createdBy`, `phones`, `updatedBy` | — |
+| `employee.Employee` | [employees-workspace.tsx](../src/components/employees/employees-workspace.tsx) | 20 | `address`, `createdBy`, `phones`, `updatedBy` | — |
 | `employeedepartment.EmployeeDepartment` | [employee-departments-workspace.tsx](../src/components/employee-departments/employee-departments-workspace.tsx) | 6 | See existing/catalog columns | `translations` |
 | `employeetitle.EmployeeTitle` | [employee-titles-workspace.tsx](../src/components/employee-titles/employee-titles-workspace.tsx) | 6 | See existing/catalog columns | `translations` |
 | `inventory.Dispatch` | [inventory-dispatches-workspace.tsx](../src/components/inventory/inventory-dispatches-workspace.tsx) | 27 | `assigneeEmployeeId`, `correctsSourceId`, `dailyRouteId`, `id`, `notes`, `postedAt`, `postedBy`, `postingRevision`, `version` | `allowedActions`, `audit`, `confirmations`, `dailyRoute`, `incomeRecipients`, `lineProgress`, `pendingReconciliationCount`, `reconciliation`, `rejection`, `responsibleHolderIds`, `salesRecordedAtDispatch`, `submittedAt`, `submittedBy` |

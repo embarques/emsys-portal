@@ -8,7 +8,7 @@
   },
   "title": "Rutas predefinidas",
   "entity": "Ruta predefinida",
-  "description": "Grupos de ciudades y códigos postales para filtrar citas.",
+  "description": "Grupos de ciudades, códigos postales y rangos postales para filtrar citas.",
   "add": "Nueva ruta predefinida",
   "edit": "Editar ruta predefinida",
   "editNamed": "Editar {{name}}",
@@ -24,18 +24,19 @@
   },
   "form": {
     "details": "01 · Datos de la ruta",
-    "hint": "Asigna un nombre a la ruta y agrega cada ciudad o código postal que cubre. El ID de la ruta se asigna automáticamente.",
-    "citiesHint": "Ingresa una ciudad o código postal por fila. Si escribes o pegas comas, el texto se divide en filas separadas.",
-    "cityPlaceholder": "Ciudad o código postal",
-    "cityAria": "Ciudad o código postal {{index}}",
+    "hint": "Asigna un nombre a la ruta y agrega cada ciudad, código postal o rango postal que cubre. El ID de la ruta se asigna automáticamente.",
+    "citiesHint": "Ingresa una ciudad, código postal o rango (10001-10040) por fila. Si escribes o pegas comas, el texto se divide en filas separadas. El filtrado de ciudades no distingue mayúsculas.",
+    "cityPlaceholder": "Ciudad, ZIP o rango",
+    "cityAria": "Ciudad, ZIP o rango {{index}}",
     "addCity": "Agregar ciudad o código postal",
     "removeCity": "Quitar",
-    "removeCityAria": "Quitar ciudad o código postal {{index}}",
+    "removeCityAria": "Quitar ciudad, código postal o rango {{index}}",
     "cityCount": "Entradas: {{count}}",
     "errors": {
       "nameRequired": "Ingresa el nombre de la ruta.",
-      "citiesRequired": "Agrega al menos una ciudad o código postal.",
-      "cityComma": "Cada fila debe tener una sola ciudad o código postal, sin comas."
+      "citiesRequired": "Agrega al menos una ciudad, código postal o rango.",
+      "cityComma": "Cada fila debe tener una sola ciudad, código postal o rango, sin comas.",
+      "zipRangeInvalid": "Los rangos postales deben tener cinco dígitos en ambos lados (10001-10040) y el inicio no puede ser mayor que el fin."
     }
   },
   "filters": {
@@ -46,7 +47,7 @@
       },
       "content": {
         "label": "Ciudades / códigos postales",
-        "placeholder": "Ingrese una ciudad o código postal…"
+        "placeholder": "Ingrese una ciudad, código postal o rango…"
       },
       "id": {
         "label": "ID",

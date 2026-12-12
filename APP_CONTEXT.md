@@ -22,7 +22,7 @@ Do not mix these concepts. They look similar in code but mean different things i
 | --- | --- | --- |
 | **Appointments** | A scheduled client visit (pickup, supplies, payment collection, or estimate) | A shipment, invoice, or delivery by itself |
 | **Invoices** | Digitized records of **customer merchandise** collected as part of a shipment | Typical SaaS billing invoices, or company supply stock |
-| **Items** | Optional predefined merchandise shortcuts used when creating invoices | Inventory SKUs or barcode labels |
+| **Invoice items** | Optional predefined merchandise shortcuts used when creating invoices (Invoices → Invoice items) | Inventory SKUs or barcode labels |
 | **Barcodes** | Labels that identify and track **individual pieces** of merchandise on an invoice | Inventory barcodes for company supplies |
 | **Inventory** | The company’s **internal supplies and materials** | Customer merchandise / shipments |
 | **Containers** | Shipping containers that group customer invoices/merchandise for transport | Inventory storage bins |
@@ -96,15 +96,15 @@ Our workers digitize the information from our physical invoices into the system 
 An invoice represents the merchandise collected as part of a client's shipment.
 
 **Appointment Supervisor workflow:** assigned-only invoice creation can start from
-an assigned appointment or from Invoices by selecting one. It consumes an invoice
-number allocated through **Invoices → Assign invoice numbers** to the signed-in
-user; number ownership does not establish appointment or invoice responsibility.
-The default appointment parties may be replaced or newly created when the user has
-ordinary customer view/create grants. The supervisor can list/read company customers,
-create customers directly, list appointments on daily routes where their linked
-employee is the designated supervisor, and list invoices whose daily route or direct
-merchandise responsibility belongs to that employee. Customer, appointment, and
-responsible-invoice edits are submitted through Change Requests rather than direct PUT.
+an assigned appointment or from Invoices by selecting one. Invoice numbers are
+system-generated; number ownership does not establish appointment or invoice
+responsibility. The default appointment parties may be replaced or newly created
+when the user has ordinary customer view/create grants. The supervisor can
+list/read company customers, create customers directly, list appointments on
+daily routes where their linked employee is the designated supervisor, and list
+invoices whose daily route or direct merchandise responsibility belongs to that
+employee. Customer, appointment, and responsible-invoice edits are submitted
+through Change Requests rather than direct PUT.
 
 **Pickup supervisor** (`supervisor`) identifies the employee who took custody of the merchandise and prepared the original invoice. Office and warehouse pickups use a direct employee selection. **Daily pickup route** (`dailyRoute`) is optional. Selecting a route saves its supervisor on the invoice. **Digitized by** (`createdBy`) identifies the portal user who entered the invoice. Barcode delivery routes in RD and payment collectors have separate lifecycles.
 
@@ -141,7 +141,13 @@ Responsibility changes do not post revenue or change invoice balances.
 
 Later Daily Income journals (payment / surcharge / discount) choose their own assignee (employee, daily-route supervisor, or “me”) case by case. They must **not** inherit `invoice.dailyRoute` for reconciliation ownership. If a later journal selects a daily route, that journal’s supervisor is accountable for **that transaction only**.
 
-Legacy `driver` identifies the pickup supervisor. Older clients can still supply `receivedBy` and `employee`. Historical invoices can lack pickup details. A reserved number has an assigned user (`allocation.userId`) and a device receipt timestamp (`receivedAt`). Both belong to the number handoff.
+Legacy `driver` identifies the pickup supervisor (`supervisor`). Going forward,
+invoice responsibility is **`supervisor`** (Me / employee / daily-route supervisor)
+plus optional **`dailyRoute`**. **`receivedBy` is dropped** — it meant the same
+employee assignment. `createdBy` is the user who digitizes the invoice;
+`createdAt` is when it was digitized. Historical invoices can lack pickup
+details. A reserved number has an assigned user (`allocation.userId`) and a
+device receipt timestamp (`receivedAt`). Both belong to the number handoff.
 
 Invoice comments are free-text notes owned by the invoice and can be posted from
 the invoice sheet in Invoices or Barcodes, including invoices without a linked
@@ -156,25 +162,19 @@ The invoice detail shows Payment Status and the posted Outstanding Balance in re
 
 On the first invoice details step, **Responsible party** asks who picked up the items. **Me** uses the linked employee. **Supervisor** opens the employee picker and **Daily route** opens the route picker and uses the route’s supervisor. Existing assignment permissions apply. **Where will this invoice be paid?** lists every branch in the selected company. The selected branch is independent of the issuing branch and the Daily Income statement.
 
-### Reserved invoice numbers
+### Invoice numbers
 
-Create Invoice reserves a system number when moving beyond Details. Screen two shows the confirmed number. The API takes an available number from the signed-in user’s pool first, then falls back to the company sequence. Cancel before posting a payment releases the number back to that user. Closing the browser leaves an unfinished claim recoverable on that browser. Manual entry keeps its existing permission and skips reservation.
-
-Invoices → Assign invoice numbers manages backend-generated numbers for offline mobile creation.
-Unused numbers may be in the company pool, assigned to a user, or claimed
-by a mobile installation. Downloaded numbers must be returned from that device
-before reassignment. They are excluded from customer invoice lists and financial
-totals. See the API contract `docs/contracts/reserved-invoice-pools.md` in emsys-api.
-Pool view, generation and assignment have separate explicit permissions.
-The directory uses the shared column filter builder for Invoice number, Received
-at, User, and Status with AND/OR joins. Received at is a separate API timestamp
-and displays a dash until supplied; it does not fall back to generation or
-assignment time. Advanced search awaits the backend endpoint in
-[the reserved invoice search contract](docs/reserved-invoice-search-api-contract.md).
+Create Invoice reserves a system-generated number when moving beyond Details.
+Screen two shows the confirmed number. The API allocates from the company
+sequence (legacy user pools may still exist on older mobile installs). Cancel
+before posting a payment releases an unfinished claim when applicable. Closing
+the browser leaves an unfinished claim recoverable on that browser. Manual entry
+keeps its existing permission and skips reservation. The former **Assign invoice
+numbers** portal directory is removed; numbers are system-generated.
 
 #### Invoice policies
 
-Portal route: `/invoice-policies` (Invoices header → Invoice policies, left of Assign invoice numbers). Tenant catalog of policy titles and body text with sort order and active flag.
+Portal route: `/invoice-policies` (Invoices header → Invoice policies). Tenant catalog of policy titles and body text with sort order and active flag.
 
 Active invoice policies are shown during **invoice creation** in the review step. The customer must agree to active policies. “Skip signature” is checked by default; unchecking it requires a signature (mouse or touch), including when there are no active policies. Creation sends `customerSignature: { signerName, data, contentType }` using the sender name, raw base64 PNG data, and `image/png`. The API supplies `signedAt` and `collectedBy`. Edit payloads omit signatures so the API preserves them; invoice JSON responses exclude both signatures. The signature is stored on the invoice instead of uploaded as a policy agreement document.
 
@@ -253,6 +253,8 @@ Scanned numbers are merchandise labels that originated on an invoice. Resolve by
 
 Delivered merchandise labels retain the daily route that delivered them; their route cannot be reassigned or removed. Completed appointments likewise retain the route that completed them. New route assignments must use a daily route dated today or later. Incomplete appointments can be moved onto another valid daily route (assign overwrites the previous route) or unassigned; every explicit assignment clears stop order (`orderNumber`) for re-optimization. Authoritative business timezone and remaining barcode route-removal contract notes: `docs/backend-api-gaps.md`.
 
+API PR #424 adds `DELETE /v1/barcodes/{id}/route` for catalog barcodes. The Portal uses DELETE for route-only clears and `PUT /v1/barcodes/{id}` with `route: null` for combined edits such as a clear with a scan timestamp. Both require the labels update and direct-edit grants. An unfinished piece assigned to a daily route returns to DEV-RD and loses its route, delivery and trip number. A piece linked only to a legacy numeric delivery keeps that association.
+
 ### Inventory
 
 Inventory manages the company's **internal supplies and materials**, separate from customer merchandise. Stock belongs to persistent warehouse, employee, vehicle or route-crew holders. Current wire models are in `.reference/emsys-api/docs/swagger.json`; remaining integration work is in `docs/inventory-workflow.md`.
@@ -298,7 +300,7 @@ A new daily route can start from a previous day’s configuration. Copying to an
 
 The same employee can be driver and supervisor, or driver, or supervisor, or helper. A helper holds only the helper role. Every daily route needs exactly one supervisor and one driver (they can be the same person); the portal blocks saving with missing or multiple lead-role holders, and the API enforces the same. Financial assignment displays the route supervisor rather than offering a separate supervisor choice. Ambiguous legacy crews must be corrected before new financial assignment.
 
-**Predefined routes** (`/predefined-routes`) are reusable named coverage filters for Appointments, separate from route crews and daily routes. The catalog opens from the **Predefined routes** header action on Appointments and from the Routes submenu. The list shows ID, name, Cities, and ZIP codes. The form retains one ordered mixed city/ZIP textbox list. Data is persisted through `/v1/predefined-routes` in the tenant `predefined_routes` collection. The appointment Route selector (below advanced filters) sends `predefinedRoute.id`; the API matches the customer sender address city OR ZIP and combines this restriction with existing filters using AND before counting/pagination. Add is available beside the selector; Edit/Delete are only in the catalog (selection header and view-sheet footer; row click opens view). Migration follow-up: `docs/predefined-routes.md`; API shapes: `.reference/emsys-api/docs/swagger.json`.
+**Predefined routes** (`/predefined-routes`) are reusable named coverage filters for Appointments, separate from route crews and daily routes. The catalog opens from the **Predefined routes** header action on Appointments and from the Routes submenu. The list shows ID, name, Cities, and ZIP codes (including inclusive `NNNNN-NNNNN` ranges). The form retains one ordered mixed city/ZIP/ZIP-range textbox list. Data is persisted through `/v1/predefined-routes` in the tenant `predefined_routes` collection. The appointment Route selector (below advanced filters) sends `predefinedRoute.id`; the API matches the customer sender address city (case-insensitive) OR exact ZIP OR ZIP range and combines this restriction with existing filters using AND before counting/pagination. Add is available beside the selector; Edit/Delete are only in the catalog (selection header and view-sheet footer; row click opens view). Tenares `list_routes` maps 1:1 with preserved ids — see `docs/contracts/predefined_routes_migration_instructions.md`; API shapes: `.reference/emsys-api/docs/swagger.json`.
 
 Route concepts and wire-model boundaries:
 
@@ -610,17 +612,20 @@ account, including stale selections from another method. Cards retain the bank
 clearance workflow: an outstanding invoice card receipt does not reduce its
 invoice balance until cleared. Card-paid expenses still select their bank source.
 
-### Items
+### Invoice items
 
-Items are predefined merchandise references that can be used when creating invoices.
+Invoice items (`/items`, opened from **Invoices → Invoice items**) are predefined
+merchandise references that can be used when creating invoices.
 
-Items are not required for an invoice. They simply provide a convenient shortcut that allows workers to quickly select commonly used merchandise instead of entering the information manually every time.
+They are not required for an invoice. They simply provide a convenient shortcut that allows workers to quickly select commonly used merchandise instead of entering the information manually every time.
 
 ### Containers
 
 Containers manages the shipping containers used to transport customer merchandise.
 
 Invoices and their associated merchandise can be organized into containers so the system can track which shipments are being transported together and where they are in the shipping process.
+
+Identity code `name` is `{namePre}-{yy}` (for example `91-26`). Staff enter **`namePre`**; the API assigns the system business-year suffix on create. Edits may change the prefix and other logistics fields (`bookingNumber`, `transportCompany`, seal, dates, …) while keeping the existing year and server-owned `barcodeSequence` / `deliverySequence`. Legacy import maps `designation` → `name`, `booking_number` → `bookingNumber`, `trans_company` → `transportCompany` — see `docs/contracts/container_migration_instructions.md`.
 
 The containers page KPI **Average value per container** is the mean **invoice merchandise total** (not container shipping `cost`) across containers that **departed** in the selected rolling window (`7d`, `30d`, `3m`, `6m`, `1y`). The portal reads `GET /v1/containers/stats/average-value?period=…`.
 
@@ -741,12 +746,14 @@ Do not confuse:
    **Out of scope for portal:** frontend stays a read-only consumer; do not “fix” by looking up users client-side.
 
 5. **Legacy alignment** — map historical user-activity rows into the new shape without dropping data:
-   - timestamp / user / details → `timestamp` / `user` / `description`
-   - legacy invoice (or similar) → `origin` + `id`
-   - keep `quantity` when present
-   - assign historical `severity` from action/type mapping
-   - fallback origin (e.g. `legacy`) when classification is unclear; preserve leftover fields in description or metadata rather than discarding
-   - when remapping `user`, follow the `UserRef` shape in item 1 and the TODO in item 4
+   - `time_created` / `user`|`created_by` / `description_for_user`|`description` → `timestamp` / `user` / `description`
+   - legacy `origin` labels (`Pickup`, `Customer`, `Invoice`) → collection origins (`pickups`, `customers`, `invoices`)
+   - legacy activity row `id` → `legacyActivityId` (upsert key); entity `id` is parsed from the description (`#490153`), not the activity PK
+   - legacy `amount` → `quantity` (including explicit `0.00`)
+   - assign historical `severity` / `eventType` from action/type mapping
+   - blank origin maps to `legacy`; the API retains the original mapped fields as storage-only source metadata
+   - an exact and unique tenant username can resolve to an EMSYS actor snapshot; otherwise the API preserves the source label and omits the EMSYS user ID
+   - Import procedure: `docs/contracts/user-activity-migration-instructions.md` (portal) and `emsys-api` `docs/contracts/legacy-to-new-user-activity-migration.md`
 
 6. **List API** (portal directory):
    - `GET /v1/user-activities` — paginated list (default sort `timestamp:desc`)

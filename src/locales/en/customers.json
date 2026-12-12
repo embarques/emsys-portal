@@ -253,9 +253,6 @@
     "notes": "Notes",
     "accountBalance": "Account balance",
     "customerId": "Customer ID",
-    "branchName": "Branch name",
-    "branchCode": "Branch code",
-    "branchId": "Branch ID",
     "createdBy": "Created by",
     "createdAt": "Created at",
     "updatedBy": "Updated by",
@@ -348,12 +345,6 @@
       "customerType": {
         "label": "Type",
         "placeholder": "Select type…"
-      },
-      "branch": {
-        "id": {
-          "label": "Branch",
-          "placeholder": "Select branch…"
-        }
       },
       "accountBalance": {
         "label": "Account balance",

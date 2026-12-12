@@ -365,6 +365,7 @@ export function findFormTab(
   invoicePrefill?: WorkspaceTabForm["invoicePrefill"],
   transactionEntryType?: string,
   transactionTabGroup?: string,
+  duplicateFromRoleId?: string,
 ): WorkspaceTab | undefined {
   return tabs.find(
     (tab) =>
@@ -380,6 +381,8 @@ export function findFormTab(
       Boolean(tab.form.closeOnSave) === Boolean(closeOnSave) &&
       // Each appointment + receiver gets its own invoice add form.
       isSameInvoiceAppointmentPrefill(tab.form.invoicePrefill, invoicePrefill) &&
+      // Blank role add vs duplicate-from-source stay distinct tabs.
+      (tab.form.duplicateFromRoleId ?? undefined) === (duplicateFromRoleId ?? undefined) &&
       (mode === "add"
         ? !entityId || tab.form.entityId === entityId
         : tab.form.entityId === entityId),

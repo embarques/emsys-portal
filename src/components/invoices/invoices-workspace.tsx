@@ -61,8 +61,8 @@ import { DirectoryTableLoader } from "@/components/app-shell/directory-table-loa
 import { useFeedback } from "@/components/app-shell/feedback-provider";
 import { ConfirmDeleteButton } from "@/components/app-shell/confirm-delete-button";
 import { PageHeader } from "@/components/app-shell/page-header";
+import { InvoiceItemsButton } from "@/components/invoices/invoice-items-button";
 import { InvoicePoliciesButton } from "@/components/invoices/invoice-policies-button";
-import { ReservedInvoicesButton } from "@/components/invoices/reserved-invoices-button";
 
 import { TableSelectionToolbar } from "@/components/app-shell/table-selection-toolbar";
 import { TableAdvancedFilterBuilder } from "@/components/app-shell/table-advanced-filter-builder";
@@ -1152,7 +1152,7 @@ export function InvoicesWorkspace() {
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <InvoicePoliciesButton />
-              <ReservedInvoicesButton />
+              <InvoiceItemsButton />
               {canCreateInvoices ? (
                 <Button onClick={openAddForm} disabled={isSaving}>
                   <Plus className="h-4 w-4" />

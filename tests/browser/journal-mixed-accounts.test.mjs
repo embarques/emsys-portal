@@ -11,7 +11,7 @@ async function openFixture(page) {
  await page.goto("http://emsys.test/");
 }
 
-test("reconciliation stays single-select; clearance batches mixed accounts across pages",async()=>{
+test("reconciliation and clearance retain selections across pages and retry the full batch",async()=>{
  const directory=await mkdtemp(path.join(tmpdir(),"emsys-journal-browser-"));
  let browser;
  try {
@@ -22,6 +22,7 @@ test("reconciliation stays single-select; clearance batches mixed accounts acros
    resolve:{extensions:[".tsx",".ts",".js"],alias:{
     "@/lib/accounting/daily-income/hooks$":path.join(fixtures,"journal-auth.ts"),
     "@/lib/auth/hooks/use-auth$":path.join(fixtures,"journal-auth.ts"),
+    "@/providers/auth-provider$":path.join(fixtures,"journal-auth.ts"),
     "@/lib/store/hooks$":path.join(fixtures,"journal-auth.ts"),
     "@/lib/api/client$":path.join(fixtures,"journal-api.ts"),
     "@/lib/i18n$":path.join(fixtures,"journal-i18n.ts"),
@@ -47,17 +48,16 @@ test("reconciliation stays single-select; clearance batches mixed accounts acros
     await reconcilePage.keyboard.press("Space");
     assert.equal(await nextReconcile.isChecked(),true);
     assert.equal(await reconcilePage.getByRole("checkbox",{name:"Select TXN-A1",exact:true}).count(),0);
-    await reconcilePage.waitForFunction(()=>window.journalCalls.some(call=>call.url==="/journals/summary"&&call.body.ids?.length===1&&call.body.ids[0]==="650000000000000000000003"));
-    await reconcilePage.getByRole("button",{name:"common.actions.actions",exact:true}).click();
-    await reconcilePage.getByRole("menuitem",{name:"accounting.journalReconciliation.reconcileSelected",exact:true}).click();
-    await reconcilePage.getByRole("heading",{name:"accounting.journalReconciliation.confirmTitle",exact:true}).waitFor();
+    await reconcilePage.waitForFunction(()=>window.journalCalls.some(call=>call.url==="/journals/summary"&&call.body.ids?.length===2));
     await reconcilePage.getByRole("button",{name:"accounting.journalReconciliation.reconcileSelected",exact:true}).click();
+    const reconcileStep=reconcilePage.getByRole("button",{name:"accounting.journalReconciliation.workflow.methodSteps.reconcileStep",exact:true});
+    await reconcileStep.click();
     await reconcilePage.getByRole("alert").waitFor();
-    await reconcilePage.getByRole("button",{name:"accounting.journalReconciliation.reconcileSelected",exact:true}).click();
+    await reconcileStep.click();
     await reconcilePage.getByText("accounting.journalReconciliation.batchComplete",{exact:true}).waitFor();
     const reconcileCalls=await reconcilePage.evaluate(()=>window.journalCalls.filter(call=>call.url==="/journals/reconcile"));
     assert.equal(reconcileCalls.length,2);
-    assert.deepEqual(reconcileCalls[0].body.ids,["650000000000000000000003"]);
+    assert.deepEqual(reconcileCalls[0].body.ids.sort(),["650000000000000000000001","650000000000000000000003"]);
     assert.deepEqual(reconcileCalls[0].body,reconcileCalls[1].body);
     await reconcilePage.close();
 
@@ -74,8 +74,7 @@ test("reconciliation stays single-select; clearance batches mixed accounts acros
     await clearancePage.keyboard.press("Space");
     assert.equal(await nextClear.isChecked(),true);
     await clearancePage.waitForFunction(()=>window.journalCalls.some(call=>call.url==="/journals/summary"&&call.body.ids?.length===2));
-    await clearancePage.getByRole("button",{name:"common.actions.actions",exact:true}).click();
-    await clearancePage.getByRole("menuitem",{name:"accounting.journalClearance.clearSelected",exact:true}).click();
+    await clearancePage.getByRole("button",{name:"accounting.journalClearance.clearSelected",exact:true}).click();
     await clearancePage.getByRole("heading",{name:"accounting.journalClearance.confirmTitle",exact:true}).waitFor();
     await clearancePage.getByRole("button",{name:"accounting.journalClearance.clearSelected",exact:true}).click();
     await clearancePage.getByRole("alert").waitFor();

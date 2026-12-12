@@ -19,9 +19,9 @@ const blank = { ...createEmptyCustomerCoreAddress("", false), country: "" };
 export function customer(): Customer {
   const state = window.customerAddressFixture;
   return {
-    id: "customer-1", oldID: null, name: "Fixture Client", customerType: state.receiver ? 2 : 1,
+    id: "customer-1", name: "Fixture Client", customerType: state.receiver ? 2 : 1,
     email: "", phones: [], active: true, IDNumber: "", notes: "", accountBalance: 0,
-    branch: { id: 1, name: "USA", code: "NY" }, receivers: [],
+    receivers: [],
     createdAt: "", updatedAt: "", createdBy: null, updatedBy: null,
     addresses: state.empty ? [blank] : [
       blank,

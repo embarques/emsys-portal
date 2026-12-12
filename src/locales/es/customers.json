@@ -253,9 +253,6 @@
     "notes": "Notas",
     "accountBalance": "Saldo de cuenta",
     "customerId": "ID de cliente",
-    "branchName": "Nombre de sucursal",
-    "branchCode": "Código de sucursal",
-    "branchId": "ID de sucursal",
     "createdBy": "Creado por",
     "createdAt": "Creado el",
     "updatedBy": "Actualizado por",
@@ -348,12 +345,6 @@
       "customerType": {
         "label": "Tipo",
         "placeholder": "Seleccione tipo…"
-      },
-      "branch": {
-        "id": {
-          "label": "Sucursal",
-          "placeholder": "Seleccione sucursal…"
-        }
       },
       "accountBalance": {
         "label": "Balance de cuenta",

@@ -50,6 +50,7 @@ export const PERMISSIONS = {
   routeDeliveriesView: { name: "canViewAssignedDeliveries", resourceType: "delivery" },
   routeDeliveriesUpdate: { name: "canUpdateAssignedDeliveries", resourceType: "delivery" },
   packagesView: { name: "canViewLabels", resourceType: "labels" },
+  packagesUpdate: { name: "canUpdateLabels", resourceType: "labels" },
   barcodeStatusesView: { name: "canViewLabels", resourceType: "labels" },
   /**
    * Inventory — dedicated CRUD + list per resource. Until the API seeds these,

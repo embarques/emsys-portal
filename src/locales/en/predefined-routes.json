@@ -8,7 +8,7 @@
   },
   "title": "Predefined routes",
   "entity": "Predefined route",
-  "description": "Named groups of cities and ZIP codes used to filter appointments.",
+  "description": "Named groups of cities, ZIP codes, and ZIP ranges used to filter appointments.",
   "add": "New predefined route",
   "edit": "Edit predefined route",
   "editNamed": "Edit {{name}}",
@@ -24,18 +24,19 @@
   },
   "form": {
     "details": "01 · Route details",
-    "hint": "Name the route, then add each city or ZIP code it covers. The route ID is assigned automatically.",
-    "citiesHint": "Enter one city or ZIP code per row. Typing or pasting commas splits the text into separate rows.",
-    "cityPlaceholder": "City or ZIP code",
-    "cityAria": "City or ZIP code {{index}}",
+    "hint": "Name the route, then add each city, ZIP code, or ZIP range it covers. The route ID is assigned automatically.",
+    "citiesHint": "Enter one city, ZIP code, or ZIP range (10001-10040) per row. Typing or pasting commas splits the text into separate rows. Filtering is case-insensitive for cities.",
+    "cityPlaceholder": "City, ZIP, or ZIP range",
+    "cityAria": "City, ZIP, or ZIP range {{index}}",
     "addCity": "Add city or ZIP",
     "removeCity": "Remove",
-    "removeCityAria": "Remove city or ZIP code {{index}}",
+    "removeCityAria": "Remove city, ZIP, or ZIP range {{index}}",
     "cityCount": "Entries: {{count}}",
     "errors": {
       "nameRequired": "Enter a route name.",
-      "citiesRequired": "Add at least one city or ZIP code.",
-      "cityComma": "Each row must hold a single city or ZIP code, without commas."
+      "citiesRequired": "Add at least one city, ZIP code, or ZIP range.",
+      "cityComma": "Each row must hold a single city, ZIP code, or ZIP range, without commas.",
+      "zipRangeInvalid": "ZIP ranges must be five digits on both sides (10001-10040) with start less than or equal to end."
     }
   },
   "filters": {
@@ -46,7 +47,7 @@
       },
       "content": {
         "label": "Cities / ZIP codes",
-        "placeholder": "Enter a city or ZIP…"
+        "placeholder": "Enter a city, ZIP, or ZIP range…"
       },
       "id": {
         "label": "ID",

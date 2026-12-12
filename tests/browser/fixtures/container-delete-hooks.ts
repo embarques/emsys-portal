@@ -6,6 +6,7 @@ import { FALLBACK_BARCODE_STATUS_OPTIONS } from "@/lib/labels/types";
 
 type FixtureWindow = Window & {
   containerBarcodes?: Barcode[];
+  containerCatalogError?: string;
   barcodeUpdateCalls?: BarcodeUpdate[][];
   failBarcodeUpdatesAfter?: number;
   deleteConfirmed?: number;
@@ -57,6 +58,8 @@ export function useUpdateBarcodes() {
 }
 
 export async function fetchAllBarcodesByContainers() {
+  const { containerCatalogError } = host();
+  if (containerCatalogError) throw new Error(containerCatalogError);
   return host().containerBarcodes ?? [];
 }
 

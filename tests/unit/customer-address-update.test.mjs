@@ -37,13 +37,12 @@ function loadFeature(apiClient) {
 function fixture({ rejection, customerType = 1, allowCreate = false } = {}) {
   const calls = [];
   const raw = { id: customerId, version, name: "Existing client", active: true, customerType,
-    phones: [{ type: "mobile", number: "2025550198", isPrimary: true }], branch: { id: 1, name: "USA", code: "NY" },
+    phones: [{ type: "mobile", number: "2025550198", isPrimary: true }],
     addresses: [{ address1: "1 Existing St", city: "Bronx", state: "NY", zipcode: "10451", country: "US", isPrimary: true }],
   };
   const load = loadFeature({
     get: async url => {
       calls.push({ method: "GET", url });
-      if (url.startsWith("/branches")) return { data: [raw.branch], total: 1 };
       assert.equal(url, `/customers/${customerId}`);
       return { data: structuredClone(raw) };
     },
@@ -74,6 +73,8 @@ for (const [role, customerType] of [["sender", 1], ["receiver", 2]]) {
     assert.equal(writes.length, 1);
     assert.equal(writes[0].url, "/customers");
     assert.equal(writes[0].body.customerType, customerType);
+    assert.equal(Object.hasOwn(writes[0].body, "branch"), false);
+    assert.equal(Object.hasOwn(writes[0].body, "oldID"), false);
     const updated = await f.api.updateCustomer(created.id, { ...f.originalValues, notes: "Updated notes" }, f.originalValues);
     const edit = f.calls.find(call => call.method === "PUT");
     assert.equal(edit.url, `/customers/${created.id}`);

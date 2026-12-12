@@ -44,14 +44,12 @@ const VEHICLE_COMPLIANCE_DETAIL_LIMIT = 3;
 
 function isSevereNotification(item: NotificationItem) {
   return (
-    item.kind === "invoice-pool-low" ||
     item.kind === "vehicle-compliance-due" ||
     (item.kind === "complaint" && item.complaint.severity === "urgent")
   );
 }
 
 function notificationTitle(item: NotificationItem, t: Translate) {
-  if (item.kind === "invoice-pool-low") return t("shell.notifications.invoicePoolLowTitle");
   if (item.kind === "complaint") {
     return item.complaint.subject.trim() || t("shell.notifications.complaintFallback");
   }
@@ -63,9 +61,6 @@ function notificationTitle(item: NotificationItem, t: Translate) {
 }
 
 function notificationDetail(item: NotificationItem, t: Translate) {
-  if (item.kind === "invoice-pool-low") {
-    return t("shell.notifications.invoicePoolLowDetail", { remaining: item.remaining, threshold: item.threshold });
-  }
   if (item.kind === "vehicle-compliance-due") {
     const lines = item.due.slice(0, VEHICLE_COMPLIANCE_DETAIL_LIMIT).map((entry) => {
       const timing = describeVehicleComplianceTiming(entry.daysRemaining);

@@ -21,7 +21,7 @@
  *
  * Usage:
  *   EMSYS_TOKEN='<jwt>' npm run simulate:logistics
- *   EMSYS_TOKEN='<jwt>' node scripts/simulate-logistics-flows.mjs --base-url https://api.embarqueros.com/scalar-api/v1
+ *   See README.md for the focused barcode permission and readback check.
  *
  * Options (same as other API suites):
  *   --company <id>  --base-url <url>  --bearer  --keep  --skip-optimize  --skip-deliver
@@ -42,6 +42,8 @@ const suite = createApiSuite({
   --skip-deliver      Skip shared-trip assign + delivery completion
   --skip-priority     Skip invoice-label-through-delivery + container-delete cases
   --require-delivery  Require shared-trip assignment, delivery and catalog readback
+  --verify-barcode-unassign  Run only barcode permission and readback checks against a loopback test API
+  --daily-route-id    Existing RD delivery route in the disposable test company
 `,
   options: {
     keep: { env: "EMSYS_SIM_KEEP", flag: "--keep" },
@@ -49,10 +51,12 @@ const suite = createApiSuite({
     skipDeliver: { env: "EMSYS_SIM_SKIP_DELIVER", flag: "--skip-deliver" },
     requireDelivery: { flag: "--require-delivery" },
     skipPriority: { env: "EMSYS_SIM_SKIP_PRIORITY", flag: "--skip-priority" },
+    verifyBarcodeUnassign: { flag: "--verify-barcode-unassign" },
+    dailyRouteId: { flag: "--daily-route-id", takesValue: true },
   },
 });
 
-suite.banner([
+suite.banner(suite.opts.verifyBarcodeUnassign ? ["Scenario: barcode route permission and readback"] : [
   `Cleanup:  ${suite.opts.keep ? "keep fixtures" : "yes (default)"}`,
   `Optimize: ${suite.opts.skipOptimize ? "skipped" : "enabled"}`,
   `Deliver:  ${suite.opts.skipDeliver ? "skipped" : "employee link + shared-trip assign + complete"}`,
@@ -63,6 +67,12 @@ const { request, ok, check, pass, fail, note, rowsOf, extractId, stamp } = suite
 const owned = []; // { path } delete targets
 const priorityBarcodeNumbers = new Set();
 let priorityDeliveryVerified = false;
+let retainedPriorityDelivery = null;
+
+if (suite.opts.requireDelivery && suite.opts.verifyBarcodeUnassign) {
+  fail("logistics options", 0, "Run --require-delivery and --verify-barcode-unassign separately.");
+  suite.finish("Invalid options.");
+}
 
 if (suite.opts.skipCrud || (suite.opts.requireDelivery &&
   (suite.opts.skipPriority || suite.opts.skipDeliver || suite.opts.keep))) {
@@ -85,6 +95,95 @@ async function create(path, body, label) {
 async function get(path) {
   const res = await request("GET", path);
   return ok(res) ? res.json?.data : null;
+}
+
+async function verifyBarcodeRouteClear(barcode, route, deniedHeaders) {
+  const path = `/barcodes/${barcode.id}`;
+  for (const method of ["PUT", "DELETE"]) {
+    const assigned = await request("PUT", path, { number: barcode.body.number, route });
+    if (!check(`assign barcode before ${method} clear`, assigned)) continue;
+    const assignedReadback = await request("GET", path, undefined, deniedHeaders);
+    if (!ok(assignedReadback) || String(assignedReadback.json?.data?.route?.id) !== route.id) {
+      fail(`barcode route persisted before ${method} clear`, assignedReadback.status, suite.errDetail(assignedReadback));
+      continue;
+    }
+
+    const unassignPath = method === "DELETE" ? `${path}/route` : path;
+    const payload = method === "PUT" ? { number: barcode.body.number, route: null } : undefined;
+    if (deniedHeaders) {
+      const denied = await request(method, unassignPath, payload, deniedHeaders);
+      if (denied.status === 403) pass(`${method} denied for the restricted actor`);
+      else fail(`${method} denied for the restricted actor`, denied.status, "Expected HTTP 403.");
+
+      const retained = await request("GET", path);
+      if (!ok(retained) || retained.json?.data?.route?.id !== route.id ||
+        Number(retained.json?.data?.status?.id) !== 6) {
+        fail(`barcode still assigned after denied ${method}`, retained.status, "Expected the original route and CONDUCE status.");
+        continue;
+      }
+      pass(`barcode still assigned after denied ${method}`);
+    }
+
+    const unassign = await request(method, unassignPath, payload);
+    if (!check(`unassign barcode route via ${method}`, unassign)) continue;
+    for (const [label, response] of [["response", unassign], ["GET readback", await request("GET", path)]]) {
+      const cleared = response.json?.data;
+      const checkLabel = `${method} clear verified on ${label}`;
+      if (ok(response) && Number(cleared?.id) === Number(barcode.id) && cleared.route == null &&
+        cleared.delivery == null && !cleared.tripNumber && Number(cleared.status?.id) === 5) {
+        pass(checkLabel);
+      } else {
+        fail(checkLabel, response.status, "Expected the barcode in DEV-RD without route, delivery, or trip number.");
+      }
+    }
+  }
+}
+
+async function verifyBarcodeUnassignOnly() {
+  const { baseUrl, dailyRouteId, useBearer, token, keep } = suite.opts;
+  const deniedToken = (process.env.EMSYS_BARCODE_ROUTE_DENIED_TOKEN ?? "").trim().replace(/^Bearer\s+/i, "");
+  const target = URL.canParse(baseUrl) ? new URL(baseUrl) : null;
+  const explicitCompany = process.argv.includes("--company") || Boolean(process.env.EMSYS_COMPANY_ID?.trim());
+  if (!target || !["http:", "https:"].includes(target.protocol) ||
+    !["localhost", "127.0.0.1", "[::1]"].includes(target.hostname) ||
+    !explicitCompany || !suite.opts.companyId || !dailyRouteId || !deniedToken ||
+    deniedToken === token.replace(/^Bearer\s+/i, "") || !useBearer || keep || suite.opts.skipCrud) {
+    fail("barcode verification options", 0, "Use a loopback test API, a disposable company and daily route, --bearer, and distinct operator tokens. Fixture writes and cleanup are required.");
+    return;
+  }
+
+  const route = await request("GET", `/vehicle-routes/${encodeURIComponent(dailyRouteId)}`);
+  if (!check("read disposable daily-route fixture", route)) return;
+  const statuses = await request("GET", "/barcodes/status-options");
+  if (!check("read barcode fixture status options", statuses)) return;
+  const warehouseStatus = rowsOf(statuses).find(({ id }) => Number(id) === 1);
+  if (!warehouseStatus?.name) {
+    fail("resolve barcode fixture status", statuses.status, "Expected the seeded ALM-NY status (ID 1).");
+    return;
+  }
+  const barcode = await create("/barcodes", {
+    number: `MOCKROUTE${stamp}`,
+    status: { id: Number(warehouseStatus.id), name: warehouseStatus.name },
+  }, "create disposable barcode");
+  if (!barcode) return;
+  const path = `/barcodes/${barcode.id}`;
+  try {
+    await verifyBarcodeRouteClear(barcode, {
+      id: dailyRouteId,
+      name: String(route.json?.data?.name ?? dailyRouteId),
+    }, { Authorization: `Bearer ${deniedToken}` });
+  } finally {
+    check("delete disposable barcode", await request("DELETE", path));
+    const readback = await request("GET", path);
+    if (readback.status === 404) pass("verify disposable barcode cleanup");
+    else fail("verify disposable barcode cleanup", readback.status, "Expected HTTP 404.");
+  }
+}
+
+if (suite.opts.verifyBarcodeUnassign) {
+  await verifyBarcodeUnassignOnly();
+  suite.finish("Barcode route unassignment verification passed.");
+  process.exit(0);
 }
 
 async function searchFirst(path, filters = [], sort) {
@@ -633,7 +732,7 @@ if (deliveryContainerRef?.id && deliveryBranch) {
     else note(`delivery route supervisor=${createdRoute?.supervisor?.id ?? "—"} (wanted ${supervisor.id})`);
   }
 } else {
-  note("No RD branch/container — delivery daily route skipped");
+  fail("create delivery daily route fixture", 0, "An RD branch and container are required to verify barcode route clears.");
 }
 
 const barcodeStatus = statusAlmNy ? { id: Number(statusAlmNy.id), name: statusAlmNy.name } : null;
@@ -649,42 +748,10 @@ const barcode = await create(
 
 if (barcode?.id) {
   if (deliveryRoute?.id) {
-    const assignBc = await request("PUT", `/barcodes/${barcode.id}`, {
-      number: barcode.body.number,
-      status: barcodeStatus,
-      container: toContainerRef(container),
-      route: { id: String(deliveryRoute.id), name: String(deliveryRoute.data?.name ?? deliveryRoute.id) },
+    await verifyBarcodeRouteClear(barcode, {
+      id: String(deliveryRoute.id),
+      name: String(deliveryRoute.data?.name ?? deliveryRoute.id),
     });
-    check("assign barcode to delivery daily route", assignBc);
-    const assigned = await get(`/barcodes/${barcode.id}`);
-    if (String(assigned?.route?.id) === String(deliveryRoute.id)) pass("barcode route persisted");
-    else fail("barcode route persisted", 0, `route=${assigned?.route?.id}`);
-
-    // Prefer DELETE /barcodes/{id}/route (portal-aligned); fall back to PUT route:null.
-    let unassignBc = await request("DELETE", `/barcodes/${barcode.id}/route`);
-    let clearMode = "DELETE /barcodes/{id}/route";
-    if (unassignBc.status === 404 || unassignBc.status === 405) {
-      note("DELETE /barcodes/{id}/route unavailable — falling back to PUT route:null");
-      unassignBc = await request("PUT", `/barcodes/${barcode.id}`, {
-        number: barcode.body.number,
-        status: barcodeStatus,
-        container: toContainerRef(container),
-        route: null,
-      });
-      clearMode = "PUT route:null";
-    }
-    if (check(`unassign barcode route (${clearMode})`, unassignBc)) {
-      const cleared = await get(`/barcodes/${barcode.id}`);
-      if (!hasRoute(cleared)) {
-        pass("barcode route cleared on readback");
-      } else {
-        // Pre-#424 scalar can still echo the prior route after a successful clear.
-        note(
-          `barcode GET still echoes route=${cleared?.route?.id} after ${clearMode} — needs API #424 deploy; portal clears client-side`,
-        );
-        pass("barcode route clear accepted (portal-compatible)");
-      }
-    }
   }
 
   if (statusAlt && barcodeStatus) {
@@ -1082,6 +1149,7 @@ if (!suite.opts.skipPriority && !suite.opts.skipDeliver) {
           statusId: Number(pieceB.status?.id),
           statusName: String(pieceB.status?.name ?? ""),
           routeId: pieceB.route?.id ?? null,
+          deliveryId: pieceB.delivery?.id ?? null,
         };
         pass(
           "priority invoice has two pieces",
@@ -1138,6 +1206,19 @@ if (!suite.opts.skipPriority && !suite.opts.skipDeliver) {
             suite.opts.requireDelivery ? `${assignmentPath}/by-number` : assignmentPath,
             suite.opts.requireDelivery ? { barcodeNumbers: [pieceA.number] } : { barcodeIds: [seqA] },
           );
+          if (suite.opts.requireDelivery && (ok(assignOne) || assignOne.status === 0 || assignOne.status >= 500)) {
+            const result = assignOne.json?.data;
+            retainedPriorityDelivery = {
+              deliveryId: Number(result?.deliveryId ?? result?.trips?.[0]?.deliveryId) || 0,
+              routeId: priorityRouteId,
+              invoiceId: priorityInvoiceId,
+              containerId: pieceContainer?.id ?? invoiceContainer.id,
+              employeeIds: [invoiceEmployee.id, (actorEmployee ?? driver)?.id].filter(Boolean),
+              selectedNumber: String(pieceA.number),
+              siblingNumber: String(pieceB.number),
+              priorSibling: priorB,
+            };
+          }
           if (ok(assignOne)) {
             assignedOk = check("priority assign only piece A to daily route", assignOne);
           } else if (!suite.opts.requireDelivery && catalogAId > 0) {
@@ -1201,13 +1282,15 @@ if (!suite.opts.skipPriority && !suite.opts.skipDeliver) {
             ).find((row) => String(row.number) === String(pieceA.number) && onPriorityRoute(row));
             const deliveryId = Number(onPriorityRoute(aAssigned) ? aAssigned?.delivery?.id : 0) ||
               Number(assignedCatalog?.delivery?.id) || 0;
+            if (retainedPriorityDelivery && !retainedPriorityDelivery.deliveryId) {
+              retainedPriorityDelivery.deliveryId = deliveryId;
+            }
 
             if (!(deliveryId > 0)) {
               note(
                 "Priority piece A has no delivery.id after assign — complete skipped (ObjectId embeds do not mint shared-trip delivery.id; invoice-item assign required)",
               );
             } else {
-              if (suite.opts.requireDelivery) owned.push({ path: `/deliveries/${deliveryId}` });
               const policyIds = await loadActivePolicyIds();
               const review = await request(
                 "GET",
@@ -1481,8 +1564,17 @@ if (!suite.opts.keep) {
       }
     }
   }
-  const cleanupRank = (path) => path.startsWith("/invoices/") ? 0 : path.startsWith("/deliveries/") ? 1 : 2;
-  for (const entry of [...owned].reverse().sort((a, b) => cleanupRank(a.path) - cleanupRank(b.path))) {
+  const retainedPaths = new Set();
+  if (retainedPriorityDelivery) {
+    const { routeId, invoiceId, containerId, employeeIds } = retainedPriorityDelivery;
+    retainedPaths.add(`/vehicle-routes/${routeId}`);
+    retainedPaths.add(`/invoices/${invoiceId}`);
+    retainedPaths.add(`/containers/${containerId}`);
+    for (const id of employeeIds) retainedPaths.add(`/employees/${id}`);
+  }
+  const disposable = owned.filter(({ path }) => !retainedPaths.has(path));
+  const cleanupRank = (path) => path.startsWith("/invoices/") ? 0 : 1;
+  for (const entry of [...disposable].reverse().sort((a, b) => cleanupRank(a.path) - cleanupRank(b.path))) {
     const existing = await request("GET", entry.path);
     if (existing.status === 404) continue;
     if (entry.path.startsWith("/invoices/")) {
@@ -1503,7 +1595,7 @@ if (!suite.opts.keep) {
     }
     check(`DELETE ${entry.path}`, del);
   }
-  for (const { path } of owned) {
+  for (const { path } of disposable) {
     const readback = await request("GET", path);
     if (readback.status === 404) pass(`cleanup verified ${path}`);
     else fail(`cleanup verified ${path}`, readback.status, "Expected HTTP 404 after cleanup.");
@@ -1515,18 +1607,59 @@ if (!suite.opts.keep) {
       else fail(`cleanup verified no barcode references to ${path}`, refs.status, "Expected no remaining catalog references.");
     }
   }
-  for (const number of priorityBarcodeNumbers) {
-    const readback = await request("POST", "/barcodes/search?page=1&limit=5&offset=0", {
-      filters: [{ field: "number", operator: "eq", value: number }],
-    });
-    if (ok(readback) && rowsOf(readback).length === 0) pass(`cleanup removed catalog barcode ${number}`);
-    else fail(`cleanup removed catalog barcode ${number}`, readback.status, "Expected an empty barcode search.");
+  if (retainedPriorityDelivery) {
+    await verifyRetainedPriorityDelivery(retainedPriorityDelivery, owned.filter(({ path }) => retainedPaths.has(path)));
+  } else {
+    for (const number of priorityBarcodeNumbers) {
+      const readback = await request("POST", "/barcodes/search?page=1&limit=5&offset=0", {
+        filters: [{ field: "number", operator: "eq", value: number }],
+      });
+      if (ok(readback) && rowsOf(readback).length === 0) pass(`cleanup removed catalog barcode ${number}`);
+      else fail(`cleanup removed catalog barcode ${number}`, readback.status, "Expected an empty barcode search.");
+    }
   }
 } else if (owned.length || assignedInvoiceBarcode) {
   note(
     `Kept fixtures (--keep): ${owned.length} created path(s)` +
       (assignedInvoiceBarcode ? `, borrowed barcode ${assignedInvoiceBarcode.number}` : ""),
   );
+}
+
+async function verifyRetainedPriorityDelivery(fixture, retained) {
+  const { deliveryId, routeId, invoiceId, containerId, selectedNumber, siblingNumber, priorSibling } = fixture;
+  const label = "cleanup verified retained shared delivery history";
+  if (!Number.isSafeInteger(deliveryId) || deliveryId <= 0) {
+    fail(label, 0, "Could not confirm the delivery ID. Retained the route and invoice for inspection.");
+    return;
+  }
+  const [delivery, route, invoice, catalog, ...references] = await Promise.all([
+    get(`/deliveries/${deliveryId}`),
+    get(`/vehicle-routes/${routeId}`),
+    get(`/invoices/${invoiceId}`),
+    request("POST", "/barcodes/search?page=1&limit=5&offset=0", {
+      filters: [{ field: "number", operator: "eq", value: selectedNumber }],
+    }),
+    ...retained.filter(({ path }) => path.startsWith("/containers/") || path.startsWith("/employees/"))
+      .map(({ path }) => request("GET", path)),
+  ]);
+  const selected = invoicePieceByNumber(invoice, selectedNumber);
+  const sibling = invoicePieceByNumber(invoice, siblingNumber);
+  const catalogPiece = rowsOf(catalog).find((row) => String(row.number) === selectedNumber);
+  const completedOnSharedRoute = (piece) =>
+    Number(piece?.status?.id) === 7 && String(piece?.route?.id) === String(routeId) &&
+    Number(piece?.delivery?.id) === deliveryId;
+  if (Number(delivery?.id) === deliveryId && String(delivery.dailyRouteId) === String(routeId) &&
+      String(route?.id) === String(routeId) && Number(route.container?.id) === Number(containerId) &&
+      String(invoice?.id) === String(invoiceId) && ok(catalog) && references.every(ok) &&
+      completedOnSharedRoute(selected) && completedOnSharedRoute(catalogPiece) &&
+      sibling && Number(sibling.status?.id) === priorSibling.statusId &&
+      String(sibling.status?.name ?? "") === priorSibling.statusName &&
+      String(sibling.route?.id ?? "") === String(priorSibling.routeId ?? "") &&
+      String(sibling.delivery?.id ?? "") === String(priorSibling.deliveryId ?? "")) {
+    pass(label, `delivery=${deliveryId} route=${routeId} invoice=${invoiceId}`);
+  } else {
+    fail(label, catalog.status, "Expected the linked records and completed label to remain readable and the sibling to be unchanged.");
+  }
 }
 
 if (suite.opts.requireDelivery && !priorityDeliveryVerified) {

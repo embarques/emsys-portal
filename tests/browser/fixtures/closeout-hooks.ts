@@ -1,6 +1,9 @@
 export function useCurrentUser() {
   return { data: { branch: { id: 1, name: "New York" } }, isError: false };
 }
+export function useAccountingQueryEnabled(enabled = true) {
+  return enabled;
+}
 export function useCloseoutCalendar() {
   return { data: { today: "2026-10-26", serverTimezone: "America/New_York" }, isError: false };
 }

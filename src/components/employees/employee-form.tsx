@@ -456,18 +456,6 @@ export function EmployeeForm({
                 </div>
 
                 <div className="space-y-1">
-                  <Label htmlFor="cost">{t("employees.form.fields.cost")}</Label>
-                  <Input
-                    id="cost"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={values.cost}
-                    onChange={(event) => updateField("cost", Number(event.target.value) || 0)}
-                  />
-                </div>
-
-                <div className="space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <Label htmlFor="userId">{t("employees.form.fields.user")}</Label>
                     {canLink && hasPermission("canCreateUser", "user") && <FieldEntityActions

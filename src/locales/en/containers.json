@@ -6,7 +6,8 @@
     "deleteFailed": "Unable to delete container.",
     "dateRequired": "Date is required.",
     "nameRequired": "Container name is required (e.g. 01-26).",
-    "bookingRequired": "Booking number is required."
+    "bookingRequired": "Booking number is required.",
+    "namePreRequired": "Container prefix is required."
   },
   "entity": "Container",
   "entityPlural": "containers",
@@ -47,17 +48,17 @@
     "id": "#",
     "container": "Container",
     "containerNumber": "Container number",
-    "booking": "Booking number",
     "sealNumber": "Seal number",
     "itn": "ITN",
     "broker": "Broker",
-    "company": "Transport company",
     "cost": "Cost",
     "departureDate": "Departure",
     "arrivalDate": "Arrival",
     "barcodeSequence": "Barcode seq.",
     "status": "Status",
-    "capacity": "Capacity"
+    "capacity": "Capacity",
+    "bookingNumber": "Booking number",
+    "transportCompany": "Transport company"
   },
   "search": {
     "placeholder": "Search containers..."
@@ -83,34 +84,41 @@
     "fields": {
       "name": "Container",
       "containerNumber": "Container number",
-      "booking": "Booking number",
       "sealNumber": "Seal number",
       "itn": "ITN",
       "broker": "Broker",
-      "company": "Transport company",
       "cost": "Cost",
       "departureDate": "Departure date",
-      "arrivalDate": "Arrival date"
+      "arrivalDate": "Arrival date",
+      "namePre": "Prefix",
+      "bookingNumber": "Booking number",
+      "transportCompany": "Transport company"
     },
     "placeholders": {
       "name": "01-26",
       "containerNumber": "SMLUD320939203",
-      "booking": "BKG-2026-00421",
       "sealNumber": "SL-884921",
       "itn": "X20260101234567",
       "broker": "Customs broker name",
-      "company": "Shipping line or carrier",
-      "cost": "0.00"
+      "cost": "0.00",
+      "namePre": "91",
+      "bookingNumber": "BKG-2026-00421",
+      "transportCompany": "Shipping line or carrier"
     },
     "validation": {
-      "nameRequired": "Enter a container name (e.g. 01-26).",
       "bookingRequired": "Enter a booking number.",
-      "costInvalid": "Cost must be a valid number greater than or equal to 0."
+      "costInvalid": "Cost must be a valid number greater than or equal to 0.",
+      "namePreRequired": "Enter the container prefix before the year suffix.",
+      "namePreInvalid": "Use only letters A–Z and digits 0–9 in the prefix."
     },
     "design": {
-      "container": "Confirm the container name, booking reference, and identification numbers.",
+      "container": "Enter the container prefix and booking. The full code is composed by the API.",
       "logistics": "Record the shipping contacts, cost, and planned departure and arrival dates."
-    }
+    },
+    "nameYearHintCreate": "The API assigns the year suffix (for example -26) when you save.",
+    "nameYearHintEdit": "Year suffix stays {{year}} when you change the prefix.",
+    "namePreviewPending": "{{pre}}-YY (year on save)",
+    "namePreviewEmpty": "Assigned on save"
   },
   "view": {
     "shipping": "Container information",
@@ -147,10 +155,6 @@
         "label": "Container number",
         "placeholder": "Enter container number…"
       },
-      "booking": {
-        "label": "Booking number",
-        "placeholder": "Enter booking number…"
-      },
       "sealNumber": {
         "label": "Seal number",
         "placeholder": "Enter seal number…"
@@ -166,10 +170,6 @@
       "broker": {
         "label": "Broker",
         "placeholder": "Enter broker…"
-      },
-      "company": {
-        "label": "Transport company",
-        "placeholder": "Enter transport company…"
       },
       "cost": {
         "label": "Cost",
@@ -210,6 +210,14 @@
           "label": "Updated by",
           "placeholder": "Enter name…"
         }
+      },
+      "bookingNumber": {
+        "label": "Booking number",
+        "placeholder": "Enter booking number…"
+      },
+      "transportCompany": {
+        "label": "Transport company",
+        "placeholder": "Enter transport company…"
       }
     }
   }

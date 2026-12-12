@@ -342,8 +342,11 @@ export function useUpdateOrder() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ orderId, values }: { orderId: string; values: OrderFormValues }) =>
-      updateOrder(orderId, values),
+    mutationFn: ({ orderId, values, previousComments }: {
+      orderId: string;
+      values: OrderFormValues;
+      previousComments: OrderFormValues["comments"];
+    }) => updateOrder(orderId, values, previousComments),
     onSuccess: (_data, variables) => {
       invalidateOrders(queryClient);
       queryClient.invalidateQueries({

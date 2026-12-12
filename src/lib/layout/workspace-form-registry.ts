@@ -47,6 +47,8 @@ export type WorkspaceFormHostProps = {
   focusBarcodeId?: string;
   /** New invoice started from an appointment. */
   invoicePrefill?: WorkspaceTabForm["invoicePrefill"];
+  /** New role started by duplicating an existing role. */
+  duplicateFromRoleId?: WorkspaceTabForm["duplicateFromRoleId"];
   /** Remount token when re-opening an existing form tab at a new step. */
   formNonce?: number;
   /** Close after a successful add and hand the created id back to the opener. */
