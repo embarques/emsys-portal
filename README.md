@@ -99,6 +99,13 @@ Write payload builders live in `src/lib/api/payloads.ts` and each feature's `src
 
 Run `npm run test:unit` for unit tests and `npm run test:browser` for all local browser fixtures. The browser fixtures require Chromium (`npx playwright install chromium`) and use fixture data. `npm run test:keyboard` runs the two focused keyboard test files.
 
+### Required API workflow checks
+
+Set `EMSYS_API_BASE_URL`, `EMSYS_COMPANY_ID`, and a temporary `EMSYS_TOKEN` for an approved disposable environment before running these commands.
+
+- Run `npm run simulate:logistics -- --require-delivery` to require shared-trip assignment and completion of one label. The run verifies the delivered invoice and catalog rows, and the untouched sibling. Cleanup removes unrelated fixtures and verifies that the shared delivery and its linked records remain readable in the disposable tenant.
+- Run `npm run simulate:accounting -- --seed-closeout-receipt` while the test branch has an open closeout. It prints the receipt ID and leaves that fixture outstanding. After the branch's business date advances, open the next day's closeout through Daily Income to close the prior one. Run `npm run simulate:accounting -- --closed-receipt <id>` to require clearance and replay against the saved receipt. It checks the queue, invoice balance, closed status, and the settlement changes allowed by currency conversion and rounding while preserving the entry-day totals. Replay must leave both settlement totals identical. Cleanup reverses the receipt and voids the seeded invoice while retaining their audit links.
+
 ### Barcode route unassignment
 
 Use a loopback API backed by a disposable test company and an existing assignable RD delivery route. Set `EMSYS_TOKEN` for a fixture operator with route view, labels create/view/update/delete, and direct-edit permission. Set `EMSYS_BARCODE_ROUTE_DENIED_TOKEN` for a different fixture operator who can view the barcode but lacks labels update or direct-edit permission. The run checks 403 and unchanged assignment for the restricted operator, checks a successful clear and fresh readback for both methods, then verifies fixture cleanup.

@@ -1,5 +1,10 @@
 # Delivery completion — remaining gaps
 
+Invoice-owned labels can use `PUT /invoices/item/barcode/route/{routeId}/by-number`
+with `{"barcodeNumbers":["RD006260005"]}`. It returns the numeric
+`deliveryId` for the shared route, independent of the display trip number.
+The portal uses this path for invoice-owned selections after the API deploys it.
+
 ## Route contract decisions
 
 - **Confirmed target:** one delivery/trip may carry pieces from multiple shipping
