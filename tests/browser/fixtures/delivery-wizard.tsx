@@ -5,6 +5,7 @@ import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DeliveryWizard } from "@/components/deliveries/delivery-wizard";
+import { BrowserFixtureRouter } from "./browser-fixture-providers";
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 });
@@ -36,7 +37,7 @@ window.wizardMounted = true;
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={client}>
     <WorkspaceTabScope tabId="delivery-test" isActive portalContainer={document.getElementById("workspace-body")} >
-      <Harness />
+      <BrowserFixtureRouter><Harness /></BrowserFixtureRouter>
     </WorkspaceTabScope>
   </QueryClientProvider>,
 );

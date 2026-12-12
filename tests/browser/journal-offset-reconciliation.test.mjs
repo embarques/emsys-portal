@@ -22,6 +22,7 @@ test("offsets reconcile on desktop and mobile but never enter pending clearance"
    resolve:{extensions:[".tsx",".ts",".js"],alias:{
     "@/lib/accounting/daily-income/hooks$":path.join(fixtures,"journal-auth.ts"),
     "@/lib/auth/hooks/use-auth$":path.join(fixtures,"journal-auth.ts"),
+    "@/providers/auth-provider$":path.join(fixtures,"journal-auth.ts"),
     "@/lib/store/hooks$":path.join(fixtures,"journal-auth.ts"),
     "@/lib/api/client$":path.join(fixtures,"journal-api.ts"),
     "@/lib/i18n$":path.join(fixtures,"journal-i18n.ts"),
@@ -51,11 +52,10 @@ test("offsets reconcile on desktop and mobile but never enter pending clearance"
       assert.equal(await checkbox.isEnabled(),true);
       await checkbox.focus();
       await page.keyboard.press("Space");
-      await page.getByRole("button",{name:"common.actions.actions",exact:true}).click();
-      await page.getByRole("menuitem",{name:"accounting.journalReconciliation.reconcileSelected",exact:true}).click();
+      await page.getByRole("button",{name:"accounting.journalReconciliation.reconcileSelected",exact:true}).click();
       await page.getByText("accounting.journalReconciliation.statement.sections.other",{exact:true}).first().waitFor();
       await page.getByRole("cell",{name:"OFFSET-1",exact:true}).waitFor();
-      await page.getByRole("button",{name:"accounting.journalReconciliation.reconcileSelected",exact:true}).click();
+      await page.getByRole("button",{name:"accounting.journalReconciliation.workflow.methodSteps.reconcileStep",exact:true}).click();
       await page.getByText("accounting.journalReconciliation.batchComplete",{exact:true}).waitFor();
       const commands=await page.evaluate(()=>window.journalCalls.filter(call=>call.url==="/journals/reconcile"));
       assert.equal(commands.length,1);

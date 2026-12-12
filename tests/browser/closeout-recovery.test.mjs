@@ -55,23 +55,23 @@ for (const {wizard, branch, failure} of scenarios) test(`save recovery preserves
       assert.equal(await page.evaluate(() => window.closeoutRequests?.length ?? 0), 0);
       return;
     }
-    await page.getByRole("dialog").waitFor();
-    assert.equal(await page.locator("#statement-date").inputValue(), "2026-10-26");
-    assert.equal(await page.locator("#statement-date").isDisabled(), true);
     if (branch === "RD") {
-    assert.equal(await page.locator("#statement-rate").isVisible(), true);
-    await page.locator("#statement-currency").click();
-    await page.getByRole("option", {name:"accounting.dailyIncome.currency.dop",exact:true}).click();
-    await page.locator("#statement-rate").fill("60");
-    } else {
-      assert.equal(await page.locator("#statement-currency").count(), 0);
-      assert.equal(await page.locator("#statement-rate").count(), 0);
+      await page.getByRole("dialog").waitFor();
+      assert.equal(await page.locator("#statement-date").inputValue(), "2026-10-26");
+      assert.equal(await page.locator("#statement-date").isDisabled(), true);
+      assert.equal(await page.locator("#statement-rate").isVisible(), true);
+      assert.equal(await page.locator("#journal-description").inputValue(), "Keep this draft while opening the closeout");
+      await page.locator("#statement-currency").click();
+      await page.getByRole("option", {name:"accounting.dailyIncome.currency.dop",exact:true}).click();
+      await page.locator("#statement-rate").fill("60");
+      await page.getByRole("dialog").locator("button[type=submit]").click();
     }
-    await page.getByRole("button", {name:"accounting.dailyIncome.statement.save",exact:true}).click();
     await page.waitForFunction(()=>document.getElementById("attempts").textContent === "2");
     await page.waitForFunction(()=>document.getElementById("saved").textContent === "Keep this draft while opening the closeout");
     const requests = await page.evaluate(()=>window.closeoutRequests);
     assert.equal(requests.length,1);assert.equal(requests[0].currency,branch === "RD" ? "DOP" : "USD");assert.equal(requests[0].rate,branch === "RD" ? 60 : 1);
+    assert.equal(requests[0].date, "2026-10-26");
+    assert.equal(await page.getByRole("dialog").count(), 0);
     assert.equal(await page.locator("#journal-description").inputValue(),"Keep this draft while opening the closeout");
   } finally {
     await browser?.close();

@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import postcss from "postcss";
 import tailwind from "@tailwindcss/postcss";
-
-let compactCss;
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -13,17 +11,26 @@ import webpackPackage from "next/dist/compiled/webpack/webpack.js";
 let browser;
 let directory;
 let script;
-before(async () => {
-  directory = await mkdtemp(path.join(tmpdir(), "emsys-select-test-"));
+let paymentAccountsScript;
+let compactCss;
+
+async function compileFixture(paymentAccountsEnabled) {
+  const filename = paymentAccountsEnabled ? "payment-accounts.js" : "fixture.js";
   const compiler = webpackPackage.webpack({
     mode: "development", devtool: false,
     plugins: [
-      new webpackPackage.webpack.DefinePlugin({ "process.env": JSON.stringify({ NODE_ENV: "development", NEXT_PUBLIC_INVENTORY_ENABLED: "true", NEXT_PUBLIC_PAYMENT_ACCOUNTS_ENABLED: process.env.NEXT_PUBLIC_PAYMENT_ACCOUNTS_ENABLED }) }),
+      new webpackPackage.webpack.DefinePlugin({
+        "process.env": JSON.stringify({
+          NODE_ENV: "development",
+          NEXT_PUBLIC_INVENTORY_ENABLED: "true",
+          NEXT_PUBLIC_PAYMENT_ACCOUNTS_ENABLED: String(paymentAccountsEnabled),
+        }),
+      }),
       // The fixture is injected as one inline script, so lazy chunks cannot be fetched.
       new webpackPackage.webpack.optimize.LimitChunkCountPlugin({ maxChunks: 1 }),
     ],
     entry: path.resolve("tests/browser/fixtures/searchable-select.tsx"),
-    output: { path: directory, filename: "fixture.js", publicPath: "" },
+    output: { path: directory, filename, publicPath: "" },
     resolve: { extensions: [".tsx", ".ts", ".js"], alias: {
       "@/lib/accounting/loans/use-loan-entry$": path.resolve("tests/browser/fixtures/wizard-entry-hooks.ts"),
       "@/lib/accounting/daily-income/use-inventory-payment-entry$": path.resolve("tests/browser/fixtures/wizard-entry-hooks.ts"),
@@ -50,7 +57,12 @@ before(async () => {
       else resolve();
     });
   }));
-  script = await readFile(path.join(directory, "fixture.js"), "utf8");
+  return readFile(path.join(directory, filename), "utf8");
+}
+
+before(async () => {
+  directory = await mkdtemp(path.join(tmpdir(), "emsys-select-test-"));
+  script = await compileFixture(false);
   browser = await chromium.launch();
 });
 after(async () => {
@@ -109,7 +121,7 @@ async function assignToMaria(page) {
   await chooseWizardOption(page, "#journal-employee", /Maria/);
 }
 
-async function fixture(width = 1280, kind = "select", settings = {}) {
+async function fixture(width = 1280, kind = "select", settings = {}, paymentAccountsEnabled = false) {
   const page = await browser.newPage({ viewport: { width, height: 800 } });
   page.on("pageerror", (error) => console.error(error));
   page.setDefaultTimeout(5000);
@@ -125,7 +137,8 @@ async function fixture(width = 1280, kind = "select", settings = {}) {
   } else {
     await page.addStyleTag({ content: '.hidden {display:none} @media(min-width:768px) { .md\\:hidden {display:none} .md\\:block {display:block} }' });
   }
-  await page.addScriptTag({ content: script });
+  if (paymentAccountsEnabled) paymentAccountsScript ??= compileFixture(true);
+  await page.addScriptTag({ content: paymentAccountsEnabled ? await paymentAccountsScript : script });
   if (kind === "stepper") { await page.getByRole("navigation", { name: "Appointment steps" }).waitFor(); return page; }
   if (kind === "wizard") { await page.getByTestId("transaction-wizard").waitFor(); return page; }
   await page.locator("form").waitFor();
@@ -434,6 +447,10 @@ for (const width of [1280, 390]) {
       await wizardContinue(page).click();
       await page.getByRole("button", {name: "accounting.dailyIncome.wizard.saveTransaction", exact: true}).click();
       await page.waitForFunction(() => document.getElementById("submitted").textContent === "1");
+      const values = JSON.parse(await page.locator("#submitted-values").textContent());
+      assert.equal(values.paymentMethodName, "CHECK");
+      assert.equal(values.employeeName, "Maria");
+      assert.equal(values.checkNumber, "000123");
       assert.equal(await page.locator("#journal-payment").getAttribute("aria-checked"), "true");
       assert.match(await page.locator("#journal-payment").textContent(), /CHECK/);
       assert.equal(await page.getByRole("radio", { name: /Maria/ }).getAttribute("aria-checked"), "true");
@@ -948,10 +965,8 @@ for (const width of [1280, 390]) {
 
 for (const transactionType of ["SALES", "EXPENSE"]) {
   for (const width of [1280, 390]) {
-    test(`bank ${transactionType} offers clearance rather than reconciliation at ${width}px`, {
-      skip: transactionType === "EXPENSE" && process.env.NEXT_PUBLIC_PAYMENT_ACCOUNTS_ENABLED !== "true",
-    }, async () => {
-      const page = await fixture(width, "wizard", { styled: true });
+    test(`bank ${transactionType} offers clearance rather than reconciliation at ${width}px`, async () => {
+      const page = await fixture(width, "wizard", { styled: true }, transactionType === "EXPENSE");
       try {
         if (transactionType === "SALES") {
           await typeSelectorButton(page, "income").click();

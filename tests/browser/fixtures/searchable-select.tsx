@@ -13,6 +13,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CustomerPartySelect } from "@/components/customers/customer-party-select";
 import type { Customer } from "@/lib/customers/types";
 import { AddressAutocompleteInput } from "@/components/addresses/address-autocomplete-input";
+import { BrowserFixtureProviders } from "./browser-fixture-providers";
 
 function NumberModeFixture() {
   const [autoGenerate, setAutoGenerate] = useState(true);
@@ -120,7 +121,7 @@ function WorkflowStepperFixture() {
 }
 
 const fixtureQueryClient = new QueryClient({defaultOptions: {queries: {retry: false}}});
-createRoot(document.getElementById("root")!).render(<QueryClientProvider client={fixtureQueryClient}>{
+createRoot(document.getElementById("root")!).render(<QueryClientProvider client={fixtureQueryClient}><BrowserFixtureProviders>{
   document.documentElement.dataset.fixture === "number-mode" ? <NumberModeFixture /> :
   document.documentElement.dataset.fixture === "pickup-reference" ? <PickupReferenceFixture /> :
   document.documentElement.dataset.fixture === "stepper" ? <WorkflowStepperFixture /> :
@@ -129,5 +130,5 @@ createRoot(document.getElementById("root")!).render(<QueryClientProvider client=
     document.documentElement.dataset.fixture === "address" ? <AddressFixture /> :
     document.documentElement.dataset.fixture === "customer" ? <CustomerFixture /> :
     document.documentElement.dataset.fixture === "statement" ? <DailyIncomeFixture /> :
-      document.documentElement.dataset.fixture === "transaction" ? <DailyIncomeFixture transaction /> : <Fixture />}</QueryClientProvider>,
+      document.documentElement.dataset.fixture === "transaction" ? <DailyIncomeFixture transaction /> : <Fixture />}</BrowserFixtureProviders></QueryClientProvider>,
 );

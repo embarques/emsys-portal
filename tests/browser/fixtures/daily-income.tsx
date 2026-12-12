@@ -100,15 +100,20 @@ const wizardInvoices = [{
 export function DailyIncomeWizardFixture() {
   const [wizardPaymentMethods, setWizardPaymentMethods] = useState(paymentMethods);
   const [submitted, setSubmitted] = useState(0);
+  const [submittedValues, setSubmittedValues] = useState<DailyIncomeJournalValues | null>(null);
   return (
     <DailyIncomeProviders>
       {/* Tab presentation uses flex-1/min-h-0; give the harness a definite box so type tiles lay out. */}
       <div className="@container flex h-[720px] w-full min-w-0 flex-col">
         <AddTransactionWizard open presentation="tab" mode="add" employees={wizardEmployees}
           statementBranchId={1} accounts={accounts} bankAccounts={accounts.filter((account) => account.type === "BANK")} invoices={wizardInvoices} paymentMethods={wizardPaymentMethods} isSubmitting={false}
-          onSubmit={async () => { setSubmitted(n => n + 1); }} onCancel={() => {}} />
+          onSubmit={async (values) => {
+            setSubmittedValues(values);
+            setSubmitted(n => n + 1);
+          }} onCancel={() => {}} />
       </div>
       <output id="submitted">{submitted}</output>
+      <output id="submitted-values" hidden>{JSON.stringify(submittedValues)}</output>
       <button type="button" onClick={() => setWizardPaymentMethods((methods) => methods.map((method) => ({ ...method })))}>Refresh payment methods</button>
     </DailyIncomeProviders>
   );
