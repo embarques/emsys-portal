@@ -10,11 +10,6 @@ REGISTRY="registry.digitalocean.com/embrepo"
 IMAGE="${REGISTRY}/emsys-portal"
 TAG="${1:-latest}"
 
-if ! command -v doctl >/dev/null 2>&1; then
-  echo "doctl is not installed." >&2
-  exit 1
-fi
-
 if ! command -v docker >/dev/null 2>&1; then
   echo "docker is not installed or not on PATH." >&2
   exit 1
@@ -28,8 +23,9 @@ fi
 
 cd "${ROOT}"
 
-echo "Logging into DigitalOcean Container Registry..."
-doctl registry login
+# Authentication is configured explicitly by the operator, outside deployment.
+# Reuse Docker credentials; never generate account tokens during a release.
+echo "Using existing Docker credentials for registry.digitalocean.com."
 
 echo "Building ${IMAGE}:latest with ${ENV_FILE}..."
 docker compose \
