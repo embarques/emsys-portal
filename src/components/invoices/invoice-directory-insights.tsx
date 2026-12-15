@@ -226,19 +226,24 @@ function InvoiceBalanceMix({
   );
 }
 
-/** Insights face for Invoices: open vs cleared mix + outstanding balance + new invoices. */
-export function InvoiceDirectoryInsights({
+type InvoiceBalanceMixPanelProps = {
+  total: number;
+  outstandingCount: number;
+  outstandingBalance: number;
+  isLoading?: boolean;
+  isBalanceLoading?: boolean;
+  className?: string;
+};
+
+/** Open vs cleared balance panel shared by directory Insights and the dashboard. */
+export function InvoiceBalanceMixPanel({
   total,
   outstandingCount,
   outstandingBalance,
   isLoading = false,
   isBalanceLoading = false,
-  onBack,
-  title,
-  description,
-  children,
   className,
-}: InvoiceDirectoryInsightsProps) {
+}: InvoiceBalanceMixPanelProps) {
   const { t } = useTranslation();
   const [selectedKey, setSelectedKey] = useState<InvoiceBalanceKey | null>(null);
 
@@ -269,6 +274,69 @@ export function InvoiceDirectoryInsights({
   }
 
   return (
+    <section
+      className={cn(
+        "rounded-2xl border bg-gradient-to-br from-teal-500/10 via-transparent to-transparent p-5",
+        className,
+      )}
+    >
+      <div className="mb-4 space-y-1">
+        <h3 className="text-sm font-semibold">{t("invoices.insights.balanceMix.title")}</h3>
+        <p className="text-xs text-muted-foreground">
+          {t("invoices.insights.balanceMix.description")}
+        </p>
+      </div>
+
+      {isLoading ? (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="space-y-2">
+              <div className="h-4 w-32 animate-pulse rounded bg-muted" />
+              <div className="h-12 w-40 animate-pulse rounded bg-muted" />
+              <div className="h-4 w-28 animate-pulse rounded bg-muted" />
+            </div>
+            <div className="h-20 w-44 animate-pulse rounded-xl bg-muted" />
+          </div>
+          <div className="h-3.5 animate-pulse rounded-full bg-muted" />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="h-32 animate-pulse rounded-xl bg-muted" />
+            <div className="h-32 animate-pulse rounded-xl bg-muted" />
+          </div>
+        </div>
+      ) : total <= 0 ? (
+        <p className="py-10 text-center text-sm text-muted-foreground">
+          {t("invoices.insights.balanceMix.empty")}
+        </p>
+      ) : (
+        <InvoiceBalanceMix
+          slices={slices}
+          total={total}
+          outstandingBalance={outstandingBalance}
+          isBalanceLoading={isBalanceLoading}
+          selectedKey={selectedKey}
+          onSelect={selectSlice}
+        />
+      )}
+    </section>
+  );
+}
+
+/** Insights face for Invoices: open vs cleared mix + outstanding balance + new invoices. */
+export function InvoiceDirectoryInsights({
+  total,
+  outstandingCount,
+  outstandingBalance,
+  isLoading = false,
+  isBalanceLoading = false,
+  onBack,
+  title,
+  description,
+  children,
+  className,
+}: InvoiceDirectoryInsightsProps) {
+  const { t } = useTranslation();
+
+  return (
     <DirectoryInsightsShell
       title={title ?? t("invoices.title")}
       description={description ?? t("invoices.insights.description")}
@@ -284,45 +352,13 @@ export function InvoiceDirectoryInsights({
 
         <InvoiceSenderInsights />
 
-        <section className="rounded-2xl border bg-gradient-to-br from-teal-500/10 via-transparent to-transparent p-5">
-          <div className="mb-4 space-y-1">
-            <h3 className="text-sm font-semibold">{t("invoices.insights.balanceMix.title")}</h3>
-            <p className="text-xs text-muted-foreground">
-              {t("invoices.insights.balanceMix.description")}
-            </p>
-          </div>
-
-          {isLoading ? (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-end justify-between gap-4">
-                <div className="space-y-2">
-                  <div className="h-4 w-32 animate-pulse rounded bg-muted" />
-                  <div className="h-12 w-40 animate-pulse rounded bg-muted" />
-                  <div className="h-4 w-28 animate-pulse rounded bg-muted" />
-                </div>
-                <div className="h-20 w-44 animate-pulse rounded-xl bg-muted" />
-              </div>
-              <div className="h-3.5 animate-pulse rounded-full bg-muted" />
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="h-32 animate-pulse rounded-xl bg-muted" />
-                <div className="h-32 animate-pulse rounded-xl bg-muted" />
-              </div>
-            </div>
-          ) : total <= 0 ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">
-              {t("invoices.insights.balanceMix.empty")}
-            </p>
-          ) : (
-            <InvoiceBalanceMix
-              slices={slices}
-              total={total}
-              outstandingBalance={outstandingBalance}
-              isBalanceLoading={isBalanceLoading}
-              selectedKey={selectedKey}
-              onSelect={selectSlice}
-            />
-          )}
-        </section>
+        <InvoiceBalanceMixPanel
+          total={total}
+          outstandingCount={outstandingCount}
+          outstandingBalance={outstandingBalance}
+          isLoading={isLoading}
+          isBalanceLoading={isBalanceLoading}
+        />
 
         {children}
       </div>

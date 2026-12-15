@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronsUpDown, ChevronUp } from "lucide-react";
 
 import { ScrollableTable } from "@/components/app-shell/scrollable-table";
@@ -777,6 +777,6 @@ function DataTableContent<T>({
   );
 }
 
-export function DataTable<T>(props: DataTableProps<T>) {
-  return <DataTableContent {...props} />;
-}
+export const DataTable = memo(DataTableContent) as <T>(
+  props: DataTableProps<T>,
+) => React.ReactElement;

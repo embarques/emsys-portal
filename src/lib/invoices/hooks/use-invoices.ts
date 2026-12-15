@@ -1,7 +1,7 @@
 "use client";
 
 import { isStaleMutation, type VersionedRecord } from "@/lib/api/mutation-version";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useWorkspaceQuery } from "@/lib/query/use-workspace-query";
 
 import {
@@ -78,16 +78,22 @@ export function useInvoiceStats(options: InvoiceStatsOptions = {}) {
 
   const outstandingFilterRows = buildOutstandingInvoiceStatsFilterRows();
 
+  const statsQueryOptions = {
+    enabled,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+  } as const;
+
   const outstandingQuery = useWorkspaceQuery({
     queryKey: queryKeys.invoices.stats("outstanding"),
     queryFn: () => fetchInvoices(buildInvoiceStatsCountParams(outstandingFilterRows)),
-    enabled,
+    ...statsQueryOptions,
   });
 
   const outstandingBalanceQuery = useWorkspaceQuery({
     queryKey: queryKeys.invoices.stats("outstanding-balance"),
     queryFn: () => fetchInvoiceBalanceTotal(outstandingFilterRows),
-    enabled,
+    ...statsQueryOptions,
   });
 
   return {
@@ -136,6 +142,7 @@ export function useInvoices(params: InvoiceListParams, options: { enabled?: bool
     queryFn: ({ signal }) => fetchInvoices(params, signal),
     retry: false,
     enabled: options.enabled ?? true,
+    placeholderData: keepPreviousData,
   });
 }
 

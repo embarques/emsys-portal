@@ -1,11 +1,16 @@
 import { createRoot } from "react-dom/client";
+import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RegisterInvoiceTransactionFields } from "@/components/accounting/register-invoice-transaction-fields";
+import { PaymentAccountSelect } from "@/components/accounting/payment-account-select";
 import { dailyIncomeJournalSchema } from "@/lib/accounting/daily-income/schemas";
 import { createDailyIncomeJournal } from "@/lib/accounting/daily-income/api";
 import type { ChartAccount, DailyIncomeJournalValues } from "@/lib/accounting/daily-income/types";
+import { ReduxProvider } from "@/providers/redux-provider";
+import { setAuthTransport } from "@/lib/store/auth/auth-slice";
+import { store } from "@/lib/store/store";
 
 const bank = { id: 82, name: "Operating bank", displayName: "Operating bank", type: "BANK" } as ChartAccount;
 const methods = [{ id: 1, name: "CASH" }, { id: 4, name: "ZELLE" }, { id: 5, name: "CREDIT-CARD" }];
@@ -28,4 +33,24 @@ function Fixture() {
     <output id="errors">{JSON.stringify(Object.keys(form.formState.errors))}</output>
   </form>;
 }
-createRoot(document.getElementById("root")!).render(<QueryClientProvider client={new QueryClient()}><Fixture /></QueryClientProvider>);
+
+function AccountSearchFixture() {
+  const [account, setAccount] = useState<ChartAccount>();
+  return (
+    <form>
+      <PaymentAccountSelect id="bank-search" kind="bank" accounts={[bank]}
+        value={account?.id} valueName={account?.displayName} onChange={setAccount} />
+      <output id="selected-account">{account?.id}</output>
+    </form>
+  );
+}
+
+const accountSearch = document.documentElement.dataset.fixture === "account-search";
+if (accountSearch) store.dispatch(setAuthTransport({
+  idToken: "fixture-token", companyId: "fixture-company", actorId: "fixture-actor",
+}));
+createRoot(document.getElementById("root")!).render(
+  <QueryClientProvider client={new QueryClient()}>
+    <ReduxProvider>{accountSearch ? <AccountSearchFixture /> : <Fixture />}</ReduxProvider>
+  </QueryClientProvider>,
+);

@@ -2,7 +2,11 @@ import axios, { type AxiosError, type InternalAxiosRequestConfig } from "axios";
 
 import { logApiErrorDev, normalizeApiError, type ApiError } from "@/lib/api/api-error";
 import { getAuthContextVersion, isAuthContextCurrent, resolveIdToken } from "@/lib/api/auth-transport";
-import { getApiBaseUrl, getConfiguredApiBaseUrl } from "@/lib/api/base-url";
+import {
+  getApiBaseUrl,
+  getConfiguredApiBaseUrl,
+  shouldHonorDirectApiRequest,
+} from "@/lib/api/base-url";
 import { store } from "@/lib/store/store";
 import { setAuthTransport } from "@/lib/store/auth/auth-slice";
 
@@ -42,7 +46,10 @@ function assertRequestContext(config: RetriedAxiosRequestConfig) {
 axiosInstance.interceptors.request.use(async (config: RetriedAxiosRequestConfig) => {
   config._authContextVersion ??= getAuthContextVersion();
   assertRequestContext(config);
-  config.baseURL = config.useDirectApi ? getConfiguredApiBaseUrl() : getApiBaseUrl();
+  config.baseURL =
+    config.useDirectApi && shouldHonorDirectApiRequest()
+      ? getConfiguredApiBaseUrl()
+      : getApiBaseUrl();
 
   const idToken = await resolveIdToken(false);
   assertRequestContext(config);

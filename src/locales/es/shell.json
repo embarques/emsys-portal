@@ -6,7 +6,7 @@
   },
   "dashboard": {
     "title": "Panel de operaciones",
-    "description": "Resumen de operaciones, desde citas y mercancía hasta rutas, contabilidad e indicadores.",
+    "description": "Colas que requieren atención, métricas del período y tendencias operativas históricas.",
     "loadingWorkspace": "Cargando espacio de trabajo…"
   },
   "topbar": {

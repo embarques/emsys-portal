@@ -7,6 +7,7 @@ import { PERMISSIONS } from "@/lib/auth/permissions";
 import { fetchInvoiceById } from "@/lib/invoices/api/invoices-api";
 import { fetchCurrentUser } from "@/lib/users/api/users-api";
 import { fetchChartAccounts } from "@/lib/accounting/chart-accounts/api/chart-accounts-api";
+import { DEFAULT_CHART_ACCOUNT_LIST_PARAMS } from "@/lib/accounting/chart-accounts/types";
 import { fetchAccountingPaymentMethods, fetchCurrentIncomeStatement } from "@/lib/accounting/daily-income/api";
 import { createJournalCreateSession } from "@/lib/accounting/daily-income/journal-create-session";
 import { useDuplicatePaymentConfirmation } from "@/lib/accounting/daily-income/use-duplicate-payment-confirmation";
@@ -58,7 +59,8 @@ export function useDeliveryBalance(target: DeliverTarget, access: ReturnType<typ
   });
   const banks = useWorkspaceQuery({
     queryKey: [...scope, "banks"],
-    queryFn: () => fetchChartAccounts({ page: 1, limit: 100, type: "BANK" }),
+    queryFn: () =>
+      fetchChartAccounts({ ...DEFAULT_CHART_ACCOUNT_LIST_PARAMS, type: "BANK" }),
     enabled: enabled && has(PERMISSIONS.accountsView),
   });
   const methods = useWorkspaceQuery({ queryKey: [...scope, "methods"], queryFn: fetchAccountingPaymentMethods, enabled });

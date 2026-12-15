@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { hashKey, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useWorkspaceQuery } from "@/lib/query/use-workspace-query";
 
 import { useAuth } from "@/lib/auth/hooks/use-auth";
@@ -55,11 +55,21 @@ function useOrdersQueryEnabled() {
 }
 
 export function useOrders(params: OrderListParams, options: { enabled?: boolean; routeMode?: boolean } = {}) {
-  const { companyId, user, email, hasPermission } = useAuth();
+  const { companyId, user, email, roleId, hasPermission } = useAuth();
   const queryEnabled = useOrdersQueryEnabled();
-
+  const enabled = queryEnabled && (options.enabled ?? true);
+  const { page, offset, ...filters } = params;
+  const listScope = [
+    ...queryKeys.orders.list(filters),
+    companyId,
+    user?.uid || email || "",
+    roleId,
+    hasPermission("canViewPickup", "pickup"),
+    hasPermission("canViewAssignedAppointments", "pickup"),
+    options.routeMode ?? false,
+  ] as const;
   return useWorkspaceQuery({
-    queryKey: [...queryKeys.orders.list(params), companyId, user?.uid || email || "", hasPermission("canViewPickup", "pickup") ? "all" : "assigned", options.routeMode ?? false],
+    queryKey: [...listScope, page, offset],
     queryFn: () =>
       fetchOrders(
         options.routeMode
@@ -71,7 +81,14 @@ export function useOrders(params: OrderListParams, options: { enabled?: boolean;
             }
           : params,
       ),
-    enabled: queryEnabled && (options.enabled ?? true),
+    enabled,
+    placeholderData: (previous, previousQuery) => {
+      // Carry rows across pagination within the same filters and access scope.
+      if (enabled && previousQuery && hashKey(previousQuery.queryKey.slice(0, -2)) === hashKey(listScope)) {
+        return previous;
+      }
+      return undefined;
+    },
   });
 }
 
@@ -137,38 +154,44 @@ export function useOrderStats(options: OrderStatsOptions = {}) {
   const { enabled = true } = options;
   const queryEnabled = useOrdersQueryEnabled() && enabled;
 
+  const statsQueryOptions = {
+    enabled: queryEnabled,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+  } as const;
+
   const pendingQuery = useWorkspaceQuery({
     queryKey: queryKeys.orders.stats("pending"),
     queryFn: () => fetchOrders(buildOrderStatsCountParams(buildPendingOrderStatsFilterRows())),
-    enabled: queryEnabled,
+    ...statsQueryOptions,
   });
 
   const pendingPickupsQuery = useWorkspaceQuery({
     queryKey: queryKeys.orders.stats("pending-pickups"),
     queryFn: () =>
       fetchOrders(buildOrderStatsCountParams(buildPendingPurposeStatsFilterRows("pickup"))),
-    enabled: queryEnabled,
+    ...statsQueryOptions,
   });
 
   const pendingTakesQuery = useWorkspaceQuery({
     queryKey: queryKeys.orders.stats("pending-takes"),
     queryFn: () =>
       fetchOrders(buildOrderStatsCountParams(buildPendingPurposeStatsFilterRows("take"))),
-    enabled: queryEnabled,
+    ...statsQueryOptions,
   });
 
   const pendingEstimatesQuery = useWorkspaceQuery({
     queryKey: queryKeys.orders.stats("pending-estimates"),
     queryFn: () =>
       fetchOrders(buildOrderStatsCountParams(buildPendingPurposeStatsFilterRows("estimate"))),
-    enabled: queryEnabled,
+    ...statsQueryOptions,
   });
 
   const pendingPaymentsQuery = useWorkspaceQuery({
     queryKey: queryKeys.orders.stats("pending-payments"),
     queryFn: () =>
       fetchOrders(buildOrderStatsCountParams(buildPendingPurposeStatsFilterRows("payment"))),
-    enabled: queryEnabled,
+    ...statsQueryOptions,
   });
 
   const pending = pendingQuery.data?.total ?? 0;

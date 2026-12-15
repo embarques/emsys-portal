@@ -8,6 +8,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { canOpenEmployeesDirectory } from "@/components/accounting/open-employees-recovery-action";
 import { isDuplicatePaymentWarning, type JournalWriteOptions } from "@/lib/accounting/daily-income/duplicate-payment";
 import { normalizeDailyIncomeJournalError } from "@/lib/accounting/daily-income/journal-api-error";
+import { DEFAULT_CHART_ACCOUNT_LIST_PARAMS } from "@/lib/accounting/chart-accounts/types";
 import {
   useAccountingPaymentMethods,
   useChartAccounts,
@@ -118,9 +119,12 @@ export function InvoiceTransactionWorkflowDialog({
     }
     return [targetInvoice, ...invoices];
   }, [invoicesQuery.data?.items, targetInvoice]);
-  const accountsQuery = useChartAccounts({ page: 1, limit: 500 }, lookupsEnabled);
+  const accountsQuery = useChartAccounts(
+    { ...DEFAULT_CHART_ACCOUNT_LIST_PARAMS },
+    lookupsEnabled,
+  );
   const bankAccountsQuery = useChartAccounts(
-    { page: 1, limit: 500, type: "BANK" },
+    { ...DEFAULT_CHART_ACCOUNT_LIST_PARAMS, type: "BANK" },
     lookupsEnabled,
   );
   const paymentMethodsQuery = useAccountingPaymentMethods(lookupsEnabled);

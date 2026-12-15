@@ -7,6 +7,54 @@
     "truncated": "Se muestran los primeros {{scanned}} de {{total}} registros.",
     "noAccess": "No tienes permiso para ver estas métricas."
   },
+  "period": {
+    "label": "Período del pulso",
+    "periods": {
+      "7d": "7 días",
+      "30d": "30 días",
+      "3m": "3 meses",
+      "6m": "6 meses",
+      "1y": "1 año"
+    }
+  },
+  "attention": {
+    "title": "Requiere atención",
+    "description": "Colas y saldos abiertos que pueden necesitar acción ahora.",
+    "pendingAppointments": {
+      "label": "Citas pendientes",
+      "description": "Citas incompletas en la cola",
+      "action": "Abrir citas"
+    },
+    "outstandingInvoices": {
+      "label": "Facturas pendientes",
+      "description": "Facturas abiertas con saldo restante",
+      "balanceDescription": "Facturas abiertas · {{amount}} pendiente",
+      "action": "Abrir facturas"
+    },
+    "clients": {
+      "label": "Clientes",
+      "description": "{{senders}} remitentes · {{receivers}} destinatarios",
+      "action": "Abrir clientes"
+    }
+  },
+  "pulse": {
+    "title": "Pulso del período",
+    "description": "Volumen nuevo y flujo de envíos del período seleccionado."
+  },
+  "workload": {
+    "title": "Carga de trabajo",
+    "description": "Mezcla de citas pendientes y presión de saldos en facturas.",
+    "appointments": "Citas",
+    "invoices": "Facturas"
+  },
+  "trends": {
+    "title": "Tendencias",
+    "description": "Patrones históricos por día de la semana y mes, según el dominio.",
+    "tabsLabel": "Dominio de tendencias",
+    "appointments": "Citas",
+    "invoices": "Facturas",
+    "clients": "Clientes"
+  },
   "appointments": {
     "title": "Citas",
     "weekday": {

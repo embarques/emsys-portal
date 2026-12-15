@@ -142,7 +142,7 @@ test("desktop traverses date, native select, checkbox and switch without togglin
 test("last dropdown focuses external wizard submit and disabled saves stay inactive", async () => {
   const page = await fixture('<form id="form"><input id="combo" role="combobox"></form><button id="next" form="form" type="submit">Next</button>');
   try {
-    await page.locator("#combo").focus();
+    await page.waitForFunction(() => document.activeElement.id === "combo");
     assert.equal(await page.evaluate(() => window.navigation.focusNextFormField(document.activeElement)), true);
     assert.equal(await page.evaluate(() => document.activeElement.id), "next");
     await page.keyboard.press("Enter");

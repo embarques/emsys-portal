@@ -36,6 +36,7 @@ import { useCurrentUser } from "@/lib/users/hooks/use-users";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { DEFAULT_CHART_ACCOUNT_LIST_PARAMS } from "@/lib/accounting/chart-accounts/types";
 import {
   useChartAccounts,
   useAccountingPaymentMethods,
@@ -413,8 +414,14 @@ export function DailyIncomeWorkspace() {
     }
     return [targetInvoice, ...invoices];
   }, [invoicesQuery.data?.items, targetInvoice]);
-  const accountsQuery = useChartAccounts({ page: 1, limit: 500 }, transactionDialog);
-  const bankAccountsQuery = useChartAccounts({ page: 1, limit: 500, type: "BANK" }, transactionDialog);
+  const accountsQuery = useChartAccounts(
+    { ...DEFAULT_CHART_ACCOUNT_LIST_PARAMS },
+    transactionDialog,
+  );
+  const bankAccountsQuery = useChartAccounts(
+    { ...DEFAULT_CHART_ACCOUNT_LIST_PARAMS, type: "BANK" },
+    transactionDialog,
+  );
   const paymentMethodsQuery = useAccountingPaymentMethods(transactionDialog);
   const entryLookups = [employeesQuery, dailyRoutesQuery, invoicesQuery, accountsQuery, bankAccountsQuery, paymentMethodsQuery, targetInvoiceQuery];
   const lookupLoading = entryLookups.some((query) => query.isLoading);

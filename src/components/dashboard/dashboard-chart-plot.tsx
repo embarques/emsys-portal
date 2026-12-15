@@ -142,8 +142,8 @@ export function DashboardChartPlot({ variant, label, categories, series }: Dashb
           })}
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <svg viewBox="0 0 560 208" className="w-full min-w-[480px]" aria-hidden="true">
+        <div className="min-w-0">
+          <svg viewBox="0 0 560 208" className="h-auto w-full min-w-0" aria-hidden="true">
             {[0, 0.5, 1].map((fraction) => (
               <line key={fraction} x1="40" x2="520" y1={y(maxValue * fraction)} y2={y(maxValue * fraction)} className="stroke-border" strokeDasharray="4 4" />
             ))}

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import { hashKey } from "@tanstack/react-query";
 import ts from "typescript";
 
 const root = path.resolve(import.meta.dirname, "../..");
@@ -206,7 +207,7 @@ test("appointment lists separate company, actor, permission scope and workspace 
   let auth = authFor([["canViewPickup", "pickup"]]);
   const calls = [];
   const { useOrders } = load("src/lib/orders/hooks/use-orders.ts", {
-    "@tanstack/react-query": {},
+    "@tanstack/react-query": { hashKey },
     "@/lib/query/use-workspace-query": { useWorkspaceQuery: (options) => options },
     "@/lib/auth/hooks/use-auth": { useAuth: () => auth },
     "@/lib/orders/api/orders-api": { fetchOrders: async (input) => { calls.push(input); return { items: [], total: 0 }; } },
@@ -223,13 +224,24 @@ test("appointment lists separate company, actor, permission scope and workspace 
   await broad.queryFn();
   assert.deepEqual(calls, [{ ...params, assignedRouteOnly: true, routeEmployee: "me" }], "Only the routed-pickup scope is added; the API owns employee assignment scope");
 
+  const previous = { items: [{ id: 101 }], total: 1 };
+  const nextPage = useOrders({ ...params, page: 3 }, { routeMode: true });
+  assert.equal(nextPage.placeholderData(previous, broad), previous);
+  const otherRoute = useOrders({ ...params, scopedRouteId: "route-2" }, { routeMode: true });
+  assert.equal(otherRoute.placeholderData(previous, broad), undefined);
+  assert.equal(ordinary.placeholderData(previous, broad), undefined);
+
   auth = authFor([["canViewAssignedAppointments", "pickup"]]);
   const assigned = useOrders(params, { routeMode: true });
   assert.notDeepEqual(assigned.queryKey, broad.queryKey);
+  assert.equal(assigned.placeholderData(previous, broad), undefined);
   auth = { ...auth, companyId: 2 };
   const otherCompany = useOrders(params, { routeMode: true });
   assert.notDeepEqual(otherCompany.queryKey, assigned.queryKey);
+  assert.equal(otherCompany.placeholderData(previous, assigned), undefined);
   auth = { ...auth, user: { uid: "worker-2" } };
   assert.notDeepEqual(useOrders(params, { routeMode: true }).queryKey, otherCompany.queryKey);
-  assert.equal(useOrders(params, { routeMode: true, enabled: false }).enabled, false);
+  const disabled = useOrders(params, { routeMode: true, enabled: false });
+  assert.equal(disabled.enabled, false);
+  assert.equal(disabled.placeholderData(previous, useOrders(params, { routeMode: true })), undefined);
 });

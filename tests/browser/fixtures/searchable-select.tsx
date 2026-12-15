@@ -105,6 +105,21 @@ function Fixture() {
   );
 }
 
+const mobileBranches = Array.from({ length: 120 }, (_, index) => ({
+  value: String(index + 1),
+  label: index === 119 ? "Unique destination" : `Branch ${index + 1}`,
+}));
+
+function MobileSearchFixture() {
+  const [value, setValue] = useState("");
+  return (
+    <form>
+      <SearchableSelect id="branch" value={value} onValueChange={setValue}
+        options={mobileBranches} placeholder="Select a branch" searchPlaceholder="Find a branch" mobileSheet />
+    </form>
+  );
+}
+
 function WorkflowStepperFixture() {
   const traversable = document.documentElement.dataset.traverse === "true";
   const [prerequisitesValid, setPrerequisitesValid] = useState(false);
@@ -123,6 +138,7 @@ function WorkflowStepperFixture() {
 const fixtureQueryClient = new QueryClient({defaultOptions: {queries: {retry: false}}});
 createRoot(document.getElementById("root")!).render(<QueryClientProvider client={fixtureQueryClient}><BrowserFixtureProviders>{
   document.documentElement.dataset.fixture === "number-mode" ? <NumberModeFixture /> :
+  document.documentElement.dataset.fixture === "mobile-search" ? <MobileSearchFixture /> :
   document.documentElement.dataset.fixture === "pickup-reference" ? <PickupReferenceFixture /> :
   document.documentElement.dataset.fixture === "stepper" ? <WorkflowStepperFixture /> :
   document.documentElement.dataset.fixture === "wizard" ? <DailyIncomeWizardFixture /> :

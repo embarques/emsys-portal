@@ -53,6 +53,7 @@ import {
 } from "@/lib/accounting/loans/types";
 import { useLoanEntry } from "@/lib/accounting/loans/use-loan-entry";
 import { useChartAccounts } from "@/lib/accounting/chart-accounts/hooks/use-chart-accounts";
+import { DEFAULT_CHART_ACCOUNT_LIST_PARAMS } from "@/lib/accounting/chart-accounts/types";
 import { createApiListTextSearch } from "@/lib/api/search-query";
 import { normalizeApiError } from "@/lib/api/axios";
 import { useGenerateLoanReport } from "@/lib/reports/hooks/use-reports";
@@ -205,7 +206,7 @@ export function LoansWorkspace() {
   );
   const loansQuery = useLoans(listParams);
   const loanTransactionsQuery = useLoanTransactions(viewLoan?.id ?? null, Boolean(viewLoan));
-  const accountsQuery = useChartAccounts({ page: 1, limit: 500, sort: "displayName:asc" });
+  const accountsQuery = useChartAccounts({ ...DEFAULT_CHART_ACCOUNT_LIST_PARAMS });
   const generateLoanReportMutation = useGenerateLoanReport();
   const loans = useMemo(() => loansQuery.data?.items ?? [], [loansQuery.data?.items]);
   const summary = loansQuery.data?.summary ?? EMPTY_LOAN_SUMMARY;

@@ -6,7 +6,8 @@ type PeriodInsightCardProps = {
   label: string;
   value: ReactNode;
   description: ReactNode;
-  periodControl: ReactNode;
+  /** Optional timeframe control; omit when a parent owns the shared period. */
+  periodControl?: ReactNode;
   className?: string;
 };
 
@@ -30,13 +31,15 @@ export function PeriodInsightCard({
           <p className="text-sm font-medium text-muted-foreground">{label}</p>
           <p className="text-4xl font-bold tracking-tight tabular-nums">{value}</p>
         </div>
-        <div
-          className="inline-flex shrink-0"
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => event.stopPropagation()}
-        >
-          {periodControl}
-        </div>
+        {periodControl ? (
+          <div
+            className="inline-flex shrink-0"
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
+          >
+            {periodControl}
+          </div>
+        ) : null}
       </div>
       <div className="mt-3 text-sm">{description}</div>
     </div>

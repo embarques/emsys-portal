@@ -2,7 +2,7 @@
 
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Check,
   CheckCircle2,
@@ -1045,15 +1045,39 @@ export function OrdersWorkspace({
     return printOrders(selectedOrders);
   }
 
-  async function handleRetryLegacySync(order: Order) {
-    if (!canRetryLegacySync) return;
-    try {
-      const syncedOrder = await retryLegacySyncMutation.mutateAsync(getOrderRecordId(order));
-      notifySuccess(t("orders.toasts.legacyRetrySynced", { id: formatOrderId(syncedOrder) }));
-    } catch (mutationError) {
-      notifyError(normalizeApiError(mutationError).message);
-    }
-  }
+  const handleRetryLegacySync = useCallback(
+    async (order: Order) => {
+      if (!canRetryLegacySync) return;
+      try {
+        const syncedOrder = await retryLegacySyncMutation.mutateAsync(getOrderRecordId(order));
+        notifySuccess(t("orders.toasts.legacyRetrySynced", { id: formatOrderId(syncedOrder) }));
+      } catch (mutationError) {
+        notifyError(normalizeApiError(mutationError).message);
+      }
+    },
+    [canRetryLegacySync, notifyError, notifySuccess, retryLegacySyncMutation, t],
+  );
+
+  const renderSelectCellActions = useCallback(
+    (order: Order) =>
+      canRetryLegacySync && order.legacySyncStatus === "failed" ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-7 text-amber-700 hover:bg-amber-500/10 hover:text-amber-700 dark:text-amber-300 dark:hover:text-amber-300"
+          onClick={() => handleRetryLegacySync(order)}
+          disabled={retryLegacySyncMutation.isPending}
+          aria-label={t("orders.actions.retryLegacySync")}
+          title={order.legacySyncError || t("orders.actions.retryLegacySync")}
+        >
+          <RefreshCw
+            className={cn("size-4", retryLegacySyncMutation.isPending && "animate-spin")}
+          />
+        </Button>
+      ) : null,
+    [canRetryLegacySync, handleRetryLegacySync, retryLegacySyncMutation.isPending, t],
+  );
 
   const tableColumns: DataTableColumn<Order>[] = useMemo(
     () => [
@@ -1770,24 +1794,7 @@ export function OrdersWorkspace({
             allPageSelected={allPageSelected}
             onToggleSelectAll={toggleSelectAll}
             onToggleSelect={toggleSelect}
-            renderSelectCellActions={(order) =>
-              canRetryLegacySync && order.legacySyncStatus === "failed" ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-7 text-amber-700 hover:bg-amber-500/10 hover:text-amber-700 dark:text-amber-300 dark:hover:text-amber-300"
-                  onClick={() => handleRetryLegacySync(order)}
-                  disabled={retryLegacySyncMutation.isPending}
-                  aria-label={t("orders.actions.retryLegacySync")}
-                  title={order.legacySyncError || t("orders.actions.retryLegacySync")}
-                >
-                  <RefreshCw
-                    className={cn("size-4", retryLegacySyncMutation.isPending && "animate-spin")}
-                  />
-                </Button>
-              ) : null
-            }
+            renderSelectCellActions={renderSelectCellActions}
             onRowClick={openViewOrder}
             activeRowId={viewOrder ? getOrderRecordId(viewOrder) : undefined}
             emptyState={

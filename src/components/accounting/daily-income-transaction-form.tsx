@@ -23,6 +23,7 @@ import { getTransactionFieldStep, getTransactionStepHintKey, getTransactionStepF
 import { applyMoneyAccount, findDefaultCashAccount, isCashAccountSelectable, listCashAccounts, listCashHierarchyRoots, listExpenseSourceAccounts, listSelectableBankAccounts, listTransferHierarchyRoots, resolveDefaultBankAccount, shouldClearMoneyAccount } from "@/lib/accounting/daily-income/payment-accounts";
 import { HierarchicalAccountSelect } from "@/components/accounting/hierarchical-account-select";
 import { PaymentAccountSelect } from "@/components/accounting/payment-account-select";
+import { useChartAccountSelect } from "@/lib/accounting/chart-accounts/hooks/use-chart-account-select";
 import { PaymentChannelFields } from "@/components/accounting/payment-channel-fields";
 import { RegisterInvoiceTransactionFields } from "@/components/accounting/register-invoice-transaction-fields";
 import { RegisterInventoryChangeFields } from "@/components/accounting/register-inventory-change-fields";
@@ -498,7 +499,29 @@ export function DailyIncomeTransactionForm({
   const expenseAccounts = useMemo(() => accounts.filter((account) => account.type === "EXPENSE"), [accounts]);
   const revenueAccounts = useMemo(() => accounts.filter(isUserRevenueAccount), [accounts]);
   const expenseSourceAccounts = useMemo(() => listExpenseSourceAccounts(accounts), [accounts]);
-  const accountSelectAccounts = type === "EXPENSE" ? expenseAccounts : type === "SALES" ? revenueAccounts : accounts;
+  const accountSelectRemote = useChartAccountSelect({
+    enabled: type === "EXPENSE" || type === "SALES",
+    type: type === "EXPENSE" ? "EXPENSE" : type === "SALES" ? "REVENUE" : undefined,
+    pinned: { value: accountId, label: accountName },
+  });
+  const accountSelectAccounts = useMemo(() => {
+    if (accountSelectRemote.query.trim()) {
+      const remote = accountSelectRemote.accounts;
+      if (type === "EXPENSE") return remote.filter((account) => account.type === "EXPENSE");
+      if (type === "SALES") return remote.filter(isUserRevenueAccount);
+      return remote;
+    }
+    if (type === "EXPENSE") return expenseAccounts;
+    if (type === "SALES") return revenueAccounts;
+    return accounts;
+  }, [
+    accountSelectRemote.accounts,
+    accountSelectRemote.query,
+    accounts,
+    expenseAccounts,
+    revenueAccounts,
+    type,
+  ]);
   const sourceAccountSelectAccounts = type === "EXPENSE" ? expenseSourceAccounts : accounts;
   const accountOptions = useMemo(
     () =>
@@ -1452,6 +1475,7 @@ export function DailyIncomeTransactionForm({
                       hint={t("accounting.dailyIncome.form.hints.transferFrom")}
                       placeholder={t("accounting.dailyIncome.form.placeholders.selectTransferFrom")}
                       searchPlaceholder={t("accounting.dailyIncome.form.placeholders.searchAccounts")}
+                      remoteSearch
                       onChange={(account) => {
                         setValue("sourceAccountId", account?.id, { shouldValidate: true });
                         setValue("sourceAccountName", account?.displayName ?? "");
@@ -1476,6 +1500,7 @@ export function DailyIncomeTransactionForm({
                       hint={t("accounting.dailyIncome.form.hints.transferTo")}
                       placeholder={t("accounting.dailyIncome.form.placeholders.selectTransferTo")}
                       searchPlaceholder={t("accounting.dailyIncome.form.placeholders.searchAccounts")}
+                      remoteSearch
                       onChange={(account) => {
                         setValue("accountId", account?.id, { shouldValidate: true });
                         setValue("accountName", account?.displayName ?? "");
@@ -1508,6 +1533,7 @@ export function DailyIncomeTransactionForm({
                       hint={type === "EXPENSE" ? t("accounting.dailyIncome.form.hints.expenseSourceAccount") : t("accounting.dailyIncome.form.hints.sourceAccount")}
                       placeholder={t("accounting.dailyIncome.form.placeholders.selectSourceAccount")}
                       searchPlaceholder={t("accounting.dailyIncome.form.placeholders.searchAccounts")}
+                      remoteSearch
                       onChange={(account) => {
                         setSourceAccountDefaultCleared(!account);
                         setValue("sourceAccountId", account?.id, { shouldValidate: true });
@@ -1544,7 +1570,9 @@ export function DailyIncomeTransactionForm({
                         id="journal-account"
                         value={accountId != null ? String(accountId) : ""}
                         onValueChange={(next) => {
-                          const account = accountSelectAccounts.find((item) => item.id === Number(next));
+                          const account =
+                            accountSelectAccounts.find((item) => item.id === Number(next)) ??
+                            accountSelectRemote.accounts.find((item) => item.id === Number(next));
                           setValue("accountId", account?.id, { shouldValidate: true });
                           setValue("accountName", account?.displayName ?? "");
                           setValue("accountType", account?.type);
@@ -1553,6 +1581,9 @@ export function DailyIncomeTransactionForm({
                         searchPlaceholder={t("accounting.dailyIncome.form.placeholders.searchAccounts")}
                         selectAllOnFocus
                         mobileSheet
+                        manualFiltering
+                        loading={accountSelectRemote.loading}
+                        onSearchChange={accountSelectRemote.onSearchChange}
                         options={accountOptions}
                       />
                       <FieldMessage error={errors.accountId?.message} hint={type === "EXPENSE" ? t("accounting.dailyIncome.form.hints.expenseAccount") : undefined} />
