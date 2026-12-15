@@ -384,6 +384,24 @@ test("mobile selection does not advance to another field", async () => {
   } finally { await page.close(); }
 });
 
+test("mobile search stays focused through narrow and empty results in a capped picker", async () => {
+  const page = await fixture(390, "mobile-search");
+  try {
+    await page.locator("#branch").click();
+    const search = page.getByRole("combobox", { name: "Find a branch" });
+    await search.waitFor();
+    assert.equal(await page.getByRole("option").count(), 100);
+    await search.fill("Unique");
+    await page.getByRole("option", { name: "Unique destination" }).waitFor();
+    assert.equal(await search.evaluate((input) => input === document.activeElement), true);
+    await search.fill("No branch matches this");
+    await page.getByText("common.ui.noResults", { exact: true }).waitFor();
+    assert.equal(await search.evaluate((input) => input === document.activeElement), true);
+    await search.fill("");
+    assert.equal(await page.getByRole("option").count(), 100);
+  } finally { await page.close(); }
+});
+
 test("desktop search keeps accepting characters after the first keystroke", async () => {
   const page = await fixture();
   try {
@@ -552,13 +570,19 @@ for (const transactionType of ["INITIAL-PAYMENT", "PAYMENT", "EXPENSE", "SALES",
         assert.ok(last, "Expected a visible final field");
         await page.locator(`#${last}`).focus();
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
-        await page.locator(`#${last}`).press("Enter");
-        if (await page.locator("#step").textContent() === step) {
-          await page.waitForFunction(() => document.activeElement?.id === "save");
-          await page.keyboard.press("Enter");
-        }
         const next = step === "assignment" ? "amounts" : step === "amounts" && hasPaymentStep ? "payment"
           : step === "payment" && transactionType === "INITIAL-PAYMENT" ? "parties" : "review";
+        await page.locator(`#${last}`).press("Enter");
+        // Enter can submit the step asynchronously or move focus to its submit button.
+        const outcome = await page.waitForFunction(({ step, next }) => {
+          const current = document.getElementById("step").textContent;
+          if (current === next) return "advanced";
+          if (current === step && document.activeElement?.id === "save") return "focused-submit";
+          return false;
+        }, { step, next });
+        if (await outcome.jsonValue() === "focused-submit") {
+          await page.keyboard.press("Enter");
+        }
         await page.waitForFunction(next => document.getElementById("step").textContent === next, next);
         assert.equal(await page.locator("#submitted").textContent(), "0");
       } finally { await page.close(); }

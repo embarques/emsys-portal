@@ -153,10 +153,10 @@ test("DOP amounts use the route rate and are omitted without a usable rate", () 
   assert.equal(toDopAmount(50, 0), undefined);
 });
 
-test("trip display combines the zero-padded route trip with the barcode container", () => {
+test("trip display combines the route sequence and container using the API format", () => {
   const { formatBarcodeTripNumber } = loadFeature("src/lib/barcodes/display.ts", {});
   const t = () => "—";
-  assert.equal(formatBarcodeTripNumber(1, { id: 64, name: "64-26" }, t), "01-64-26");
+  assert.equal(formatBarcodeTripNumber(1, { id: 64, name: "64-26" }, t), "1-64-26");
   assert.equal(formatBarcodeTripNumber(12, { id: 64, name: "64-26" }, t), "12-64-26");
   assert.equal(formatBarcodeTripNumber(undefined, { id: 64, name: "64-26" }, t), "—");
 });

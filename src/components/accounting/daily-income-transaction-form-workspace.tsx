@@ -12,6 +12,7 @@ import { isDuplicatePaymentWarning, type JournalWriteOptions } from "@/lib/accou
 import { normalizeDailyIncomeJournalError } from "@/lib/accounting/daily-income/journal-api-error";
 import { canOpenEmployeesDirectory } from "@/components/accounting/open-employees-recovery-action";
 import { formatFormMutationError, useUserError } from "@/lib/errors";
+import { DEFAULT_CHART_ACCOUNT_LIST_PARAMS } from "@/lib/accounting/chart-accounts/types";
 import {
   useAccountingPaymentMethods,
   useSessionDailyIncomeTransactions,
@@ -109,8 +110,11 @@ function DailyIncomeTransactionEntry({
     }
     return [targetInvoice, ...invoices];
   }, [invoicesQuery.data?.items, targetInvoice]);
-  const accountsQuery = useChartAccounts({ page: 1, limit: 500 }, true);
-  const bankAccountsQuery = useChartAccounts({ page: 1, limit: 500, type: "BANK" }, true);
+  const accountsQuery = useChartAccounts({ ...DEFAULT_CHART_ACCOUNT_LIST_PARAMS }, true);
+  const bankAccountsQuery = useChartAccounts(
+    { ...DEFAULT_CHART_ACCOUNT_LIST_PARAMS, type: "BANK" },
+    true,
+  );
   const paymentMethodsQuery = useAccountingPaymentMethods(true);
   const entryLookups = [employeesQuery, dailyRoutesQuery, invoicesQuery, accountsQuery, bankAccountsQuery, paymentMethodsQuery, targetInvoiceQuery];
   const lookupLoading = entryLookups.some((query) => query.isLoading);

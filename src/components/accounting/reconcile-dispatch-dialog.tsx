@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getInlineSelectOptions, QUICK_SELECT_OPTIONS_LIMIT, SearchableSelect } from "@/components/ui/searchable-select";
 import { useChartAccounts } from "@/lib/accounting/chart-accounts/hooks/use-chart-accounts";
+import { DEFAULT_CHART_ACCOUNT_LIST_PARAMS } from "@/lib/accounting/chart-accounts/types";
 import { useAccountingPaymentMethods } from "@/lib/accounting/daily-income/hooks";
 import { normalizeApiError } from "@/lib/api/axios";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
@@ -78,7 +79,10 @@ export function ReconcileDispatchDialog({ dispatch, canReconcile, onClose, onBus
   const rejectReconciliation = useRejectReconciliation();
   const collectsSales = canReconcile && !dispatch.salesRecordedAtDispatch;
   const paymentMethods = useAccountingPaymentMethods(collectsSales);
-  const bankAccounts = useChartAccounts({ page: 1, limit: 500, type: "BANK" }, collectsSales);
+  const bankAccounts = useChartAccounts(
+    { ...DEFAULT_CHART_ACCOUNT_LIST_PARAMS, type: "BANK" },
+    collectsSales,
+  );
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [confirmationTarget, setConfirmationTarget] = useState<{ entry: DispatchReconciliation; action: ConfirmationActionOption } | null>(null);
   const form = useForm<ReconciliationFormValues>({

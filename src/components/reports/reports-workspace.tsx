@@ -39,7 +39,9 @@ import { SearchableSelect, type SearchableSelectOption } from "@/components/ui/s
 import { Switch } from "@/components/ui/switch";
 import { useBranchPicker } from "@/lib/branches/hooks/use-branches";
 import { useContainerPicker } from "@/lib/containers/hooks/use-containers";
-import { useCustomerPicker } from "@/lib/customers/hooks/use-customers";
+import { useCustomerSearch } from "@/lib/customers/hooks/use-customers";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { withPinnedSelectOption } from "@/lib/accounting/daily-income/journal-form";
 import { useEmployeePicker } from "@/lib/employees/hooks/use-employees";
 import { useInvoices } from "@/lib/invoices/hooks/use-invoices";
 import { DEFAULT_INVOICE_LIST_PARAMS } from "@/lib/invoices/types";
@@ -1055,24 +1057,47 @@ function CustomerFilter({ context }: { context: FilterContext }) {
       : selectedType === "receiver"
         ? CUSTOMER_TYPE_RECEIVER
         : undefined;
-  const customers = useCustomerPicker(200, { customerType });
-  const options = useMemo<SearchableSelectOption[]>(() => [
-    { value: "", label: t("reports.workspace.options.allCustomers") },
-    ...((customers.data?.items ?? []).map((customer) => ({
+  const [query, setQuery] = useState("");
+  const [selectedCustomer, setSelectedCustomer] = useState<SearchableSelectOption>();
+  const debouncedQuery = useDebouncedValue(query, 300).trim();
+  const customers = useCustomerSearch(
+    debouncedQuery ? { value: debouncedQuery } : undefined,
+    { customerType, limit: 40 },
+  );
+  const selectedId = context.values.customerId ?? "";
+  const options = useMemo<SearchableSelectOption[]>(() => {
+    const mapped = (customers.data?.items ?? []).map((customer) => ({
       value: customer.id,
       label: customer.name,
-    }))),
-  ], [customers.data?.items, t]);
+    }));
+    return [
+      { value: "", label: t("reports.workspace.options.allCustomers") },
+      ...withPinnedSelectOption(
+        mapped,
+        selectedId,
+        selectedCustomer?.value === selectedId ? selectedCustomer.label : undefined,
+      ),
+    ];
+  }, [customers.data?.items, selectedCustomer, selectedId, t]);
 
   return (
-    <StaticSelectFilter
-      context={context}
-      icon={User}
-      label={t("reports.workspace.filters.customer")}
-      valueKey="customerId"
-      options={options}
-      loading={customers.isLoading}
-    />
+    <FilterShell icon={User} label={t("reports.workspace.filters.customer")} error={context.errors.customerId}>
+      <SearchableSelect
+        value={selectedId}
+        onValueChange={(value) => {
+          setSelectedCustomer(value ? options.find((option) => option.value === value) : undefined);
+          context.setValue("customerId", value);
+        }}
+        options={options}
+        placeholder={t("reports.workspace.options.allCustomers")}
+        emptyMessage={t("reports.workspace.options.noOptions")}
+        searchPlaceholder={t("reports.workspace.searchPlaceholder")}
+        manualFiltering
+        loading={customers.isFetching}
+        onSearchChange={setQuery}
+        mobileSheet
+      />
+    </FilterShell>
   );
 }
 

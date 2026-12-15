@@ -169,19 +169,6 @@ function optionMatchesQuery(option: SearchableSelectOption, query: string): bool
   );
 }
 
-function getNavigableOptions(
-  options: SearchableSelectOption[],
-  query: string,
-  shouldClientFilter: boolean,
-  placeholder?: string,
-): SearchableSelectOption[] {
-  return options.filter((option) => {
-    if (isPseudoPlaceholderOption(option, placeholder) || option.disabled) return false;
-    if (!shouldClientFilter) return true;
-    return optionMatchesQuery(option, query);
-  });
-}
-
 function moveHighlight(
   options: SearchableSelectOption[],
   current: string,
@@ -213,6 +200,33 @@ const listItemClassName =
   "cursor-pointer rounded-none px-4 py-3 text-sm data-[selected=true]:bg-muted/60 data-[selected=true]:text-foreground";
 
 const MOBILE_SHEET_SEARCH_THRESHOLD = 8;
+/** Cap open-list DOM nodes so large pickers (chart accounts, customer lists) stay responsive. */
+const SEARCHABLE_SELECT_RENDER_LIMIT = 100;
+
+function capSelectOptions(
+  matched: SearchableSelectOption[],
+  selectedValue: string,
+  limit: number,
+): { options: SearchableSelectOption[]; truncated: boolean; total: number } {
+  const total = matched.length;
+  if (total <= limit) {
+    return { options: matched, truncated: false, total };
+  }
+
+  const head = matched.slice(0, limit);
+  if (selectedValue) {
+    const selected = matched.find((option) => option.value === selectedValue);
+    if (selected && !head.some((option) => option.value === selectedValue)) {
+      return {
+        options: [selected, ...head.slice(0, limit - 1)],
+        truncated: true,
+        total,
+      };
+    }
+  }
+
+  return { options: head, truncated: true, total };
+}
 
 type CloseSearchableSelect = () => void;
 
@@ -414,6 +428,7 @@ function SearchableSelectDropdown({
   });
   const [listboxId, setListboxId] = React.useState<string>();
   const [open, setOpen] = React.useState(defaultOpen);
+  const openRef = React.useRef(defaultOpen);
   const [query, setQuery] = React.useState("");
   /** True only after the user changes the search text (not select-all seed or arrow keys). */
   const [searchEdited, setSearchEdited] = React.useState(false);
@@ -436,16 +451,16 @@ function SearchableSelectDropdown({
   const closeDropdown = React.useCallback(() => {
     selectionEditedRef.current = false;
     setSearchEdited(false);
-    setOpen((current) => {
-      if (!current) return current;
-      setQuery("");
-      onClose?.();
-      return false;
-    });
+    if (!openRef.current) return;
+    openRef.current = false;
+    setOpen(false);
+    setQuery("");
+    onClose?.();
   }, [onClose]);
 
   const openDropdown = React.useCallback(() => {
     closeOtherSearchableSelects(closeDropdown);
+    openRef.current = true;
     setOpen(true);
   }, [closeDropdown]);
 
@@ -573,10 +588,36 @@ function SearchableSelectDropdown({
     query === selectedOption?.label &&
     !searchEdited;
   const filterQuery = isSelectAllSeedQuery ? "" : query;
-  const navigableOptions = React.useMemo(
-    () => getNavigableOptions(options, filterQuery, shouldClientFilter, placeholder),
-    [options, filterQuery, shouldClientFilter, placeholder],
+  const selectableOptions = React.useMemo(
+    () => options.filter((option) => !isPseudoPlaceholderOption(option, placeholder)),
+    [options, placeholder],
   );
+  // Pre-filter here so we can cap rendered nodes for large lists.
+  const matchedSelectableOptions = React.useMemo(
+    () =>
+      shouldClientFilter && filterQuery.trim()
+        ? selectableOptions.filter((option) => optionMatchesQuery(option, filterQuery))
+        : selectableOptions,
+    [selectableOptions, shouldClientFilter, filterQuery],
+  );
+  const {
+    options: displayOptions,
+    truncated: optionsTruncated,
+    total: matchedOptionTotal,
+  } = React.useMemo(
+    () => capSelectOptions(matchedSelectableOptions, value, SEARCHABLE_SELECT_RENDER_LIMIT),
+    [matchedSelectableOptions, value],
+  );
+  const navigableOptions = React.useMemo(
+    () => displayOptions.filter((option) => !option.disabled),
+    [displayOptions],
+  );
+  const optionsTruncatedMessage = optionsTruncated
+    ? t("common.ui.optionsTruncated", {
+        shown: displayOptions.length,
+        total: matchedOptionTotal,
+      })
+    : null;
   const [highlight, setHighlight] = React.useState("");
   const wasOpenRef = React.useRef(false);
 
@@ -751,15 +792,17 @@ function SearchableSelectDropdown({
     });
   }
 
-  const selectableOptions = options.filter(
-    (option) => !isPseudoPlaceholderOption(option, placeholder),
-  );
-  const optionItems = renderOptionItems(selectableOptions);
+  const optionItems = renderOptionItems(displayOptions);
+  const optionsTruncatedNotice = optionsTruncatedMessage ? (
+    <div className="border-b px-4 py-2 text-xs text-muted-foreground" role="status">
+      {optionsTruncatedMessage}
+    </div>
+  ) : null;
 
   if (mobileSheet && (isMobile || !viewportResolved)) {
     const sheetTitle = ariaLabel ?? placeholder;
-    const mobileOptions = selectableOptions;
-    const showMobileSearch = searchable && mobileOptions.length > MOBILE_SHEET_SEARCH_THRESHOLD;
+    const showMobileSearch =
+      searchable && (manualFiltering || onSearchChange || selectableOptions.length > MOBILE_SHEET_SEARCH_THRESHOLD);
 
     return (
       <div className="relative">
@@ -797,15 +840,16 @@ function SearchableSelectDropdown({
           <SheetContent
             side="bottom"
             className="z-[90] flex max-h-[85dvh] flex-col gap-0 overflow-hidden rounded-t-2xl p-0 pb-[env(safe-area-inset-bottom)] max-md:bottom-[env(safe-area-inset-bottom)] max-md:top-[calc(env(safe-area-inset-top)+0.75rem)] max-md:max-h-none max-md:rounded-2xl max-md:border"
-            onOpenAutoFocus={(event) => event.preventDefault()}
+            onOpenAutoFocus={(event) => {
+              if (showMobileSearch) event.preventDefault();
+            }}
           >
             <SheetHeader className="shrink-0 border-b px-4 py-4 pr-14">
               <SheetTitle>{sheetTitle}</SheetTitle>
             </SheetHeader>
             <Command
               className="flex min-h-0 flex-1 flex-col overflow-hidden bg-transparent"
-              shouldFilter={searchable && !manualFiltering}
-              filter={accentInsensitiveFilter}
+              shouldFilter={false}
               value={highlight}
               onValueChange={(next) => {
                 setHighlight((current) => (current === next ? current : next));
@@ -822,6 +866,7 @@ function SearchableSelectDropdown({
                       value={query}
                       onValueChange={changeQuery}
                       onKeyDown={handleComboboxKeyDown}
+                      aria-label={searchPlaceholder ?? t("common.ui.search")}
                       placeholder={searchPlaceholder}
                       className="h-11 w-full rounded-xl border bg-background pl-9 pr-3 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
                     />
@@ -833,10 +878,11 @@ function SearchableSelectDropdown({
                   <MobileSelectLoading message={loadingMessage} />
                 ) : (
                   <>
+                    {optionsTruncatedNotice}
                     <CommandEmpty className="px-4 py-4 text-sm">
                       {emptyMessage}
                     </CommandEmpty>
-                    {renderOptionItems(mobileOptions, true)}
+                    {renderOptionItems(displayOptions, true)}
                   </>
                 )}
               </CommandList>
@@ -895,6 +941,7 @@ function SearchableSelectDropdown({
             className={cn(popoverContentClassName, contentClassName)}
           >
             <Command
+              shouldFilter={false}
               value={highlight}
               onValueChange={(next) => {
                 setHighlight((current) => (current === next ? current : next));
@@ -902,6 +949,7 @@ function SearchableSelectDropdown({
               loop
             >
               <CommandList ref={listRef} className="max-h-60 p-0">
+                {optionsTruncatedNotice}
                 <CommandEmpty className="px-4 py-3 text-sm">{emptyMessage}</CommandEmpty>
                 {optionItems}
               </CommandList>
@@ -926,8 +974,7 @@ function SearchableSelectDropdown({
       ) : null}
       <Command
         className={cn("overflow-visible bg-transparent", fitToOptions && "absolute inset-0")}
-        shouldFilter={!manualFiltering && !isSelectAllSeedQuery}
-        filter={accentInsensitiveFilter}
+        shouldFilter={false}
         value={highlight}
         onValueChange={(next) => {
           setHighlight((current) => (current === next ? current : next));
@@ -1077,6 +1124,7 @@ function SearchableSelectDropdown({
             className={cn(popoverContentClassName, contentClassName)}
           >
             <CommandList ref={scrollIsolationRef} className="max-h-60 p-0">
+              {optionsTruncatedNotice}
               <CommandEmpty className="px-4 py-3 text-sm">
                 {loading ? loadingMessage : emptyMessage}
               </CommandEmpty>

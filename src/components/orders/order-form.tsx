@@ -2,6 +2,8 @@
 
 import { ArrowLeft, CalendarDays, ClipboardList, Loader2, Save, History, UserPlus, Users, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 
 import { useFormEnterNavigation } from "@/hooks/use-form-enter-navigation";
 
@@ -45,6 +47,7 @@ import {
   hasEmptyAppointmentReceiverTemplate,
   withTrailingEmptyAppointmentReceiver,
 } from "@/lib/orders/utils/appointment-form-steps";
+import { orderFormSchema } from "@/lib/orders/schemas/order-form.schema";
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -118,7 +121,13 @@ export function OrderForm({
   const googleMapsConfigured = useIsGoogleMapsConfigured();
   const { openFormTab } = useWorkspaceTabs();
 
-  const [values, setValues] = useState<OrderFormValues>(initialValues ?? createEmptyOrderForm());
+  const { control, reset, setValue, getValues } = useForm<OrderFormValues>({
+    defaultValues: initialValues ?? createEmptyOrderForm(),
+    resolver: zodResolver(orderFormSchema),
+  });
+  const values = useWatch({ control }) as OrderFormValues;
+
+  // UI-only state (not part of form values)
   const [historySenderId, setHistorySenderId] = useState<string | null>(null);
   const showHistory = Boolean(values.sender && historySenderId === values.sender.id);
   const [formError, setFormError] = useState<string | null>(null);
@@ -129,67 +138,70 @@ export function OrderForm({
   const [addAddressTarget, setAddAddressTarget] = useState<AddAddressTarget | null>(null);
   const receiverPanelRef = useRef<HTMLDivElement>(null);
   const addReceiverButtonRef = useRef<HTMLButtonElement>(null);
+
   useEffect(() => {
     if (receiverToFocus) {
       receiverPanelRef.current?.querySelector<HTMLElement>(`[id="receiver-${receiverToFocus}"]`)?.focus();
     }
   }, [receiverToFocus]);
+
   const handleEnterNavigation = useFormEnterNavigation();
+
   const { markPendingPartyEdit, markPendingPartyAdd } = useApplyCustomerOnTabReturn(
     (side, customer, { mode, previousCustomer, contextKey }) => {
       const addedAddressIndex =
         previousCustomer && customer.addresses.length > previousCustomer.addresses.length
           ? resolveAddedAddressIndex(previousCustomer, customer)
           : undefined;
-      setValues((current) => {
-        if (side === "sender") {
-          const currentId = current.senderId?.trim() || current.sender?.id?.trim() || "";
-          // Only skip when a different customer is already selected. An empty
-          // sender (e.g. after a parent re-render reset) must still accept the
-          // customer we just finished editing.
-          if (mode === "edit" && currentId && currentId !== customer.id) {
-            return current;
-          }
-          return {
-            ...current,
-            senderId: customer.id,
-            sender: customer,
-            senderAddressIndex:
-              addedAddressIndex ??
-              (mode === "edit"
-                ? rematchOrderPartyAddressIndex(
-                    current.sender,
-                    current.senderAddressIndex,
-                    customer,
-                  )
-                : getInitialOrderPartyAddressIndex(customer)),
-          };
-        }
-        const nextReceivers = current.receivers.map((row) => {
+
+      if (side === "sender") {
+        const currentSender = getValues("sender");
+        const currentSenderId = getValues("senderId");
+        const currentId = currentSenderId?.trim() || currentSender?.id?.trim() || "";
+        // Only skip when a different customer is already selected. An empty
+        // sender (e.g. after a parent re-render reset) must still accept the
+        // customer we just finished editing.
+        if (mode === "edit" && currentId && currentId !== customer.id) return;
+
+        setValue("senderId", customer.id);
+        setValue("sender", customer);
+        setValue(
+          "senderAddressIndex",
+          addedAddressIndex ??
+            (mode === "edit"
+              ? rematchOrderPartyAddressIndex(
+                  currentSender,
+                  getValues("senderAddressIndex"),
+                  customer,
+                )
+              : getInitialOrderPartyAddressIndex(customer)),
+        );
+      } else {
+        const currentReceivers = getValues("receivers");
+        const nextReceivers = currentReceivers.map((row) => {
           if (row.key !== contextKey) return row;
           if (mode === "edit" && row.customer?.id && row.customer.id !== customer.id) return row;
           return {
             ...row,
             customer,
-            addressIndex: addedAddressIndex ?? (mode === "edit"
-              ? rematchOrderPartyAddressIndex(row.customer, row.addressIndex, customer)
-              : getInitialOrderPartyAddressIndex(customer)),
+            addressIndex:
+              addedAddressIndex ??
+              (mode === "edit"
+                ? rematchOrderPartyAddressIndex(row.customer, row.addressIndex, customer)
+                : getInitialOrderPartyAddressIndex(customer)),
           };
         });
-        return {
-          ...current,
-          receivers: withTrailingEmptyAppointmentReceiver(nextReceivers),
-        };
-      });
+        setValue("receivers", withTrailingEmptyAppointmentReceiver(nextReceivers));
+      }
       setFormError(null);
     },
   );
+
   const isSubmitting = isSubmittingProp || isLocalSubmitting;
   const showReceiversStep = formPhase === "receivers";
 
   useEffect(() => {
-    const next = initialValues ?? createEmptyOrderForm();
-    setValues(next);
+    reset(initialValues ?? createEmptyOrderForm());
     setHistorySenderId(null);
     setFormError(null);
     setReceiverToFocus(null);
@@ -197,69 +209,61 @@ export function OrderForm({
     // on the draft until the user opens that step and changes them.
     setSkipReceivers(true);
     setFormPhase("details");
-  }, [initialValues]);
+  }, [initialValues, reset]);
 
   function updateField<K extends keyof OrderFormValues>(key: K, value: OrderFormValues[K]) {
-    setValues((current) => ({ ...current, [key]: value }));
+    // setValue's conditional type for nested paths can't narrow generics; cast resolves it.
+    setValue(key, value as never);
     setFormError(null);
   }
 
   // The party dropdown reports the full customer plus, for a customer with multiple
   // addresses, the specific address the user pressed — mapped back to its index here.
   function updateSender(_senderId: string, sender: Customer, addressId?: string) {
-    setValues((current) => ({
-      ...current,
-      senderId: sender.id,
-      sender,
-      senderAddressIndex: resolveSelectedOrderPartyAddressIndex(sender, addressId),
-    }));
+    setValue("senderId", sender.id);
+    setValue("sender", sender);
+    setValue("senderAddressIndex", resolveSelectedOrderPartyAddressIndex(sender, addressId));
     setFormError(null);
   }
 
   function clearSender() {
-    setValues((current) => ({ ...current, senderId: "", sender: null, senderAddressIndex: 0 }));
+    setValue("senderId", "");
+    setValue("sender", null);
+    setValue("senderAddressIndex", 0);
     setFormError(null);
   }
 
   function addReceiver() {
     const key = crypto.randomUUID();
-    setValues((current) => ({
-      ...current,
-      receivers: [...current.receivers, { key, customer: null, addressIndex: 0 }],
-    }));
+    setValue("receivers", [...getValues("receivers"), { key, customer: null, addressIndex: 0 }]);
     setReceiverToFocus(key);
     setFormError(null);
   }
 
   function removeReceiver(key: string) {
-    setValues((current) => ({ ...current, receivers: current.receivers.filter((row) => row.key !== key) }));
+    setValue("receivers", getValues("receivers").filter((row) => row.key !== key));
     setFormError(null);
     addReceiverButtonRef.current?.focus();
   }
 
   function updateReceiver(key: string, receiver: Customer, addressId?: string) {
     const emptyKey = crypto.randomUUID();
-    let appendedEmpty = false;
-    setValues((current) => {
-      const nextReceivers = current.receivers.map((row) =>
-        row.key === key
-          ? {
-              ...row,
-              customer: receiver,
-              addressIndex: resolveSelectedOrderPartyAddressIndex(receiver, addressId),
-            }
-          : row,
-      );
-      if (hasEmptyAppointmentReceiverTemplate(nextReceivers)) {
-        return { ...current, receivers: nextReceivers };
-      }
-      appendedEmpty = true;
-      return {
-        ...current,
-        receivers: [...nextReceivers, { key: emptyKey, customer: null, addressIndex: 0 }],
-      };
-    });
-    if (appendedEmpty) setReceiverToFocus(emptyKey);
+    const currentReceivers = getValues("receivers");
+    const nextReceivers = currentReceivers.map((row) =>
+      row.key === key
+        ? {
+            ...row,
+            customer: receiver,
+            addressIndex: resolveSelectedOrderPartyAddressIndex(receiver, addressId),
+          }
+        : row,
+    );
+    if (hasEmptyAppointmentReceiverTemplate(nextReceivers)) {
+      setValue("receivers", nextReceivers);
+    } else {
+      setValue("receivers", [...nextReceivers, { key: emptyKey, customer: null, addressIndex: 0 }]);
+      setReceiverToFocus(emptyKey);
+    }
     setFormError(null);
   }
 
@@ -279,7 +283,10 @@ export function OrderForm({
   }
 
   function openEditCustomer(side: PartySide, addressIndex?: number, receiverKey?: string) {
-    const current = side === "sender" ? values.sender : values.receivers.find((row) => row.key === receiverKey)?.customer;
+    const current =
+      side === "sender"
+        ? values.sender
+        : values.receivers.find((row) => row.key === receiverKey)?.customer;
     if (!current?.id) return;
 
     markPendingPartyEdit(side, current.id, undefined, receiverKey);
@@ -331,9 +338,10 @@ export function OrderForm({
     : detailsValidationKey;
   const blockReason = blockReasonKey ? t(blockReasonKey) : null;
 
-  const primaryLabel = formPhase === "details" && !skipReceivers
-    ? t("orders.form.workflow.next")
-    : submitLabel;
+  const primaryLabel =
+    formPhase === "details" && !skipReceivers
+      ? t("orders.form.workflow.next")
+      : submitLabel;
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -349,10 +357,7 @@ export function OrderForm({
       }
       setFormError(null);
       onFormErrorChange?.(null);
-      setValues((current) => ({
-        ...current,
-        receivers: withTrailingEmptyAppointmentReceiver(current.receivers),
-      }));
+      setValue("receivers", withTrailingEmptyAppointmentReceiver(getValues("receivers")));
       setFormPhase("receivers");
       return;
     }
@@ -364,12 +369,13 @@ export function OrderForm({
       return;
     }
 
+    const currentValues = getValues();
     const submitValues = {
-      ...values,
+      ...currentValues,
       receivers:
         // Create: skipping clears receivers. Edit: keep existing unless the user
         // opened the receivers step and changed them.
-        skipReceivers && !isEditing ? [] : getCompleteAppointmentReceivers(values.receivers),
+        skipReceivers && !isEditing ? [] : getCompleteAppointmentReceivers(currentValues.receivers),
     };
 
     setIsLocalSubmitting(true);
@@ -377,7 +383,7 @@ export function OrderForm({
       const result = await onSubmit(submitValues);
       onFormErrorChange?.(result.error);
       if (!result.error && !result.cancelled && !isEditing) {
-        setValues(resetOrderFormForNextEntry(values));
+        reset(resetOrderFormForNextEntry(getValues()));
         setHistorySenderId(null);
         setReceiverToFocus(null);
         setSkipReceivers(true);
@@ -417,8 +423,13 @@ export function OrderForm({
                   onAdd={() => openAddCustomer("receiver", row.key)}
                   onEdit={() => openEditCustomer("receiver", undefined, row.key)}
                 />
-                <Button type="button" variant="ghost" size="icon" onClick={() => removeReceiver(row.key)}
-                  aria-label={t("orders.form.partyActions.removeReceiver", { number: index + 1 })}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => removeReceiver(row.key)}
+                  aria-label={t("orders.form.partyActions.removeReceiver", { number: index + 1 })}
+                >
                   <X className="size-4" />
                 </Button>
               </div>
@@ -442,12 +453,12 @@ export function OrderForm({
                 customer={row.customer}
                 addressIndex={row.addressIndex}
                 onAddressIndexChange={(index) => {
-                  setValues((current) => ({
-                    ...current,
-                    receivers: current.receivers.map((receiver) =>
+                  setValue(
+                    "receivers",
+                    getValues("receivers").map((receiver) =>
                       receiver.key === row.key ? { ...receiver, addressIndex: index } : receiver,
                     ),
-                  }));
+                  );
                 }}
               />
             ) : null}
@@ -553,7 +564,7 @@ export function OrderForm({
               missingPhoneLabel={t("orders.form.workflow.senderMissingPhone")}
               missingAddressLabel={t("orders.form.workflow.senderMissingAddress")}
               onAddressIndexChange={(index) => {
-                setValues((current) => ({ ...current, senderAddressIndex: index }));
+                setValue("senderAddressIndex", index);
               }}
             />
             <UnverifiedAddressNotice
@@ -573,7 +584,11 @@ export function OrderForm({
         variant="card"
         fill={fill}
         icon={showHistory ? History : Users}
-        title={showHistory ? t("orders.history.sectionTitle") : `02 · ${t("orders.form.workflow.senderStep")}`}
+        title={
+          showHistory
+            ? t("orders.history.sectionTitle")
+            : `02 · ${t("orders.form.workflow.senderStep")}`
+        }
         className={cn(fill ? "@3xl:min-h-0 @3xl:flex-1" : "shrink-0", "[&>div:first-child]:flex-wrap")}
         action={renderSenderHistoryAction()}
       >
@@ -585,7 +600,10 @@ export function OrderForm({
   return (
     <>
       <form onSubmit={handleSubmit} onKeyDown={handleEnterNavigation} className="flex min-h-0 flex-1 flex-col">
-        <FormBody isBusy={isSubmitting} className="@container min-h-0 min-w-0 space-y-5 overflow-x-hidden bg-background p-4 py-5 md:bg-muted/35 md:p-6">
+        <FormBody
+          isBusy={isSubmitting}
+          className="@container min-h-0 min-w-0 space-y-5 overflow-x-hidden bg-background p-4 py-5 md:bg-muted/35 md:p-6"
+        >
           <fieldset disabled={isSubmitting} className="min-w-0 @3xl:h-full">
             {showReceiversStep ? (
               <FormSection
@@ -596,8 +614,15 @@ export function OrderForm({
                 description={t("orders.form.workflow.receiversStepHint")}
                 className="@3xl:min-h-0 @3xl:h-full @3xl:self-stretch"
                 action={(
-                  <Button ref={addReceiverButtonRef} type="button" variant="outline" size="sm" onClick={addReceiver}>
-                    <UserPlus className="size-4" />{t("orders.form.partyActions.addReceiver")}
+                  <Button
+                    ref={addReceiverButtonRef}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={addReceiver}
+                  >
+                    <UserPlus className="size-4" />
+                    {t("orders.form.partyActions.addReceiver")}
                   </Button>
                 )}
               >
@@ -647,7 +672,10 @@ export function OrderForm({
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div className="min-w-0 md:flex-1">
               {(formError || blockReason) ? (
-                <FormFooterNoticeMessage tone={formError ? "error" : "warning"} message={formError || blockReason || ""} />
+                <FormFooterNoticeMessage
+                  tone={formError ? "error" : "warning"}
+                  message={formError || blockReason || ""}
+                />
               ) : null}
             </div>
             <div className="grid grid-cols-2 gap-2 md:flex md:shrink-0 md:items-center">
@@ -666,13 +694,22 @@ export function OrderForm({
                   {t("orders.form.workflow.backToDetails")}
                 </Button>
               ) : (
-                <Button type="button" variant="outline" disabled={isSubmitting} onClick={onCancel}
-                  className="h-12 rounded-xl px-4 text-base md:h-9 md:rounded-md md:text-sm">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isSubmitting}
+                  onClick={onCancel}
+                  className="h-12 rounded-xl px-4 text-base md:h-9 md:rounded-md md:text-sm"
+                >
                   {t("common.actions.cancel")}
                 </Button>
               )}
-              <Button data-wizard-primary type="submit" disabled={isSubmitting || Boolean(blockReasonKey)}
-                className="h-12 rounded-xl px-4 text-base md:h-9 md:rounded-md md:text-sm">
+              <Button
+                data-wizard-primary
+                type="submit"
+                disabled={isSubmitting || Boolean(blockReasonKey)}
+                className="h-12 rounded-xl px-4 text-base md:h-9 md:rounded-md md:text-sm"
+              >
                 {isSubmitting ? (
                   <Loader2 className="size-4 animate-spin" />
                 ) : formPhase === "details" && !skipReceivers ? null : (

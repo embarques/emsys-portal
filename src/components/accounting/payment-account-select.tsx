@@ -74,6 +74,9 @@ export function PaymentAccountSelect({
       placeholder={t(`${placeholders}.${kind === "bank" ? "selectBankAccount" : "selectCashAccount"}`)}
       searchPlaceholder={t(`${placeholders}.${kind === "bank" ? "searchBankAccounts" : "searchCashAccounts"}`)}
       onChange={onChange}
+      remoteSearch
+      remoteType={kind === "bank" ? "BANK" : undefined}
+      filterRemoteAccounts={kind === "cash" ? (items) => listCashAccounts([...items]) : undefined}
     />
   );
 }

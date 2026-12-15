@@ -6,7 +6,7 @@
   },
   "dashboard": {
     "title": "Operations Dashboard",
-    "description": "Overview of operations, from appointments and merchandise to routes, accounting, and insights.",
+    "description": "Queues that need attention, period pulse metrics, and all-time operational trends.",
     "loadingWorkspace": "Loading workspace…"
   },
   "topbar": {

@@ -17,7 +17,10 @@ import { useFeedback } from "@/components/app-shell/feedback-provider";
 import { FormFooterNoticeMessage } from "@/components/forms/form-shell";
 import { useFormEnterNavigation } from "@/hooks/use-form-enter-navigation";
 import { useChartAccounts } from "@/lib/accounting/chart-accounts/hooks/use-chart-accounts";
-import type { ChartAccount } from "@/lib/accounting/chart-accounts/types";
+import {
+  DEFAULT_CHART_ACCOUNT_LIST_PARAMS,
+  type ChartAccount,
+} from "@/lib/accounting/chart-accounts/types";
 import { isPaymentAccountsEnabled } from "@/lib/accounting/daily-income/payment-accounts";
 import {
   useAccountingPaymentMethods,
@@ -126,8 +129,14 @@ export function InvoicePaymentTransactionForm({
       hasPermission(PERMISSIONS.employeesView.name, PERMISSIONS.employeesView.resourceType),
   });
   const paymentMethodsQuery = useAccountingPaymentMethods(true);
-  const bankAccountsQuery = useChartAccounts({ page: 1, limit: 500, type: "BANK" }, true);
-  const accountsQuery = useChartAccounts({ page: 1, limit: 500 }, isPaymentAccountsEnabled());
+  const bankAccountsQuery = useChartAccounts(
+    { ...DEFAULT_CHART_ACCOUNT_LIST_PARAMS, type: "BANK" },
+    true,
+  );
+  const accountsQuery = useChartAccounts(
+    { ...DEFAULT_CHART_ACCOUNT_LIST_PARAMS },
+    isPaymentAccountsEnabled(),
+  )
   const createJournal = useCreateDailyIncomeJournal();
   const paymentMethods = paymentMethodsQuery.data ?? EMPTY_PAYMENT_METHODS;
   const bankAccounts = bankAccountsQuery.data?.items ?? EMPTY_BANK_ACCOUNTS;

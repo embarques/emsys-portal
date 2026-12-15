@@ -33,7 +33,7 @@ import { getInlineSelectOptions, QUICK_SELECT_OPTIONS_LIMIT, SearchableSelect } 
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ChoiceTiles } from "@/components/ui/choice-tiles";
 import { useApplyCustomerOnTabReturn } from "@/lib/customers/hooks/use-apply-customer-on-tab-return";
-import { useCustomerPicker, useCustomerSearch } from "@/lib/customers/hooks/use-customers";
+import { useCustomerSearch } from "@/lib/customers/hooks/use-customers";
 import { CUSTOMER_PARTY_PICKER_OR_SEARCH_FIELDS } from "@/lib/customers/search-fields";
 import { isCustomerReceiverType, isCustomerSenderType } from "@/lib/customers/customer-type";
 import type { Customer } from "@/lib/customers/types";
@@ -297,18 +297,6 @@ export function RegisterInvoiceTransactionFields({
   const debouncedSenderQuery = useDebouncedValue(senderQuery, 300).trim();
   const debouncedReceiverQuery = useDebouncedValue(receiverQuery, 300).trim();
 
-  const customersQuery = useCustomerPicker(200);
-  const customers = useMemo(() => customersQuery.data?.items ?? [], [customersQuery.data?.items]);
-
-  const senderCustomers = useMemo(
-    () => customers.filter((customer) => customer.active && isCustomerSenderType(customer.customerType)),
-    [customers],
-  );
-  const receiverCustomers = useMemo(
-    () => customers.filter((customer) => customer.active && isCustomerReceiverType(customer.customerType)),
-    [customers],
-  );
-
   const senderSearch = useCustomerSearch(
     debouncedSenderQuery ? { value: debouncedSenderQuery } : undefined,
     { customerType: CUSTOMER_TYPE_SENDER, orFields: CUSTOMER_PARTY_PICKER_OR_SEARCH_FIELDS, limit: 40 },
@@ -319,18 +307,11 @@ export function RegisterInvoiceTransactionFields({
   );
 
   const senderOptions = useMemo(() => {
-    const source = debouncedSenderQuery
-      ? (senderSearch.data?.items ?? []).filter(
-        (customer) => customer.active && isCustomerSenderType(customer.customerType),
-      )
-      : senderCustomers;
-    const options = customerOptions(source);
-    if (senderId && !source.some((customer) => customer.id === senderId)) {
-      const pinned = customers.find((customer) => customer.id === senderId);
-      if (pinned) options.unshift(...customerOptions([pinned]));
-    }
-    return withPinnedSelectOption(options, senderId, senderName);
-  }, [customers, debouncedSenderQuery, senderCustomers, senderId, senderName, senderSearch.data?.items]);
+    const source = (senderSearch.data?.items ?? []).filter(
+      (customer) => customer.active && isCustomerSenderType(customer.customerType),
+    );
+    return withPinnedSelectOption(customerOptions(source), senderId, senderName);
+  }, [senderId, senderName, senderSearch.data?.items]);
 
   const paymentMethodOptions = useMemo(
     () =>
@@ -349,35 +330,22 @@ export function RegisterInvoiceTransactionFields({
     [paymentMethodId, paymentMethodName, paymentMethods, t],
   );
   const receiverOptions = useMemo(() => {
-    const source = debouncedReceiverQuery
-      ? (receiverSearch.data?.items ?? []).filter(
-        (customer) => customer.active && isCustomerReceiverType(customer.customerType),
-      )
-      : receiverCustomers;
-    const options = customerOptions(source);
-    if (receiverId && !source.some((customer) => customer.id === receiverId)) {
-      const pinned = customers.find((customer) => customer.id === receiverId);
-      if (pinned) options.unshift(...customerOptions([pinned]));
-    }
-    return withPinnedSelectOption(options, receiverId, receiverName);
-  }, [customers, debouncedReceiverQuery, receiverCustomers, receiverId, receiverName, receiverSearch.data?.items]);
+    const source = (receiverSearch.data?.items ?? []).filter(
+      (customer) => customer.active && isCustomerReceiverType(customer.customerType),
+    );
+    return withPinnedSelectOption(customerOptions(source), receiverId, receiverName);
+  }, [receiverId, receiverName, receiverSearch.data?.items]);
 
   function updateSender(nextId: string) {
-    const customer =
-      senderCustomers.find((entry) => entry.id === nextId) ??
-      senderSearch.data?.items.find((entry) => entry.id === nextId) ??
-      customers.find((entry) => entry.id === nextId);
+    const customer = senderSearch.data?.items.find((entry) => entry.id === nextId);
     setValue("senderId", nextId || undefined, { shouldValidate: true });
-    setValue("senderName", customer?.name ?? "", { shouldValidate: true });
+    setValue("senderName", customer?.name ?? (nextId ? senderName : ""), { shouldValidate: true });
   }
 
   function updateReceiver(nextId: string) {
-    const customer =
-      receiverCustomers.find((entry) => entry.id === nextId) ??
-      receiverSearch.data?.items.find((entry) => entry.id === nextId) ??
-      customers.find((entry) => entry.id === nextId);
+    const customer = receiverSearch.data?.items.find((entry) => entry.id === nextId);
     setValue("receiverId", nextId || undefined, { shouldValidate: true });
-    setValue("receiverName", customer?.name ?? "", { shouldValidate: true });
+    setValue("receiverName", customer?.name ?? (nextId ? receiverName : ""), { shouldValidate: true });
   }
 
   function setPartyIncluded(side: "sender" | "receiver", include: boolean) {

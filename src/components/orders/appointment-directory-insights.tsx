@@ -274,19 +274,26 @@ function PendingAppointmentsPie({
   );
 }
 
-/** Insights face for Appointments: pending-purpose pie + period-scoped new appointments. */
-export function AppointmentDirectoryInsights({
+type PendingAppointmentsPurposePanelProps = {
+  pendingTotal: number;
+  pendingPickups: number;
+  pendingTakes: number;
+  pendingEstimates: number;
+  pendingPayments: number;
+  isLoading?: boolean;
+  className?: string;
+};
+
+/** Pending-by-purpose pie panel shared by directory Insights and the dashboard. */
+export function PendingAppointmentsPurposePanel({
   pendingTotal,
   pendingPickups,
   pendingTakes,
   pendingEstimates,
   pendingPayments,
   isLoading = false,
-  active = true,
-  onBack,
-  children,
   className,
-}: AppointmentDirectoryInsightsProps) {
+}: PendingAppointmentsPurposePanelProps) {
   const { t } = useTranslation();
   const [selectedKey, setSelectedKey] = useState<PendingSliceKey | null>(null);
 
@@ -344,6 +351,53 @@ export function AppointmentDirectoryInsights({
   }
 
   return (
+    <section className={cn("rounded-2xl border p-5", className)}>
+      <div className="mb-4 space-y-1">
+        <h3 className="text-sm font-semibold">{t("orders.insights.pending.title")}</h3>
+        <p className="text-xs text-muted-foreground">{t("orders.insights.pending.description")}</p>
+      </div>
+
+      {isLoading ? (
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] lg:items-center">
+          <div className="mx-auto size-44 animate-pulse rounded-full bg-muted" />
+          <div className="space-y-2">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div key={index} className="h-11 animate-pulse rounded-xl bg-muted" />
+            ))}
+          </div>
+        </div>
+      ) : pendingTotal <= 0 ? (
+        <p className="py-10 text-center text-sm text-muted-foreground">
+          {t("orders.insights.pending.empty")}
+        </p>
+      ) : (
+        <PendingAppointmentsPie
+          slices={slices}
+          pendingTotal={pendingTotal}
+          selectedKey={selectedKey}
+          onSelect={selectSlice}
+        />
+      )}
+    </section>
+  );
+}
+
+/** Insights face for Appointments: pending-purpose pie + period-scoped new appointments. */
+export function AppointmentDirectoryInsights({
+  pendingTotal,
+  pendingPickups,
+  pendingTakes,
+  pendingEstimates,
+  pendingPayments,
+  isLoading = false,
+  active = true,
+  onBack,
+  children,
+  className,
+}: AppointmentDirectoryInsightsProps) {
+  const { t } = useTranslation();
+
+  return (
     <DirectoryInsightsShell
       title={t("orders.title")}
       description={t("orders.insights.description")}
@@ -357,34 +411,14 @@ export function AppointmentDirectoryInsights({
       <div className="space-y-5">
         <NewAppointmentsStatCard />
 
-        <section className="rounded-2xl border p-5">
-          <div className="mb-4 space-y-1">
-            <h3 className="text-sm font-semibold">{t("orders.insights.pending.title")}</h3>
-            <p className="text-xs text-muted-foreground">{t("orders.insights.pending.description")}</p>
-          </div>
-
-          {isLoading ? (
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] lg:items-center">
-              <div className="mx-auto size-44 animate-pulse rounded-full bg-muted" />
-              <div className="space-y-2">
-                {Array.from({ length: 4 }).map((_, index) => (
-                  <div key={index} className="h-11 animate-pulse rounded-xl bg-muted" />
-                ))}
-              </div>
-            </div>
-          ) : pendingTotal <= 0 ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">
-              {t("orders.insights.pending.empty")}
-            </p>
-          ) : (
-            <PendingAppointmentsPie
-              slices={slices}
-              pendingTotal={pendingTotal}
-              selectedKey={selectedKey}
-              onSelect={selectSlice}
-            />
-          )}
-        </section>
+        <PendingAppointmentsPurposePanel
+          pendingTotal={pendingTotal}
+          pendingPickups={pendingPickups}
+          pendingTakes={pendingTakes}
+          pendingEstimates={pendingEstimates}
+          pendingPayments={pendingPayments}
+          isLoading={isLoading}
+        />
 
         <PendingAppointmentsByCityInsight active={active} />
 

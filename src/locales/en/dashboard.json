@@ -7,6 +7,54 @@
     "truncated": "Showing the first {{scanned}} of {{total}} records.",
     "noAccess": "You do not have permission to view these metrics."
   },
+  "period": {
+    "label": "Pulse period",
+    "periods": {
+      "7d": "7 days",
+      "30d": "30 days",
+      "3m": "3 months",
+      "6m": "6 months",
+      "1y": "1 year"
+    }
+  },
+  "attention": {
+    "title": "Needs attention",
+    "description": "Open queues and balances that may need action now.",
+    "pendingAppointments": {
+      "label": "Pending appointments",
+      "description": "Incomplete appointments waiting in the queue",
+      "action": "Open appointments"
+    },
+    "outstandingInvoices": {
+      "label": "Outstanding invoices",
+      "description": "Open invoices with a remaining balance",
+      "balanceDescription": "Open invoices · {{amount}} outstanding",
+      "action": "Open invoices"
+    },
+    "clients": {
+      "label": "Clients",
+      "description": "{{senders}} senders · {{receivers}} receivers",
+      "action": "Open clients"
+    }
+  },
+  "pulse": {
+    "title": "Period pulse",
+    "description": "New volume and shipping throughput for the selected timeframe."
+  },
+  "workload": {
+    "title": "Workload",
+    "description": "Pending appointment mix and invoice balance pressure.",
+    "appointments": "Appointments",
+    "invoices": "Invoices"
+  },
+  "trends": {
+    "title": "Trends",
+    "description": "All-time weekday and month patterns by domain.",
+    "tabsLabel": "Trend domain",
+    "appointments": "Appointments",
+    "invoices": "Invoices",
+    "clients": "Clients"
+  },
   "appointments": {
     "title": "Appointments",
     "weekday": {
