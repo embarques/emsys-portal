@@ -5,7 +5,6 @@ export const EMPLOYEE_API_TABLE_FIELDS = [
   { field: "active" },
   { field: "address" },
   { field: "branch" },
-  { field: "cost" },
   { field: "createdAt", format: "date" },
   { field: "createdBy" },
   { field: "department" },

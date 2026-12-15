@@ -4,10 +4,9 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
   barcodeStatusesMatch,
-  canUnassignBarcodeRoute,
+  canUserUnassignBarcodeRoute,
   getBarcodeStatusChangeBlock,
   getBarcodeStatusChangeCurrentBlock,
-  hasUnassignRouteReturnStatus,
   isConduceBarcode,
   isDeliveredBarcode,
   statusChangeClearsAssignedRoute,
@@ -134,7 +133,6 @@ import { getBarcodeStatusLabel } from "@/lib/labels/display";
 import {
   CONDUCE_BARCODE_STATUS,
   FALLBACK_BARCODE_STATUS_OPTIONS,
-  UNASSIGN_ROUTE_RETURN_STATUS_NAMES,
   resolveBarcodeStatusRef,
 } from "@/lib/labels/types";
 import { useWorkspaceTabs } from "@/lib/layout/hooks/use-workspace-tabs";
@@ -179,7 +177,8 @@ function toAssignRouteBarcode(barcode: Barcode) {
       (barcode.id > 0 ? String(barcode.id) : undefined),
     catalogId: barcode.id > 0 ? barcode.id : undefined,
     invoiceId: barcode.invoiceId,
-    currentRouteName: barcode.route?.name,
+    currentRouteId: barcode.route?.id,
+    deliveryReady: canStartBarcodeDelivery(barcode) && !isWarehouseDeliverableStatus(barcode.status),
   };
 }
 
@@ -217,7 +216,7 @@ export function BarcodesWorkspace() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const { page, setPage, pageSize, pageLimit, changePageSize, rememberTotal } = useTablePageSize();
   const { sort, onSortChange } = useTableSort(DEFAULT_BARCODE_DIRECTORY_SORT, () => setPage(1));
-  const [viewBarcode, setViewBarcode] = useState<Barcode | null>(null);
+  const [viewedBarcode, setViewBarcode] = useState<Barcode | null>(null);
   const [viewInvoiceId, setViewInvoiceId] = useState<string | null>(null);
   const [viewInvoiceNumberHint, setViewInvoiceNumberHint] = useState("");
   const [deleteInvoiceTarget, setDeleteInvoiceTarget] = useState<Invoice | null>(null);
@@ -234,7 +233,6 @@ export function BarcodesWorkspace() {
   const [containerDialogOpen, setContainerDialogOpen] = useState(false);
   const [routeDialogOpen, setRouteDialogOpen] = useState(false);
   const [unassignRouteDialogOpen, setUnassignRouteDialogOpen] = useState(false);
-  const [unassignReturnStatus, setUnassignReturnStatus] = useState("");
   const [newStatus, setNewStatus] = useState(
     FALLBACK_BARCODE_STATUS_OPTIONS[0]?.name ?? "CREATED",
   );
@@ -266,6 +264,10 @@ export function BarcodesWorkspace() {
   );
 
   const barcodes = useResolvedPaginatedItems(data?.items, data?.total, isFetching);
+  const viewedBarcodeKey = viewedBarcode ? barcodeSelectionKey(viewedBarcode) : null;
+  const viewBarcode = viewedBarcodeKey
+    ? barcodes.find((barcode) => barcodeSelectionKey(barcode) === viewedBarcodeKey) ?? viewedBarcode
+    : null;
   const totalBarcodes = data?.total ?? 0;
   rememberTotal(totalBarcodes);
   const totalPages = Math.max(1, Math.ceil(totalBarcodes / pageLimit));
@@ -315,24 +317,6 @@ export function BarcodesWorkspace() {
     [statusCatalog, t],
   );
 
-  const unassignReturnStatusOptions = useMemo(() => {
-    const catalogByName = new Map(
-      statusCatalog.map((entry) => [entry.name.trim().toUpperCase(), entry] as const),
-    );
-    return UNASSIGN_ROUTE_RETURN_STATUS_NAMES.flatMap((name) => {
-      const option =
-        catalogByName.get(name) ??
-        FALLBACK_BARCODE_STATUS_OPTIONS.find((entry) => entry.name === name);
-      if (!option) return [];
-      return [
-        {
-          value: option.name,
-          label: getBarcodeStatusLabel(option.name, t),
-        },
-      ];
-    });
-  }, [statusCatalog, t]);
-
   const containerOptions = useMemo(
     () =>
       containers.map((container) => ({
@@ -350,16 +334,11 @@ export function BarcodesWorkspace() {
     [selectedBarcodes],
   );
 
-  const unassignRouteBarcodes = useMemo(
-    () => selectedBarcodes.filter(canUnassignBarcodeRoute),
-    [selectedBarcodes],
-  );
+  function canUnassign(barcode: Barcode) {
+    return canUserUnassignBarcodeRoute(barcode, hasPermission);
+  }
 
-  /** Return status is only needed when pieces are not already ALM-RD / DEV-RD. */
-  const unassignNeedsReturnStatus = useMemo(
-    () => unassignRouteBarcodes.some((barcode) => !hasUnassignRouteReturnStatus(barcode.status)),
-    [unassignRouteBarcodes],
-  );
+  const unassignRouteBarcodes = selectedBarcodes.filter(canUnassign);
 
   const selectedInvoiceTarget = useMemo(() => {
     if (selectedBarcodes.length !== 1) return null;
@@ -595,7 +574,6 @@ export function BarcodesWorkspace() {
 
   function openUnassignRouteDialog() {
     setBulkError(null);
-    setUnassignReturnStatus("");
     setUnassignRouteDialogOpen(true);
   }
 
@@ -612,39 +590,19 @@ export function BarcodesWorkspace() {
       return;
     }
 
-    const returnStatus = unassignNeedsReturnStatus
-      ? (statusCatalog.find((entry) => entry.name === unassignReturnStatus) ??
-        FALLBACK_BARCODE_STATUS_OPTIONS.find((entry) => entry.name === unassignReturnStatus))
-      : undefined;
-    if (unassignNeedsReturnStatus && !returnStatus) {
-      const message = t("barcodes.bulk.unassignRouteStatusRequired");
-      setBulkError(message);
-      notifyError(message);
-      return;
-    }
-
     const scanDate = new Date().toISOString();
-    const updates: BarcodeUpdate[] = unassignRouteBarcodes.map((barcode) => {
-      // Already ALM-RD / DEV-RD: clear route only and keep that status.
-      const nextStatus = hasUnassignRouteReturnStatus(barcode.status)
-        ? resolveBarcodeStatusRef(barcode.status?.id, barcode.status?.name ?? "", statusCatalog)
-        : { id: returnStatus!.id, name: returnStatus!.name };
-
-      return {
-        id: barcode.id,
-        barcodeId: barcode.barcodeId,
-        invoiceId: barcode.invoiceId,
-        // Prefer catalog `/barcodes` (PUT route:null or DELETE /barcodes/{id}/route).
-        // Fall back to invoice embed when the piece is not mirrored in the catalog.
-        writeTarget: barcode.id > 0 ? "barcodes" : barcode.invoiceId?.trim() ? "invoice-embedded" : "barcodes",
-        payload: {
-          number: barcode.number,
-          route: null,
-          status: nextStatus,
-          scanDate,
-        },
-      };
-    });
+    const returnStatus = resolveBarcodeStatusRef(5, "DEV-RD", statusCatalog);
+    const updates: BarcodeUpdate[] = unassignRouteBarcodes.map((barcode) => ({
+      id: barcode.id,
+      barcodeId: barcode.barcodeId,
+      invoiceId: barcode.invoiceId,
+      writeTarget: barcode.id > 0 ? "barcodes" : "invoice-embedded",
+      payload: {
+        number: barcode.number,
+        route: null,
+        ...(barcode.id > 0 ? { scanDate } : { status: returnStatus }),
+      },
+    }));
 
     setBulkError(null);
     try {
@@ -665,7 +623,6 @@ export function BarcodesWorkspace() {
         );
       }
       setUnassignRouteDialogOpen(false);
-      setUnassignReturnStatus("");
       setSelectedIds([]);
       setViewBarcode(null);
     } catch (mutationError) {
@@ -1206,14 +1163,16 @@ export function BarcodesWorkspace() {
                   <RouteIcon className="size-4" />
                   {t("barcodes.bulk.assignRoute")}
                 </TableSelectionActionItem>
-                <TableSelectionActionItem
-                  disabled={unassignRouteBarcodes.length === 0 || isUpdating}
-                  onSelect={openUnassignRouteDialog}
-                  className={tableSelectionActionMenuStyles.caution}
-                >
-                  <RouteOff className="size-4" />
-                  {t("barcodes.bulk.unassignRoute")}
-                </TableSelectionActionItem>
+                {unassignRouteBarcodes.length > 0 ? (
+                  <TableSelectionActionItem
+                    disabled={isUpdating}
+                    onSelect={openUnassignRouteDialog}
+                    className={tableSelectionActionMenuStyles.caution}
+                  >
+                    <RouteOff className="size-4" />
+                    {t("barcodes.bulk.unassignRoute")}
+                  </TableSelectionActionItem>
+                ) : null}
               </TableSelectionActionsMenu>
             </>
           }
@@ -1291,7 +1250,7 @@ export function BarcodesWorkspace() {
         canChangeStatus
         canTransferContainer
         canAssignRoute
-        canUnassignRoute={Boolean(viewBarcode && canUnassignBarcodeRoute(viewBarcode))}
+        canUnassignRoute={Boolean(viewBarcode && canUnassign(viewBarcode))}
         canEdit={canUpdateInvoices}
         canDelete={canUpdateInvoices}
         deliverDisabled={!viewBarcode || !canStartBarcodeDelivery(viewBarcode)}
@@ -1447,7 +1406,6 @@ export function BarcodesWorkspace() {
           setUnassignRouteDialogOpen(open);
           if (!open) {
             setBulkError(null);
-            setUnassignReturnStatus("");
           }
         }}
       >
@@ -1455,38 +1413,12 @@ export function BarcodesWorkspace() {
           <CompactActionDialogHeader
             icon={RouteOff}
             title={t("barcodes.bulk.unassignRouteTitle")}
-            description={t(
-              unassignNeedsReturnStatus
-                ? "barcodes.bulk.unassignRouteDescription"
-                : "barcodes.bulk.unassignRouteDescriptionClearOnly",
-              {
-                count: unassignRouteBarcodes.length,
-              },
-            )}
+            description={t("barcodes.bulk.unassignRouteDescription", { count: unassignRouteBarcodes.length })}
           />
           <CompactActionDialogBody className="space-y-2">
             <p className="text-sm text-muted-foreground">
-              {t(
-                unassignNeedsReturnStatus
-                  ? "barcodes.bulk.unassignRouteHint"
-                  : "barcodes.bulk.unassignRouteHintClearOnly",
-              )}
+              {t("barcodes.bulk.unassignRouteHint")}
             </p>
-            {unassignNeedsReturnStatus ? (
-              <>
-                <Label>{t("barcodes.bulk.unassignRouteStatusLabel")}</Label>
-                <SearchableSelect
-                  value={unassignReturnStatus}
-                  onValueChange={(value) => {
-                    setUnassignReturnStatus(value);
-                    setBulkError(null);
-                  }}
-                  options={unassignReturnStatusOptions}
-                  placeholder={t("barcodes.bulk.unassignRouteStatusPlaceholder")}
-                  searchPlaceholder={t("barcodes.form.search.statuses")}
-                />
-              </>
-            ) : null}
           </CompactActionDialogBody>
           <CompactActionDialogFooter
             error={bulkError}
@@ -1494,10 +1426,7 @@ export function BarcodesWorkspace() {
             cancelDisabled={isUpdating}
             onSubmit={() => void applyUnassignRoute()}
             submitLabel={t("barcodes.bulk.unassignRoute")}
-            submitDisabled={
-              unassignRouteBarcodes.length === 0 ||
-              (unassignNeedsReturnStatus && !unassignReturnStatus)
-            }
+            submitDisabled={unassignRouteBarcodes.length === 0}
             isSubmitting={isUpdating}
           />
         </CompactActionDialogContent>

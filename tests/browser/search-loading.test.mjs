@@ -31,7 +31,11 @@ after(async () => {await browser?.close(); if (directory) await rm(directory, {r
 async function setup({mobile = false} = {}) {
   const page = await browser.newPage({viewport: mobile ? {width: 390, height: 844} : {width: 1200, height: 900}});
   page.setDefaultTimeout(5000);
-  await page.setContent(`<html lang="${mobile ? "es" : "en"}" data-mobile="${mobile}"><body><div id="root"></div></body></html>`);
+  await page.route("http://emsys.test/**", (route) => route.fulfill({
+    contentType: "text/html",
+    body: `<html lang="${mobile ? "es" : "en"}" data-mobile="${mobile}"><body><div id="root"></div></body></html>`,
+  }));
+  await page.goto("http://emsys.test/");
   await page.addStyleTag({content: css});
   await page.addScriptTag({content: script});
   await page.waitForFunction(() => window.searchRequests?.length === 1);

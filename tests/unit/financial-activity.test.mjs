@@ -81,12 +81,13 @@ test("invoice list requests have a deadline and propagate cancellation on both e
  for(const args of calls){const config=args.at(-1);assert.equal(config.timeout,60000);assert.equal(config.signal,controller.signal);}
 });
 
-function loadWorkspaceRegistry(inventoryEnabled){
+function loadWorkspaceRegistry(inventoryEnabled, complaintsEnabled = false){
  const filename=path.join(root,"src/lib/layout/workspace-registry.ts");
  const source=ts.transpileModule(fs.readFileSync(filename,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
  const components=new Map();
  function boundary(specifier){
    if(specifier==="@/lib/inventory/feature") return {isInventoryEnabled:()=>inventoryEnabled};
+   if(specifier==="@/lib/complaints/feature") return {isComplaintsEnabled:()=>complaintsEnabled};
    if(specifier.includes("-workspace")){if(!components.has(specifier)) components.set(specifier,new Proxy({}, {get:(target,name)=>target[name]??(target[name]=function Workspace(){return String(name);})}));return components.get(specifier);}
    return {};
  }
@@ -94,6 +95,17 @@ function loadWorkspaceRegistry(inventoryEnabled){
  new Function("require","module","exports",source)(boundary,loaded,loaded.exports);
  return {registry:loaded.exports,components};
 }
+
+test("the Complaints flag controls desktop workspace registration", () => {
+  const href = "/complaints?view=12";
+  const disabled = loadWorkspaceRegistry(false).registry;
+  assert.equal(disabled.isWorkspaceRoute(href), false);
+  assert.equal(disabled.resolveWorkspaceComponent(href), null);
+
+  const { registry: enabled, components } = loadWorkspaceRegistry(false, true);
+  assert.equal(enabled.isWorkspaceRoute(href), true);
+  assert.equal(enabled.resolveWorkspaceComponent(href), components.get("@/components/complaints/complaints-workspace").ComplaintsWorkspace);
+});
 
 test("inventory workspace tabs are unregistered while inventory is hidden", () => {
  const {registry}=loadWorkspaceRegistry(false);

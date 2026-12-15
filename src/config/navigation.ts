@@ -1,5 +1,4 @@
 import {
-  FileText,
   Banknote,
   Barcode,
   Tags,
@@ -41,6 +40,7 @@ import {
 
 import { PERMISSIONS } from "@/lib/auth/permissions";
 import type { Permission } from "@/lib/auth/types/permission";
+import { isComplaintsEnabled } from "@/lib/complaints/feature";
 import { isInventoryEnabled } from "@/lib/inventory/feature";
 
 export type NavigationItem = {
@@ -129,19 +129,12 @@ export const invoiceNavigationItems: NavigationItem[] = [
     permission: PERMISSIONS.invoicePoliciesList,
   },
   {
-    labelKey: "navigation.items.reservedInvoices",
-    href: "/invoices/reserved",
-    icon: FileText,
-    permission: PERMISSIONS.invoicePoolView,
+    labelKey: "navigation.items.items",
+    href: "/items",
+    icon: Layers,
+    permission: PERMISSIONS.invoiceItemsView,
   },
 ];
-
-const itemsItem: NavigationItem = {
-  labelKey: "navigation.items.items",
-  href: "/items",
-  icon: Layers,
-  permission: PERMISSIONS.invoiceItemsView,
-};
 
 const containersItem: NavigationItem = {
   labelKey: "navigation.items.containers",
@@ -406,12 +399,12 @@ export const navigationSections: NavigationSection[] = [
       reportsItem,
       ...(isInventoryEnabled() ? [inventoryItem] : []),
       containersItem,
-      complaintsItem,
+      ...(isComplaintsEnabled() ? [complaintsItem] : []),
     ].map(navigationItemToGroup),
   },
   {
     id: "reference",
-    groups: [itemsItem, vehiclesItem, customersItem].map(navigationItemToGroup),
+    groups: [vehiclesItem, customersItem].map(navigationItemToGroup),
   },
   {
     id: "admin",

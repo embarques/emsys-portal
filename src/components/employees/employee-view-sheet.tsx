@@ -24,6 +24,7 @@ import {
 import { formatAuditDate, formatAuditDateTime } from "@/lib/audit/display";
 import { AddressActionRow } from "@/components/addresses/address-action-row";
 import { PhoneActionRow } from "@/components/phones/phone-action-row";
+import { isComplaintsEnabled } from "@/lib/complaints/feature";
 import { getOrderedRecordPhones } from "@/lib/phones/phones";
 import { useTranslation } from "@/lib/i18n";
 import {
@@ -102,10 +103,6 @@ export function EmployeeViewSheet({
             <RecordViewSheetDetailRow
               label={t("employees.columns.endDate")}
               value={employee.endDate ? formatAuditDate(employee.endDate) : dash}
-            />
-            <RecordViewSheetDetailRow
-              label={t("employees.columns.cost")}
-              value={formatEmployeeMoney(employee.cost)}
             />
           </RecordViewSheetSection>
 
@@ -223,10 +220,12 @@ export function EmployeeViewSheet({
               value={employee.updatedAt ? formatAuditDateTime(employee.updatedAt) : dash}
             />
           </RecordViewSheetSection>
-                  <RecordViewSheetSection title={t("complaints.related.title")}>
-            <RelatedComplaintsSection entityType="employee" entityId={String(employee.id)} />
-          </RecordViewSheetSection>
-</RecordViewSheetBody>
+          {isComplaintsEnabled() && (
+            <RecordViewSheetSection title={t("complaints.related.title")}>
+              <RelatedComplaintsSection entityType="employee" entityId={String(employee.id)} />
+            </RecordViewSheetSection>
+          )}
+        </RecordViewSheetBody>
 
         <RecordViewSheetActions
           editLabel={t("employees.view.edit")}

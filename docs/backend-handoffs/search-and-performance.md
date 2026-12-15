@@ -240,7 +240,7 @@ These are initial desired sets, not the entire backend allow-list.
 
 | Table | Main search | Additional advanced filters | User sorts |
 | --- | --- | --- | --- |
-| Employees | `name`, `email`, `phones.number` | `title`, `department`, `active`, `branch.id`, `startDate`, `endDate`, `totalLoanGiven`, `totalPaymentReceived`, `loanAmountOwed`, `cost`, `createdAt` | `name`, `startDate`, `department`, `title`, `loanAmountOwed`, `createdAt` |
+| Employees | `name`, `email`, `phones.number` | `title`, `department`, `active`, `branch.id`, `startDate`, `endDate`, `totalLoanGiven`, `totalPaymentReceived`, `loanAmountOwed`, `createdAt` | `name`, `startDate`, `department`, `title`, `loanAmountOwed`, `createdAt` |
 | Employee titles | `name`, `translations.en`, `translations.es` | `active`, `createdAt`, `updatedAt` | `name`, `createdAt`, `updatedAt` |
 | Employee departments | `name`, `translations.en`, `translations.es` | `active`, `createdAt`, `updatedAt` | `name`, `createdAt`, `updatedAt` |
 | Users | `name`, `email` | `active`, `role.id`, `branch.id`, `uid`, `startTime`, `endTime`, `createdAt` | `name`, `email`, `createdAt`, `updatedAt` |

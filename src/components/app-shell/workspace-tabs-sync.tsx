@@ -71,7 +71,7 @@ export function WorkspaceTabsSync() {
       pendingAutoOpenLocation = null;
       const existing = findTabByNumber(currentTabs, tabNumberFromUrl);
 
-      if (existing) {
+      if (existing && pathnameFromHref(existing.href) === pathname) {
         if (currentActiveTabId !== existing.id) {
           dispatch(setActiveWorkspaceTab(existing.id));
         }

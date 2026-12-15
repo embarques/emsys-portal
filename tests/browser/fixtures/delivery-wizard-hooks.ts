@@ -1,6 +1,8 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { PERMISSIONS } from "@/lib/auth/permissions";
 import type { CompleteDeliveryInput } from "@/lib/deliveries/schemas/delivery-wizard.schema";
 import type { InvoiceDocument } from "@/lib/invoices/documents";
+import { store as fixtureStore, type RootState } from "../../../src/lib/store/store";
 
 declare global {
   interface Window {
@@ -44,23 +46,30 @@ export const barcodeIds = [
 ];
 const auth = { companyId: "company-1", idToken: "session-1" };
 export const store = {
+  ...fixtureStore,
   getState: () => ({
-    auth: window.wizardCompanyChanged
-      ? { companyId: "company-2", idToken: "session-2" }
-      : auth,
+    ...fixtureStore.getState(),
+    auth: {
+      ...fixtureStore.getState().auth,
+      ...(window.wizardCompanyChanged ? { companyId: "company-2", idToken: "session-2" } : auth),
+    },
   }),
 };
-export function useAppSelector<T>(select: (state: { auth: typeof auth }) => T) {
-  return select({ auth });
+export function useAppSelector<T>(select: (state: RootState) => T) {
+  const state = fixtureStore.getState();
+  return select({ ...state, auth: { ...state.auth, ...auth } });
 }
+export const useAppDispatch = () => store.dispatch;
 export function useAuth() {
+  const hasPermission = (name: string) => !window.wizardReadOnly
+    && !(window.wizardCannotPay && name === "canCreateJournal")
+    && !(window.wizardDenied ?? []).includes(name);
   return {
     isAuthenticated: true,
     user: { uid: "driver-1" },
     email: "driver@example.test",
-    hasPermission: (name: string) => !window.wizardReadOnly
-      && !(window.wizardCannotPay && name === "canCreateJournal")
-      && !(window.wizardDenied ?? []).includes(name),
+    permissions: Object.values(PERMISSIONS).filter(({ name }) => hasPermission(name)),
+    hasPermission,
   };
 }
 export function normalizeApiError(error: unknown) {

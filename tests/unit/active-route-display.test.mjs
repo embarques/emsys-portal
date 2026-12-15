@@ -175,3 +175,15 @@ test("daily routes without a generated name fall back to the schedule · employe
   assert.equal(label.includes("Basilio"), true);
   assert.equal(label.includes("2026"), true);
 });
+
+test("delivery pickers show the descriptive name and search the exact API delivery number", () => {
+  const { normalizeApiVehicleRoute } = loadDisplay("src/lib/pickup-delivery-routes/api/pickup-delivery-routes-api.ts");
+  const record = normalizeApiVehicleRoute({
+    id: "route", routeType: "delivery", date: "2026-12-09", name: "2026-12-09_Lead+Helper",
+    tripNumber: 9, deliveryNumber: "9-86-26", container: { id: 1413, number: "86-26" },
+  });
+  const [option] = buildActiveRouteAssignmentOptions([record]);
+  assert.equal(formatActiveRouteTripLabel(record), "9-86-26");
+  assert.equal(option.label, "2026-12-09_Lead+Helper · 9-86-26");
+  assert.ok(option.keywords.includes("9-86-26"));
+});

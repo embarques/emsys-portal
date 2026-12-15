@@ -70,6 +70,54 @@ test("invoice labels with the same numeric sequence are assigned by their distin
   assert.equal(result.tripNumber, 8);
 });
 
+test("mixed selections assign invoice pieces by printed number and keep catalog-only writes separate", async () => {
+  const catalog = { id: 42, number: "CATALOG-ONLY", status: { id: 3, name: "EN TRANSITO" } };
+  const requests = [];
+  const progress = [];
+  const api = loadFeature(feature, {
+    post: async () => ({ data: [catalog] }),
+    get: async () => ({ data: catalog }),
+    put: async (url, body) => {
+      requests.push({ url, body });
+      assert.equal(url, "/barcodes/42");
+      return { success: true, data: body };
+    },
+  }, {}, async (url, body) => {
+    requests.push({ url, body });
+    return { success: true, data: { deliveryId: 71, assignedCount: 2, trips: [
+      { deliveryId: 71, tripNumber: 8, assignedCount: 1 },
+      { deliveryId: 71, tripNumber: 8, assignedCount: 1 },
+    ] } };
+  });
+  const result = await api.assignBarcodesToDailyRoute("next", "Next", [
+    { number: "NY006260005", invoiceId: "one", packageSequence: 5 },
+    { number: catalog.number },
+    { number: "NY042260005", invoiceId: "two", packageSequence: 5 },
+  ], p => progress.push(p), "2099-01-01");
+  assert.deepEqual(requests[0], {
+    url: "/invoices/item/barcode/route/next/by-number",
+    body: { barcodeNumbers: ["NY006260005", "NY042260005"] },
+  });
+  assert.deepEqual(requests.map(({ url }) => url), ["/invoices/item/barcode/route/next/by-number", "/barcodes/42"]);
+  assert.equal(result.assignedCount, 3);
+  assert.equal(result.tripNumber, 8);
+  assert.equal(result.deliveryReady, true);
+  assert.deepEqual(progress.at(-1), { phase: "assigning", completed: 3, total: 3 });
+});
+
+test("mixed assignment errors report already committed printed-number assignments", async () => {
+  const delivered = { id: 42, number: "DONE", status: { id: 7, name: "ENTREGADO" }, route: { id: "old" } };
+  const api = loadFeature(feature, {
+    post: async () => ({ data: [delivered] }),
+    get: async () => ({ data: delivered }),
+    put: async () => assert.fail("Unexpected numeric or catalog write"),
+  }, {}, async () => ({ success: true, data: { deliveryId: 71, assignedCount: 1 } }));
+  await assert.rejects(api.assignBarcodesToDailyRoute("next", "Next", [
+    { number: "NY006260005", invoiceId: "one" },
+    { number: delivered.number },
+  ], undefined, "2099-01-01"), /1 of 2 labels assigned/);
+});
+
 test("a structured missing-piece error never retries numeric or catalog writes", async () => {
   const missing = Object.assign(new Error("Barcode assignment target not found"), {
     isAxiosError: true,
@@ -327,14 +375,17 @@ test("CONDUCE to DEV-RD status change also clears the assigned daily route", asy
   const sent = [];
   const existing = { id: 1, number: "A", status: { id: 6, name: "CONDUCE" }, route: { id: "old", name: "Old" } };
   const api = loadFeature(feature, {
-    put: async (_url, payload) => { sent.push(JSON.parse(JSON.stringify(payload))); return { success: true, data: payload }; },
+    put: async (_url, payload) => {
+      sent.push(JSON.parse(JSON.stringify(payload)));
+      return { success: true, data: { id: 1, number: "A", status: payload.status } };
+    },
   }, {});
   await api.updateBarcode(1, { number: "A", status: { id: 5, name: "DEV-RD" } }, existing);
   assert.equal(sent[0].route, null);
   assert.deepEqual(sent[0].status, { id: 5, name: "DEV-RD" });
 });
 
-test("DEV-RD update treats an echoed route as cleared after an explicit route:null write", async () => {
+test("route clear rejects a successful response that still contains an assignment", async () => {
   const existing = { id: 1, number: "A", status: { id: 6, name: "CONDUCE" }, route: { id: "old", name: "Old" } };
   const api = loadFeature(feature, {
     put: async () => ({
@@ -342,14 +393,67 @@ test("DEV-RD update treats an echoed route as cleared after an explicit route:nu
       data: { id: 1, number: "A", status: { id: 5, name: "DEV-RD" }, route: { id: "old", name: "Old" } },
     }),
   }, {});
-  const updated = await api.updateBarcode(
+  await assert.rejects(api.updateBarcode(
     1,
     { number: "A", status: { id: 5, name: "DEV-RD" }, route: null },
     existing,
-  );
+  ), /Unable to update barcode/);
+});
+
+test("route clear preserves legacy delivery data returned by the server", async () => {
+  const existing = { id: 1, number: "A", status: { id: 6, name: "CONDUCE" }, delivery: { id: 51, name: "51" } };
+  const api = loadFeature(feature, {
+    delete: async () => ({ success: true, data: existing }),
+    put: async () => assert.fail("Unexpected PUT"),
+  }, {});
+  const updated = await api.updateBarcode(1, { number: "A", route: null }, existing);
   assert.equal(updated.route, null);
-  assert.equal(updated.status?.id, 5);
-  assert.equal(updated.status?.name, "DEV-RD");
+  assert.deepEqual(updated.delivery, existing.delivery);
+});
+
+test("route clear with scan date keeps the full PUT payload", async () => {
+  const existing = { id: 1, number: "A", status: { id: 6, name: "CONDUCE" }, route: { id: "old", name: "Old" } };
+  const payload = { number: "A", route: null, scanDate: "2026-12-08T00:00:00.000Z" };
+  const api = loadFeature(feature, {
+    delete: async () => assert.fail("DELETE would discard the scan date"),
+    put: async (url, body) => {
+      assert.equal(url, "/barcodes/1");
+      assert.deepEqual(body, payload);
+      return { success: true, data: { id: 1, ...payload } };
+    },
+  }, {});
+  await api.updateBarcode(1, payload, existing);
+});
+
+test("route clear falls back to PUT for a missing endpoint but propagates a missing barcode", async () => {
+  const existing = { id: 1, number: "A", status: { id: 6, name: "CONDUCE" } };
+  const fallback = loadFeature(feature, {
+    delete: async () => {
+      throw Object.assign(new Error("Not found"), {
+        isAxiosError: true,
+        response: { status: 404, data: "404 page not found" },
+      });
+    },
+    put: async (url, body) => {
+      assert.equal(url, "/barcodes/1");
+      assert.deepEqual(body, { number: "A", route: null });
+      return { success: true, data: { id: 1, ...body } };
+    },
+  }, {});
+  await fallback.updateBarcode(1, { number: "A", route: null }, existing);
+
+  const missingBarcode = Object.assign(new Error("Barcode not found"), {
+    isAxiosError: true,
+    response: {
+      status: 404,
+      data: { message: "BARCODE_NOT_FOUND", error: "BARCODE_NOT_FOUND. Suggested solution: Select an existing barcode." },
+    },
+  });
+  const api = loadFeature(feature, {
+    delete: async () => { throw missingBarcode; },
+    put: async () => assert.fail("Missing barcode must not retry"),
+  }, {});
+  await assert.rejects(api.updateBarcode(1, { number: "A", route: null }, existing), missingBarcode);
 });
 
 for (const route of [null, undefined]) {

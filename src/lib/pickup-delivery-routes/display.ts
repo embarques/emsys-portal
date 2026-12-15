@@ -56,11 +56,13 @@ export function formatActiveRouteContainerLabel(
 
 /** RD trip identity combines the per-container sequence with the container number. */
 export function formatActiveRouteTripLabel(
-  record: Pick<ActiveRoute, "routeType" | "tripNumber" | "container"> | null | undefined,
+  record: Pick<ActiveRoute, "routeType" | "deliveryNumber" | "tripNumber" | "container"> | null | undefined,
   emptyValue = "—",
 ): string {
   if (record?.routeType !== "delivery") return emptyValue;
-  const tripNumber = record?.tripNumber;
+  const deliveryNumber = record.deliveryNumber?.trim();
+  if (deliveryNumber) return deliveryNumber;
+  const tripNumber = record.tripNumber;
   const container = record?.container?.name?.trim();
   if (tripNumber == null || !Number.isInteger(tripNumber) || tripNumber <= 0 || !container) {
     return emptyValue;
@@ -111,7 +113,7 @@ export function formatActiveRouteScheduleLabel(
 
 /**
  * Human-readable pickup/delivery route reference. Prefers the API-generated
- * name (`YYYY-MM-DD_Vehicle_Supervisor+Employee+…`); records without one fall
+ * name (date and crew for delivery routes); records without one fall
  * back to schedule · employees · container.
  * Used in assignment pickers, order route columns, and feedback toasts.
  */
@@ -236,6 +238,8 @@ export function activeRouteMatchesSearch(
         return String(record.name ?? "");
       case "date":
         return record.date;
+      case "deliveryNumber":
+        return formatActiveRouteTripLabel(record, "");
       case "employees.name":
         return record.employees.map((employee) => employee.name).join(" ");
       case "driver.name":

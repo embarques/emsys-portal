@@ -195,6 +195,7 @@
     "arrivalDateRange": "Rango de llegada",
     "scanDate": "Último escaneo",
     "rate": "Tasa de cambio",
+    "deliveryNumber": "Número de conduce",
     "tripNumber": "Número de viaje",
     "vehicleId": "ID de vehículo",
     "vin": "VIN",

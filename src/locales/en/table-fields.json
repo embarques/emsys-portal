@@ -195,6 +195,7 @@
     "arrivalDateRange": "Arrival range",
     "scanDate": "Last scan",
     "rate": "Exchange rate",
+    "deliveryNumber": "Delivery number",
     "tripNumber": "Trip number",
     "vehicleId": "Vehicle ID",
     "vin": "VIN",

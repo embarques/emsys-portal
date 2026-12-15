@@ -230,7 +230,7 @@ test("mobile layout contains overflow and read-only users cannot mutate document
 test("Documents shortcut opens the invoice documents view and is disabled for multiple selection", async () => {
   const page = await fixture();
   try {
-    const button = page.getByRole("button", { name: "Documents", exact: true });
+    const button = page.getByRole("button", { name: "Manage documents", exact: true });
     await button.click();
     assert.equal(
       await page.evaluate(() => window.openedDocumentsView),
@@ -243,7 +243,7 @@ test("Documents shortcut opens the invoice documents view and is disabled for mu
   try {
     assert.equal(
       await multiple
-        .getByRole("button", { name: "Documents", exact: true })
+        .getByRole("button", { name: "Manage documents", exact: true })
         .isDisabled(),
       true,
     );
@@ -253,7 +253,7 @@ test("Documents shortcut opens the invoice documents view and is disabled for mu
   const mobile = await fixture(390);
   try {
     await mobile
-      .getByRole("button", { name: "Documents", exact: true })
+      .getByRole("button", { name: "Manage documents", exact: true })
       .click();
     assert.equal(
       await mobile.evaluate(() => window.openedDocumentsView),

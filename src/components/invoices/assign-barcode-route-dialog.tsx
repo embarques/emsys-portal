@@ -137,7 +137,7 @@ export function AssignBarcodeRouteDialog({
       : routeId;
 
     const needsUpdate = barcodes.filter(
-      (barcode) => (barcode.currentRouteName ?? "").trim() !== routeName.trim(),
+      (barcode) => barcode.currentRouteId !== routeId || !barcode.deliveryReady,
     );
 
     if (needsUpdate.length === 0) {

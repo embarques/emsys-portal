@@ -162,7 +162,7 @@ export function InvoiceDocumentList({
           </li>
         ))}
       </ul>
-      <div className={cn("hidden sm:block", compactTableShellClassName)}>
+      <div className={cn(compactTableShellClassName, "hidden sm:block")}>
         <CompactTableScroll aria-label={t("invoices.documents.title")}>
           <table className={compactTableClassName}>
             <thead>

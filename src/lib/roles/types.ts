@@ -117,6 +117,20 @@ export function roleToFormValues(role: Role): RoleFormValues {
   };
 }
 
+/** Prefill for create-from-duplicate; clears identity/audit fields. */
+export function roleToDuplicateFormValues(role: Role, name: string): RoleFormValues {
+  return {
+    roleId: "",
+    name,
+    active: role.active,
+    permissions: role.permissions.map((permission) => ({
+      id: permission.id,
+      value: permission.value,
+    })),
+    createdBy: DEFAULT_CREATED_BY,
+  };
+}
+
 export function areRoleFormValuesEquivalent(
   left: RoleFormValues,
   right: RoleFormValues,

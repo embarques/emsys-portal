@@ -1,5 +1,6 @@
 import { createSlice, current, type PayloadAction } from "@reduxjs/toolkit";
 
+import { isComplaintsEnabled } from "@/lib/complaints/feature";
 import {
   WORKSPACE_TABS_STORAGE_KEY,
   type PersistedWorkspaceTabs,
@@ -8,6 +9,7 @@ import {
   type WorkspaceTabsState,
 } from "@/lib/layout/workspace-tab-types";
 import { getMaxWorkspaceTabs } from "@/lib/layout/workspace-tab-limits";
+import { pathnameFromHref } from "@/lib/layout/workspace-tab-url";
 import { isSameInvoiceAppointmentPrefill } from "@/lib/invoices/appointment-invoice-prefill";
 import {
   normalizeWorkspaceTabColor,
@@ -49,6 +51,7 @@ function dedupeTabs(tabs: WorkspaceTab[]): WorkspaceTab[] {
   for (const tab of tabs) {
     // Retired label-manager tabs cannot be restored after moving operations to Barcodes.
     if (tab.form?.feature === "invoice-item-staging") continue;
+    if (!isComplaintsEnabled() && pathnameFromHref(tab.href) === "/complaints") continue;
     if (seen.has(tab.id)) continue;
     seen.add(tab.id);
     unique.push(tab);
@@ -365,6 +368,7 @@ export function findFormTab(
   invoicePrefill?: WorkspaceTabForm["invoicePrefill"],
   transactionEntryType?: string,
   transactionTabGroup?: string,
+  duplicateFromRoleId?: string,
 ): WorkspaceTab | undefined {
   return tabs.find(
     (tab) =>
@@ -380,6 +384,8 @@ export function findFormTab(
       Boolean(tab.form.closeOnSave) === Boolean(closeOnSave) &&
       // Each appointment + receiver gets its own invoice add form.
       isSameInvoiceAppointmentPrefill(tab.form.invoicePrefill, invoicePrefill) &&
+      // Blank role add vs duplicate-from-source stay distinct tabs.
+      (tab.form.duplicateFromRoleId ?? undefined) === (duplicateFromRoleId ?? undefined) &&
       (mode === "add"
         ? !entityId || tab.form.entityId === entityId
         : tab.form.entityId === entityId),

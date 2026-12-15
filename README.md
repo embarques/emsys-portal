@@ -103,7 +103,16 @@ Run `npm run test:unit` for unit tests and `npm run test:browser` for all local 
 
 Set `EMSYS_API_BASE_URL`, `EMSYS_COMPANY_ID`, and a temporary `EMSYS_TOKEN` for an approved disposable environment before running these commands.
 
-- Run `npm run simulate:logistics -- --require-delivery` to require shared-trip assignment and completion of one label. The run verifies the delivered invoice and catalog rows, the untouched sibling, and removal of its disposable resources.
+- Run `npm run simulate:logistics -- --require-delivery` to require shared-trip assignment and completion of one label. The run verifies the delivered invoice and catalog rows and the untouched sibling. Cleanup deletes unrelated fixtures and verifies that the protected shared delivery and the records it references remain readable. These retained records belong in the disposable tenant.
+- To verify barcode unassignment alone, use a loopback API backed by a disposable test company and an existing assignable RD delivery route. Set `EMSYS_TOKEN` for a fixture operator with route view, labels create/view/update/delete, and direct-edit permission. Set `EMSYS_BARCODE_ROUTE_DENIED_TOKEN` for a different fixture operator who can view the barcode but lacks labels update or direct-edit permission. The run checks 403 and unchanged assignment for the restricted operator, checks a successful clear and fresh readback for both methods, then verifies fixture cleanup.
+
+  ```bash
+  npm run simulate:logistics -- --verify-barcode-unassign --bearer \
+    --base-url http://127.0.0.1:8080/v1 --company '<fixture-company-id>' \
+    --daily-route-id '<fixture-daily-route-id>'
+  ```
+
+  Run the focused Portal permission fixture with `node --test tests/browser/barcode-route-unassign.test.mjs`.
 - Run `npm run simulate:accounting -- --seed-closeout-receipt` while the test branch has an open closeout. It prints the receipt ID and leaves that fixture outstanding. After the branch's business date advances, open the next day's closeout through Daily Income to close the prior one. Run `npm run simulate:accounting -- --closed-receipt <id>` to require clearance and replay against the saved receipt. It checks the queue, invoice balance, closed status, and exact settlement totals while preserving the entry-day totals. Cleanup reverses the receipt and voids the seeded invoice while retaining their audit links.
 
 ## Playwright integration tests

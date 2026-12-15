@@ -307,6 +307,10 @@
         "label": "Status",
         "placeholder": "Select status…"
       },
+      "deliveryNumber": {
+        "label": "Delivery number",
+        "placeholder": "Enter delivery number…"
+      },
       "tripNumber": {
         "label": "Trip number",
         "placeholder": "Enter trip number…"

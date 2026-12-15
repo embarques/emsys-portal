@@ -48,7 +48,6 @@ export type Employee = ApiTableRecord & {
   totalPaymentReceived: number;
   loanAmountOwed: number;
   loanBalanceUpdated: string;
-  cost: number;
 };
 
 export type EmployeeFormValues = {
@@ -64,7 +63,6 @@ export type EmployeeFormValues = {
   endDate: string;
   branch: EmployeeBranch;
   address: EmployeeAddress;
-  cost: number;
   loanAmountOwed: number;
   loanBalanceUpdated: string;
   totalLoanGiven: number;
@@ -348,7 +346,6 @@ export function createEmptyEmployeeForm(): EmployeeFormValues {
     address: createEmptyEmployeeAddress("US"),
     phones: createDefaultRecordPhones(),
     email: "",
-    cost: 0,
     loanAmountOwed: 0,
     loanBalanceUpdated: "",
     totalLoanGiven: 0,
@@ -393,7 +390,6 @@ export function employeeToFormValues(employee: Employee): EmployeeFormValues {
     address: { ...employee.address },
     phones: employee.phones.map((phone) => ({ ...phone })),
     email: employee.email,
-    cost: employee.cost,
     loanAmountOwed: employee.loanAmountOwed,
     loanBalanceUpdated: employee.loanBalanceUpdated,
     totalLoanGiven: employee.totalLoanGiven,

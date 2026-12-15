@@ -87,6 +87,7 @@ type ApiVehicleRoute = {
   name?: string;
   routeType?: string;
   tripNumber?: number | string | null;
+  deliveryNumber?: string | null;
   active?: boolean;
   date?: string;
   branch?: ApiBranchRef | null;
@@ -257,6 +258,7 @@ export function normalizeApiVehicleRoute(raw: unknown): ActiveRoute | null {
     id,
     name: String(item.name ?? "").trim(),
     routeType,
+    deliveryNumber: item.deliveryNumber?.trim() || undefined,
     tripNumber: Number.isSafeInteger(tripNumber) && tripNumber > 0 ? tripNumber : undefined,
     container,
     date: dateRaw.includes("T") ? dateRaw.slice(0, 10) : dateRaw,
@@ -390,7 +392,9 @@ function buildVehicleRouteSearchBody(params: ActiveRouteListParams) {
     }] : []),
     ...buildResourceSearchFilterGroups({
       search: params.search,
-      barOrSearchFields: VEHICLE_ROUTE_BAR_OR_SEARCH_FIELDS,
+      barOrSearchFields: params.routeType === "pickup"
+        ? VEHICLE_ROUTE_BAR_OR_SEARCH_FIELDS
+        : [...VEHICLE_ROUTE_BAR_OR_SEARCH_FIELDS, "deliveryNumber"],
       filterRows: params.filterRows,
       tableFilterFields,
       expandNode: expandActiveRouteFilterNode,

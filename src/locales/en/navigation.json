@@ -31,7 +31,7 @@
     "inventoryReceipts": "Receipts",
     "inventoryDispatches": "Dispatches",
     "inventorySuppliers": "Suppliers",
-    "items": "Items",
+    "items": "Invoice items",
     "containers": "Containers",
     "complaints": "Complaints",
     "routeManager": "Route crews",

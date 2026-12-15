@@ -99,7 +99,7 @@ test("invoice footer groups payment, surcharge, and discount actions", async () 
     assert.equal(await surcharge.count(), 1);
     assert.equal(await discount.count(), 1);
     const positions = await Promise.all([payment, surcharge, discount].map((item) => item.evaluate((node) => [...node.parentElement.children].indexOf(node))));
-    assert.deepEqual(positions, [4, 5, 6]);
+    assert.deepEqual(positions, [positions[0], positions[0] + 1, positions[0] + 2]);
     await surcharge.click();
     assert.equal(await page.getByLabel("Selected financial action").innerText(), "SURCHARGE");
   } finally { await page.close(); }
@@ -117,9 +117,9 @@ test("a fully pending receipt keeps the invoice open until it posts", async () =
   } finally { await page.close(); }
 });
 
-for (const [status, balance] of [["OPEN", 300], ["CLOSED", 0]]) {
-  test(`legacy ${status} invoice uses stored balance and omits pending row`, async () => {
-    const page = await fixture({ paidStatus: status, balance, paymentSummary: undefined });
+for (const [status, payment, balance] of [["OPEN", 700, 300], ["CLOSED", 1000, 0]]) {
+  test(`legacy ${status} invoice derives its outstanding balance and omits pending clearance`, async () => {
+    const page = await fixture({ paidStatus: status, payment, balance: 700 });
     try {
       assert.equal(await rowValue(page, "Outstanding Balance").innerText(), `$${balance}.00`);
       assert.equal(await page.getByText("Payments pending clearance", { exact: true }).count(), 0);

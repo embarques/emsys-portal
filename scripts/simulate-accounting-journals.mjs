@@ -18,9 +18,8 @@
  * balance when available (easier than inventing a full fixture branch).
  *
  * Usage:
- *   EMSYS_TOKEN='<jwt>' npm run simulate:accounting
- *   EMSYS_TOKEN='<jwt>' node scripts/simulate-accounting-journals.mjs \
- *     --base-url https://api.embarqueros.com/scalar-api/v1
+ *   EMSYS_TOKEN='<test-jwt>' EMSYS_COMPANY_ID='<test-company-id>' \
+ *     EMSYS_API_BASE_URL='http://localhost:8080/v1' npm run simulate:accounting
  *
  * Options:
  *   --company <id>  --base-url <url>  --bearer
@@ -34,7 +33,7 @@
 
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import { createApiSuite } from "./lib/api-suite.mjs";
+import { createApiSuite, DEFAULT_BASE_URL } from "./lib/api-suite.mjs";
 
 const ALL_TYPES = [
   "PAYMENT",
@@ -46,9 +45,13 @@ const ALL_TYPES = [
   "INITIAL-PAYMENT",
 ];
 
+const closedReceiptFixturePattern = /^MOCK ACCT (\d+) priority closed-period receipt$/;
+
 const suite = createApiSuite({
   title: "Accounting journals simulator (create / clear / reverse)",
-  usage: `  --keep                Keep created journals (default: reverse them)
+  usage: `  Set an explicit test API URL and company with --base-url and --company
+  or EMSYS_API_BASE_URL and EMSYS_COMPANY_ID.
+  --keep                Keep created journals (default: reverse them)
   --skip-clear          Skip bank clearance
   --skip-reconcile      Skip reconciliation
   --skip-after-closeout Skip closed-period clearance priority case
@@ -68,6 +71,24 @@ const suite = createApiSuite({
     only: { env: "EMSYS_SIM_ONLY", flag: "--only", takesValue: true },
   },
 });
+
+const argv = process.argv.slice(2);
+const hasExplicitBaseUrl = argv.includes("--base-url") || Boolean(process.env.EMSYS_API_BASE_URL?.trim());
+const hasExplicitCompany = argv.includes("--company") || Boolean(process.env.EMSYS_COMPANY_ID?.trim());
+const apiUrl = URL.canParse(suite.opts.baseUrl) ? new URL(suite.opts.baseUrl) : null;
+const productionHost = new URL(DEFAULT_BASE_URL).hostname;
+if (!hasExplicitBaseUrl || !hasExplicitCompany || !suite.opts.companyId || !apiUrl ||
+    !["http:", "https:"].includes(apiUrl.protocol) ||
+    apiUrl.username || apiUrl.password || apiUrl.search || apiUrl.hash ||
+    apiUrl.hostname.replace(/\.$/, "") === productionHost) {
+  console.error("Specify the API URL and company ID of an isolated test environment. The public EMSYS host, including its Scalar preview, uses real tenant data.");
+  process.exit(1);
+}
+
+if (argv.includes("--closed-receipt") && !suite.opts.closedReceipt) {
+  console.error("--closed-receipt requires the ID of a seeded fixture receipt.");
+  process.exit(1);
+}
 
 const amount = Math.max(0.01, Number(suite.opts.amount || 1.01) || 1.01);
 const only = String(suite.opts.only || "")
@@ -740,7 +761,7 @@ if (!suite.opts.skipAfterCloseout && !suite.opts.skipClear) {
         ],
       }),
     ).find((row) => row.transactionType === "PAYMENT" && isBankMethod(row.paymentMethod?.name) &&
-      (row.invoice?.id || row.invoiceId) && /priority closed-period receipt$/.test(row.description ?? ""));
+      (row.invoice?.id || row.invoiceId) && closedReceiptFixturePattern.test(row.description ?? ""));
     if (pending) {
       attempted = true;
       await verifyClosedReceipt(pending, statement.id);
@@ -759,6 +780,11 @@ async function verifyClosedReceipt(receipt, closeoutId) {
   const journalPath = `/journals/${receipt.id}`;
   const summaryPath = `${statementPath}/summary-total`;
   const label = "priority clearance after closeout";
+  const fixtureStamp = closedReceiptFixturePattern.exec(receipt.description ?? "")?.[1];
+  if (!fixtureStamp || !invoiceId) {
+    fail(label, 0, "Select a receipt created by --seed-closeout-receipt.");
+    return;
+  }
   const pendingReceipt = () => request("POST", "/journals/search?page=1&limit=1", {
     filters: [
       { field: "id", operator: "eq", value: receipt.id },
@@ -772,6 +798,11 @@ async function verifyClosedReceipt(receipt, closeoutId) {
     invoiceId ? getInvoice(invoiceId) : null,
     pendingReceipt(),
   ]);
+  if (invoice?.number !== `MOCK-CLOSEOUT-${fixtureStamp}`) {
+    fail(label, 0, "The receipt must reference the invoice created by the same seed run.");
+    return;
+  }
+
   const summary = beforeSummary.json?.data;
   if (!ok(statement) || String(statement.json?.data?.status).toUpperCase() !== "CLOSED" ||
     Number(statement.json?.data?.branch?.id) !== branchId ||
@@ -827,8 +858,7 @@ async function verifyClosedReceipt(receipt, closeoutId) {
         `Expected a CLOSED period, CLEARED receipt, payment=${expectedPayment}, balance=${expectedBalance}, unchanged registered totals and settlement ${JSON.stringify(expectedSettlement)}.`);
     }
   }
-  const marker = /^MOCK ACCT (\d+) priority closed-period receipt$/.exec(receipt.description ?? "")?.[1];
-  if (verified && !suite.opts.keep && marker && invoice.number === `MOCK-CLOSEOUT-${marker}`) {
+  if (verified && !suite.opts.keep) {
     const reversed = await reverseJournal(receipt.id, `${tag} cleanup closed-period receipt`);
     if (check(`cleanup reverse receipt ${receipt.id}`, reversed) && await verifyInactiveJournal(receipt.id)) {
       await voidFixtureInvoice(invoiceId, receipt.id);
