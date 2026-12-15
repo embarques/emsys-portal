@@ -57,7 +57,8 @@ export function formatBarcodeTripNumber(
     return t("common.empty.dash");
   }
 
-  const sequence = String(Math.trunc(tripNumber)).padStart(2, "0");
+  // Match API FormatDeliveryNumber: `{tripNumber}-{container}` with no zero-padding.
+  const sequence = String(Math.trunc(tripNumber));
   const containerName = container?.name?.trim();
   return containerName ? `${sequence}-${containerName}` : sequence;
 }

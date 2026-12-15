@@ -177,7 +177,10 @@ function toAssignRouteBarcode(barcode: Barcode) {
       (barcode.id > 0 ? String(barcode.id) : undefined),
     catalogId: barcode.id > 0 ? barcode.id : undefined,
     invoiceId: barcode.invoiceId,
-    currentRouteName: barcode.route?.name,
+    currentRouteId: barcode.route?.id,
+    // Warehouse statuses can Deliver without a trip; route assign no-op only when
+    // the piece is already CONDUCE with numeric delivery membership on this route.
+    deliveryReady: canStartBarcodeDelivery(barcode) && !isWarehouseDeliverableStatus(barcode.status),
   };
 }
 
@@ -215,7 +218,7 @@ export function BarcodesWorkspace() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const { page, setPage, pageSize, pageLimit, changePageSize, rememberTotal } = useTablePageSize();
   const { sort, onSortChange } = useTableSort(DEFAULT_BARCODE_DIRECTORY_SORT, () => setPage(1));
-  const [viewBarcode, setViewBarcode] = useState<Barcode | null>(null);
+  const [viewedBarcode, setViewBarcode] = useState<Barcode | null>(null);
   const [viewInvoiceId, setViewInvoiceId] = useState<string | null>(null);
   const [viewInvoiceNumberHint, setViewInvoiceNumberHint] = useState("");
   const [deleteInvoiceTarget, setDeleteInvoiceTarget] = useState<Invoice | null>(null);
@@ -263,6 +266,11 @@ export function BarcodesWorkspace() {
   );
 
   const barcodes = useResolvedPaginatedItems(data?.items, data?.total, isFetching);
+  // Keep the open view sheet on the live list row so delivery-ready updates after assign.
+  const viewedBarcodeKey = viewedBarcode ? barcodeSelectionKey(viewedBarcode) : null;
+  const viewBarcode = viewedBarcodeKey
+    ? barcodes.find((barcode) => barcodeSelectionKey(barcode) === viewedBarcodeKey) ?? viewedBarcode
+    : null;
   const totalBarcodes = data?.total ?? 0;
   rememberTotal(totalBarcodes);
   const totalPages = Math.max(1, Math.ceil(totalBarcodes / pageLimit));

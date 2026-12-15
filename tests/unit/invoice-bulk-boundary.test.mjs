@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {createPortalLoader} from "../../scripts/lib/portal-modules.mjs";
 
-function fixture() {
+function fixture(deliveryId) {
   const calls = [];
   const load = createPortalLoader({apiClient: {
     get: async (path, config) => { calls.push({method: "GET", path, config}); return {data: {businessDate: "2026-11-12", timezone: "America/New_York", serverTime: "2026-11-12T18:00:00Z", nextMidnight: "2026-11-13T05:00:00Z"}}; },
@@ -13,7 +13,7 @@ function fixture() {
         data: {
           route: {id: "route-1"},
           assignedCount: body.barcodeIds.length,
-          trips: [{tripNumber: 3, assignedCount: body.barcodeIds.length}],
+          trips: [{tripNumber: 3, deliveryId, assignedCount: body.barcodeIds.length}],
         },
       };
     },
@@ -40,6 +40,14 @@ test("200 invoice pieces use numeric IDs, one scoped clock read and one bulk mut
   assert.equal(calls[0].config.params.branchId, 2);
   assert.equal(calls[1].path, "/invoices/item/barcode/route/route-1");
   assert.deepEqual(calls[1].body, {barcodeIds: ids.map(Number)});
+});
+
+test("bulk assignments use trips[].deliveryId without a follow-up lookup", async () => {
+  const {api, calls} = fixture(71);
+  const result = await api.assignInvoiceItemBarcodesToRoute("route-1", [1], "2026-11-12", 2);
+  assert.equal(result.deliveryReady, true);
+  assert.equal(result.tripNumber, 3);
+  assert.deepEqual(calls.map(call => call.method), ["GET", "PUT"]);
 });
 
 test("invoice deletion requires the captured revision and propagates attached-document conflicts without retry", async () => {

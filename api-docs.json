@@ -5763,6 +5763,10 @@
               "$ref": "#/components/schemas/invoice.BarcodeRouteTripAssignment"
             },
             "type": "array"
+          },
+          "deliveryId": {
+            "type": "integer",
+            "description": "Shared numeric delivery id when assignment joined/created one delivery for the destination route."
           }
         },
         "type": "object"
@@ -5777,6 +5781,10 @@
           },
           "tripNumber": {
             "type": "integer"
+          },
+          "deliveryId": {
+            "type": "integer",
+            "description": "Numeric delivery id for this trip assignment."
           }
         },
         "type": "object"
@@ -10248,6 +10256,11 @@
           },
           "date": {
             "type": "string"
+          },
+          "deliveryNumber": {
+            "type": "string",
+            "readOnly": true,
+            "description": "Read-only conduce identity from tripNumber + container designation (FormatDeliveryNumber)."
           },
           "driver": {
             "$ref": "#/components/schemas/route.EmployeeRef"
@@ -45585,7 +45598,7 @@
     },
     "/vehicle-routes/search": {
       "post": {
-        "description": "Accepted filter fields: active, branch.code, branch.id, branch.name, container.id, container.number, date, employees.id, employees.name, employees.role, employees.roles, id, name, rate, routeType, tripNumber, vehicle.id, vehicle.name.\nAdvanced search for vehicle routes with nested AND/OR filter groups in the request body.",
+        "description": "Accepted filter fields: active, branch.code, branch.id, branch.name, container.id, container.number, date, deliveryNumber, employees.id, employees.name, employees.role, employees.roles, id, name, rate, routeType, tripNumber, vehicle.id, vehicle.name.\nAccepted sort fields: active, branch.code, branch.id, branch.name, container.id, container.number, date, deliveryNumber, employees.id, employees.name, employees.role, employees.roles, id, name, rate, routeType, tripNumber, vehicle.id, vehicle.name.\nAdvanced search for vehicle routes with nested AND/OR filter groups in the request body.",
         "parameters": [
           {
             "description": "1-based page number",

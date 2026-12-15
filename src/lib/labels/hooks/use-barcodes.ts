@@ -73,11 +73,11 @@ export function useAssignBarcodesToRoute() {
       }
       return assignInvoiceItemBarcodesToRoute(routeId, barcodeIds ?? [], routeDate, branchId);
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.invoices.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.barcodes.all });
+    onSettled: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.invoices.all }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.barcodes.all }),
       // Deliver list/wizard keys depend on route + numeric delivery membership.
-      queryClient.invalidateQueries({ queryKey: queryKeys.deliveries.all });
-    },
+      queryClient.invalidateQueries({ queryKey: queryKeys.deliveries.all }),
+    ]),
   });
 }

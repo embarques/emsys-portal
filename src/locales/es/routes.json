@@ -307,6 +307,10 @@
         "label": "Estado",
         "placeholder": "Seleccione el estado…"
       },
+      "deliveryNumber": {
+        "label": "Número de conduce",
+        "placeholder": "Ingrese el número de conduce…"
+      },
       "tripNumber": {
         "label": "Número de viaje",
         "placeholder": "Ingrese el número de viaje…"
