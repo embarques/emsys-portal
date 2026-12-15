@@ -23,6 +23,9 @@ const nextConfig = {
 
   async redirects() {
     return [
+      ...(process.env.NEXT_PUBLIC_COMPLAINTS_ENABLED === 'true'
+        ? []
+        : [{ source: '/complaints', destination: '/', permanent: false }]),
       {
         source: '/orders',
         destination: '/appointments',

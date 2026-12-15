@@ -18,6 +18,7 @@ import {
   uploadComplaintDocument,
   complaintsForEntityFilters,
 } from "@/lib/complaints/api/complaints-api";
+import { isComplaintsEnabled } from "@/lib/complaints/feature";
 import type {
   Complaint,
   ComplaintAssignRequest,
@@ -33,7 +34,12 @@ import { useAppSelector } from "@/lib/store/hooks";
 export function useComplaintsQueryEnabled() {
   const { loading, roleLoading, companyId } = useAuth();
   const { idToken, companyId: transportCompanyId } = useAppSelector((state) => state.auth);
-  return !loading && !roleLoading && Boolean(idToken && companyId && companyId === transportCompanyId);
+  return (
+    isComplaintsEnabled()
+    && !loading
+    && !roleLoading
+    && Boolean(idToken && companyId && companyId === transportCompanyId)
+  );
 }
 
 export function useComplaintAccess() {

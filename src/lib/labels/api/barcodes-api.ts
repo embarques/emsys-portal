@@ -1097,8 +1097,13 @@ export type AssignBarcodeToRouteTarget = {
   packageSequence?: number;
   /** Required for invoice-embedded fallback when the number is not in `/barcodes`. */
   invoiceId?: string;
-  /** Current route label on the staged barcode, used to skip no-op assigns. */
-  currentRouteName?: string;
+  /** Current daily-route ObjectID; used with deliveryReady to skip no-op assigns. */
+  currentRouteId?: string;
+  /**
+   * True when the piece already has numeric delivery membership for Deliver
+   * (`delivery.id`). Combined with currentRouteId for no-op detection.
+   */
+  deliveryReady?: boolean;
 };
 
 function coerceUint32Ids(values: Array<string | number>): number[] {

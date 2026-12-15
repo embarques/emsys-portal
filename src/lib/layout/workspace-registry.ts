@@ -44,6 +44,7 @@ import { UserActivitiesWorkspace } from "@/components/user-activities/user-activ
 import { UsersWorkspace } from "@/components/users/users-workspace";
 import { VehiclesWorkspace } from "@/components/vehicles/vehicles-workspace";
 import { accountingClearingNavigationItems, barcodeNavigationItems, employeeNavigationItems, invoiceNavigationItems, navigation, routeNavigationItems, topNavigationItems } from "@/config/navigation";
+import { isComplaintsEnabled } from "@/lib/complaints/feature";
 import { isInventoryEnabled } from "@/lib/inventory/feature";
 import type { WorkspaceTab } from "@/lib/layout/workspace-tab-types";
 import { findNavigationItemByHref, flattenAllNavigationItems } from "@/lib/navigation/nav-utils";
@@ -77,7 +78,7 @@ export const workspaceRegistry: Record<string, ComponentType> = {
   "/label-updater": LabelUpdaterWorkspace,
   "/items": ItemsWorkspace,
   "/containers": ContainersWorkspace,
-  "/complaints": ComplaintsWorkspace,
+  ...(isComplaintsEnabled() ? { "/complaints": ComplaintsWorkspace } : {}),
   "/routes": RouteManagerWorkspace,
   "/daily-routes": DailyRoutesWorkspace,
   "/deliveries": DeliveriesWorkspace,

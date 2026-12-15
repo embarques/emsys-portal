@@ -129,6 +129,13 @@ const DELIVERY_ONLY_ACTIVE_ROUTE_TABLE_FILTER_FIELDS: TableFilterFieldDefinition
     placeholder: "Enter container id…",
   },
   {
+    field: "deliveryNumber",
+    label: "Delivery number",
+    operators: [...TEXT_OPERATORS],
+    valueType: "text",
+    placeholder: "Enter delivery number…",
+  },
+  {
     field: "tripNumber",
     label: "Trip number",
     operators: [...NUMERIC_OPERATORS],

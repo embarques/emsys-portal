@@ -4,6 +4,7 @@ import { useMemo } from "react";
 
 import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { PERMISSIONS } from "@/lib/auth/permissions";
+import { isComplaintsEnabled } from "@/lib/complaints/feature";
 import { useComplaintNotifications } from "@/lib/complaints/hooks/use-complaints";
 import type { ComplaintNotification } from "@/lib/complaints/types";
 import {
@@ -61,7 +62,9 @@ export function useTopbarNotifications(options: { enabled?: boolean } = {}) {
     enabled: enabled && canViewActivities,
   });
   const vehicleCompliance = useVehicleComplianceDue({ enabled });
-  const complaintsQuery = useComplaintNotifications(enabled);
+  const complaintNotificationsEnabled = enabled && isComplaintsEnabled();
+  const complaintsQuery = useComplaintNotifications(complaintNotificationsEnabled);
+  const complaints = complaintNotificationsEnabled ? complaintsQuery.data : undefined;
 
   const items = useMemo(() => {
     const next: NotificationItem[] = [];
@@ -77,7 +80,7 @@ export function useTopbarNotifications(options: { enabled?: boolean } = {}) {
       });
     }
 
-    for (const complaint of complaintsQuery.data ?? []) {
+    for (const complaint of complaints ?? []) {
       next.push({
         id: notificationComplaintId(complaint.id),
         kind: "complaint",
@@ -104,11 +107,13 @@ export function useTopbarNotifications(options: { enabled?: boolean } = {}) {
     }
 
     return next;
-  }, [activitiesQuery.data?.items, complaintsQuery.data, enabled, vehicleCompliance.companyId, vehicleCompliance.items, vehicleCompliance.today, vehicleCompliance.updatedAt]);
+  }, [activitiesQuery.data?.items, complaints, enabled, vehicleCompliance.companyId, vehicleCompliance.items, vehicleCompliance.today, vehicleCompliance.updatedAt]);
 
   return {
     items,
-    isLoading: (canViewActivities && activitiesQuery.isLoading) || complaintsQuery.isLoading,
+    isLoading:
+      (canViewActivities && activitiesQuery.isLoading)
+      || (complaintNotificationsEnabled && complaintsQuery.isLoading),
     canViewActivities,
   };
 }

@@ -639,6 +639,8 @@ That aggregation:
 
 ### Complaints
 
+Hidden portal-wide unless `NEXT_PUBLIC_COMPLAINTS_ENABLED=true` (sidebar, `/complaints`, related sections on appointment / employee / daily-route views, topbar complaint notifications, and unresolved sidebar badge). Code and API permissions remain in place for when the flag is turned on.
+
 Portal route: `/complaints` (operations sidebar band with Reports, Inventory and Containers). Staff log customer complaints taken by phone: caller, category, optional severity, subject, description, category-specific details from `GET /complaint-categories`, and at least one target (a directory employee, or a typed appointment / order / invoice / other reference). The API assigns the `C-YYYY-NNNNN` number.
 
 **Business complaint types.** Every complaint is about one of three things: an **appointment** (employee behavior, prices, etc.), a **barcode item delivery** (pieces of an invoice: employee, damage, lost), or the company in **general** (employee behavior, overall service). Target workflow: choose the type; for appointments search the sender then pick the appointment; for deliveries search the invoice (optionally the barcodes); add zero or more employees; attach customer photos/videos as proof; then work the case through its status, a case history of everything done, and a written solution. The API still serves its generic built-in categories (appointment, delivery, billing, customer service, progress, quality, general, other) and lacks media upload, full history and an editable solution; the requested changes are B17–B19 in `docs/backend-handoffs/complaints.md`. The portal keeps the current model until they ship.

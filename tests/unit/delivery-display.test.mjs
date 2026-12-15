@@ -35,7 +35,7 @@ function loadComponent(relative){
   "@/components/deliveries/deliver-dialog":{DeliverDialog:()=>null},
   "@/components/deliveries/delivery-view-sheet":{DeliveryViewSheet:()=>null},
   "@/components/invoices/invoice-print-signatures-dialog":{InvoicePrintSignaturesDialog:()=>null},
-  "@/lib/barcodes/display":{formatBarcodeDeliveryRoute:(route)=>route?.name||"—",formatBarcodeTripNumber:(trip,container)=>trip&&container?.name?`${String(trip).padStart(2,"0")}-${container.name}`:"—"},
+  "@/lib/barcodes/display":{formatBarcodeDeliveryRoute:(route)=>route?.name||"—",formatBarcodeTripNumber:(trip,container)=>trip&&container?.name?`${Math.trunc(trip)}-${container.name}`:"—"},
  };
  function load(filename){
   if(cache.has(filename))return cache.get(filename).exports;
@@ -68,8 +68,8 @@ test("desktop and mobile delivery rows show the business invoice number and omit
  assert.match(html,/deliveries\.columns\.route/);
  assert.ok(tableCells(html).includes("2026-12-02_Truck 1_Supervisor"));
  assert.match(html,/<dd[^>]*>2026-12-02_Truck 1_Supervisor<\/dd>/);
- assert.ok(tableCells(html).includes("01-64-26"));
- assert.match(html,/<dd[^>]*>01-64-26<\/dd>/);
+ assert.ok(tableCells(html).includes("1-64-26"));
+ assert.match(html,/<dd[^>]*>1-64-26<\/dd>/);
  assert.doesNotMatch(html,/CONDUCE|>Status</);
  assert.doesNotMatch(html,new RegExp(invoiceId));
 });

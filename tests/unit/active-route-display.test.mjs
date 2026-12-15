@@ -106,9 +106,9 @@ test("assignment options put recent dates first and append trip identity to deli
     options.map((option) => option.value),
     ["newer-delivery", "pickup", "older-delivery"],
   );
-  assert.equal(options[0].label, "2026-11-16_Truck 1_Basilio · 02-71-26");
+  assert.equal(options[0].label, "2026-11-16_Truck 1_Basilio · 2-71-26");
   assert.equal(options[1].label, "2026-11-15_Truck 1_Basilio");
-  assert.equal(options[2].label, "2026-11-14_Truck 1_Basilio · 02-70-26");
+  assert.equal(options[2].label, "2026-11-14_Truck 1_Basilio · 2-70-26");
 });
 
 test("daily route table defaults sort by date descending on every server page and preserve explicit header sorting", async () => {
@@ -141,8 +141,8 @@ test("delivery daily routes keep the generated schedule name separate from trip 
   assert.equal(formatActiveRouteRowLabel(delivery), "2026-10-22_Truck 1_Basilio");
   assert.equal(formatActiveRouteReferenceLabel(delivery), "2026-10-22_Truck 1_Basilio");
   assert.equal(formatActiveRouteAssignmentLabel(delivery), "2026-10-22_Truck 1_Basilio");
-  assert.equal(formatActiveRouteTripLabel(delivery), "02-70-26");
-  assert.match(buildActiveRouteAssignmentOptions([delivery])[0].label, /2026-10-22_Truck 1_Basilio · 02-70-26/);
+  assert.equal(formatActiveRouteTripLabel(delivery), "2-70-26");
+  assert.match(buildActiveRouteAssignmentOptions([delivery])[0].label, /2026-10-22_Truck 1_Basilio · 2-70-26/);
 });
 
 test("vehicle-route normalization preserves the generated trip number separately from name", () => {
@@ -150,7 +150,7 @@ test("vehicle-route normalization preserves the generated trip number separately
   const normalized = normalizeApiVehicleRoute(route({ routeType: "delivery", tripNumber: "1" }));
   assert.equal(normalized.name, "2026-10-22_Truck 1_Basilio");
   assert.equal(normalized.tripNumber, 1);
-  assert.equal(formatActiveRouteTripLabel(normalized), "01-70-26");
+  assert.equal(formatActiveRouteTripLabel(normalized), "1-70-26");
   assert.equal(normalizeApiVehicleRoute(route({ tripNumber: 2 })).tripNumber, 2);
   for (const tripNumber of [null, "", 0, -1, 1.5, "unassigned"]) {
     assert.equal(normalizeApiVehicleRoute(route({ tripNumber })).tripNumber, undefined);
@@ -174,4 +174,37 @@ test("daily routes without a generated name fall back to the schedule · employe
   const label = formatActiveRouteRowLabel(pickup);
   assert.equal(label.includes("Basilio"), true);
   assert.equal(label.includes("2026"), true);
+});
+
+test("delivery pickers show the descriptive name and search the exact API delivery number", () => {
+  const { normalizeApiVehicleRoute } = loadDisplay("src/lib/pickup-delivery-routes/api/pickup-delivery-routes-api.ts");
+  const {
+    buildActiveRouteAssignmentOptions,
+    formatActiveRouteTripLabel,
+  } = loadDisplay();
+  const record = normalizeApiVehicleRoute({
+    id: "route",
+    routeType: "delivery",
+    date: "2026-12-09",
+    name: "2026-12-09_Lead+Helper",
+    tripNumber: 9,
+    deliveryNumber: "9-86-26",
+    container: { id: 1413, number: "86-26" },
+  });
+  const [option] = buildActiveRouteAssignmentOptions([record]);
+  assert.equal(formatActiveRouteTripLabel(record), "9-86-26");
+  assert.equal(option.label, "2026-12-09_Lead+Helper · 9-86-26");
+  assert.ok(option.keywords.includes("9-86-26"));
+});
+
+test("trip label falls back to API FormatDeliveryNumber without zero-padding", () => {
+  const { formatActiveRouteTripLabel } = loadDisplay();
+  assert.equal(
+    formatActiveRouteTripLabel({
+      routeType: "delivery",
+      tripNumber: 9,
+      container: { id: 1, name: "86-26" },
+    }),
+    "9-86-26",
+  );
 });

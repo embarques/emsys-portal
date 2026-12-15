@@ -7,7 +7,7 @@ const source = ts.transpileModule(fs.readFileSync("src/lib/navigation/use-nav-al
   compilerOptions: {module: ts.ModuleKind.CommonJS},
 }).outputText;
 
-function fixture() {
+function fixture({complaintsEnabled = true} = {}) {
   const calls = [];
   const context = {companyId: "company-a", permitted: true};
   const loadedModule = {exports: {}};
@@ -15,6 +15,7 @@ function fixture() {
     if (name.endsWith("use-auth")) return {useAuth: () => ({companyId: context.companyId, hasPermission: () => context.permitted})};
     if (name.endsWith("daily-income/hooks")) return {useAccountingQueryEnabled: () => true, useCurrentCloseoutTransactionCount: active => active ? 4 : 0};
     if (name.endsWith("orders/hooks/use-orders")) return {usePendingOrderCount: active => active ? 7 : 0};
+    if (name.endsWith("complaints/feature")) return {isComplaintsEnabled: () => complaintsEnabled};
     if (name.endsWith("complaints/hooks/use-complaints")) return {useUnresolvedComplaintCount: active => active ? 2 : 0};
     if (name.endsWith("change-requests/hooks")) return {usePendingChangeRequestCount: active => active ? 1 : 0};
     if (name.endsWith("vehicles/hooks/use-vehicle-compliance-due")) return {useVehicleComplianceDue: ({enabled}) => ({items: enabled ? [{id: "vehicle-1"}] : []})};
@@ -65,6 +66,14 @@ test("complaints show a red alert for unresolved complaints only on their own li
   assert.equal(api.useNavItemsAlertLabel([{href: "/complaints"}], 2), "navigation.badges.unresolvedComplaints");
   assert.equal(api.useNavItemsAlertLabel([{href: "/accounting/pending-clearance"}], 5), "accounting.pendingTasksAlert");
   assert.equal(api.useNavCount("/complaints"), 0);
+});
+
+test("hidden Complaints suppress unresolved nav alerts", () => {
+  const {api} = fixture({complaintsEnabled: false});
+  assert.equal(api.useNavAlertCount("/complaints"), 0);
+  assert.equal(api.useNavItemsAlertCount([{href: "/complaints"}]), 0);
+  assert.equal(api.useNavAlertLabel("/complaints", 2), "");
+  assert.equal(api.useNavItemsAlertLabel([{href: "/complaints"}], 2), "");
 });
 
 test("informational counts only load for appointments and daily income", () => {

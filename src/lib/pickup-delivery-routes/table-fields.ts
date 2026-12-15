@@ -15,5 +15,6 @@ export const ACTIVE_ROUTE_API_TABLE_FIELDS = [
   { field: "rate" },
   { field: "routeType" },
   { field: "tripNumber" },
+  { field: "deliveryNumber" },
   { field: "vehicle", columnId: "vehicle.name" },
 ] as const satisfies readonly ApiTableField[];

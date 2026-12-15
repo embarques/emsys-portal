@@ -136,8 +136,10 @@ export function AssignBarcodeRouteDialog({
       ? formatActiveRouteReferenceLabel(selectedRoute, t)
       : routeId;
 
+    // API reuses membership when the same destination route is already assigned.
+    // Skip only when route id matches and Deliver already has numeric delivery.id.
     const needsUpdate = barcodes.filter(
-      (barcode) => (barcode.currentRouteName ?? "").trim() !== routeName.trim(),
+      (barcode) => barcode.currentRouteId !== routeId || !barcode.deliveryReady,
     );
 
     if (needsUpdate.length === 0) {

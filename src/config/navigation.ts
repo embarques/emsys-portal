@@ -40,6 +40,7 @@ import {
 
 import { PERMISSIONS } from "@/lib/auth/permissions";
 import type { Permission } from "@/lib/auth/types/permission";
+import { isComplaintsEnabled } from "@/lib/complaints/feature";
 import { isInventoryEnabled } from "@/lib/inventory/feature";
 
 export type NavigationItem = {
@@ -398,7 +399,7 @@ export const navigationSections: NavigationSection[] = [
       reportsItem,
       ...(isInventoryEnabled() ? [inventoryItem] : []),
       containersItem,
-      complaintsItem,
+      ...(isComplaintsEnabled() ? [complaintsItem] : []),
     ].map(navigationItemToGroup),
   },
   {
