@@ -46,6 +46,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { getOrderedRecordPhones } from "@/lib/phones/phones";
 import { formatAuditDateTime } from "@/lib/audit/display";
 import { changeRequestHref } from "@/lib/change-requests/utils/navigation";
+import { isComplaintsEnabled } from "@/lib/complaints/feature";
 import {
   formatOrderCommentsSummary,
   formatOrderDateWithWeekday,
@@ -353,10 +354,12 @@ export function OrderViewSheet({
               value={formatUserSummary(order.updatedBy)}
             />
           </RecordViewSheetSection>
-                  <RecordViewSheetSection title={t("complaints.related.title")}>
-            <RelatedComplaintsSection entityType="appointment" entityId={String(order.id)} />
-          </RecordViewSheetSection>
-</RecordViewSheetBody>
+          {isComplaintsEnabled() && (
+            <RecordViewSheetSection title={t("complaints.related.title")}>
+              <RelatedComplaintsSection entityType="appointment" entityId={String(order.id)} />
+            </RecordViewSheetSection>
+          )}
+        </RecordViewSheetBody>
         )}
 
         {showFooter ? (

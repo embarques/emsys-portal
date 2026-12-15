@@ -14,6 +14,7 @@ import {
 } from "@/components/app-shell/record-view-sheet";
 import { PickupRouteOrdersSection } from "@/components/pickup-delivery-routes/pickup-route-orders-section";
 import { formatAuditDateTime } from "@/lib/audit/display";
+import { isComplaintsEnabled } from "@/lib/complaints/feature";
 import { useTranslation } from "@/lib/i18n";
 import {
   formatActiveRouteSupervisorName,
@@ -167,10 +168,12 @@ export function ActiveRouteViewSheet({
               value={record.updatedBy || dash}
             />
           </RecordViewSheetSection>
-                  <RecordViewSheetSection title={t("complaints.related.title")}>
-            <RelatedComplaintsSection entityType="dailyRoute" entityId={record.id} />
-          </RecordViewSheetSection>
-</RecordViewSheetBody>
+          {isComplaintsEnabled() && (
+            <RecordViewSheetSection title={t("complaints.related.title")}>
+              <RelatedComplaintsSection entityType="dailyRoute" entityId={record.id} />
+            </RecordViewSheetSection>
+          )}
+        </RecordViewSheetBody>
 
         <RecordViewSheetActions
           editLabel={t(`routes.${copyPrefix}.view.editLabel`)}
