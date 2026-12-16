@@ -133,6 +133,69 @@ test("invalid route ID fails without issuing an API request", async () => {
  assert.equal(calls.length,0);
 });
 
+test("the map loads exactly its selected stops in one scoped request", async () => {
+  const { calls, client } = createRecordingClient(() => ({
+    success: true,
+    data: [{ id: 7850 }, { id: 9061 }],
+    total: 2,
+  }));
+  const api = createLoader(client)(ordersApi);
+  const signal = new AbortController().signal;
+  const result = await api.fetchSelectedMapOrders({
+    pickupIds: [7850, 9061],
+    assignedRouteOnly: true,
+    routeEmployee: "me",
+    filterRows: [row("sender.address.city", "eq", "Miami")],
+  }, signal);
+
+  assert.equal(calls.length, 1);
+  assert.match(calls[0][1], /limit=2(?:&|$)/);
+  assert.deepEqual(calls[0][3], { signal, params: { routeEmployee: "me" } });
+  const body = pickupSearchBody(calls);
+  assert.equal(body.operator, "and");
+  assert.deepEqual(leaves(body).find((leaf) => leaf.field === "id"), {
+    field: "id", operator: "in", value: [7850, 9061],
+  });
+  assert.ok(leaves(body).some((leaf) => leaf.field === "route.id"));
+  assert.ok(leaves(body).some((leaf) => leaf.field === "sender.address.city"));
+  assert.deepEqual(result.items.map((order) => order.id), [7850, 9061]);
+  assert.deepEqual((await api.fetchSelectedMapOrders({ pickupIds: [] })).items, []);
+  assert.equal(calls.length, 1);
+});
+
+test("the map reads past the first page for routes with more than 500 selected stops", async () => {
+  const pickupIds = Array.from({ length: 501 }, (_, index) => index + 1001);
+  const { calls, client } = createRecordingClient((_method, url) => {
+    const offset = Number(new URL(url, "https://api.test").searchParams.get("offset"));
+    return { success: true, total: pickupIds.length, data: pickupIds.slice(offset, offset + 500).map((id) => ({ id })) };
+  });
+  const result = await createLoader(client)(ordersApi).fetchSelectedMapOrders({ pickupIds });
+
+  assert.equal(calls.length, 2);
+  assert.deepEqual(result.items.map((order) => order.id), pickupIds);
+  assert.match(calls[1][1], /offset=500(?:&|$)/);
+});
+
+test("completion and reopening each use one sparse PUT and report failures by ID", async () => {
+  const { calls, client } = createRecordingClient((method, url, body) => {
+    assert.equal(method, "put");
+    if (url === "/pickups/2") return { success: false, message: "Appointment is outside your assigned route" };
+    return { success: true, data: { completed: body.completed } };
+  });
+  const { setOrdersCompleted } = createLoader(client)(ordersApi);
+  const appointments = [{ id: 1 }, { id: 2 }, { id: 3 }];
+
+  for (const completed of [true, false]) {
+    const result = await setOrdersCompleted(appointments, completed);
+    assert.deepEqual(result.succeededIds.sort(), ["1", "3"]);
+    assert.deepEqual(result.failedIds, ["2"]);
+    assert.match(result.firstErrorMessage, /outside your assigned route/);
+  }
+  assert.equal(calls.length, 6);
+  assert.deepEqual(calls.slice(0, 3).map((call) => call[2]), Array(3).fill({ completed: true }));
+  assert.deepEqual(calls.slice(3).map((call) => call[2]), Array(3).fill({ completed: false }));
+});
+
 test("a deleted route returns an error instead of removing its restriction", async () => {
  const {client}=createRecordingClient(()=>{throw new Error("Predefined route not found")});
  await assert.rejects(createLoader(client)(ordersApi).fetchOrders({filterRows:[row("predefinedRoute.id","eq","99")]}),/not found/);

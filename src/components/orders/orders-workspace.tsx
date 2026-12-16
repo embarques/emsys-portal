@@ -719,11 +719,10 @@ export function OrdersWorkspace({
 
   async function confirmDelete() {
     if (routeMode) return;
-    if (!deleteTarget) return;
+    if (!deleteTarget || deleteOrdersMutation.isPending) return;
 
-    const ids = Array.isArray(deleteTarget)
-      ? deleteTarget.map((order) => getOrderRecordId(order))
-      : [getOrderRecordId(deleteTarget)];
+    const targets = Array.isArray(deleteTarget) ? deleteTarget : [deleteTarget];
+    const ids = targets.map(getOrderRecordId);
 
     try {
       const result = await deleteOrdersMutation.mutateAsync(ids);
@@ -738,8 +737,10 @@ export function OrdersWorkspace({
           notifyError(message);
         },
         onDone: () => {
-          setSelectedIds((current) => current.filter((id) => !result.succeededIds.includes(id)));
-          setDeleteTarget(null);
+          const succeeded = new Set(result.succeededIds);
+          const failed = new Set(result.failedIds);
+          setSelectedIds((current) => current.filter((id) => !succeeded.has(id)));
+          setDeleteTarget(failed.size ? targets.filter((order) => failed.has(getOrderRecordId(order))) : null);
           setViewOrder(null);
         },
       });
@@ -1017,11 +1018,19 @@ export function OrdersWorkspace({
   }
 
   async function printOrders(orders: Order[]) {
-    const pickupIds = orders.map((order) => getOrderRecordId(order)).filter(Boolean);
+    if (isPrinting) return;
+    const pickupIds = [...new Set(orders.map(getOrderRecordId).filter(Boolean))];
     if (pickupIds.length === 0) {
       notifyError(t("orders.actions.selectAtLeastOne"));
       return;
     }
+
+    const printTab = window.open("about:blank", "_blank");
+    if (!printTab) {
+      notifyError(t("orders.errors.printPopupBlocked"));
+      return;
+    }
+    printTab.opener = null;
 
     try {
       const report = await generatePickupReportMutation.mutateAsync({
@@ -1030,13 +1039,19 @@ export function OrdersWorkspace({
         values: pickupIds,
         lookupField: "id",
       });
-      window.open(report.url, "_blank", "noopener,noreferrer");
+      if (printTab.closed) return;
+      const link = printTab.document.createElement("a");
+      link.href = report.url;
+      link.rel = "noreferrer";
+      printTab.document.body.append(link);
+      link.click();
       notifySuccess(
         pickupIds.length === 1
           ? t("orders.toasts.manifestReady", { count: pickupIds.length })
           : t("orders.toasts.manifestReady_plural", { count: pickupIds.length }),
       );
     } catch (mutationError) {
+      printTab.close();
       notifyError(normalizeApiError(mutationError).message);
     }
   }
@@ -2084,7 +2099,12 @@ export function OrdersWorkspace({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+      <Dialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleteOrdersMutation.isPending) setDeleteTarget(null);
+        }}
+      >
         <DialogContent className="z-[60]">
           <DialogHeader>
             <DialogTitle>
@@ -2104,7 +2124,7 @@ export function OrdersWorkspace({
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteTarget(null)}>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)} disabled={deleteOrdersMutation.isPending}>
               {t("common.actions.cancel")}
             </Button>
             <ConfirmDeleteButton isPending={isSaving} onClick={confirmDelete} />

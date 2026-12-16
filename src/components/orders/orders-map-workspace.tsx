@@ -22,7 +22,8 @@ import type { AppointmentRouteStopOrder } from "@/lib/orders/utils/appointment-r
 import { useTranslation } from "@/lib/i18n";
 
 export function OrdersMapWorkspace({ routeMode = false }: { routeMode?: boolean } = {}) {
-  const { scopeKey, canViewAll } = useRouteAppointmentsAccess();
+  const { scopeKey, canView, canViewAll } = useRouteAppointmentsAccess();
+  const [selectionScopeKey, setSelectionScopeKey] = useState<string>();
   const [routeEmployee, setRouteEmployee] = useState<string | null>("me");
   const viewportRef = useFormViewport();
   const { t } = useTranslation();
@@ -40,8 +41,10 @@ export function OrdersMapWorkspace({ routeMode = false }: { routeMode?: boolean 
   useEffect(() => {
     if (!mapActive) return;
 
-    const context = readOrdersMapContext() ?? DEFAULT_ORDERS_MAP_CONTEXT;
-    if (canViewAll && context.routeScopeKey === scopeKey) {
+    const storedContext = readOrdersMapContext();
+    const context = storedContext?.routeScopeKey === scopeKey ? storedContext : DEFAULT_ORDERS_MAP_CONTEXT;
+    setSelectionScopeKey(scopeKey);
+    if (canViewAll) {
       setRouteEmployee(
         context.routeEmployee === null ? null : context.routeEmployee || "me",
       );
@@ -129,7 +132,7 @@ export function OrdersMapWorkspace({ routeMode = false }: { routeMode?: boolean 
       <OrdersMapView
         routeEmployee={routeMode ? routeEmployee : undefined}
         allowRouteManagement={!routeMode}
-        active={mapActive}
+        active={mapActive && canView && selectionScopeKey === scopeKey}
         filters={filters}
         sort={sort}
         baseSelectedIds={selectedIds}

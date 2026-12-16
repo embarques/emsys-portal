@@ -258,6 +258,8 @@ export type OrderListParams = {
   sort?: ApiListSortInput;
   search?: OrderSearchFilter;
   filterRows?: TableFilterRowState[];
+  /** Exact appointment IDs for loading the selected map stops. */
+  pickupIds?: number[];
   /** Route Appointments: only pickups on a scheduled route; the search bar covers every text column. */
   assignedRouteOnly?: boolean;
   /**

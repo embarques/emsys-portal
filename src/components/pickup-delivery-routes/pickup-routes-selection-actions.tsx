@@ -33,6 +33,7 @@ import { resolveActiveRouteReportIds } from "@/lib/pickup-delivery-routes/displa
 import type { ActiveRoute } from "@/lib/pickup-delivery-routes/types";
 import { useGeneratePickupReport } from "@/lib/reports/hooks/use-reports";
 import { useClearPickupRoute } from "@/lib/orders/hooks/use-orders";
+import { useRouteAppointmentsAccess } from "@/lib/orders/hooks/use-route-appointments-access";
 import { tableSelectionActionMenuStyles, tableSelectionActionStyles } from "@/lib/table/selection-action-styles";
 import { cn } from "@/lib/utils";
 
@@ -51,6 +52,7 @@ export function PickupRoutesSelectionActions({
   const { t } = useTranslation();
   const { notifySuccess, notifyError } = useFeedback();
   const { openTab } = useWorkspaceTabs();
+  const { scopeKey } = useRouteAppointmentsAccess();
   const generatePickupReportMutation = useGeneratePickupReport();
   const clearPickupRouteMutation = useClearPickupRoute();
   const [clearRouteOpen, setClearRouteOpen] = useState(false);
@@ -151,6 +153,7 @@ export function PickupRoutesSelectionActions({
       }
 
       writeOrdersMapContext({
+        routeScopeKey: scopeKey,
         filters: { query: "", rows: buildPickupRouteFilterRows(singleSelectedRouteId) },
         sort: DEFAULT_ORDER_LIST_SORT,
         selectedIds: pickups.map((order) => getOrderRecordId(order)),
