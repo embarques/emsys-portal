@@ -100,7 +100,6 @@ import { useGoogleMapsApiKey } from "@/lib/company/hooks/use-current-company";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-const MAP_ORDERS_LIMIT = 500;
 const DEFAULT_MAP_CENTER = { lat: 40.7128, lng: -74.006 };
 const DEFAULT_MAP_ZOOM = 11;
 
@@ -414,19 +413,24 @@ export function OrdersMapView({
     }),
   );
 
-  const mapListParams = useMemo(
-    () =>
-      buildOrderListParams({
+  const pickupIds = useMemo(
+    () => [...new Set(baseSelectedIds.map(Number))].filter((id) => Number.isInteger(id) && id > 0 && id <= 4294967295),
+    [baseSelectedIds],
+  );
+  const { data, isLoading, isError } = useOrders(
+    {
+      ...buildOrderListParams({
         page: 1,
-        limit: MAP_ORDERS_LIMIT,
+        limit: Math.max(1, pickupIds.length),
         query: filters.query,
         rows: filters.rows,
         sort,
       }),
-    [filters.query, filters.rows, sort],
+      pickupIds,
+      routeEmployee,
+    },
+    { routeMode: !allowRouteManagement, enabled: active && pickupIds.length > 0 },
   );
-
-  const { data, isLoading, isError } = useOrders({ ...mapListParams, routeEmployee }, { routeMode: !allowRouteManagement });
   const orders = useMemo(() => data?.items ?? [], [data?.items]);
 
   const orderByRecordId = useMemo(() => {
@@ -437,16 +441,15 @@ export function OrdersMapView({
     return lookup;
   }, [orders]);
 
-  const { stops: allStops } = useMemo(
+  const { stops } = useMemo(
     () => buildPickupMapStops(orders, getOrderRecordId),
     [orders],
   );
 
-  /** Fixed set plotted on the map: verified stops from the table selection. */
-  const mappedStops = useMemo(
-    () => allStops.filter((stop) => baseSelectedIds.includes(stop.orderRecordId)),
-    [allStops, baseSelectedIds],
-  );
+  const mappedStops = useMemo(() => {
+    const selected = new Set(pickupIds);
+    return stops.filter((stop) => selected.has(stop.orderId));
+  }, [pickupIds, stops]);
 
   const routeColors = useMemo(
     () => buildPickupRouteColors(mappedStops.map((stop) => stop.routeId)),

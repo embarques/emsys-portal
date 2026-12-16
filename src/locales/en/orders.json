@@ -469,6 +469,7 @@
     "comingSoon": "{{label}} is coming soon."
   },
   "errors": {
+    "printPopupBlocked": "Allow pop-ups for this site, then print the pickup manifest again.",
     "completedRouteLocked": "Completed appointments must keep the daily route that completed them. They cannot be reassigned or unassigned.",
     "missingCompanyContext": "Company context is missing for this account. EMSYS API requests require the x-company-id header. Add companyId to your Firebase user profile or JWT custom claim, then sign in again.",
     "pickupAccessUnavailable": "Pickup access unavailable. Your user is not linked to a pickup employee, and you do not have permission to view all pickups."

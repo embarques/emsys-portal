@@ -11,6 +11,7 @@ import {
   deleteOrders,
   fetchOrderById,
   fetchOrders,
+  fetchSelectedMapOrders,
   fetchPickupsByRoute,
   fetchSenderOrderHistory,
   previewLegacyPickupSync,
@@ -70,17 +71,18 @@ export function useOrders(params: OrderListParams, options: { enabled?: boolean;
   ] as const;
   return useWorkspaceQuery({
     queryKey: [...listScope, page, offset],
-    queryFn: () =>
-      fetchOrders(
-        options.routeMode
-          ? {
-              ...params,
-              assignedRouteOnly: true,
-              // null = omit (daily-route broad scope); undefined/"" fall back to my work.
-              routeEmployee: params.routeEmployee === null ? null : params.routeEmployee || "me",
-            }
-          : params,
-      ),
+    queryFn: (context) => {
+      const scopedParams = options.routeMode
+        ? {
+            ...params,
+            assignedRouteOnly: true,
+            // null = omit (daily-route broad scope); undefined/"" fall back to my work.
+            routeEmployee: params.routeEmployee === null ? null : params.routeEmployee || "me",
+          }
+        : params;
+      const fetch = params.pickupIds ? fetchSelectedMapOrders : fetchOrders;
+      return fetch(scopedParams, context?.signal);
+    },
     enabled,
     placeholderData: (previous, previousQuery) => {
       // Carry rows across pagination within the same filters and access scope.
@@ -264,88 +266,6 @@ function invalidateOrders(queryClient: ReturnType<typeof useQueryClient>) {
   ]);
 }
 
-function isOrderListResult(value: unknown): value is { items: Order[]; total?: number } {
-  return Boolean(
-    value &&
-      typeof value === "object" &&
-      Array.isArray((value as { items?: unknown }).items),
-  );
-}
-
-/** Remove appointments from cached list/search results after they leave a route filter. */
-function removeOrdersFromListCaches(
-  queryClient: ReturnType<typeof useQueryClient>,
-  orderIds: number[],
-) {
-  const idSet = new Set(orderIds.filter((id) => id > 0));
-  if (idSet.size === 0) return;
-
-  queryClient.setQueriesData({ queryKey: queryKeys.orders.all }, (current) => {
-    if (!isOrderListResult(current)) return current;
-
-    const remaining = current.items.filter((order) => !idSet.has(order.id));
-    if (remaining.length === current.items.length) return current;
-
-    const removed = current.items.length - remaining.length;
-    const total =
-      typeof current.total === "number" ? Math.max(0, current.total - removed) : remaining.length;
-
-    return {
-      ...current,
-      items: remaining,
-      total,
-    };
-  });
-}
-
-/** Drop route fields from cached appointment detail/list rows (unfiltered views). */
-function clearRouteFieldsInOrderCaches(
-  queryClient: ReturnType<typeof useQueryClient>,
-  orderIds: number[],
-) {
-  const idSet = new Set(orderIds.filter((id) => id > 0));
-  if (idSet.size === 0) return;
-
-  const stripRoute = (order: Order): Order =>
-    idSet.has(order.id) ? { ...order, routeId: undefined, routeName: undefined } : order;
-
-  queryClient.setQueriesData({ queryKey: queryKeys.orders.all }, (current) => {
-    if (!current) return current;
-
-    if (isOrderListResult(current)) {
-      return {
-        ...current,
-        items: current.items.map(stripRoute),
-      };
-    }
-
-    if (
-      typeof current === "object" &&
-      "id" in current &&
-      typeof (current as Order).id === "number" &&
-      idSet.has((current as Order).id)
-    ) {
-      return stripRoute(current as Order);
-    }
-
-    return current;
-  });
-}
-
-async function invalidateOrdersAndClearCachedRoutes(
-  queryClient: ReturnType<typeof useQueryClient>,
-  orders: Order[],
-) {
-  const orderIds = orders.map((order) => order.id);
-  // Route-filtered lists should drop these rows immediately.
-  removeOrdersFromListCaches(queryClient, orderIds);
-  clearRouteFieldsInOrderCaches(queryClient, orderIds);
-  await invalidateOrders(queryClient);
-  // Unfiltered lists refill from the network with full party data. Only strip a
-  // stale route label if a refetch still includes the row.
-  clearRouteFieldsInOrderCaches(queryClient, orderIds);
-}
-
 export function useCreateOrder() {
   const queryClient = useQueryClient();
 
@@ -393,7 +313,9 @@ export function useDeleteOrders() {
 
   return useMutation({
     mutationFn: (orderIds: string[]) => deleteOrders(orderIds),
-    onSuccess: () => invalidateOrders(queryClient),
+    onSuccess: (result) => {
+      if (result.succeededIds.length) return invalidateOrders(queryClient);
+    },
   });
 }
 
@@ -403,7 +325,9 @@ export function useSetOrdersCompleted() {
   return useMutation({
     mutationFn: ({ orders, completed }: { orders: Order[]; completed: boolean }) =>
       setOrdersCompleted(orders, completed),
-    onSuccess: () => invalidateOrders(queryClient),
+    onSuccess: (result) => {
+      if (result.succeededIds.length) return invalidateOrders(queryClient);
+    },
   });
 }
 
@@ -444,7 +368,7 @@ export function useAssignPickupsToRoute() {
     retry: false,
     mutationFn: ({ routeId, pickupIds, routeDate, branchId }: { routeId: string; pickupIds: number[]; routeDate: string; branchId?: number }) =>
       assignPickupsToRoute(routeId, pickupIds, routeDate, branchId),
-    onSuccess: () => invalidateOrders(queryClient),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.orders.all }),
   });
 }
 
@@ -464,8 +388,10 @@ export function useUnassignPickupsFromRoute() {
 
   return useMutation({
     mutationFn: (orders: Order[]) => unassignPickupsFromRoute(orders),
-    onSuccess: async (_data, orders) => {
-      await invalidateOrdersAndClearCachedRoutes(queryClient, orders);
+    onSuccess: (result) => {
+      if (result.succeededIds.length) {
+        return queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
+      }
     },
   });
 }
@@ -476,8 +402,10 @@ export function useClearOrdersRouteAssignments() {
 
   return useMutation({
     mutationFn: (orders: Order[]) => unassignOrdersFromRoutes(orders),
-    onSuccess: async (_data, orders) => {
-      await invalidateOrdersAndClearCachedRoutes(queryClient, orders);
+    onSuccess: (result) => {
+      if (result.succeededIds.length) {
+        return queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
+      }
     },
   });
 }
@@ -488,8 +416,10 @@ export function useClearPickupRoute() {
 
   return useMutation({
     mutationFn: (routeId: string) => unassignAllPickupsFromRoute(routeId),
-    onSuccess: async () => {
-      await invalidateOrders(queryClient);
+    onSuccess: (result) => {
+      if (result.succeededIds.length) {
+        return queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
+      }
     },
   });
 }

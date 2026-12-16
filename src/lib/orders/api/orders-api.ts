@@ -400,6 +400,9 @@ function buildOrderSearchFilterGroups(
   params: OrderListParams,
 ): ApiSearchFilterGroup[] {
   const groups: ApiSearchFilterGroup[] = [];
+  if (params.pickupIds) {
+    groups.push({ operator: "and", filters: [{ field: "id", operator: "in", value: params.pickupIds }] });
+  }
 
   if (params.search?.value.trim()) {
     const trimmed = params.search.value.trim();
@@ -467,7 +470,7 @@ function hasOrderListFilters(params: OrderListParams): boolean {
     search: params.search,
     filterRows: params.filterRows,
     tableFilterFields: ORDER_TABLE_FILTER_FIELDS,
-    hasChipFilters: Boolean(params.assignedRouteOnly || params.scopedRouteId?.trim()),
+    hasChipFilters: Boolean(params.pickupIds || params.assignedRouteOnly || params.scopedRouteId?.trim()),
   });
 }
 
@@ -531,7 +534,7 @@ function normalizeRouteEmployeeParam(value: string | null | undefined): string |
   return trimmed;
 }
 
-export async function fetchOrders(params: OrderListParams = {}): Promise<PaginatedResult<Order>> {
+export async function fetchOrders(params: OrderListParams = {}, signal?: AbortSignal): Promise<PaginatedResult<Order>> {
   const routeEmployee = normalizeRouteEmployeeParam(
     params.routeEmployee === null || params.routeEmployee === undefined
       ? undefined
@@ -539,6 +542,7 @@ export async function fetchOrders(params: OrderListParams = {}): Promise<Paginat
   );
   return fetchPaginatedResourceList({
     endpoint: API_ENDPOINTS.PICKUPS,
+    signal,
     client: routeEmployee
       ? {
           get: (url, config) => apiClient.get(url, { ...config, params: { routeEmployee } }),
@@ -554,6 +558,20 @@ export async function fetchOrders(params: OrderListParams = {}): Promise<Paginat
     buildSearchBody: () => buildPickupSearchBody(params),
     normalize: normalizePaginatedOrders,
   });
+}
+
+/** Read all selected map stops through the regular, permission-scoped pickup search. */
+export async function fetchSelectedMapOrders(params: OrderListParams, signal?: AbortSignal): Promise<PaginatedResult<Order>> {
+  const limit = Math.min(params.pickupIds?.length ?? 0, 500);
+  if (limit === 0) return { items: [], page: 1, resultsPerPage: 0, total: 0 };
+
+  const first = await fetchOrders({ ...params, page: 1, offset: 0, limit }, signal);
+  const items = [...first.items];
+  for (let offset = limit; offset < first.total; offset += limit) {
+    const next = await fetchOrders({ ...params, page: offset / limit + 1, offset, limit }, signal);
+    items.push(...next.items);
+  }
+  return { ...first, items };
 }
 
 /**
@@ -772,8 +790,7 @@ export async function fetchPickupApiRecord(orderId: string): Promise<ApiPickup> 
 }
 
 /**
- * Round-trip the live GET body and apply a small patch for updates that still
- * send a fuller pickup model (e.g. toggling `completed`).
+ * Round-trip the live GET body for appointment comments.
  *
  * Route unassign uses `DELETE /pickups/{id}/route` instead — `PUT /pickups/{id}`
  * is JSON merge-aware (`route: null` also clears), and
@@ -798,7 +815,7 @@ const PICKUP_UPDATE_OMIT_KEYS = new Set([
 
 function buildPickupUpdatePayloadFromApiRecord(
   record: ApiPickup,
-  patch: { completed?: boolean; comments?: ApiComment[] } = {},
+  patch: { comments?: ApiComment[] } = {},
 ): Record<string, unknown> {
   const raw = record as Record<string, unknown>;
   const payload: Record<string, unknown> = {};
@@ -819,10 +836,6 @@ function buildPickupUpdatePayloadFromApiRecord(
     throw new Error("Appointment sender is required.");
   }
 
-  if (typeof patch.completed === "boolean") {
-    payload.completed = patch.completed;
-  }
-
   if (patch.comments) {
     payload.comments = patch.comments;
   }
@@ -833,7 +846,7 @@ function buildPickupUpdatePayloadFromApiRecord(
 /** PUT /pickups/{id} using the live Pickup record + patch. */
 async function putPickupWithLiveRecordPatch(
   orderId: string,
-  patch: { completed?: boolean; comments?: ApiComment[] },
+  patch: { comments?: ApiComment[] },
   fallbackMessage = "Unable to update appointment.",
 ): Promise<void> {
   const pickupId = orderId.trim();
@@ -1213,24 +1226,20 @@ export async function deleteOrders(orderIds: string[]): Promise<BulkSettledResul
   return runSettledIdsWithConcurrency(uniqueIds, deleteOrder);
 }
 
-/** Mark an appointment complete/incomplete via full live Pickup PUT + `completed` patch. */
+/** Update only the completion flag and verify it in the API's saved record. */
 export async function setOrderCompleted(order: Order, completed: boolean): Promise<void> {
   if (order.id <= 0) {
     throw new Error("A valid appointment is required.");
   }
 
-  const pickupId = String(order.id);
-  await putPickupWithLiveRecordPatch(
-    pickupId,
+  const errorMessage = completed ? "Unable to mark appointment complete." : "Unable to mark appointment incomplete.";
+  const response = await apiClient.put<ApiMutationEnvelope<ApiPickup>>(
+    `${API_ENDPOINTS.PICKUPS}/${order.id}`,
     { completed },
-    completed ? "Unable to mark appointment complete." : "Unable to mark appointment incomplete.",
   );
-
-  const after = await fetchOrderById(pickupId);
-  if (after.completed !== completed) {
-    throw new Error(
-      completed ? "Unable to mark appointment complete." : "Unable to mark appointment incomplete.",
-    );
+  assertMutationSuccess(response, errorMessage);
+  if (response.data?.completed !== completed) {
+    throw new Error(errorMessage);
   }
 }
 
