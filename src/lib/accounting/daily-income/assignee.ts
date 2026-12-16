@@ -53,6 +53,18 @@ export function resolveDailyIncomeAssigneeSource(values: {
   return "creator";
 }
 
+/** True when Me is selected, or an employee / daily route is chosen in the picker. */
+export function isTransactionAssignmentComplete(values: {
+  assigneeSource?: DailyIncomeAssigneeSource;
+  employeeId?: number;
+  routeId?: string;
+}): boolean {
+  const source = resolveDailyIncomeAssigneeSource(values);
+  if (source === "creator") return true;
+  if (source === "employee") return Boolean(values.employeeId);
+  return Boolean(values.routeId?.trim());
+}
+
 export function dailyRouteMatchesStatementDate(route: ActiveRoute, date: string): boolean {
   return route.date?.slice(0, 10) === date.slice(0, 10);
 }

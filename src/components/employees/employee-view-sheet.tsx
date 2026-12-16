@@ -63,7 +63,7 @@ export function EmployeeViewSheet({
   const department = employeeLabels.department(employee.department).trim();
 
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+    <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={employee.id}>
       <RecordViewSheetContent>
         <RecordViewSheetHeader
           icon={UserIcon}

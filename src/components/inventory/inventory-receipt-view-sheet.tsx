@@ -67,7 +67,7 @@ export function InventoryReceiptViewSheet({
   const showConfirmations = isPending || receipt.status === "POSTED" || Boolean(receipt.rejection);
 
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+    <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={receipt.id}>
       <RecordViewSheetContent>
         <RecordViewSheetHeader
           icon={PackageCheck}

@@ -22,6 +22,8 @@ type AddressActionRowProps = {
   isPrimary?: boolean;
   className?: string;
   labelAction?: ReactNode;
+  /** Icon/action rendered beside the primary star, aligned with the address lines. */
+  leadingAction?: ReactNode;
 };
 
 function buildMapsSearchHref(query: string): string {
@@ -38,6 +40,7 @@ export function AddressActionRow({
   isPrimary = false,
   className,
   labelAction,
+  leadingAction,
 }: AddressActionRowProps) {
   const { t } = useTranslation();
   const { notifySuccess, notifyError } = useFeedback();
@@ -86,6 +89,7 @@ export function AddressActionRow({
               aria-label={t("customers.addresses.labels.primary")}
             />
           ) : null}
+          {leadingAction}
           <div
             className={cn(
               "min-w-0 flex-1 text-sm font-medium leading-snug text-foreground",

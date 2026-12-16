@@ -18,6 +18,7 @@ import {
   createEmptyOrderComment,
   updateOrderComment,
   isOrderCommentComplete,
+  isOrderCommentPaymentPurpose,
   orderCommentPurposeRequiresItem,
   type OrderCommentFormValues,
   type OrderCommentItemType,
@@ -86,6 +87,7 @@ export function OrderCommentsEditor({
   const advancingRef = useRef(false);
   const draftRef = useRef<OrderCommentFormValues | null>(draft);
   const commentsRef = useRef(comments);
+  const previousSenderIdRef = useRef(senderId);
   useEffect(() => {
     commentsRef.current = comments;
   }, [comments]);
@@ -100,6 +102,27 @@ export function OrderCommentsEditor({
       setDraft(next);
     }
   }, [comments, draft, locale, quickEntry, resolvedActiveIndex]);
+
+  // Payment invoice notes belong to the previous sender — reset an in-progress Payment draft.
+  useEffect(() => {
+    const previousId = previousSenderIdRef.current?.trim() ?? "";
+    const nextId = senderId?.trim() ?? "";
+    previousSenderIdRef.current = senderId;
+    if (!previousId || previousId === nextId) return;
+
+    setPaymentDialogIndex(null);
+    paymentFocusIndexRef.current = null;
+
+    const currentDraft = draftRef.current;
+    if (currentDraft && isOrderCommentPaymentPurpose(currentDraft.purpose)) {
+      const next = { ...createEmptyOrderComment(), language: locale };
+      draftRef.current = next;
+      setDraft(next);
+      setActiveIndex(null);
+      setEditing(null);
+      setMobileEditingIndex(null);
+    }
+  }, [locale, senderId]);
 
   useEffect(() => {
     if (!quickEntry || editing?.field !== "note") return;

@@ -57,7 +57,7 @@ export function ComplaintViewSheet({
 
   return (
     <>
-      <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+      <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={complaintId}>
         <RecordViewSheetContent>
           <RecordViewSheetHeader
             icon={MessageSquareWarning}

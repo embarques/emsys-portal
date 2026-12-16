@@ -50,7 +50,7 @@ test("fetchAllBarcodesByContainer walks page two so a locked label there is visi
   assert.match(calls[0].url, /page=1/);
   assert.match(calls[1].url, /page=2/);
   for (const { body } of calls) {
-    assert.deepEqual(body.filters, [{ field: "container.id", operator: "eq", value: "10" }]);
+    assert.deepEqual(body.filters, [{ field: "container.id", operator: "eq", value: 10 }]);
   }
   assert.equal(items.length, 102);
   assert.equal(items.at(-1)?.status?.name, "ENTREGADO");

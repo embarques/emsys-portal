@@ -1,38 +1,32 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, CheckCircle2, Info, Loader2, Plus, RefreshCw, Wallet } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type MutableRefObject } from "react";
-import { useForm } from "react-hook-form";
+import { AlertCircle, CheckCircle2, Loader2, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 
+import { TransactionCloseoutSetup } from "@/components/accounting/transaction-closeout-setup";
 import { InvoicePaymentTransactionForm } from "@/components/invoices/invoice-payment-transaction-form";
 import type { InvoicePaymentDraft } from "@/lib/invoices/invoice-daily-income-context";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { SwitchField } from "@/components/ui/switch-field";
-import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useIsMobileViewport } from "@/hooks/use-is-mobile-viewport";
-import { useFormEnterNavigation } from "@/hooks/use-form-enter-navigation";
 import {
-  useCreateIncomeStatement,
   useDailyIncomeInvoiceRegistration,
-  useCloseoutCalendar, useCurrentIncomeStatement,
+  useCloseoutCalendar,
+  useCurrentIncomeStatement,
 } from "@/lib/accounting/daily-income/hooks";
-import { createDailyIncomeStatementSchema } from "@/lib/accounting/daily-income/schemas";
+import type { TransactionBranch } from "@/lib/accounting/daily-income/start-transaction";
+import { useEnsureOpenCloseout } from "@/lib/accounting/daily-income/use-start-transaction";
 import type {
   DailyIncomeJournal,
   DailyIncomeStatement,
-  DailyIncomeStatementValues,
 } from "@/lib/accounting/daily-income/types";
 import { normalizeApiError } from "@/lib/api/axios";
-import { useBranch, useBranchPicker } from "@/lib/branches/hooks/use-branches";
+import { useBranch } from "@/lib/branches/hooks/use-branches";
 import { type InvoiceDailyIncomeContext } from "@/lib/invoices/invoice-daily-income-context";
 import { formatInvoiceMoney } from "@/lib/invoices/display";
 import type { InvoiceFormValues } from "@/lib/invoices/types";
 import { useTranslation } from "@/lib/i18n";
 import { useCurrentUser } from "@/lib/users/hooks/use-users";
-import { useOpenInvoiceCloseout } from "@/lib/invoices/hooks/use-open-invoice-closeout";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -44,155 +38,6 @@ type Props = {
   /** Set while the inline payment form is shown; the wizard Next button calls it. */
   paymentSubmitRef: MutableRefObject<(() => Promise<void>) | null>;
 };
-
-function CloseoutCurrencyForm({
-  canCreate,
-  date,
-  onCreated,
-}: {
-  canCreate: boolean;
-  date: string;
-  onCreated: (statement: DailyIncomeStatement) => void | Promise<void>;
-}) {
-  const { t } = useTranslation();
-  const [statementError, setStatementError] = useState<string | null>(null);
-  const currentUserQuery = useCurrentUser();
-  const branchesQuery = useBranchPicker(200);
-  const createStatement = useCreateIncomeStatement();
-  const branches = useMemo(() => branchesQuery.data?.items ?? [], [branchesQuery.data?.items]);
-  const statementSchema = useMemo(
-    () =>
-      createDailyIncomeStatementSchema({
-        dateRequired: t("accounting.dailyIncome.form.validation.dateRequired"),
-        branchRequired: t("accounting.dailyIncome.form.validation.branchRequired"),
-        currencyRequired: t("accounting.dailyIncome.form.validation.currencyRequired"),
-        rateNonNegative: t("accounting.dailyIncome.form.validation.rateNonNegative"),
-      }),
-    [t],
-  );
-  const form = useForm<DailyIncomeStatementValues>({
-    resolver: zodResolver(statementSchema),
-    defaultValues: {
-      date,
-      branchId: 0,
-      branchCode: "",
-      branchName: "",
-      currency: "USD",
-      rate: 1,
-    },
-  });
-  const statementCurrency = form.watch("currency");
-  const statementBranchId = form.watch("branchId");
-  const selectedStatementBranch = branches.find((branch) => branch.id === statementBranchId);
-  const showExchangeRate = selectedStatementBranch?.code.trim().toUpperCase() === "RD";
-  const errors = form.formState.errors;
-  const navigateOnEnter = useFormEnterNavigation({ advanceTextareas: true });
-
-  useEffect(() => {
-    const userBranch = currentUserQuery.data?.branch;
-    if (!userBranch || branches.length === 0 || statementBranchId) return;
-    const branch = branches.find((item) => item.id === userBranch.id) ?? branches[0];
-    form.reset({
-      date,
-      branchId: branch.id,
-      branchCode: branch.code,
-      branchName: branch.name,
-      currency: "USD",
-      rate: 1,
-    });
-  }, [branches, currentUserQuery.data?.branch, date, form, statementBranchId]);
-
-  useEffect(() => {
-    if (!showExchangeRate) {
-      form.setValue("currency", "USD", { shouldValidate: true });
-      form.setValue("rate", 1, { shouldValidate: true });
-    }
-  }, [form, showExchangeRate]);
-
-  async function createDailyIncome(values: DailyIncomeStatementValues) {
-    if (!canCreate || createStatement.isPending) return;
-    try {
-      setStatementError(null);
-      const created = await createStatement.mutateAsync(showExchangeRate ? values : { ...values, currency: "USD", rate: 1 });
-      await onCreated(created);
-    } catch (error) {
-      const message = normalizeApiError(error).message;
-      setStatementError(message);
-    }
-  }
-
-
-
-  return (
-    <section className="space-y-5">
-      <div>
-        <h2 className="text-2xl font-bold text-foreground">
-          {t("invoices.wizard.dailyIncome.dialog.createDailyIncomeTitle")}
-        </h2>
-        <p className="mt-2 text-base leading-relaxed text-muted-foreground">
-          {t("invoices.wizard.dailyIncome.dialog.createDailyIncomeHint")}
-        </p>
-      </div>
-
-      <form className="space-y-5" onKeyDown={navigateOnEnter} onSubmit={form.handleSubmit(createDailyIncome)}>
-        {showExchangeRate ? (
-          <div className="space-y-2">
-            <Label htmlFor="invoice-mobile-statement-currency">
-              {t("invoices.wizard.dailyIncome.dialog.currency")}
-            </Label>
-            <SearchableSelect
-              id="invoice-mobile-statement-currency"
-              value={statementCurrency}
-              onValueChange={(next) => form.setValue("currency", next, { shouldValidate: true })}
-              options={[
-                { value: "USD", label: t("invoices.wizard.dailyIncome.dialog.currencyUsd") },
-                { value: "DOP", label: t("invoices.wizard.dailyIncome.dialog.currencyDop") },
-              ]}
-              placeholder={t("invoices.wizard.dailyIncome.dialog.selectCurrency")}
-              mobileSheet
-            />
-          </div>
-        ) : null}
-
-        {showExchangeRate ? (
-          <div className="space-y-2">
-            <Label htmlFor="invoice-mobile-statement-rate">
-              {t("invoices.wizard.dailyIncome.dialog.exchangeRate")}
-            </Label>
-            <Input
-              id="invoice-mobile-statement-rate"
-              type="number"
-              min={0}
-              step="0.01"
-              {...form.register("rate", { valueAsNumber: true })}
-            />
-            {errors.rate ? <p className="text-sm text-destructive">{errors.rate.message}</p> : null}
-          </div>
-        ) : null}
-
-        {statementError ? (
-          <p className="text-sm text-destructive">{statementError}</p>
-        ) : null}
-
-        <Button
-          type="submit"
-          className="sticky bottom-0 z-10 h-12 w-full rounded-xl text-base font-semibold"
-          disabled={
-            !canCreate ||
-            createStatement.isPending ||
-            currentUserQuery.isLoading ||
-            branchesQuery.isLoading
-          }
-        >
-          {createStatement.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
-          {createStatement.isPending
-            ? t("invoices.wizard.dailyIncome.dialog.creating")
-            : t("invoices.wizard.dailyIncome.dialog.createDailyIncome")}
-        </Button>
-      </form>
-    </section>
-  );
-}
 
 export function InvoiceDailyIncomeStep({
   paymentDraftRef,
@@ -207,9 +52,9 @@ export function InvoiceDailyIncomeStep({
   const [localRegistration, setLocalRegistration] = useState<DailyIncomeJournal | null>(null);
   const [localStatement, setLocalStatement] = useState<DailyIncomeStatement | null>(null);
   const [skipPayment, setSkipPayment] = useState(true);
+  const [, setEnsureUiTick] = useState(0);
   const currentUserQuery = useCurrentUser();
   const branchId = currentUserQuery.data?.branch.id ?? 0;
-  const currentBranch = currentUserQuery.data?.branch;
   const branchQuery = useBranch(branchId > 0 ? branchId : null);
   const closeoutCalendar = useCloseoutCalendar(branchId);
   const currentDate = closeoutCalendar.data?.today ?? "";
@@ -217,20 +62,89 @@ export function InvoiceDailyIncomeStep({
   const registration = registrationQuery.data ?? localRegistration;
   const statementQuery = useCurrentIncomeStatement(branchId);
   const statement = localStatement ?? statementQuery.data ?? null;
-  const openCloseout = useOpenInvoiceCloseout(branchId, setLocalStatement);
-  const statusError = openCloseout.error;
-  const needsCurrency = branchQuery.data?.code?.trim().toUpperCase() === "RD";
+
+  const branch = useMemo<TransactionBranch | undefined>(() => {
+    // Wait for branch detail so RD/DR/DO currency setup can run before create.
+    if (branchId <= 0 || !branchQuery.data?.code) return undefined;
+    return {
+      id: branchId,
+      code: branchQuery.data.code,
+      name:
+        branchQuery.data.name ||
+        currentUserQuery.data?.branch.name ||
+        branchQuery.data.code,
+    };
+  }, [branchId, branchQuery.data, currentUserQuery.data?.branch.name]);
+
+  const readyScopeRef = useRef("");
+  const branchScope = `${branchId}:${branch?.code ?? ""}:${currentDate}`;
+  readyScopeRef.current = branchScope;
+
+  const ensure = useEnsureOpenCloseout(branch, (created) => {
+    // Ensure hook already drops cross-branch completions; still ignore wrong branch ids.
+    if (created.status !== "OPEN") return;
+    if (created.branch?.id != null && branchId > 0 && created.branch.id !== branchId) return;
+    setLocalStatement(created);
+  });
+  const { canStart, canCreate, isPending, setupOpen, error: ensureError, start, cancel } = ensure;
+  const attemptedScope = useRef("");
 
   useEffect(() => {
-    setLocalRegistration((current) => current?.invoice?.number === values.invoiceNumber ? current : null);
+    setLocalRegistration((current) =>
+      current?.invoice?.number === values.invoiceNumber ? current : null,
+    );
   }, [values.invoiceNumber]);
 
   useEffect(() => {
+    // Invalidate in-flight UI state when the ensure target changes.
+    attemptedScope.current = "";
     setLocalStatement(null);
-  }, [branchId, currentDate]);
+  }, [branchScope]);
 
   const statementOpen = statement?.status === "OPEN";
   const associatedStatementId = statementOpen && statement ? statement.id : null;
+  const statementSettled =
+    !statementQuery.isLoading && !statementQuery.isFetching && !branchQuery.isLoading;
+
+  // Auto-open only when missing/closed — never create when already OPEN.
+  // Keep the checking state before the first attempt and while pending/RD setup;
+  // after cancel or error, fall through to Refresh instead of spinning forever.
+  const ensuring = Boolean(
+    branchId &&
+      currentDate &&
+      !registration &&
+      !statementOpen &&
+      canStart &&
+      !ensureError &&
+      (isPending || setupOpen || !statementSettled || attemptedScope.current !== branchScope),
+  );
+
+  useEffect(() => {
+    if (attemptedScope.current && attemptedScope.current !== branchScope) {
+      attemptedScope.current = "";
+    }
+    // Wait until current closeout query settles so we never race a create against
+    // an in-flight fetch that would have returned OPEN.
+    if (registration || !branch || !currentDate || !statementSettled) return;
+    if (statementOpen || statementQuery.data?.status === "OPEN") return;
+    if (isPending || setupOpen || !canStart || ensureError) return;
+    if (attemptedScope.current === branchScope) return;
+    attemptedScope.current = branchScope;
+    void start();
+  }, [
+    registration,
+    branch,
+    branchScope,
+    currentDate,
+    statementSettled,
+    statementOpen,
+    statementQuery.data?.status,
+    canStart,
+    isPending,
+    setupOpen,
+    ensureError,
+    start,
+  ]);
 
   useEffect(() => {
     // New invoices often have no number yet (auto-generate), so the registration
@@ -279,8 +193,10 @@ export function InvoiceDailyIncomeStep({
 
   const isLoading =
     currentUserQuery.isLoading ||
+    branchQuery.isLoading ||
     registrationQuery.isLoading ||
-    (!registration && statementQuery.isLoading);
+    (!registration && statementQuery.isLoading) ||
+    ensuring;
   const queryError =
     currentUserQuery.error ??
     registrationQuery.error ??
@@ -305,12 +221,36 @@ export function InvoiceDailyIncomeStep({
     onContinue?.(context);
   }
 
+  async function refreshStatus() {
+    const refreshScope = branchScope;
+    attemptedScope.current = "";
+    setEnsureUiTick((tick) => tick + 1);
+    const [, statementResult] = await Promise.all([
+      registrationQuery.refetch(),
+      statementQuery.refetch(),
+    ]);
+    // Ignore refresh results if the user switched branch/date mid-flight.
+    if (readyScopeRef.current !== refreshScope) return;
+    if (statementResult.data?.status === "OPEN") {
+      setLocalStatement(statementResult.data);
+      return;
+    }
+    if (!canStart) return;
+    attemptedScope.current = "";
+    setEnsureUiTick((tick) => tick + 1);
+    void start();
+  }
+
   const paymentForm = statement && statementOpen ? (
     <div className="space-y-3" data-invoice-wizard-focus="daily-income">
       <SwitchField
         id="invoice-skip-payment"
         label={t("invoices.wizard.dailyIncome.skipPayment")}
-        description={t(skipPayment ? "invoices.wizard.dailyIncome.skipPaymentHint" : "invoices.wizard.dailyIncome.unpaidContinueHint")}
+        description={t(
+          skipPayment
+            ? "invoices.wizard.dailyIncome.skipPaymentHint"
+            : "invoices.wizard.dailyIncome.unpaidContinueHint",
+        )}
         checked={skipPayment}
         onCheckedChange={setSkipPayment}
       />
@@ -326,18 +266,60 @@ export function InvoiceDailyIncomeStep({
     </div>
   ) : null;
 
-  async function handleStatementCreated(created?: DailyIncomeStatement) {
-    if (created) {
-      setLocalStatement(created);
-    }
-    await statementQuery.refetch();
-  }
+  const setupDialog = setupOpen ? (
+    <TransactionCloseoutSetup
+      pending={isPending}
+      error={ensureError}
+      onSubmit={(setup) => void start(setup)}
+      onCancel={() => {
+        cancel();
+        // Force a re-render so `ensuring` drops after cancel (attempted scope is a ref).
+        setEnsureUiTick((tick) => tick + 1);
+      }}
+    />
+  ) : null;
 
-  async function refreshStatus() {
-    await Promise.all([registrationQuery.refetch(), statementQuery.refetch()]);
-  }
-
-
+  const ensureFailure = !registration && !statementOpen && !ensuring && !setupOpen ? (
+    <div
+      className={cn(
+        "rounded-xl border border-amber-300 bg-amber-50/70 p-4 dark:border-amber-900 dark:bg-amber-950/30",
+        !isMobileLayout && "rounded-lg",
+      )}
+    >
+      <div className="space-y-2">
+        <p className="font-semibold text-amber-950 dark:text-amber-100">
+          {t("invoices.wizard.dailyIncome.noOpenTitle")}
+        </p>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          {ensureError ||
+            (!canCreate
+              ? t("accounting.dailyIncome.start.noCreatePermission")
+              : !canStart
+                ? t("accounting.dailyIncome.start.noPermission")
+                : t("invoices.wizard.dailyIncome.closedStatementOptional"))}
+        </p>
+      </div>
+      <div className="mt-4 flex gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          className={isMobileLayout ? "h-11 rounded-xl" : undefined}
+          onClick={() => void refreshStatus()}
+          disabled={statementQuery.isFetching || registrationQuery.isFetching || isPending}
+          data-invoice-wizard-focus="daily-income"
+          aria-label={t("invoices.wizard.dailyIncome.refresh")}
+        >
+          <RefreshCw
+            className={cn(
+              "size-4",
+              (statementQuery.isFetching || registrationQuery.isFetching || isPending) && "animate-spin",
+            )}
+          />
+          {t("invoices.wizard.dailyIncome.refresh")}
+        </Button>
+      </div>
+    </div>
+  ) : null;
 
   if (isLoading) {
     return (
@@ -346,6 +328,7 @@ export function InvoiceDailyIncomeStep({
           <Loader2 className="size-4 animate-spin" />
           {t("invoices.wizard.dailyIncome.checking")}
         </div>
+        {setupDialog}
       </div>
     );
   }
@@ -358,15 +341,26 @@ export function InvoiceDailyIncomeStep({
             <div className="flex items-start gap-3">
               <AlertCircle className="mt-0.5 size-5 shrink-0 text-destructive" />
               <div className="space-y-1">
-                <p className="font-semibold text-destructive">{t("invoices.wizard.dailyIncome.unableToCheck")}</p>
-                <p className="text-sm text-muted-foreground">{normalizeApiError(queryError).message}</p>
+                <p className="font-semibold text-destructive">
+                  {t("invoices.wizard.dailyIncome.unableToCheck")}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {normalizeApiError(queryError).message}
+                </p>
               </div>
             </div>
           </div>
-          <Button type="button" variant="outline" className="h-11 rounded-xl" onClick={refreshStatus} aria-label={t("invoices.wizard.dailyIncome.refresh")}>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 rounded-xl"
+            onClick={() => void refreshStatus()}
+            aria-label={t("invoices.wizard.dailyIncome.refresh")}
+          >
             <RefreshCw className="size-4" />
             {t("invoices.wizard.dailyIncome.refresh")}
           </Button>
+          {setupDialog}
         </div>
       );
     }
@@ -399,49 +393,15 @@ export function InvoiceDailyIncomeStep({
               </Button>
             </div>
           </div>
-        </div>
-      );
-    }
-
-    if (!statementOpen) {
-      return (
-        <div className="space-y-5">
-          <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-4 dark:border-amber-900 dark:bg-amber-950/30">
-            <div className="space-y-2">
-              <p className="font-semibold text-amber-950 dark:text-amber-100">
-                {t("invoices.wizard.dailyIncome.noOpenTitle")}
-              </p>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                {t("invoices.wizard.dailyIncome.closedStatementOptional")}
-              </p>
-              {statusError ? <p className="text-sm text-destructive">{statusError}</p> : null}
-            </div>
-            {needsCurrency ? <CloseoutCurrencyForm canCreate={openCloseout.canCreate} date={currentDate} onCreated={handleStatementCreated} /> : (
-            <div className="mt-4 flex gap-2">
-              <Button
-                type="button"
-                className="h-11 flex-1 rounded-xl"
-                onClick={() => void openCloseout.open()}
-                disabled={openCloseout.isPending || !openCloseout.canCreate || !currentBranch}
-
-                data-invoice-wizard-focus="daily-income"
-              >
-                {t(openCloseout.isPending ? "invoices.wizard.dailyIncome.dialog.creating" : "invoices.wizard.dailyIncome.dialog.createDailyIncome")}
-              </Button>
-              <Button type="button" variant="outline" className="h-11 rounded-xl" onClick={refreshStatus} aria-label={t("invoices.wizard.dailyIncome.refresh")}>
-                <RefreshCw className="size-4" />
-              </Button>
-            </div>
-            )}
-          </div>
-
+          {setupDialog}
         </div>
       );
     }
 
     return (
       <div className="space-y-5">
-        {paymentForm}
+        {statementOpen ? paymentForm : ensureFailure}
+        {setupDialog}
       </div>
     );
   }
@@ -453,8 +413,12 @@ export function InvoiceDailyIncomeStep({
           <div className="flex items-start gap-3">
             <AlertCircle className="mt-0.5 size-5 shrink-0 text-destructive" />
             <div className="space-y-1">
-              <p className="font-semibold text-destructive">{t("invoices.wizard.dailyIncome.unableToCheck")}</p>
-              <p className="text-sm text-muted-foreground">{normalizeApiError(queryError).message}</p>
+              <p className="font-semibold text-destructive">
+                {t("invoices.wizard.dailyIncome.unableToCheck")}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {normalizeApiError(queryError).message}
+              </p>
             </div>
           </div>
         </div>
@@ -475,7 +439,9 @@ export function InvoiceDailyIncomeStep({
                       id: registration.incomeStatementId,
                     })}
                   </span>
-                  <span>{registration.date || t("invoices.wizard.dailyIncome.previouslyRegistered")}</span>
+                  <span>
+                    {registration.date || t("invoices.wizard.dailyIncome.previouslyRegistered")}
+                  </span>
                   {registration.invoice?.cost != null && Number.isFinite(registration.invoice.cost) ? (
                     <span>
                       {t("invoices.wizard.dailyIncome.invoiceCostRegistered", {
@@ -488,9 +454,13 @@ export function InvoiceDailyIncomeStep({
                       amount: formatInvoiceMoney(registration.amount),
                     })}
                   </span>
-                  {registration.paymentMethod?.name ? <span>{registration.paymentMethod.name}</span> : null}
+                  {registration.paymentMethod?.name ? (
+                    <span>{registration.paymentMethod.name}</span>
+                  ) : null}
                   {registration.refNumber ? (
-                    <span>{t("invoices.wizard.dailyIncome.reference", { ref: registration.refNumber })}</span>
+                    <span>
+                      {t("invoices.wizard.dailyIncome.reference", { ref: registration.refNumber })}
+                    </span>
                   ) : null}
                 </div>
               </div>
@@ -514,14 +484,17 @@ export function InvoiceDailyIncomeStep({
                   <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                     {t("invoices.wizard.dailyIncome.amount")}
                   </p>
-                  <p className="mt-1 text-xl font-semibold">{formatInvoiceMoney(registration.amount)}</p>
+                  <p className="mt-1 text-xl font-semibold">
+                    {formatInvoiceMoney(registration.amount)}
+                  </p>
                 </div>
                 <div>
                   <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                     {t("invoices.wizard.dailyIncome.paymentMethod")}
                   </p>
                   <p className="mt-1 text-sm font-medium">
-                    {registration.paymentMethod?.name || t("invoices.wizard.dailyIncome.noPaymentMethod")}
+                    {registration.paymentMethod?.name ||
+                      t("invoices.wizard.dailyIncome.noPaymentMethod")}
                   </p>
                 </div>
               </div>
@@ -536,62 +509,11 @@ export function InvoiceDailyIncomeStep({
 
       {!queryError && !registration ? (
         <div className="space-y-4">
-          {statementOpen && statement ? (
-            paymentForm
-          ) : (
-            <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-              <div className="flex items-start gap-4 p-5 sm:p-6">
-                <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                  <Wallet className="size-5" aria-hidden="true" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h3 className="text-base font-semibold tracking-tight text-foreground">
-                    {t(statement?.status === "CLOSED"
-                      ? "invoices.wizard.dailyIncome.closedTitle"
-                      : "invoices.wizard.dailyIncome.setupTitle")}
-                  </h3>
-                  <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted-foreground">
-                    {t(statement?.status === "CLOSED"
-                      ? "invoices.wizard.dailyIncome.closedSetupHint"
-                      : "invoices.wizard.dailyIncome.setupHint")}
-                  </p>
-                  {statusError ? <p role="alert" className="mt-3 text-sm text-destructive">{statusError}</p> : null}
-                  {needsCurrency ? <CloseoutCurrencyForm canCreate={openCloseout.canCreate} date={currentDate} onCreated={handleStatementCreated} /> : (
-                  <div className="mt-5 flex flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      onClick={() => void openCloseout.open()}
-                      disabled={openCloseout.isPending || !openCloseout.canCreate || !currentBranch}
-                      data-invoice-wizard-focus="daily-income"
-                    >
-                      {openCloseout.isPending ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" aria-hidden="true" />}
-                      {t(openCloseout.isPending ? "invoices.wizard.dailyIncome.dialog.creating" : "invoices.wizard.dailyIncome.dialog.createDailyIncome")}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={refreshStatus}
-                      disabled={statementQuery.isFetching || registrationQuery.isFetching}
-                    >
-                      <RefreshCw className={cn("size-4", (statementQuery.isFetching || registrationQuery.isFetching) && "animate-spin")} aria-hidden="true" />
-                      {t("invoices.wizard.dailyIncome.refresh")}
-                    </Button>
-                  </div>
-                  )}
-                </div>
-              </div>
-              <div className="flex items-start gap-2 border-t border-border bg-muted/30 px-5 py-3 sm:px-6">
-                <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  {t("invoices.wizard.dailyIncome.zeroPaymentHint")}
-                </p>
-              </div>
-            </div>
-          )}
+          {statementOpen && statement ? paymentForm : ensureFailure}
         </div>
       ) : null}
 
-
+      {setupDialog}
     </div>
   );
 }

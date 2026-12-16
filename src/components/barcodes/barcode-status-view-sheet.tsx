@@ -39,7 +39,7 @@ export function BarcodeStatusViewSheet({
   const isProtected = isProtectedBarcodeStatusId(status.id);
 
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+    <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={status.id}>
       <RecordViewSheetContent>
         <RecordViewSheetHeader
           icon={Tag}

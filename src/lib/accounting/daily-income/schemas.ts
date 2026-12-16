@@ -7,6 +7,7 @@ import {
 } from "@/lib/accounting/daily-income/types";
 import { isExpensePaidByMethod, isFixedCashTransactionType } from "@/lib/accounting/daily-income/transaction-workflow";
 import { isInvalidCashExpenseSource } from "./payment-accounts";
+import { resolveDailyIncomeAssigneeSource } from "@/lib/accounting/daily-income/assignee";
 import { getBalanceAfterDiscount, getDiscountableBalance, type OriginalInvoiceAdjustment } from "@/lib/accounting/daily-income/invoice-adjustment-presets";
 import { getInvoicePaymentBalancePreview } from "@/lib/accounting/daily-income/invoice-balance-preview";
 
@@ -205,6 +206,14 @@ export function createDailyIncomeJournalSchema(
           });
         }
         return;
+      }
+
+      const assigneeSource = resolveDailyIncomeAssigneeSource(values);
+      if (assigneeSource === "employee" && !values.employeeId) {
+        context.addIssue({ code: "custom", path: ["employeeId"], message: messages.employeeRequired });
+      }
+      if (assigneeSource === "route" && !values.routeId?.trim()) {
+        context.addIssue({ code: "custom", path: ["routeId"], message: messages.employeeRequired });
       }
 
       if (values.routeId?.trim() && !values.supervisorId) {

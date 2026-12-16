@@ -130,6 +130,17 @@ export function CustomerAddAddressDialog({
     setIsSubmitting(false);
   }, [open, detailQuery.data, draftForCustomerId]);
 
+  const formReady = detailReady && address != null;
+  useEffect(() => {
+    if (!open || !formReady) return;
+    const field = document.getElementById("add-customer-address-address1");
+    if (!(field instanceof HTMLInputElement)) return;
+    const frame = window.requestAnimationFrame(() => {
+      field.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [open, formReady]);
+
   function applyFieldEdit<K extends keyof CustomerCoreAddress>(
     current: CustomerCoreAddress,
     key: K,
@@ -240,22 +251,24 @@ export function CustomerAddAddressDialog({
           onKeyDown={handleEnterNavigation}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <CompactActionDialogBody>
-            {!detailReady || !address ? (
-              <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" />
-                {t("customers.addresses.loadingAddresses")}
-              </div>
-            ) : (
-              <CustomerAddressFieldGrid
-                idPrefix="add-customer-address"
-                address={address}
-                mode={addressMode}
-                onChange={updateField}
-                onPlaceSelected={applyPlace}
-                onCitySelected={applyCity}
-              />
-            )}
+          <CompactActionDialogBody className="bg-muted/40">
+            <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+              {!detailReady || !address ? (
+                <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+                  <Loader2 className="size-4 animate-spin" />
+                  {t("customers.addresses.loadingAddresses")}
+                </div>
+              ) : (
+                <CustomerAddressFieldGrid
+                  idPrefix="add-customer-address"
+                  address={address}
+                  mode={addressMode}
+                  onChange={updateField}
+                  onPlaceSelected={applyPlace}
+                  onCitySelected={applyCity}
+                />
+              )}
+            </div>
           </CompactActionDialogBody>
           <CompactActionDialogFooter
             error={formError}

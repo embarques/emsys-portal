@@ -33,6 +33,7 @@ import { useTranslation } from "@/lib/i18n";
 import { useApplyCreatedOnTabReturn } from "@/lib/layout/hooks/use-apply-created-on-tab-return";
 import { useWorkspaceTabs } from "@/lib/layout/hooks/use-workspace-tabs";
 import { DAILY_ROUTES_DIRECTORY_VARIANT } from "@/lib/pickup-delivery-routes/directory-variant";
+import { useEnsureDailyRouteDetail } from "@/lib/pickup-delivery-routes/hooks/use-pickup-delivery-routes";
 import type { ActiveRoute } from "@/lib/pickup-delivery-routes/types";
 
 type EntityDialog = "employee" | "route" | null;
@@ -44,6 +45,12 @@ type Options = {
   statementDate?: string;
   employeeId?: number;
   routeId?: string;
+  /**
+   * When the host is already a modal (payment fast-entry dialog, etc.), open
+   * employee/route editors as nested dialogs instead of workspace tabs — tabs
+   * open under the modal and cannot be closed.
+   */
+  preferDialog?: boolean;
 };
 
 function clearRouteFields(setValue: UseFormSetValue<DailyIncomeJournalValues>) {
@@ -70,12 +77,15 @@ export function useTransactionAssigneeEntityActions({
   statementDate,
   employeeId,
   routeId,
+  preferDialog = false,
 }: Options) {
   const { t } = useTranslation();
   const { openFormTab, isDesktopTabs } = useWorkspaceTabs();
   const ensureEmployeeDetail = useEnsureEmployeeDetail();
+  const ensureDailyRouteDetail = useEnsureDailyRouteDetail();
   const createEmployee = useCreateEmployee();
   const updateEmployee = useUpdateEmployee();
+  const openEntityInTab = isDesktopTabs && !preferDialog;
 
   const [entityDialog, setEntityDialog] = useState<EntityDialog>(null);
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
@@ -111,14 +121,20 @@ export function useTransactionAssigneeEntityActions({
   }
 
   const { markPendingAdd } = useApplyCreatedOnTabReturn((feature, id) => {
-    if (feature !== "employees") return;
-    void ensureEmployeeDetail(id)
-      .then(applyEmployee)
-      .catch(() => setEntityError(t("invoices.form.validation.createdEmployeeLoadFailed")));
+    if (feature === "employees") {
+      void ensureEmployeeDetail(id)
+        .then(applyEmployee)
+        .catch(() => setEntityError(t("invoices.form.validation.createdEmployeeLoadFailed")));
+      return;
+    }
+    if (feature !== DAILY_ROUTES_DIRECTORY_VARIANT.formFeature) return;
+    void ensureDailyRouteDetail(id)
+      .then(applyRoute)
+      .catch(() => setEntityError(t("invoices.form.validation.createdRouteLoadFailed")));
   });
 
   function openAddEmployee() {
-    if (isDesktopTabs) {
+    if (openEntityInTab) {
       markPendingAdd("employees");
       openFormTab({
         feature: "employees",
@@ -142,6 +158,17 @@ export function useTransactionAssigneeEntityActions({
   }
 
   function openAddRoute() {
+    if (openEntityInTab) {
+      markPendingAdd(DAILY_ROUTES_DIRECTORY_VARIANT.formFeature);
+      openFormTab({
+        feature: DAILY_ROUTES_DIRECTORY_VARIANT.formFeature,
+        baseHref: DAILY_ROUTES_DIRECTORY_VARIANT.baseHref,
+        mode: "add",
+        label: t("routes.dailyRoutes.addTabLabel"),
+        closeOnSave: true,
+      });
+      return;
+    }
     setEditingRoute(null);
     setEntityError(null);
     setEntityDialog("route");
@@ -179,7 +206,15 @@ export function useTransactionAssigneeEntityActions({
 
   const entityDialogs = (
     <>
-      <Dialog open={entityDialog === "employee"} onOpenChange={(open) => !open && setEntityDialog(null)}>
+      <Dialog
+        open={entityDialog === "employee"}
+        onOpenChange={(open) => {
+          if (open) return;
+          setEntityDialog(null);
+          setEditingEmployee(null);
+          setEntityError(null);
+        }}
+      >
         <CompactActionDialogContent className={cn(compactActionDialogFormClassName, "sm:max-w-2xl", "z-[70]")}>
           <CompactActionDialogHeader
             icon={UserPlus}
@@ -198,19 +233,36 @@ export function useTransactionAssigneeEntityActions({
             externalError={entityError}
             binaryControl="buttons"
             onSubmit={saveEmployee}
-            onCancel={() => setEntityDialog(null)}
+            onCancel={() => {
+              setEntityDialog(null);
+              setEditingEmployee(null);
+              setEntityError(null);
+            }}
           />
         </CompactActionDialogContent>
       </Dialog>
 
-      <Dialog open={entityDialog === "route"} onOpenChange={(open) => !open && setEntityDialog(null)}>
+      <Dialog
+        open={entityDialog === "route"}
+        onOpenChange={(open) => {
+          if (open) return;
+          setEntityDialog(null);
+          setEditingRoute(null);
+          setEntityError(null);
+        }}
+      >
         <CompactActionDialogContent className={cn(compactActionDialogFormClassName, "sm:max-w-3xl", "z-[70]")}>
           <CompactActionDialogHeader
             icon={Route}
             title={
               editingRoute
                 ? t("routes.dailyRoutes.editTitle")
-                : t("routes.dailyRoutes.addTabLabel")
+                : t("routes.dailyRoutes.addTitle")
+            }
+            description={
+              editingRoute
+                ? t("routes.dailyRoutes.editDescription")
+                : t("routes.dailyRoutes.addDescription")
             }
           />
           <div className="min-h-0 flex-1 overflow-y-auto">
@@ -220,7 +272,11 @@ export function useTransactionAssigneeEntityActions({
               variant={DAILY_ROUTES_DIRECTORY_VARIANT}
               defaultDate={statementDate}
               onSaved={selectRoute}
-              onCancel={() => setEntityDialog(null)}
+              onCancel={() => {
+                setEntityDialog(null);
+                setEditingRoute(null);
+                setEntityError(null);
+              }}
             />
           </div>
         </CompactActionDialogContent>

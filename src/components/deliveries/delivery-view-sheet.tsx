@@ -114,7 +114,7 @@ export function DeliveryViewSheet({
   const showFooter = canDeliver || canPrint;
 
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+    <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={row.id}>
       <RecordViewSheetContent>
         <RecordViewSheetHeader
           icon={PackageCheck}

@@ -42,7 +42,7 @@ export function ContainerViewSheet({
   const dash = t("common.empty.dash");
 
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+    <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={container.id}>
       <RecordViewSheetContent>
         <RecordViewSheetHeader
           icon={ContainerIcon}

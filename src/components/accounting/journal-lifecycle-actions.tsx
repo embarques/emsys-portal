@@ -1,15 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { TableSelectionActionItem } from "@/components/app-shell/table-selection-actions-menu";
 import { useId, useRef, useState } from "react";
-import { FilePenLine, NotebookPen } from "lucide-react";
+import { NotebookPen } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useFeedback } from "@/components/app-shell/feedback-provider";
 import { journalLifecycleSchema } from "@/lib/accounting/daily-income/schemas/journal-correction.schema";
 import { useForm } from "react-hook-form";
 
-import { RequestChangeButton } from "@/components/change-requests/request-change-button";
 import { Button } from "@/components/ui/button";
 
 import { Label } from "@/components/ui/label";
@@ -20,12 +18,9 @@ import {
   CompactActionDialogHeader,
 } from "@/components/forms/compact-action-dialog";
 import { Dialog } from "@/components/ui/dialog";
-import { useAuth } from "@/lib/auth/hooks/use-auth";
-import { canSubmitChangeRequest } from "@/lib/change-requests/permissions";
 import { useTranslation } from "@/lib/i18n";
 import { normalizeApiError } from "@/lib/api/axios";
 import { createRandomId } from "@/lib/utils/id";
-import { changeRequestHref } from "@/lib/change-requests/utils/navigation";
 import { tableSelectionActionMenuStyles, tableSelectionActionStyles } from "@/lib/table/selection-action-styles";
 import { cn } from "@/lib/utils";
 import type { DailyIncomeJournal } from "@/lib/accounting/daily-income/types";
@@ -52,7 +47,6 @@ export function JournalLifecycleActions({
 }: JournalLifecycleActionsProps) {
   const { t } = useTranslation();
   const { notifySuccess } = useFeedback();
-  const { hasPermission } = useAuth();
   const { openFormTab } = useWorkspaceTabs();
   const text = (key: string) => t(`accounting.journalLifecycle.${key}`);
   const [action, setAction] = useState<Action | null>(null);
@@ -67,8 +61,7 @@ export function JournalLifecycleActions({
   const deleteOperation = journalDeleteOperation(journal);
   const actions = journal.allowedActions;
   const showLifecycle = Boolean(actions && journal.version);
-  const canRequest = canSubmitChangeRequest(hasPermission);
-  if (!showLifecycle && !canRequest) return null;
+  if (!showLifecycle) return null;
 
   function edit() {
     openFormTab({ feature: "daily-income-transactions", baseHref: "/accounting/daily-income", mode: "edit", entityId: journal.id, label: t("common.actions.edit") });
@@ -184,25 +177,17 @@ export function JournalLifecycleActions({
   if (variant === "menu") {
     return (
       <>
-        {canRequest ? (
-          <TableSelectionActionItem asChild className={tableSelectionActionMenuStyles.request}>
-            <Link href={changeRequestHref("journal", journal.id)}>
-              <FilePenLine className="size-4" />
-              {text("request")}
-            </Link>
-          </TableSelectionActionItem>
-        ) : null}
-        {showLifecycle && deleteOperation ? (
+        {deleteOperation ? (
           <TableSelectionActionItem onSelect={() => open(deleteOperation)} className={tableSelectionActionMenuStyles.delete}>
             {t("common.actions.delete")}
           </TableSelectionActionItem>
         ) : null}
-        {showLifecycle && actions?.correct && !hasEditAction ? (
+        {actions?.correct && !hasEditAction ? (
           <TableSelectionActionItem onSelect={edit} className={tableSelectionActionMenuStyles.request}>
             {t("common.actions.edit")}
           </TableSelectionActionItem>
         ) : null}
-        {showLifecycle && actions?.note ? (
+        {actions?.note ? (
           <TableSelectionActionItem onSelect={() => open("note")} className={tableSelectionActionMenuStyles.note}>
             {text("note")}
           </TableSelectionActionItem>
@@ -214,25 +199,17 @@ export function JournalLifecycleActions({
 
   const buttons = (
     <>
-      {canRequest ? (
-        <RequestChangeButton
-          resourceType="journal"
-          resourceId={journal.id}
-          size={size}
-          className={buttonClass}
-        />
-      ) : null}
-      {showLifecycle && deleteOperation ? (
+      {deleteOperation ? (
         <Button type="button" variant="outline" size={size} className={cn(buttonClass, tableSelectionActionStyles.delete)} onClick={() => open(deleteOperation)}>
           {t("common.actions.delete")}
         </Button>
       ) : null}
-      {showLifecycle && actions?.correct && !hasEditAction ? (
+      {actions?.correct && !hasEditAction ? (
         <Button type="button" variant="outline" size={size} className={buttonClass} onClick={edit}>
           {t("common.actions.edit")}
         </Button>
       ) : null}
-      {showLifecycle && actions?.note ? (
+      {actions?.note ? (
         <Button
           type="button"
           variant="outline"

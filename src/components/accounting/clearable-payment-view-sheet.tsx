@@ -56,7 +56,7 @@ export function ClearablePaymentViewSheet({
   const dash = t("common.empty.dash");
 
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+    <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={payment.id}>
       <RecordViewSheetContent>
         <RecordViewSheetHeader
           icon={Banknote}

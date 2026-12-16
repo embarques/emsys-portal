@@ -136,9 +136,16 @@
     "deleteOne": "This will permanently remove container {{name}}. {{cannotBeUndone}}",
     "deleteMany": "This will permanently remove {{count}} selected containers. {{cannotBeUndone}}",
     "deleteCheckingBarcodes": "Checking for barcodes assigned to this container…",
-    "deleteBarcodesAssigned": "{{count}} barcode(s) are assigned to the selected container(s). Choose a new status for those barcodes before deleting.",
+    "deleteBarcodesAssigned": "{{count}} barcode(s) are assigned to the selected container(s). Move them to another container before deleting. You can optionally change their status.",
+    "deleteBarcodesPreviewLabel": "Assigned barcodes",
+    "deleteBarcodeStatusColumn": "Barcode status",
+    "deleteMoveToContainer": "Move to container",
+    "deleteContainerPlaceholder": "Select a container",
+    "deleteNoOtherContainers": "No other containers available.",
+    "deleteContainerRequired": "Select a container for the assigned barcodes before deleting.",
+    "deleteStatusOptional": "Status (optional)",
+    "deleteStatusPlaceholder": "Keep current status",
     "deleteBarcodesBlocked": "Cannot delete yet. {{blocked}} barcode(s) cannot change status: {{reason}}",
-    "deleteStatusRequired": "Select a barcode status before deleting this container.",
     "updatingBarcodes": "Updating barcodes…"
   },
   "filters": {

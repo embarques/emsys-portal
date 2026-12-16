@@ -78,7 +78,7 @@ export function InventoryViewSheet({
   ];
 
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+    <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={item.id}>
       <RecordViewSheetContent className="sm:max-w-xl">
         <RecordViewSheetHeader
           icon={Tag}

@@ -70,6 +70,40 @@ test("primary shortcut opens the address dialog for the primary street and stops
   } finally { await page.close(); }
 });
 
+test("editing the autofocused street field does not close the dialog or fire the row click", async () => {
+  const page = await fixture();
+  try {
+    await trigger(page).click();
+    const dialog = editDialog(page);
+    await dialog.waitFor();
+    const street = dialog.locator("#edit-customer-address-address1");
+    await street.waitFor();
+    await street.press("ControlOrMeta+A");
+    await street.press("Backspace");
+    assert.equal(await street.inputValue(), "");
+    assert.equal(await dialog.isVisible(), true);
+    const state = await page.evaluate(() => window.customerAddressFixture);
+    assert.equal(state.rowClicks, 0);
+  } finally { await page.close(); }
+});
+
+test("clicking and typing in the update-address dialog does not open the row view", async () => {
+  const page = await fixture();
+  try {
+    await trigger(page).click();
+    const dialog = editDialog(page);
+    await dialog.waitFor();
+    const street = dialog.locator("#edit-customer-address-address1");
+    await street.click();
+    await street.fill("100 Test Avenue");
+    await dialog.getByLabel(/Apartment|Apartamento/i).click();
+    assert.equal(await dialog.isVisible(), true);
+    const state = await page.evaluate(() => window.customerAddressFixture);
+    assert.equal(state.rowClicks, 0);
+    assert.equal(state.rowDoubleClicks, 0);
+  } finally { await page.close(); }
+});
+
 test("secondary address shortcut in the sheet opens that address for editing", async () => {
   const page = await fixture();
   try {

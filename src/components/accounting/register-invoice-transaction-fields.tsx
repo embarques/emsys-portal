@@ -130,18 +130,16 @@ type Props = {
   invoiceCostReadOnly?: boolean;
   /** Offer the auto-clear switch (Daily Income create only). */
   allowAutoClear?: boolean;
-  /** Grouped layout: show Payment & references before Invoice details. */
+  /** Grouped layout: show Payment before Invoice details. */
   paymentSectionFirst?: boolean;
   /** Enter Total, Discount, and Paid by hand; Balance subtracts the discount. */
   manualInvoiceTotals?: boolean;
-  /** Show the description field in Payment & references. */
+  /** Show the description field with payment details (non-wizard layouts). */
   showDescription?: boolean;
   /** Grouped layout: tighter cards with payment method and account fields on one row. */
   compact?: boolean;
   /** Grouped layout in workflow order: cash or bank, invoice, then who handled it. */
   guided?: boolean;
-  /** Guided layout: reference fields shown with the payment (bank payments). */
-  paymentReferenceFields?: React.ReactNode;
   onAddEmployee?: () => void;
   onEditEmployee?: () => void;
   onAddRoute?: () => void;
@@ -176,7 +174,6 @@ export function RegisterInvoiceTransactionFields({
   showDescription = false,
   compact = false,
   guided = false,
-  paymentReferenceFields,
   onAddEmployee,
   onEditEmployee,
   onAddRoute,
@@ -499,19 +496,21 @@ export function RegisterInvoiceTransactionFields({
   function changePaymentMethod(method: AccountingLookup | undefined) {
     setValue("autoClear", false, { shouldDirty: true });
     setValue("clearPaymentOnSave", false, { shouldDirty: true });
-    setValue("paymentMethodId", method?.id, { shouldValidate: true, shouldDirty: true });
-    setValue("paymentMethodName", method?.name ?? "", { shouldValidate: true, shouldDirty: true });
+    // Do not validate yet — bank-account required should wait for Next / submit.
+    setValue("paymentMethodId", method?.id, { shouldDirty: true });
+    setValue("paymentMethodName", method?.name ?? "", { shouldDirty: true });
     if (!requiresBankAccountSelection("INITIAL-PAYMENT", method?.name)) {
-      setValue("paymentAccountId", undefined, { shouldValidate: true });
-      setValue("paymentAccountName", undefined, { shouldValidate: true });
-      setValue("paymentAccountType", undefined, { shouldValidate: true });
+      setValue("paymentAccountId", undefined, { shouldDirty: true });
+      setValue("paymentAccountName", undefined, { shouldDirty: true });
+      setValue("paymentAccountType", undefined, { shouldDirty: true });
     }
     if (isCheckPaymentMethod(method?.name) || isCashPaymentMethod(method?.name)) {
-      setValue("externalReferenceNumber", "", { shouldValidate: true });
+      setValue("externalReferenceNumber", "", { shouldDirty: true });
     }
     if (!isCheckPaymentMethod(method?.name)) {
-      setValue("checkNumber", undefined, { shouldValidate: true });
+      setValue("checkNumber", undefined, { shouldDirty: true });
     }
+    clearErrors?.(["paymentAccountId", "checkNumber"]);
   }
 
   const cashAccountField = showCashAccount ? (
@@ -685,6 +684,7 @@ export function RegisterInvoiceTransactionFields({
           placeholder={t("accounting.dailyIncome.form.placeholders.externalReferenceNumber")}
           {...register("externalReferenceNumber")}
         />
+        <FieldMessage hint={t("accounting.dailyIncome.form.fields.externalReferenceHint")} />
       </div>
     </>
   );
@@ -942,7 +942,11 @@ export function RegisterInvoiceTransactionFields({
     ) : null;
 
     const assignmentSection = showEmployee ? (
-      <FormSection className={assignmentStepClassName} variant={activeStep ? "plain" : "card"} title={t("accounting.dailyIncome.form.sections.assignment")}>
+      <FormSection
+        className={assignmentStepClassName}
+        variant={activeStep ? "plain" : "card"}
+        title={activeStep ? undefined : t("accounting.dailyIncome.form.sections.assignment")}
+      >
         <div className="grid min-w-0 gap-4 sm:grid-cols-2">
           {assigneeFields}
         </div>
@@ -954,7 +958,7 @@ export function RegisterInvoiceTransactionFields({
       <div className="space-y-5">
         {guided ? null : assignmentSection}
         {paymentFirst ? null : invoiceDetailsSection}
-        <FormSection className={!quickEntry && activeStep && activeStep !== "payment" ? "hidden" : undefined} variant={activeStep ? "plain" : "card"} title={t("accounting.dailyIncome.form.sections.paymentDetails")}>
+        <FormSection className={!quickEntry && activeStep && activeStep !== "payment" ? "hidden" : undefined} variant={activeStep ? "plain" : "card"} title={activeStep ? undefined : t("accounting.dailyIncome.form.sections.paymentDetails")}>
           <div className="grid min-w-0 gap-4 sm:grid-cols-2">
             {guided ? channelFields : (
               <div className="grid min-w-0 gap-4 sm:col-span-2 sm:grid-cols-2">
@@ -966,9 +970,8 @@ export function RegisterInvoiceTransactionFields({
               {checkFields}
               {!quickEntry && externalReferenceFields}
             </div>
-            {guided && !quickEntry ? paymentReferenceFields : null}
             {!quickEntry && autoClearFields}
-            {!quickEntry && descriptionFields}
+            {!quickEntry && !guided && descriptionFields}
           </div>
         </FormSection>
         {paymentFirst ? invoiceDetailsSection : null}

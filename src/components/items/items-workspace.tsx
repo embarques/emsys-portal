@@ -268,6 +268,7 @@ export function ItemsWorkspace() {
       {
         id: "createdAt",
         label: t("items.columns.createdAt"),
+        sortField: "createdAt",
         cellClassName: "text-muted-foreground",
         renderCell: (item) => formatAuditDateTime(item.createdAt),
       },

@@ -63,10 +63,27 @@ export function buildInvoiceVoidCandidates(journals: DailyIncomeJournal[]): Invo
   return sortInvoiceJournalsForVoid(journals).map(classifyInvoiceVoidCandidate);
 }
 
+/** Zero-amount invoice registration — no ledger clear step; go straight to invoice void request. */
+export function isIgnorableInvoiceVoidCandidate(candidate: InvoiceVoidCandidate): boolean {
+  return (
+    candidate.status === "requiresInvoiceVoid" &&
+    candidate.journal.transactionType === "INITIAL-PAYMENT" &&
+    Number(candidate.journal.amount ?? 0) === 0
+  );
+}
+
 export function listInvoiceVoidActions(candidates: InvoiceVoidCandidate[]): InvoiceVoidCandidate[] {
   return candidates.filter((candidate) => candidate.status === "voidable" && candidate.operation);
 }
 
 export function listInvoiceVoidPreview(candidates: InvoiceVoidCandidate[]): InvoiceVoidCandidate[] {
-  return candidates.filter((candidate) => candidate.status !== "alreadyInactive");
+  return candidates.filter(
+    (candidate) =>
+      candidate.status !== "alreadyInactive" && !isIgnorableInvoiceVoidCandidate(candidate),
+  );
+}
+
+/** True when delete-blocked should open the void review dialog (not skip to invoice void request). */
+export function shouldShowInvoiceVoidReview(candidates: InvoiceVoidCandidate[]): boolean {
+  return listInvoiceVoidPreview(candidates).length > 0;
 }

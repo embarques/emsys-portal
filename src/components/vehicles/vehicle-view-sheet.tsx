@@ -34,7 +34,7 @@ export function VehicleViewSheet({ vehicle, open, onOpenChange, onEdit, onDelete
   const dash = t("common.empty.dash");
 
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+    <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={vehicle.id}>
       <RecordViewSheetContent>
         <RecordViewSheetHeader
           icon={Car}

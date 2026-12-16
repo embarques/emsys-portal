@@ -14,7 +14,6 @@ import {
 import { formatAuditDateTime } from "@/lib/audit/display";
 import { PhoneActionRow } from "@/components/phones/phone-action-row";
 import { FlippableCustomerAddresses } from "@/components/customers/flippable-customer-addresses";
-import { RequestChangeButton } from "@/components/change-requests/request-change-button";
 import { getOrderedRecordPhones } from "@/lib/phones/phones";
 import {
   formatAccountBalance,
@@ -65,7 +64,7 @@ export function CustomerViewSheet({
   const isLoadingPhones = detailQuery.isFetching && phones.length === 0;
 
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+    <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={resolvedCustomer.id}>
       <RecordViewSheetContent>
         <RecordViewSheetHeader
           icon={User}
@@ -150,7 +149,6 @@ export function CustomerViewSheet({
         </RecordViewSheetBody>
 
         <RecordViewSheetActions
-          leading={<RequestChangeButton resourceType="customer" resourceId={resolvedCustomer.id} size="sm" />}
           editLabel={t("customers.view.edit")}
           onEdit={canEdit ? () => onEdit(customer) : undefined}
           onDelete={canDelete ? () => onDelete(customer) : undefined}

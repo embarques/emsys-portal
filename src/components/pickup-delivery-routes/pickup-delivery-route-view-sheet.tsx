@@ -71,7 +71,7 @@ export function ActiveRouteViewSheet({
     record.routeType === "delivery" || isDeliveryBranchCode(record.branch?.code);
 
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+    <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={record.id}>
       <RecordViewSheetContent>
         <RecordViewSheetHeader
           icon={RouteIcon}

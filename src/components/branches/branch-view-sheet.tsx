@@ -52,7 +52,7 @@ export function BranchViewSheet({
   const booleanLabel = (value: boolean) =>
     t(value ? "branches.enums.boolean.true" : "branches.enums.boolean.false");
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+    <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={branch.id}>
       <RecordViewSheetContent>
         <RecordViewSheetHeader
           icon={Building2}

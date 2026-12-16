@@ -40,7 +40,7 @@ export function EmployeeTitleViewSheet({
   if (!title) return null;
 
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+    <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={title.id}>
       <RecordViewSheetContent>
         <RecordViewSheetHeader
           icon={Briefcase}

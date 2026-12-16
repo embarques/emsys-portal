@@ -117,7 +117,7 @@ export function PaymentChannelFields({ paymentMethods, paymentMethodId, paymentM
             }}
           >
             <Label htmlFor="journal-payment">
-              {t("accounting.dailyIncome.form.fields.paymentMethod")}
+              {t("accounting.dailyIncome.form.fields.bankPaymentMethod")}
               {required ? <span className="text-destructive"> *</span> : null}
             </Label>
           </FieldLabelRow>
@@ -136,6 +136,8 @@ export function PaymentChannelFields({ paymentMethods, paymentMethodId, paymentM
             searchPlaceholder={t("accounting.dailyIncome.form.placeholders.searchPaymentMethods")}
             autoFocus={openMethodOnMount}
             defaultOpen={openMethodOnMount}
+            // Keep focus on the method after Bank is chosen; do not jump to bank account or institution reference.
+            advanceFocusOnSelect={false}
             mobileSheet
             options={bankOptions}
             aria-invalid={Boolean(error)}

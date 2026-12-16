@@ -48,7 +48,7 @@ export function RouteViewSheet({
     dash;
 
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+    <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={assignment.id}>
       <RecordViewSheetContent>
         <RecordViewSheetHeader
           icon={ClipboardList}

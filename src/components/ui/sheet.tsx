@@ -58,7 +58,17 @@ type SheetContentProps = React.ComponentPropsWithoutRef<typeof SheetPrimitive.Co
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Content>,
   SheetContentProps
->(({ side = "right", className, children, onPointerDownOutside, onInteractOutside, ...props }, ref) => {
+>(({
+  side = "right",
+  className,
+  children,
+  onPointerDownOutside,
+  onInteractOutside,
+  onPointerDown,
+  onMouseDown,
+  onClick,
+  ...props
+}, ref) => {
   const { t } = useTranslation();
   const portalContainer = useWorkspaceTabPortalContainer();
   const tabScoped = portalContainer != null;
@@ -91,6 +101,14 @@ const SheetContent = React.forwardRef<
     onInteractOutside?.(event);
   }
 
+  function stopPortalBubble<E extends React.SyntheticEvent>(
+    event: E,
+    next?: (event: E) => void,
+  ) {
+    event.stopPropagation();
+    next?.(event);
+  }
+
   return (
     <SheetPortal container={portalContainer ?? undefined}>
       <SheetOverlay tabScoped={tabScoped} />
@@ -106,6 +124,9 @@ const SheetContent = React.forwardRef<
         )}
         onPointerDownOutside={handlePointerDownOutside}
         onInteractOutside={handleInteractOutside}
+        onPointerDown={(event) => stopPortalBubble(event, onPointerDown)}
+        onMouseDown={(event) => stopPortalBubble(event, onMouseDown)}
+        onClick={(event) => stopPortalBubble(event, onClick)}
         {...props}
       >
         {children}

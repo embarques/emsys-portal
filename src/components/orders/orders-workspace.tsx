@@ -4,6 +4,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
+  CalendarDays,
   Check,
   CheckCircle2,
   Edit,
@@ -31,6 +32,7 @@ import { OrderForm } from "@/components/orders/order-form";
 import { DuplicatePendingAppointmentDialog } from "@/components/orders/duplicate-pending-appointment-dialog";
 import { OrderViewSheet } from "@/components/orders/order-view-sheet";
 import { AssignAppointmentRouteDialog } from "@/components/orders/assign-appointment-route-dialog";
+import { ChangeAppointmentDateDialog } from "@/components/orders/change-appointment-date-dialog";
 import { AppointmentInvoiceDialogs } from "@/components/orders/appointment-invoice-dialogs";
 import { useRouteAppointmentsAccess } from "@/lib/orders/hooks/use-route-appointments-access";
 import { useCreateAppointmentInvoice } from "@/lib/orders/hooks/use-create-appointment-invoice";
@@ -65,9 +67,25 @@ import { TableSelectionToolbar } from "@/components/app-shell/table-selection-to
 import { useApiTableColumns } from "@/components/app-shell/use-api-table-columns";
 import { ORDER_API_TABLE_FIELDS } from "@/lib/orders/table-fields";
 import { TableTagText } from "@/components/app-shell/table-tag-text";
+import {
+  CompactActionDialogBody,
+  CompactActionDialogContent,
+  CompactActionDialogFooter,
+  CompactActionDialogHeader,
+} from "@/components/forms/compact-action-dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
+import {
+  CompactTableScroll,
+  compactTableCellClassName,
+  compactTableCellWrapClassName,
+  compactTableClassName,
+  compactTableHeadClassName,
+  compactTableHeadRowClassName,
+  compactTableRowClassName,
+  compactTableShellClassName,
+} from "@/components/ui/compact-table";
 import {
   Dialog,
   DialogContent,
@@ -160,6 +178,7 @@ import {
   getAddressLabelKey,
   getPrimaryAddress,
 } from "@/lib/customers/utils/address-utils";
+import { useResolvedPartyAddress } from "@/lib/customers/hooks/use-resolved-party-address";
 import type { Customer } from "@/lib/customers/types";
 import { cn } from "@/lib/utils";
 import {
@@ -173,18 +192,20 @@ const PICKUP_ACCESS_UNAVAILABLE_PREFIX = "Pickup access unavailable.";
 
 function OrderTableAddressCell({ customer }: { customer: Customer }) {
   const { t } = useTranslation();
-  const primary = getPrimaryAddress(customer);
+  // Live customer book — appointment rows only embed a snapshot, so verify badges
+  // would never clear after save unless we rematch against /customers/:id.
+  const { customer: resolvedCustomer, address } = useResolvedPartyAddress(customer);
 
   return (
     <TableStreetAddress
-      address={primary}
+      address={address}
       emptyLabel={t("common.empty.dash")}
       action={
-        primary ? (
+        address ? (
           <CustomerUnverifiedAddressAction
-            customer={customer}
-            address={primary}
-            label={t(getAddressLabelKey(primary, 0))}
+            customer={resolvedCustomer}
+            address={address}
+            label={t(getAddressLabelKey(address, 0))}
           />
         ) : null
       }
@@ -411,9 +432,10 @@ export function OrdersWorkspace({
   );
   const [deleteTarget, setDeleteTarget] = useState<Order | Order[] | null>(null);
   const [assignRouteOpen, setAssignRouteOpen] = useState(false);
+  const [changeDateOpen, setChangeDateOpen] = useState(false);
   const [clearRouteOpen, setClearRouteOpen] = useState(false);
   const [completionConfirm, setCompletionConfirm] = useState<boolean | null>(null);
-  /** When set, completion / route dialogs act on these orders instead of table selection. */
+  /** When set, completion / route / date dialogs act on these orders instead of table selection. */
   const [bulkActionOrders, setBulkActionOrders] = useState<Order[] | null>(null);
   const listFilterRows = useMemo(
     () =>
@@ -469,6 +491,8 @@ export function OrdersWorkspace({
   const selectedPredefinedRoute = filters.rows.find((row) => row.field === PREDEFINED_ROUTE_FILTER_FIELD)?.value ?? "";
   const canRetryLegacySync = !routeMode || hasPermission(PERMISSIONS.pickupsSyncLegacy.name, PERMISSIONS.pickupsSyncLegacy.resourceType);
   const canCreatePredefinedRoute = !routeMode && hasPermission(PERMISSIONS.predefinedRoutesCreate.name, PERMISSIONS.predefinedRoutesCreate.resourceType);
+  const canChangeAppointmentDate =
+    !routeMode && hasPermission("canUpdatePickup", "pickup");
   function selectPredefinedRoute(value: string) {
     if (routeMode) return;
     setFilters((current) => ({ ...current, rows: [
@@ -828,6 +852,15 @@ export function OrdersWorkspace({
     // light-dismiss the dialog the same tick it mounts (CompactActionDialog also
     // skips open autofocus, which makes the race easier to hit).
     window.setTimeout(() => setAssignRouteOpen(true), 0);
+  }
+
+  function openChangeDate(orders?: Order[]) {
+    if (!canChangeAppointmentDate) return;
+    const targets = orders ?? selectedOrders;
+    if (targets.length === 0) return;
+    setBulkActionOrders(orders ?? null);
+    setViewOrder(null);
+    window.setTimeout(() => setChangeDateOpen(true), 0);
   }
 
   function openMapView(orders?: Order[]) {
@@ -1365,6 +1398,16 @@ export function OrdersWorkspace({
             <XCircle className="size-4" />
             {t("orders.actions.markIncomplete")}
           </TableSelectionActionItem>
+          {canChangeAppointmentDate ? (
+            <TableSelectionActionItem
+              disabled={isSaving}
+              onSelect={() => openChangeDate()}
+              className={tableSelectionActionMenuStyles.assign}
+            >
+              <CalendarDays className="size-4" />
+              {t("orders.actions.changeDate")}
+            </TableSelectionActionItem>
+          ) : null}
           {showRouteActions ? (
             <>
               <TableSelectionActionSeparator />
@@ -1867,6 +1910,9 @@ export function OrdersWorkspace({
         canManageCompletion={!routeMode || routeAccess.canUpdate}
         onAssignRoute={routeMode ? undefined : (order) => openAssignRoute([order])}
         onClearRoute={routeMode ? undefined : (order) => openClearRoute([order])}
+        onChangeDate={
+          canChangeAppointmentDate ? (order) => openChangeDate([order]) : undefined
+        }
         canManageRoutes={!routeMode}
         actionsDisabled={isSaving}
       />
@@ -1952,6 +1998,19 @@ export function OrdersWorkspace({
         appointments={actionOrders}
       />
 
+      <ChangeAppointmentDateDialog
+        open={changeDateOpen}
+        onOpenChange={(open) => {
+          setChangeDateOpen(open);
+          if (!open) setBulkActionOrders(null);
+        }}
+        appointments={actionOrders}
+        onSucceeded={(succeededIds) => {
+          const succeeded = new Set(succeededIds);
+          setSelectedIds((current) => current.filter((id) => !succeeded.has(id)));
+        }}
+      />
+
       <Dialog
         open={completionConfirm !== null}
         onOpenChange={(open) => {
@@ -1961,15 +2020,16 @@ export function OrdersWorkspace({
           }
         }}
       >
-        <DialogContent className="z-[60]">
-          <DialogHeader>
-            <DialogTitle>
-              {completionConfirm
+        <CompactActionDialogContent className="z-[60] sm:max-w-2xl">
+          <CompactActionDialogHeader
+            icon={completionConfirm ? CheckCircle2 : XCircle}
+            title={
+              completionConfirm
                 ? t("orders.dialogs.markCompleteTitle")
-                : t("orders.dialogs.markIncompleteTitle")}
-            </DialogTitle>
-            <DialogDescription>
-              {actionOrders.length === 1
+                : t("orders.dialogs.markIncompleteTitle")
+            }
+            description={
+              actionOrders.length === 1
                 ? t(
                     completionConfirm
                       ? "orders.dialogs.markCompleteDescription"
@@ -1981,37 +2041,79 @@ export function OrdersWorkspace({
                       ? "orders.dialogs.markCompleteDescription_plural"
                       : "orders.dialogs.markIncompleteDescription_plural",
                     { count: actionOrders.length },
-                  )}
-            </DialogDescription>
-          </DialogHeader>
+                  )
+            }
+          />
           {actionOrders.length > 0 ? (
-            <ul
-              role="list"
-              className="max-h-56 divide-y divide-border overflow-y-auto overscroll-contain rounded-lg border border-border text-sm"
-              aria-label={t("orders.dialogs.completionSummaryLabel")}
-            >
-              {actionOrders.map((order) => {
-                const dash = t("common.empty.dash");
-                const senderName = order.sender.name.trim() || dash;
-                const streetLine = formatOrderSenderStreetLine(order, dash);
-                const purpose = formatOrderPurposeLabel(order.purpose, t);
-                return (
-                  <li key={getOrderRecordId(order)} className="bg-muted/40 px-3 py-2.5">
-                    <p className="truncate font-medium text-foreground">{senderName}</p>
-                    <p className="mt-0.5 truncate text-muted-foreground">
-                      <span className="sr-only">{t("orders.tableColumns.senderAddress")}: </span>
-                      {streetLine}
-                      <span aria-hidden="true"> · </span>
-                      <span className="sr-only">{t("orders.columns.purpose")}: </span>
-                      {purpose}
-                    </p>
-                  </li>
-                );
-              })}
-            </ul>
+            <CompactActionDialogBody className="pt-3">
+              <div className={compactTableShellClassName}>
+                <CompactTableScroll
+                  className="max-h-56"
+                  aria-label={t("orders.dialogs.completionSummaryLabel")}
+                >
+                  <table className={compactTableClassName}>
+                    <caption className="sr-only">
+                      {t("orders.dialogs.completionSummaryLabel")}
+                    </caption>
+                    <thead>
+                      <tr className={compactTableHeadRowClassName}>
+                        <th scope="col" className={compactTableHeadClassName}>
+                          {t("orders.columns.date")}
+                        </th>
+                        <th scope="col" className={compactTableHeadClassName}>
+                          {t("orders.columns.senderName")}
+                        </th>
+                        <th scope="col" className={compactTableHeadClassName}>
+                          {t("orders.columns.senderAddress")}
+                        </th>
+                        <th scope="col" className={compactTableHeadClassName}>
+                          {t("orders.columns.route")}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {actionOrders.map((order) => {
+                        const dash = t("common.empty.dash");
+                        const senderName = order.sender.name.trim() || dash;
+                        const streetLine = formatOrderSenderStreetLine(order, dash);
+                        const routeLabel = formatOrderRouteName(
+                          order,
+                          pickupRouteLookup.getByKey(order.routeId),
+                          t,
+                        );
+                        return (
+                          <tr key={getOrderRecordId(order)} className={compactTableRowClassName}>
+                            <td className={compactTableCellClassName}>
+                              {formatOrderCalendarDate(order.date)}
+                            </td>
+                            <th
+                              scope="row"
+                              className={cn(compactTableCellClassName, "font-medium")}
+                              title={senderName}
+                            >
+                              <span className="block max-w-[10rem] truncate">{senderName}</span>
+                            </th>
+                            <td
+                              className={cn(compactTableCellWrapClassName, "min-w-[8rem] max-w-[14rem]")}
+                              title={streetLine}
+                            >
+                              {streetLine}
+                            </td>
+                            <td className={compactTableCellClassName} title={routeLabel}>
+                              <span className="block max-w-[10rem] truncate">{routeLabel}</span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </CompactTableScroll>
+              </div>
+            </CompactActionDialogBody>
           ) : null}
-          <DialogFooter>
+          <CompactActionDialogFooter>
             <Button
+              type="button"
               variant="outline"
               onClick={() => {
                 setCompletionConfirm(null);
@@ -2022,6 +2124,7 @@ export function OrdersWorkspace({
               {t("common.actions.cancel")}
             </Button>
             <Button
+              type="button"
               onClick={() => completionConfirm !== null && void handleSetCompleted(completionConfirm)}
               disabled={setOrdersCompletedMutation.isPending}
               className={
@@ -2042,8 +2145,8 @@ export function OrdersWorkspace({
                 </>
               )}
             </Button>
-          </DialogFooter>
-        </DialogContent>
+          </CompactActionDialogFooter>
+        </CompactActionDialogContent>
       </Dialog>
 
       <Dialog

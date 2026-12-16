@@ -16,7 +16,8 @@ const NUMERIC_COMPARE_OPERATORS: ReadonlySet<string> = new Set([
   "lte",
 ]);
 const ID_REF_FIELDS: ReadonlySet<string> = new Set(["id", "createdBy.id", "updatedBy.id"]);
-const NUMERIC_FIELDS: ReadonlySet<string> = new Set(["tripNumber"]);
+/** Strict barcode search requires JSON numbers for these leaves (e.g. container delete lookup). */
+const NUMERIC_FIELDS: ReadonlySet<string> = new Set(["tripNumber", "container.id"]);
 
 function expandBarcodeIdRefFilter(filter: ApiSearchFilter): ApiSearchFilter | null {
   if (STRING_ID_OPERATORS.has(filter.operator)) {

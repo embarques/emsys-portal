@@ -47,8 +47,6 @@ test("change requests validate effective actions, serialize submits, preserve re
     let writes = (await page.evaluate(() => window.changeCalls)).filter(call => call.body);
     assert.equal(writes.length, 1);
     await page.evaluate(() => { window.targetVersion = "version-2"; });
-    await page.getByRole("button", { name: label("verify"), exact: true }).click();
-    await submit.waitFor();
     await submit.click();
     await page.getByRole("status").filter({ hasText: label("submitted") }).waitFor();
     writes = (await page.evaluate(() => window.changeCalls)).filter(call => call.body);
@@ -59,9 +57,9 @@ test("change requests validate effective actions, serialize submits, preserve re
     await page.close();
 
     const denied = await open({ denyRequest: true });
+    await denied.getByRole("button", { name: label("submit"), exact: true }).waitFor();
     assert.equal(await denied.getByRole("button", { name: label("submit"), exact: true }).isDisabled(), true);
-    await denied.getByLabel(label("record"), { exact: true }).fill("other-record");
-    assert.equal(await denied.getByRole("button", { name: label("submit"), exact: true }).count(), 0);
+    await denied.getByRole("status").filter({ hasText: label("notAllowed") }).waitFor();
     await denied.evaluate(() => document.querySelector("form").requestSubmit());
     assert.equal((await denied.evaluate(() => window.changeCalls)).filter(call => call.body).length, 0);
     await denied.close();
@@ -75,8 +73,12 @@ test("change requests validate effective actions, serialize submits, preserve re
     await viewer.close();
 
     const reviewer = await open({ reviewer: true, staleReview: true });
+    await reviewer.getByRole("checkbox").nth(1).check();
     await reviewer.getByRole("button", { name: label("review"), exact: true }).click();
     const dialog = reviewer.getByRole("dialog");
+    await dialog.getByText(label("changesTitle"), { exact: true }).waitFor();
+    await dialog.getByText(new RegExp(`${label("before")}:\\s*PICKUP`)).waitFor();
+    await dialog.getByText(new RegExp(`${label("after")}:\\s*TAKE`)).waitFor();
     assert.equal(await dialog.getByRole("button", { name: label("reject"), exact: true }).isDisabled(), true);
     await dialog.getByRole("button", { name: label("approve"), exact: true }).click();
     await dialog.getByRole("alert").filter({ hasText: "Source record changed" }).waitFor();

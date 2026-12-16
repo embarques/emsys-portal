@@ -307,7 +307,6 @@ export function TransactionAssigneeSelect({
         {
           value: "creator" as const,
           label: t("accounting.dailyIncome.form.creatorAssignee"),
-          description: t("accounting.dailyIncome.form.assigneeSourceHints.creator"),
           icon: UserCheck,
           iconClassName: "text-emerald-700",
           iconBackgroundClassName: "bg-emerald-50 dark:bg-muted",
@@ -315,7 +314,6 @@ export function TransactionAssigneeSelect({
         {
           value: "employee" as const,
           label: t("accounting.dailyIncome.form.fields.employee"),
-          description: t("accounting.dailyIncome.form.assigneeSourceHints.employee"),
           icon: UserRound,
           iconClassName: "text-blue-600",
           iconBackgroundClassName: "bg-blue-50 dark:bg-muted",
@@ -323,7 +321,6 @@ export function TransactionAssigneeSelect({
         {
           value: "route" as const,
           label: t("accounting.dailyIncome.form.fields.route"),
-          description: t("accounting.dailyIncome.form.assigneeSourceHints.route"),
           icon: Route,
           iconClassName: "text-indigo-700",
           iconBackgroundClassName: "bg-indigo-50 dark:bg-muted",

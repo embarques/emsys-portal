@@ -84,16 +84,18 @@ test("API commands use shared endpoints and never send direct resource updates o
   const controller = new AbortController();
   await api.fetchChangeRequestsPage({ page: 2, limit: 25, sort: "createdAt:desc" }, controller.signal);
   await api.fetchChangeTarget("pickup", "a&b", controller.signal);
+  await api.fetchChangeRequestById("a/b", controller.signal);
   const command = commands.buildChangeCommand(values, target, "retry-id");
   await api.createChange(command);
   await api.reviewChange({ id: "a/b", approve: true, reason: "Approved", resourceType: "pickup" });
   assert.equal(calls[0][1], "/change-requests?page=2&limit=25&offset=25&sort=createdAt%3Adesc");
   assert.equal(calls[1][1], "/change-requests/target?resourceType=pickup&resourceId=a%26b");
   assert.equal(calls[0][2].signal, controller.signal);
-  assert.deepEqual(calls[2], ["POST", "/change-requests", command]);
-  assert.deepEqual(calls[3], ["POST", "/change-requests/a%2Fb/approve", { reason: "Approved" }]);
+  assert.equal(calls[2][1], "/change-requests/a%2Fb");
+  assert.deepEqual(calls[3], ["POST", "/change-requests", command]);
+  assert.deepEqual(calls[4], ["POST", "/change-requests/a%2Fb/approve", { reason: "Approved" }]);
   await api.cancelChange("a/b");
-  assert.deepEqual(calls[4], ["POST", "/change-requests/a%2Fb/cancel", {}]);
+  assert.deepEqual(calls[5], ["POST", "/change-requests/a%2Fb/cancel", {}]);
 });
 
 test("search text and filter rows use POST /change-requests/search with the API's field names", async () => {
@@ -194,5 +196,168 @@ test("change request deep links include the optional VOID action", () => {
   assert.equal(
     changeRequestHref("invoice", "inv-1", "VOID"),
     "/change-requests?resourceType=invoice&resourceId=inv-1&action=VOID",
+  );
+});
+
+test("change request resource number prefers invoice snapshot fields", () => {
+  const { changeRequestResourceNumber } = loader()("src/lib/change-requests/utils/display.ts");
+  assert.equal(
+    changeRequestResourceNumber({
+      resourceType: "invoice",
+      resourceId: "6b184c97d3de4fe2ca5fdbc5",
+      originalValues: { number: "INV54541534F1INV" },
+    }),
+    "INV54541534F1INV",
+  );
+  assert.equal(
+    changeRequestResourceNumber({
+      resourceType: "invoice",
+      resourceId: "6b184c97d3de4fe2ca5fdbc5",
+      originalValues: { invoice: { number: "INV-2" } },
+    }),
+    "INV-2",
+  );
+  assert.equal(
+    changeRequestResourceNumber({
+      resourceType: "invoice",
+      resourceId: "6b184c97d3de4fe2ca5fdbc5",
+    }),
+    null,
+  );
+});
+
+test("change request diffs prefer items and summarize void vs update", () => {
+  const {
+    listChangeRequestFieldDiffs,
+    formatChangeRequestValue,
+    summarizeChangeRequestDiff,
+  } = loader()("src/lib/change-requests/utils/display.ts");
+
+  assert.deepEqual(
+    listChangeRequestFieldDiffs({
+      action: "UPDATE",
+      items: [
+        { field: "purpose", previousValue: '"PICKUP"', newValue: '"TAKE"' },
+      ],
+    }),
+    [
+      {
+        field: "purpose",
+        labelKey: "purpose",
+        previous: "PICKUP",
+        next: "TAKE",
+      },
+    ],
+  );
+
+  assert.deepEqual(
+    listChangeRequestFieldDiffs({
+      action: "UPDATE",
+      proposedChanges: { receiver: { name: "Ada" } },
+      originalValues: { receiver: { name: "Grace" } },
+    }),
+    [
+      {
+        field: "receiver",
+        labelKey: "receiverName",
+        previous: { name: "Grace" },
+        next: { name: "Ada" },
+      },
+    ],
+  );
+
+  assert.deepEqual(listChangeRequestFieldDiffs({ action: "VOID", proposedChanges: { purpose: "X" } }), []);
+  assert.equal(formatChangeRequestValue({ name: "Ada" }), "Ada");
+  assert.equal(
+    summarizeChangeRequestDiff(
+      { action: "VOID", resourceType: "invoice", resourceId: "1" },
+      {
+        voidLabel: "Void record",
+        emptyLabel: "None",
+        multiLabel: (count) => `${count} fields`,
+        labelFor: (key) => key,
+      },
+    ),
+    "Void record",
+  );
+  assert.equal(
+    summarizeChangeRequestDiff(
+      {
+        action: "UPDATE",
+        items: [{ field: "purpose", previousValue: "PICKUP", newValue: "TAKE" }],
+      },
+      {
+        voidLabel: "Void record",
+        emptyLabel: "None",
+        multiLabel: (count) => `${count} fields`,
+        labelFor: (key) => (key === "purpose" ? "Purpose" : key),
+        purposeLabel: (code) => ({ PICKUP: "Pickup", TAKE: "Take" }[code] ?? code),
+      },
+    ),
+    "Purpose: Pickup → Take",
+  );
+});
+
+test("change request party label reads appointment sender and customer snapshots", () => {
+  const { changeRequestPartyLabelFromSnapshot } = loader()("src/lib/change-requests/utils/display.ts");
+  assert.deepEqual(
+    changeRequestPartyLabelFromSnapshot({
+      resourceType: "pickup",
+      resourceId: "21903",
+      originalValues: {
+        sender: {
+          name: "Ada Lovelace",
+          addresses: [
+            {
+              address1: "12 Main St",
+              apartment: "2B",
+              address2: "",
+              city: "Brooklyn",
+              state: "NY",
+              zipcode: "11201",
+              country: "US",
+              isPrimary: true,
+            },
+          ],
+        },
+      },
+    }),
+    {
+      title: "Ada Lovelace",
+      subtitle: "12 Main St 2B, Brooklyn, NY 11201, US",
+    },
+  );
+  assert.deepEqual(
+    changeRequestPartyLabelFromSnapshot({
+      resourceType: "customer",
+      resourceId: "cust-1",
+      originalValues: {
+        name: "Grace Hopper",
+        addresses: [
+          {
+            address1: "1 Navy Yard",
+            apartment: "",
+            address2: "",
+            city: "Brooklyn",
+            state: "NY",
+            zipcode: "11205",
+            country: "US",
+            isPrimary: true,
+          },
+        ],
+      },
+    }),
+    {
+      title: "Grace Hopper",
+      subtitle: "1 Navy Yard, Brooklyn, NY 11205, US",
+    },
+  );
+  assert.equal(
+    changeRequestPartyLabelFromSnapshot({
+      resourceType: "pickup",
+      resourceId: "21903",
+      originalValues: { purpose: "PICKUP" },
+    }),
+    null,
   );
 });

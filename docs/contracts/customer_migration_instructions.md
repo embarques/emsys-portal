@@ -1,18 +1,35 @@
 # Customer migration instructions
 
-Import each Tenares customer row into the tenant `customers` collection. Identify
-the row by legacy numeric `id` stored as `legacyCustomerId`. Do **not** use
+Import Tenares customers into the tenant `customers` collection after checking
+for duplicates. Identify each source row by its legacy numeric `id`. Store the
+canonical row's ID as `legacyCustomerId` on the EMSYS customer. Do **not** use
 portal `oldID` — that name is obsolete; the API bridge field is
 `legacyCustomerId` only.
 
 Source: `GET /api/customers/list/` (Tenares). Target: `customer.Customer`
 (`emsys-api`).
 
+## Merge duplicate customers
+
+- Within the same tenant, merge rows when the names match after trimming and
+  case-insensitive comparison and at least one nonblank phone number matches
+  after API normalization. Compare all phone numbers across rows, including
+  `phone1` against `phone2`. A name match alone or a phone match alone is
+  insufficient.
+- Keep one canonical EMSYS customer with all distinct normalized phone numbers
+  and source addresses. Keep one primary phone when phones exist and one primary
+  address when addresses exist.
+- Preserve the mapping from every merged legacy customer ID to the canonical
+  EMSYS customer. Use that mapping for import re-runs and for customer
+  references in downstream appointment and invoice imports.
+- Report conflicting customer types or account balances in the dry run for
+  review before merging those rows.
+
 ## Required field map
 
 | Legacy (Tenares) | Target (EMSYS) | Rule |
 | --- | --- | --- |
-| `id` | `legacyCustomerId` | Keep the numeric Tenares customer id. New Mongo `_id` / `id` is generated. Upsert by `legacyCustomerId` so re-runs do not duplicate. |
+| `id` | `legacyCustomerId` | Store the canonical Tenares ID. Generate a Mongo `_id` / `id` on first insert. Resolve merged IDs to the canonical customer on re-runs. |
 | `phone1` | `phones[]` entry | Include when non-empty after trim. **`isPrimary: true`**. `type: "other"`. |
 | `phone2` | `phones[]` entry | Include when non-empty after trim. **`isPrimary: false`** (unless `phone1` was empty — then this entry is primary). `type: "other"`. |
 | `c_type` | `customerType` | Remap values (see below). Immutable after create in the new API. |
@@ -50,8 +67,9 @@ distinction.
 
 ### Address → `addresses[0]` (primary)
 
-Legacy keeps one address on the customer row. Import it as a **single** embedded
-entry at `addresses[0]` with `isPrimary: true`.
+Legacy keeps one address on each customer row. For a single row, import it at
+`addresses[0]` with `isPrimary: true`. When merging rows, keep their distinct
+addresses in `addresses[]` with the primary address first.
 
 | Legacy | `addresses[0]` |
 | --- | --- |
@@ -113,12 +131,16 @@ addresses: [
 ## Import order / acceptance
 
 1. Import (or seed) **users** so `created_by_id` / `user_modified_id` can resolve.
-2. Dry-run customer import per tenant; report unresolved users, unmapped `c_type`, and empty/placeholder names.
-3. Upsert by `legacyCustomerId`; re-run must not create duplicates.
+2. Dry-run customer import per tenant. Report duplicate groups, merge conflicts,
+   unresolved users, unmapped `c_type`, and empty or placeholder names.
+3. Upsert by canonical `legacyCustomerId`. Verify that each merged legacy ID
+   resolves to the same EMSYS customer and a re-run creates no duplicates.
 4. Spot-check:
    - `c_type: 0` → `customerType: 1` (sender)
    - `c_type: 1` → `customerType: 2` (receiver)
-   - address fields live only on `addresses[0]` with `isPrimary: true`
-   - `phone1` is primary; both phone types are `other`
+   - address fields live in `addresses[]` with one primary when present
+   - `phone1` is primary on a single-row import, and all imported phone types are `other`
+   - the same name and one shared normalized phone merge even when their phone slots differ
+   - rows sharing only a name or only a phone remain separate
    - `IDNumber` / `accountBalance` match source
    - `branch_id` is unused; no customer branch is set from this import

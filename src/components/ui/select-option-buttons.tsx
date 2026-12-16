@@ -92,7 +92,11 @@ export function SelectOptionButtons(props: SearchableSelectProps) {
         : name ? <input type="hidden" name={name} value={value} disabled={disabled} /> : null}
       <div role="radiogroup" aria-label={props["aria-label"] ?? props.placeholder} aria-labelledby={props["aria-labelledby"]}
         aria-required={required || undefined} aria-invalid={props["aria-invalid"]} aria-disabled={disabled || undefined}
-        className="flex flex-wrap items-stretch gap-2">
+        className={cn(
+          "gap-2",
+          // Equal 2×N fill (e.g. payment methods DEPOSIT/CHECK/ZELLE/CREDIT-CARD).
+          stretchInlineOptions ? "grid grid-cols-2" : "flex flex-wrap items-stretch",
+        )}>
         {options.map((option, index) => {
           const checked = option.value === value;
           const descriptions = [option.description, ...(option.descriptionLines ?? [])].filter(Boolean);
@@ -104,8 +108,7 @@ export function SelectOptionButtons(props: SearchableSelectProps) {
             onClick={() => select(index, true)} onKeyDown={(event) => handleKeyDown(event, index)}
             className={cn(
               "flex min-h-12 min-w-0 max-w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
-              // Equal-width fill: 1 → full, 2 → 50/50, 3 → thirds; wrap at most 3 per row.
-              stretchInlineOptions && "flex-1 basis-[calc((100%-1rem)/3)]",
+              stretchInlineOptions && "w-full",
               checked ? "border-primary bg-primary/10 text-primary" : "border-input bg-card hover:bg-accent",
               props["aria-invalid"] && "border-destructive",
             )}>

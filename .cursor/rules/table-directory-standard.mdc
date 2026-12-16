@@ -61,7 +61,10 @@ and compact density.
 
 ## Exceptions (do not force-fit)
 
-- **Change Requests** — form + card list, not a directory table
+- **Change Requests** — optional deep-link compose form above the directory when
+ opened from a record; the request queue uses the same catalog table chrome
+ (`CatalogTableToolbar` / `CatalogDataTable` / `CatalogTablePagination`) as
+ other directories
 - **Maps / label updater / full-screen form tabs** — non-directory shells
 - **User Activities** — read-only audit; still use compact table chrome; may
   omit destructive actions

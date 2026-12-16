@@ -989,6 +989,80 @@ export async function setPickupOrderNumbers(
   });
 }
 
+const PICKUP_DATE_INPUT_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function normalizePickupDateInput(date: string): string {
+  const trimmed = date.trim();
+  if (!PICKUP_DATE_INPUT_PATTERN.test(trimmed) || Number.isNaN(new Date(`${trimmed}T12:00:00`).getTime())) {
+    throw new Error(translateCurrent("orders.dialogs.changeDateInvalid"));
+  }
+  return trimmed;
+}
+
+/**
+ * Update an appointment's calendar date via `PUT /pickups/{id}` with `{ date }`
+ * only — merge-aware, so route and other omitted fields are preserved.
+ */
+export async function updatePickupDate(pickupId: number | string, date: string): Promise<void> {
+  const id = String(pickupId).trim();
+  if (!id || id === "0") {
+    throw new Error("A valid appointment is required.");
+  }
+
+  const nextDate = normalizePickupDateInput(date);
+  const response = await apiClient.put<ApiMutationEnvelope<unknown>>(
+    `${API_ENDPOINTS.PICKUPS}/${id}`,
+    { date: nextDate },
+  );
+  assertMutationSuccess(
+    response,
+    translateCurrent("orders.errors.changeDateFailed"),
+  );
+}
+
+/**
+ * Update appointment dates for every given pickup that does not already match.
+ * Orders already on `date` are treated as succeeded no-ops.
+ */
+export async function updatePickupDates(
+  orders: Order[],
+  date: string,
+): Promise<BulkSettledResult<string>> {
+  const nextDate = normalizePickupDateInput(date);
+  const eligibleOrders = orders.filter((order) => order.id > 0);
+  if (eligibleOrders.length === 0) {
+    throw new Error(translateCurrent("orders.dialogs.changeDateNoneSelected"));
+  }
+
+  const alreadyMatching = eligibleOrders.filter(
+    (order) => order.date.slice(0, 10) === nextDate,
+  );
+  const toUpdate = eligibleOrders.filter(
+    (order) => order.date.slice(0, 10) !== nextDate,
+  );
+
+  if (toUpdate.length === 0) {
+    return {
+      succeededIds: alreadyMatching.map((order) => String(order.id)),
+      failedIds: [],
+    };
+  }
+
+  const result = await runSettledWithConcurrency(toUpdate, {
+    getId: (order) => String(order.id),
+    run: (order) => updatePickupDate(order.id, nextDate),
+  });
+
+  return {
+    succeededIds: [
+      ...alreadyMatching.map((order) => String(order.id)),
+      ...result.succeededIds,
+    ],
+    failedIds: result.failedIds,
+    firstErrorMessage: result.firstErrorMessage,
+  };
+}
+
 function resolvePickupBranchRef(branchId: number): ApiBranchDtoPayload {
   const config =
     CUSTOMER_PORTAL_BRANCHES.find((entry) => entry.id === branchId) ?? CUSTOMER_PORTAL_BRANCHES[0];

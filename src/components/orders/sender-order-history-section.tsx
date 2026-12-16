@@ -11,9 +11,11 @@ import {
   formatOrderDate,
   formatUserSummary,
   getCustomerAddressLine,
+  getOrderCompletedLabel,
   getReceiverAddressLine,
   getReceiverSummary,
 } from "@/lib/orders/display";
+import { readApiUserUsername } from "@/lib/table/api-table-fields";
 import type { Customer } from "@/lib/customers/types";
 import {
   CompactTableScroll,
@@ -106,6 +108,8 @@ export function SenderOrderHistorySection({
               "orders.columns.comments",
               "orders.columns.receiver",
               "orders.columns.receiverAddress",
+              "orders.columns.completed",
+              "orders.columns.completedBy",
               "orders.columns.createdAt",
               "orders.columns.createdBy",
             ] as const
@@ -124,6 +128,9 @@ export function SenderOrderHistorySection({
             order.comments.length > 0 ? formatOrderCommentsSummary(order) : dash;
           const receiver = getReceiverSummary(order);
           const receiverAddress = getReceiverAddressLine(order);
+          const completed = getOrderCompletedLabel(order.completed, t);
+          const completedBy =
+            readApiUserUsername(order.apiTableValues?.completedBy) || dash;
           const createdAt = formatAuditDateTime(order.createdAt);
           const createdBy = formatUserSummary(order.createdBy);
 
@@ -151,6 +158,8 @@ export function SenderOrderHistorySection({
               <CompactCell value={comments} />
               <CompactCell value={receiver} />
               <CompactCell value={receiverAddress} />
+              <CompactCell value={completed} />
+              <CompactCell value={completedBy} />
               <CompactCell
                 value={createdAt}
                 className={cn(!isCompact && "text-muted-foreground")}

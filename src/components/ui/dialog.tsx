@@ -10,17 +10,15 @@ import { useTranslation } from "@/lib/i18n";
 import { useWorkspaceTabPortalContainer } from "@/lib/layout/workspace-tab-scope";
 
 function Dialog({
-  modal,
+  modal = true,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  const portalContainer = useWorkspaceTabPortalContainer();
-  const tabScoped = portalContainer != null;
-
   return (
     <DialogPrimitive.Root
-      // Tab-scoped dialogs must not lock the document — users need the tab bar,
-      // sidebar, and other tabs while a mutation runs in the background tab.
-      modal={modal ?? !tabScoped}
+      // Always modal by default so directory rows under a tab-scoped portal cannot
+      // receive clicks/keys while a dialog is open (React portals still bubble to
+      // the row's React parents). Pass modal={false} only for rare non-blocking overlays.
+      modal={modal}
       {...props}
     />
   );
@@ -90,7 +88,20 @@ const DialogContent = React.forwardRef<
     /** Match the backdrop to dialogs displayed above shell overlays. */
     overlayClassName?: string;
   }
->(({ className, children, onPointerDownOutside, onInteractOutside, centerInWorkspace = false, overlayClassName, ...props }, ref) => {
+>(({
+  className,
+  children,
+  onPointerDownOutside,
+  onInteractOutside,
+  onPointerDown,
+  onMouseDown,
+  onClick,
+  onFocusOutside,
+  onCloseAutoFocus,
+  centerInWorkspace = false,
+  overlayClassName,
+  ...props
+}, ref) => {
   const { t } = useTranslation();
   const portalContainer = useWorkspaceTabPortalContainer();
   const tabScoped = portalContainer != null;
@@ -127,6 +138,16 @@ const DialogContent = React.forwardRef<
     onInteractOutside?.(event);
   }
 
+  function stopPortalBubble<E extends React.SyntheticEvent>(
+    event: E,
+    next?: (event: E) => void,
+  ) {
+    // Dialog content is often rendered under a table row in React even though the
+    // DOM node is portaled. Stop bubbling so row onClick does not open the record.
+    event.stopPropagation();
+    next?.(event);
+  }
+
   return (
     <DialogPortal container={portalContainer ?? undefined}>
       <DialogOverlay tabScoped={tabScoped} className={overlayClassName} />
@@ -144,6 +165,19 @@ const DialogContent = React.forwardRef<
         )}
         onPointerDownOutside={handlePointerDownOutside}
         onInteractOutside={handleInteractOutside}
+        onFocusOutside={(event) => {
+          // Keep focus inside while nested portaled lists open; callers may still run.
+          event.preventDefault();
+          onFocusOutside?.(event);
+        }}
+        onCloseAutoFocus={(event) => {
+          // Avoid returning focus to a table-row trigger that would then activate.
+          event.preventDefault();
+          onCloseAutoFocus?.(event);
+        }}
+        onPointerDown={(event) => stopPortalBubble(event, onPointerDown)}
+        onMouseDown={(event) => stopPortalBubble(event, onMouseDown)}
+        onClick={(event) => stopPortalBubble(event, onClick)}
         {...props}
       >
         {children}

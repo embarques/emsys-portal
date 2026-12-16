@@ -19,7 +19,7 @@ function InlineFixture() {
           <form ref={formRef} className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => { event.preventDefault(); document.getElementById("selection")!.textContent = "submitted"; }}>
             <TransactionSectionNavigation formRef={formRef} title="New invoice" />
             <FormBody>
-              {["Assignment", "Invoice details", "Invoice amount", "Payment & references", ...(extra ? ["Customers"] : [])].map((title) => (
+              {["Assignment", "Invoice details", "Invoice amount", "Payment", "Reference & notes", ...(extra ? ["Customers"] : [])].map((title) => (
                 <FormSection key={title} title={title} variant="card"><div style={{ height: 256 }}><label>{title} field<input /></label>{title === "Invoice details" ? <label style={{ display: "block", marginTop: 160 }}>Invoice notes field<input /></label> : null}</div></FormSection>
               ))}
             </FormBody>

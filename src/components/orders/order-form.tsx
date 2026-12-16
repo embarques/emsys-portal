@@ -36,6 +36,7 @@ import {
   rematchOrderPartyAddressIndex,
   resetOrderFormForNextEntry,
   resolveSelectedOrderPartyAddressIndex,
+  withoutPaymentPurposeComments,
   type OrderFormSubmitResult,
   type OrderFormValues,
 } from "@/lib/orders/types";
@@ -163,6 +164,7 @@ export function OrderForm({
         // customer we just finished editing.
         if (mode === "edit" && currentId && currentId !== customer.id) return;
 
+        clearPaymentCommentsIfSenderChanged(currentId, customer.id);
         setValue("senderId", customer.id);
         setValue("sender", customer);
         setValue(
@@ -217,9 +219,23 @@ export function OrderForm({
     setFormError(null);
   }
 
+  /** Payment invoice notes belong to the previous sender — drop them on a real switch. */
+  function clearPaymentCommentsIfSenderChanged(previousSenderId: string, nextSenderId: string) {
+    const previousId = previousSenderId.trim();
+    const nextId = nextSenderId.trim();
+    if (!previousId || previousId === nextId) return;
+    const comments = getValues("comments");
+    const nextComments = withoutPaymentPurposeComments(comments);
+    if (nextComments.length !== comments.length) {
+      setValue("comments", nextComments);
+    }
+  }
+
   // The party dropdown reports the full customer plus, for a customer with multiple
   // addresses, the specific address the user pressed — mapped back to its index here.
   function updateSender(_senderId: string, sender: Customer, addressId?: string) {
+    const previousSenderId = getValues("senderId")?.trim() || getValues("sender")?.id?.trim() || "";
+    clearPaymentCommentsIfSenderChanged(previousSenderId, sender.id);
     setValue("senderId", sender.id);
     setValue("sender", sender);
     setValue("senderAddressIndex", resolveSelectedOrderPartyAddressIndex(sender, addressId));
@@ -227,6 +243,8 @@ export function OrderForm({
   }
 
   function clearSender() {
+    const previousSenderId = getValues("senderId")?.trim() || getValues("sender")?.id?.trim() || "";
+    clearPaymentCommentsIfSenderChanged(previousSenderId, "");
     setValue("senderId", "");
     setValue("sender", null);
     setValue("senderAddressIndex", 0);
@@ -336,7 +354,6 @@ export function OrderForm({
   const blockReasonKey = showReceiversStep
     ? (detailsValidationKey ?? receiversValidationKey)
     : detailsValidationKey;
-  const blockReason = blockReasonKey ? t(blockReasonKey) : null;
 
   const primaryLabel =
     formPhase === "details" && !skipReceivers
@@ -630,7 +647,7 @@ export function OrderForm({
               </FormSection>
             ) : (
               <div className="grid items-start gap-5 @3xl:h-full @3xl:grid-cols-2 @3xl:grid-rows-[minmax(0,1fr)]">
-                <div className="flex min-h-0 min-w-0 flex-col gap-3 @3xl:h-full @3xl:self-stretch @3xl:overflow-hidden">
+                <div className="flex min-h-0 min-w-0 flex-col gap-3 @3xl:h-full @3xl:self-stretch @3xl:overflow-y-auto">
                   {renderScheduleSection()}
                   {renderSenderSection(showHistory)}
                   <SwitchField
@@ -671,11 +688,8 @@ export function OrderForm({
         <div className="shrink-0 border-t border-border bg-card px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:px-5 md:pb-3">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div className="min-w-0 md:flex-1">
-              {(formError || blockReason) ? (
-                <FormFooterNoticeMessage
-                  tone={formError ? "error" : "warning"}
-                  message={formError || blockReason || ""}
-                />
+              {formError ? (
+                <FormFooterNoticeMessage tone="warning" message={formError} />
               ) : null}
             </div>
             <div className="grid grid-cols-2 gap-2 md:flex md:shrink-0 md:items-center">
@@ -707,7 +721,7 @@ export function OrderForm({
               <Button
                 data-wizard-primary
                 type="submit"
-                disabled={isSubmitting || Boolean(blockReasonKey)}
+                disabled={isSubmitting}
                 className="h-12 rounded-xl px-4 text-base md:h-9 md:rounded-md md:text-sm"
               >
                 {isSubmitting ? (

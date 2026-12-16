@@ -7,6 +7,7 @@ import {
   coreAddressHasContent,
   coreAddressRequiresVerification,
   isAddressVerified,
+  resolveCustomerAddressEditIndex,
   type Customer,
   type CustomerCoreAddress,
 } from "@/lib/customers/types";
@@ -15,9 +16,10 @@ export function useUnverifiedAddressEdit(customer: Customer, address: CustomerCo
   const { hasPermission } = useAuth();
   const isUnverified = isCustomerSenderType(customer.customerType)
     && coreAddressRequiresVerification(address) && !isAddressVerified(address);
-  // The form expects an index among non-empty addresses in API order, not display order.
-  const focusAddressIndex = customer.addresses.filter(coreAddressHasContent).findIndex(
-    (entry) => entry === address || Boolean(address.id && entry.id === address.id),
+  // Prefer the live book slot for this shortcut (id / content / rematch / primary).
+  const focusAddressIndex = resolveCustomerAddressEditIndex(
+    customer.addresses.filter(coreAddressHasContent),
+    address,
   );
   const canEdit = isUnverified && focusAddressIndex >= 0 && hasPermission(
     PERMISSIONS.clientsUpdate.name,

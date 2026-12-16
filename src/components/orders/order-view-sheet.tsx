@@ -1,16 +1,13 @@
 "use client";
 
 import { RelatedComplaintsSection } from "@/components/complaints/related-complaints-section";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
-import { canSubmitChangeRequest } from "@/lib/change-requests/permissions";
 
 import {
   CalendarDays,
   CheckCircle2,
   Eye,
-  FilePenLine,
   Info,
   Map as MapIcon,
   Printer,
@@ -23,6 +20,7 @@ import {
 
 import { SenderOrderHistorySection } from "@/components/orders/sender-order-history-section";
 import { AddressActionRow } from "@/components/addresses/address-action-row";
+import { CustomerUnverifiedAddressAction } from "@/components/customers/customer-unverified-address-action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -45,7 +43,6 @@ import { PhoneActionRow } from "@/components/phones/phone-action-row";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { getOrderedRecordPhones } from "@/lib/phones/phones";
 import { formatAuditDateTime } from "@/lib/audit/display";
-import { changeRequestHref } from "@/lib/change-requests/utils/navigation";
 import { isComplaintsEnabled } from "@/lib/complaints/feature";
 import {
   formatOrderCommentsSummary,
@@ -56,7 +53,9 @@ import {
   getOrderCompletedLabel,
 } from "@/lib/orders/display";
 import { useActiveRouteLookup } from "@/lib/pickup-delivery-routes/hooks/use-pickup-delivery-routes";
+import { useResolvedPartyAddress } from "@/lib/customers/hooks/use-resolved-party-address";
 import { coreAddressHasContent, getCustomerPrimaryCoreAddress, type Customer } from "@/lib/customers/types";
+import { getAddressLabelKey } from "@/lib/customers/utils/address-utils";
 import { getOrderPartyAddressAtIndex, getOrderReceivers, type Order } from "@/lib/orders/types";
 import { useTranslation } from "@/lib/i18n";
 import {
@@ -87,6 +86,7 @@ type OrderViewSheetProps = {
   onAssignRoute?: (order: Order) => void;
   onViewRoute?: (order: Order) => void;
   onClearRoute?: (order: Order) => void;
+  onChangeDate?: (order: Order) => void;
   /** Hide route actions in route-appointments mode. */
   canManageRoutes?: boolean;
   actionsDisabled?: boolean;
@@ -98,19 +98,29 @@ function PartyViewSection({
   partyLabel,
   nameLabel,
   addressIndex,
+  showUnverifiedAction = false,
 }: {
   customer: Customer;
   partyLabel: string;
   nameLabel: string;
   addressIndex?: number;
+  /** Senders only — Google verification does not apply to receivers. */
+  showUnverifiedAction?: boolean;
 }) {
   const { t } = useTranslation();
   const phones = getOrderedRecordPhones(customer.phones);
-  const address =
+  const snapshotAddress =
     addressIndex == null
       ? getCustomerPrimaryCoreAddress(customer)
       : getOrderPartyAddressAtIndex(customer, addressIndex);
+  const { customer: resolvedCustomer, address: resolvedAddress } = useResolvedPartyAddress(
+    customer,
+    coreAddressHasContent(snapshotAddress) ? snapshotAddress : null,
+    { enabled: showUnverifiedAction },
+  );
+  const address = (showUnverifiedAction ? resolvedAddress : null) ?? snapshotAddress;
   const dash = t("common.empty.dash");
+  const addressLabel = t(getAddressLabelKey(address, 0));
 
   return (
     <RecordViewSheetSection title={partyLabel} icon={UserRound}>
@@ -119,7 +129,20 @@ function PartyViewSection({
         value={customer.name.trim() || dash}
       />
       {coreAddressHasContent(address) ? (
-        <AddressActionRow label={t("orders.view.address")} address={address} />
+        <AddressActionRow
+          label={t("orders.view.address")}
+          address={address}
+          leadingAction={
+            showUnverifiedAction ? (
+              <CustomerUnverifiedAddressAction
+                customer={resolvedCustomer}
+                address={address}
+                label={addressLabel}
+                variant="inline"
+              />
+            ) : null
+          }
+        />
       ) : (
         <RecordViewSheetDetailRow label={t("orders.view.address")} value={dash} />
       )}
@@ -164,6 +187,7 @@ export function OrderViewSheet({
   onAssignRoute,
   onViewRoute,
   onClearRoute,
+  onChangeDate,
   canManageRoutes = true,
   canEdit,
   loadRouteDetails = true,
@@ -189,7 +213,6 @@ export function OrderViewSheet({
   const allowEdit = canEdit ?? hasPermission("canUpdatePickup", "pickup");
   const allowDelete = Boolean(onDelete) && hasPermission("canDeletePickup", "pickup");
   const allowCompletion = canManageCompletion ?? allowEdit;
-  const allowRequestChange = canSubmitChangeRequest(hasPermission);
   const hasRoute = Boolean(order.routeId?.trim());
   const canClearRoute = hasRoute && !order.completed;
   const showMarkComplete = Boolean(onMarkComplete) && allowCompletion && !order.completed;
@@ -198,20 +221,25 @@ export function OrderViewSheet({
   const showViewRoute = canManageRoutes && Boolean(onViewRoute);
   const showClearRoute = canManageRoutes && Boolean(onClearRoute);
   const showRouteActions = showAssignRoute || showViewRoute || showClearRoute;
+  const showChangeDate = Boolean(onChangeDate) && allowEdit;
   const showSecondaryActionsMenu = Boolean(
     onCreateInvoice ||
       showMarkComplete ||
       showMarkIncomplete ||
-      showRouteActions ||
-      allowRequestChange,
+      showRouteActions,
   );
   const showFooter = Boolean(
-    showSecondaryActionsMenu || onPrint || onMap || allowEdit || allowDelete,
+    showSecondaryActionsMenu ||
+      onPrint ||
+      onMap ||
+      showChangeDate ||
+      allowEdit ||
+      allowDelete,
   );
   const viewTabs: ViewSheetTab[] = ["overview", "history"];
 
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+    <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={order.id}>
       <RecordViewSheetContent>
         <RecordViewSheetHeader
           icon={CalendarDays}
@@ -322,6 +350,7 @@ export function OrderViewSheet({
               customer={order.sender}
               partyLabel={t("orders.columns.sender")}
               nameLabel={t("orders.view.senderName")}
+              showUnverifiedAction
             />
           )}
 
@@ -393,6 +422,19 @@ export function OrderViewSheet({
                   >
                     <MapIcon className="size-4" />
                     {t(canManageRoutes === false ? "orders.actions.viewInMap" : "orders.actions.map")}
+                  </Button>
+                ) : null}
+                {showChangeDate && onChangeDate ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={actionsDisabled}
+                    onClick={() => onChangeDate(order)}
+                    className={cn("whitespace-nowrap", tableSelectionActionStyles.status)}
+                  >
+                    <CalendarDays className="size-4" />
+                    {t("orders.actions.changeDate")}
                   </Button>
                 ) : null}
                 <TableSelectionActionsMenu
@@ -475,22 +517,6 @@ export function OrderViewSheet({
                     </TableSelectionActionItem>
                   ) : null}
 
-                  {allowRequestChange &&
-                  (onCreateInvoice ||
-                    showMarkComplete ||
-                    showMarkIncomplete ||
-                    showRouteActions) ? (
-                    <TableSelectionActionSeparator />
-                  ) : null}
-
-                  {allowRequestChange ? (
-                    <TableSelectionActionItem asChild className={tableSelectionActionMenuStyles.request}>
-                      <Link href={changeRequestHref("pickup", String(order.id))}>
-                        <FilePenLine className="size-4" />
-                        {t("accounting.journalLifecycle.request")}
-                      </Link>
-                    </TableSelectionActionItem>
-                  ) : null}
                 </TableSelectionActionsMenu>
               </>
             }

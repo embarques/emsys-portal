@@ -43,6 +43,7 @@ import { DeliveriesWorkspace } from "@/components/deliveries/deliveries-workspac
 import { UserActivitiesWorkspace } from "@/components/user-activities/user-activities-workspace";
 import { UsersWorkspace } from "@/components/users/users-workspace";
 import { VehiclesWorkspace } from "@/components/vehicles/vehicles-workspace";
+import { ChangeRequestsWorkspace } from "@/components/change-requests/change-requests-workspace";
 import { accountingClearingNavigationItems, barcodeNavigationItems, employeeNavigationItems, invoiceNavigationItems, navigation, routeNavigationItems, topNavigationItems } from "@/config/navigation";
 import { isComplaintsEnabled } from "@/lib/complaints/feature";
 import { isInventoryEnabled } from "@/lib/inventory/feature";
@@ -87,6 +88,7 @@ export const workspaceRegistry: Record<string, ComponentType> = {
   "/appointment-routes": DailyRoutesWorkspace,
   "/delivery-routes": DailyRoutesWorkspace,
   "/vehicles": VehiclesWorkspace,
+  "/change-requests": ChangeRequestsWorkspace,
   "/accounting/pending-financial-activity": FinancialActivityWorkspace,
   "/accounting/pending-clearance": PendingClearanceWorkspace,
   "/accounting/daily-income": DailyIncomeWorkspace,

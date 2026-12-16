@@ -5,7 +5,6 @@ import {JournalTransactionsTable} from "@/components/accounting/journal-transact
 import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronUp, Lock, Plus, Printer } from "lucide-react";
 
-import { ChartOfAccountsButton } from "@/components/accounting/chart-of-accounts-button";
 import { TransactionCloseoutSetup } from "@/components/accounting/transaction-closeout-setup";
 import { useStartTransaction } from "@/lib/accounting/daily-income/use-start-transaction";
 import { AddTransactionWizard } from "@/components/accounting/add-transaction-wizard";
@@ -722,23 +721,20 @@ export function DailyIncomeWorkspace() {
                     : t("accounting.dailyIncome.status.closed")
                 : t("accounting.dailyIncome.filters.noCloseout")}
             </Badge>
-            <div className="flex items-center gap-2">
-              <ChartOfAccountsButton iconOnly />
-              {statement ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className="size-9 rounded-full bg-card"
-                  onClick={() => setPrintDialog(true)}
-                  disabled={generateIncomeReportMutation.isPending}
-                  aria-label={t("accounting.dailyIncome.actions.printReport")}
-                  title={t("accounting.dailyIncome.actions.printReport")}
-                >
-                  <Printer className="size-4" />
-                </Button>
-              ) : null}
-            </div>
+            {statement ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="size-9 rounded-full bg-card"
+                onClick={() => setPrintDialog(true)}
+                disabled={generateIncomeReportMutation.isPending}
+                aria-label={t("accounting.dailyIncome.actions.printReport")}
+                title={t("accounting.dailyIncome.actions.printReport")}
+              >
+                <Printer className="size-4" />
+              </Button>
+            ) : null}
           </div>
         </div>
 
@@ -776,7 +772,6 @@ export function DailyIncomeWorkspace() {
 
     <div className="hidden md:block">
     <PageHeader title={t("accounting.dailyIncome.title")} description={t("accounting.dailyIncome.description")} actions={<>
-      <ChartOfAccountsButton />
       {statement ? (
         <Button
           variant="outline"

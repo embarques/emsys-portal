@@ -61,19 +61,74 @@ after(async () => {
   if (directory) await rm(directory, { recursive: true, force: true });
 });
 
-async function fixture({ manualNumber = true, step = 1, assigned = false } = {}) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+async function fixture({ manualNumber = true, step = 1, assigned = false, fullWizard = false, width = 1280 } = {}) {
+  const page = await browser.newPage({ viewport: { width, height: 800 } });
   page.on("pageerror", (error) => console.error(error));
   page.setDefaultTimeout(5000);
   await page.setContent('<div id="root"></div>');
-  await page.evaluate((step) => { document.documentElement.dataset.step = String(step); }, step);
-  await page.evaluate((assigned) => { document.documentElement.dataset.assigned = String(assigned); }, assigned);
+  await page.evaluate(({ step, assigned, fullWizard }) => {
+    Object.assign(document.documentElement.dataset, {
+      step: String(step),
+      assigned: String(assigned),
+      fullWizard: String(fullWizard),
+    });
+  }, { step, assigned, fullWizard });
   if (!manualNumber) await page.evaluate(() => { window.readOnly = true; });
   await page.addStyleTag({ content: css });
   await page.addScriptTag({ content: script });
   await page.locator(step === 3 ? '[id$="-description"]' : step === 2 ? (assigned ? "#receiverId, #pickupReceiverId" : "#pickupId") : "#invoiceNumber-mode").first().waitFor();
   return page;
 }
+
+test("phone wizard keeps one cancel action and preserves the invoice number when going back", async () => {
+  const page = await fixture({ fullWizard: true, width: 320 });
+  try {
+    const progress = page.getByRole("progressbar", { name: "invoices.wizard.navAriaLabel" });
+    await progress.waitFor();
+    assert.equal(await progress.getAttribute("aria-valuenow"), "1");
+    assert.equal(await page.getByRole("button", { name: "common.actions.cancel" }).count(), 1);
+    const next = page.getByRole("button", { name: "common.actions.next" });
+    const nextBox = await next.boundingBox();
+    const cancelBox = await page.getByRole("button", { name: "common.actions.cancel" }).boundingBox();
+    assert.ok(nextBox.width > cancelBox.width);
+    assert.ok(nextBox.height >= 48 && nextBox.x + nextBox.width <= 320);
+    await page.getByRole("radio", { name: "invoices.form.autoNumber.modeCustom" }).click();
+    await next.click();
+    await page.getByText("invoices.wizard.validation.invoiceNumberRequired", { exact: true }).waitFor();
+    await page.locator("#invoiceNumber").fill("INV-MOBILE-42");
+    await next.click();
+    await page.getByRole("heading", { name: "invoices.wizard.steps.parties" }).waitFor();
+    assert.equal(await progress.getAttribute("aria-valuenow"), "2");
+    await page.getByRole("button", { name: "invoices.wizard.actions.back" }).click();
+    assert.equal(await page.locator("#invoiceNumber").inputValue(), "INV-MOBILE-42");
+  } finally {
+    await page.close();
+  }
+});
+
+test("summary is a sidebar on wide layouts and a single disclosure on phones", async () => {
+  const page = await fixture({ fullWizard: true, step: 3 });
+  try {
+    const summary = page.getByRole("button", { name: /invoices\.wizard\.summary\.title/ });
+    assert.equal(await page.getByRole("complementary").getByRole("button", { name: /invoices\.wizard\.summary\.title/ }).count(), 1);
+    assert.equal(await summary.getAttribute("aria-expanded"), "true");
+    await page.locator("#root").evaluate((root) => { root.style.maxWidth = "720px"; });
+    assert.equal(await page.getByRole("complementary").count(), 0);
+    assert.equal(await summary.getAttribute("aria-expanded"), "false");
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.getByRole("progressbar").waitFor();
+    assert.equal(await summary.getAttribute("aria-expanded"), "false");
+    await summary.click();
+    assert.equal(await summary.getAttribute("aria-expanded"), "true");
+    await page.getByText("invoices.wizard.summary.subtotal", { exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "common.actions.next" }).isVisible(), true);
+    await summary.press("Enter");
+    assert.equal(await summary.getAttribute("aria-expanded"), "false");
+    assert.equal(await summary.evaluate((button) => button === document.activeElement), true);
+  } finally {
+    await page.close();
+  }
+});
 
 async function choosePickup(page, label) {
   await page.locator("#pickupId").click();

@@ -28,7 +28,6 @@ import {
   Route,
   ScanBarcode,
   ScrollText,
-  Settings,
   Smartphone,
   UserCheck,
   UserCog,
@@ -308,24 +307,36 @@ const userActivitiesItem: NavigationItem = {
   permission: PERMISSIONS.userActivitiesView,
 };
 
+/** Cross-cutting approval queue — not an Accounting submenu (ops + finance). */
+const changeRequestsItem: NavigationItem = {
+  labelKey: "navigation.items.changeRequests",
+  href: "/change-requests",
+  icon: ClipboardList,
+  anyPermissions: [
+    { name: "canApproveChange", resourceType: "change_request" },
+    { name: "canEditDirectly", resourceType: "change_request" },
+    { name: "canViewChangeRequest", resourceType: "change_request" },
+    { name: "canCreateChangeRequest", resourceType: "change_request" },
+    { name: "canApproveChangeRequest", resourceType: "change_request" },
+  ],
+};
+
 const accountingGroup: NavigationGroup = {
   titleKey: "navigation.groups.accounting",
   icon: Calculator,
   items: [
     {
-      labelKey: "navigation.items.changeRequests",
-      href: "/change-requests",
-      icon: ClipboardList,
-      anyPermissions: [
-        { name: "canApproveChange", resourceType: "change_request" },
-        { name: "canEditDirectly", resourceType: "change_request" },
-        { name: "canViewChangeRequest", resourceType: "change_request" },
-        { name: "canCreateChangeRequest", resourceType: "change_request" },
-        { name: "canApproveChangeRequest", resourceType: "change_request" },
-      ],
+      labelKey: "navigation.items.pendingFinancialActivity",
+      href: "/accounting/pending-financial-activity",
+      icon: HandCoins,
+      permission: PERMISSIONS.journalsView,
     },
- {labelKey:"navigation.items.pendingFinancialActivity",href:"/accounting/pending-financial-activity",icon:HandCoins,permission:PERMISSIONS.journalsView},
-    {labelKey: "navigation.items.pendingClearance", href: "/accounting/pending-clearance", icon: Landmark, permission: PERMISSIONS.journalsView},
+    {
+      labelKey: "navigation.items.pendingClearance",
+      href: "/accounting/pending-clearance",
+      icon: Landmark,
+      permission: PERMISSIONS.journalsView,
+    },
     {
       labelKey: "navigation.items.dailyIncome",
       href: "/accounting/daily-income",
@@ -389,6 +400,7 @@ export const navigationSections: NavigationSection[] = [
     groups: [
       navigationItemToGroup(appointmentsItem),
       navigationItemToGroup(invoicesItem),
+      navigationItemToGroup(changeRequestsItem),
       accountingGroup,
       ...[routesItem, barcodesItem].map(navigationItemToGroup),
     ],
@@ -396,15 +408,13 @@ export const navigationSections: NavigationSection[] = [
   {
     id: "operations",
     groups: [
-      reportsItem,
-      ...(isInventoryEnabled() ? [inventoryItem] : []),
       containersItem,
+      reportsItem,
+      customersItem,
+      vehiclesItem,
+      ...(isInventoryEnabled() ? [inventoryItem] : []),
       ...(isComplaintsEnabled() ? [complaintsItem] : []),
     ].map(navigationItemToGroup),
-  },
-  {
-    id: "reference",
-    groups: [vehiclesItem, customersItem].map(navigationItemToGroup),
   },
   {
     id: "admin",
@@ -424,12 +434,6 @@ export const navigationSections: NavigationSection[] = [
             href: "/branches",
             icon: Building2,
             permission: PERMISSIONS.branchesView,
-          },
-          {
-            labelKey: "navigation.items.settings",
-            href: "/settings",
-            icon: Settings,
-            permission: PERMISSIONS.accountSettingsView,
           },
           {
             labelKey: "navigation.items.users",

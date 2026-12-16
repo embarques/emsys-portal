@@ -1,7 +1,5 @@
 "use client";
 
-import { RequestChangeButton } from "@/components/change-requests/request-change-button";
-
 import { CheckCircle2, Info, ListOrdered, Truck } from "lucide-react";
 
 import {
@@ -62,7 +60,7 @@ export function InventoryDispatchViewSheet({
   const showConfirmations = isPending || dispatch.status === "POSTED" || Boolean(dispatch.rejection);
 
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+    <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={dispatch.id}>
       <RecordViewSheetContent>
         <RecordViewSheetHeader
           icon={Truck}
@@ -129,7 +127,6 @@ export function InventoryDispatchViewSheet({
             </p>
           ) : null}
         </RecordViewSheetBody>
-        <RequestChangeButton resourceType="inventory" resourceId={dispatch.id} inSheet />
         <InventoryRecordActions
           disabled={isBusy}
           onPost={isDraft && onPost ? () => onPost(dispatch) : undefined}

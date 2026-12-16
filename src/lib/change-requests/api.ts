@@ -120,6 +120,15 @@ export async function fetchChangeTarget(resourceType: ChangeResource, resourceId
   );
 }
 
+/** GET /change-requests/{id} — full snapshot including items / proposedChanges. */
+export async function fetchChangeRequestById(id: string, signal?: AbortSignal) {
+  const response = await apiClient.get<{ data: ChangeRequest }>(
+    `${API_ENDPOINTS.CHANGE_REQUESTS}/${encodeURIComponent(id)}`,
+    { signal },
+  );
+  return response.data;
+}
+
 export async function createChange(input: NewChange) {
   return apiClient.post<{ data: ChangeRequest }>(API_ENDPOINTS.CHANGE_REQUESTS, input);
 }

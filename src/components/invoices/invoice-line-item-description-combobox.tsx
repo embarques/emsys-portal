@@ -44,6 +44,8 @@ export function InvoiceLineItemDescriptionCombobox({
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const skipQuerySyncRef = useRef(false);
+  /** Set before intentional focus (Add item / click) so dialog focus recovery does not open the catalog. */
+  const openCatalogOnFocusRef = useRef(false);
 
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(value);
@@ -93,6 +95,7 @@ export function InvoiceLineItemDescriptionCombobox({
   useEffect(() => {
     if (!autoFocus) return;
 
+    openCatalogOnFocusRef.current = true;
     const frame = window.requestAnimationFrame(() => {
       inputRef.current?.focus({ preventScroll: false });
       inputRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -101,6 +104,17 @@ export function InvoiceLineItemDescriptionCombobox({
 
     return () => window.cancelAnimationFrame(frame);
   }, [autoFocus, onAutoFocusComplete]);
+
+  function shouldOpenCatalogOnFocus(event: React.FocusEvent<HTMLInputElement>) {
+    if (openCatalogOnFocusRef.current) return true;
+    const related = event.relatedTarget;
+    // Tab / click from another control in this editor or form is intentional.
+    if (related instanceof Node) {
+      if (event.currentTarget.form?.contains(related)) return true;
+      if (related instanceof Element && related.closest("[data-invoice-line-items]")) return true;
+    }
+    return false;
+  }
 
   function handleInputChange(next: string) {
     setQuery(next);
@@ -167,8 +181,14 @@ export function InvoiceLineItemDescriptionCombobox({
         id={id}
         value={query}
         onChange={(event) => handleInputChange(event.target.value)}
+        onPointerDown={() => {
+          openCatalogOnFocusRef.current = true;
+        }}
         onFocus={(event) => {
-          setOpen(true);
+          if (shouldOpenCatalogOnFocus(event)) {
+            setOpen(true);
+          }
+          openCatalogOnFocusRef.current = false;
           onFocus?.(event);
         }}
         onKeyDown={handleKeyDown}

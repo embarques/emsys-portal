@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, Minus, Pencil, Plus } from "lucide-react";
+import { useId, useMemo, useState } from "react";
+import { ChevronDown, Minus, Pencil } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { isImeComposing, selectFormFieldTextOnFocus } from "@/hooks/use-form-enter-navigation";
@@ -23,9 +23,6 @@ type Props = {
   /** Invoice cost posted by INITIAL-PAYMENT on Daily Income, when already registered. */
   registeredCost?: number | null;
 };
-
-const summaryPanelClassName =
-  "rounded-xl border border-border/60 bg-muted/30 text-foreground shadow-sm";
 
 const summaryDividerClassName = "border-t border-border/50";
 
@@ -55,14 +52,12 @@ function SummarySectionToggle({
   return (
     <button
       type="button"
-      className="flex w-full items-center gap-2 text-left text-sm font-semibold text-foreground"
+      className="flex min-h-8 w-full items-center justify-between gap-2 rounded-sm text-left text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
       onClick={onToggle}
       aria-expanded={expanded}
     >
-      <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-        {expanded ? <Minus className="size-3" /> : <Plus className="size-3" />}
-      </span>
-      <span className="min-w-0 flex-1">{label}</span>
+      {label}
+      <ChevronDown className={cn("size-4 shrink-0", expanded && "rotate-180")} aria-hidden />
     </button>
   );
 }
@@ -218,66 +213,76 @@ function InvoiceSummaryCard({
   onDiscountChange,
   showPayment = false,
   registeredCost = null,
-  defaultExpanded = true,
-}: Props & { defaultExpanded?: boolean }) {
+  compact = false,
+}: Props & { compact?: boolean }) {
   const { t } = useTranslation();
-  const [summaryOpen, setSummaryOpen] = useState(defaultExpanded);
-  const [detailsOpen, setDetailsOpen] = useState(true);
+  const summaryId = useId();
+  const [summaryOpen, setSummaryOpen] = useState(!compact);
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   const { lineRows, itemCount, subtotal, discount, amountPaid, balance } = useInvoiceTotals(values);
   const invoiceLabel = values.autoGenerateNumber ? values.generatedInvoiceNumber || t("invoices.form.autoNumber.onContinue") : values.invoiceNumber.trim() || t("invoices.wizard.summary.newInvoice");
   const hasRegisteredCost = registeredCost != null && Number.isFinite(registeredCost);
   const registeredCostMismatch =
     hasRegisteredCost && Math.round(Math.abs(subtotal - (registeredCost as number)) * 100) / 100 >= 0.01;
+  const totalLabel = t(showPayment ? "invoices.wizard.summary.balanceDue" : "invoices.wizard.summary.total");
+  const formattedBalance = formatInvoiceMoney(balance);
 
   return (
-    <div className="space-y-3">
-      <div className={summaryPanelClassName}>
-        <button
-          type="button"
-          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
-          onClick={() => setSummaryOpen((open) => !open)}
-          aria-expanded={summaryOpen}
-        >
-          <span className="text-sm font-semibold text-foreground">{t("invoices.wizard.summary.title")}</span>
-          {summaryOpen ? (
-            <ChevronUp className="size-4 text-muted-foreground" />
-          ) : (
-            <ChevronDown className="size-4 text-muted-foreground" />
-          )}
-        </button>
+    <div className={compact ? undefined : "rounded-xl border border-border bg-card"}>
+      <button
+        type="button"
+        className={cn(
+          "flex w-full items-center justify-between gap-3 rounded-xl px-4 py-2 text-left hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+          compact ? "min-h-12" : "min-h-11",
+        )}
+        onClick={() => setSummaryOpen((open) => !open)}
+        aria-expanded={summaryOpen}
+        aria-controls={summaryId}
+      >
+        <span className="text-sm font-semibold text-foreground">{t("invoices.wizard.summary.title")}</span>
+        <span className="flex shrink-0 items-center gap-2">
+          {compact ? (
+            <span className="text-sm font-semibold tabular-nums">
+              <span className="sr-only">{totalLabel} </span>{formattedBalance}
+            </span>
+          ) : null}
+          <ChevronDown className={cn("size-4 text-muted-foreground", summaryOpen && "rotate-180")} aria-hidden />
+        </span>
+      </button>
 
+      <div
+        id={summaryId}
+        hidden={!summaryOpen}
+        className={cn(
+          "space-y-3 px-4 pb-4",
+          compact && "max-h-[min(32dvh,20rem)] overflow-y-auto overscroll-y-contain border-t border-border pt-3",
+        )}
+      >
         {summaryOpen ? (
-          <div className="space-y-4 px-4 pb-4">
+          <>
             <div className="space-y-1 text-sm">
-              <p className="font-semibold text-foreground">{invoiceLabel}</p>
+              <p className="font-medium wrap-anywhere text-foreground">{invoiceLabel}</p>
               {values.sender ? (
                 <p className="text-muted-foreground">{values.sender.name}</p>
               ) : (
                 <p className="text-muted-foreground">{t("invoices.wizard.summary.senderNotSelected")}</p>
               )}
               <p className="text-xs text-muted-foreground">
-                {t("invoices.form.fields.paymentLocation")} · {getPaymentLocationLabel(values.paymentLocation)}
+                {t("invoices.form.fields.paymentLocation")} · {values.paymentBranchName || getPaymentLocationLabel(values.paymentLocation)}
               </p>
             </div>
 
-            <div className={cn("space-y-3 pt-1", summaryDividerClassName)}>
-              <SummarySectionToggle
-                expanded={detailsOpen}
-                label={t("invoices.wizard.summary.orderDetails")}
-                onToggle={() => setDetailsOpen((open) => !open)}
-              />
-              {detailsOpen ? (
-                <div className="space-y-2">
-                  {lineRows.length === 0 ? (
-                    <SummaryLineRow
-                      label={t("invoices.wizard.summary.lineItems")}
-                      value={t("common.empty.dash")}
-                      muted
-                      indent
-                    />
-                  ) : (
-                    lineRows.map((item) => (
+            {lineRows.length > 0 ? (
+              <div className={cn("space-y-1 pt-1", summaryDividerClassName)}>
+                <SummarySectionToggle
+                  expanded={detailsOpen}
+                  label={t("invoices.wizard.summary.lineItems")}
+                  onToggle={() => setDetailsOpen((open) => !open)}
+                />
+                {detailsOpen ? (
+                  <div className="space-y-2">
+                    {lineRows.map((item) => (
                       <SummaryLineRow
                         key={item.id}
                         label={item.itemName.trim() || t("invoices.wizard.summary.lineItem")}
@@ -285,13 +290,13 @@ function InvoiceSummaryCard({
                         muted
                         indent
                       />
-                    ))
-                  )}
-                </div>
-              ) : null}
-            </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
 
-            <div className={cn("space-y-3 pt-1", summaryDividerClassName)}>
+            <div className={cn("space-y-2 pt-3", summaryDividerClassName)}>
               <SummaryLineRow label={t("invoices.wizard.summary.itemCount")} value={formatInvoiceItemCount(itemCount)} />
               <SummaryLineRow label={t("invoices.wizard.summary.subtotal")} value={formatInvoiceMoney(subtotal)} />
               {hasRegisteredCost ? (
@@ -326,29 +331,28 @@ function InvoiceSummaryCard({
               </div>
             </div>
 
-            <div className={cn("flex items-end justify-between gap-3 pt-1", summaryDividerClassName)}>
+            <div className={cn("flex items-center justify-between gap-3 pt-3", summaryDividerClassName)}>
               <span className="text-sm font-bold text-foreground">
-                {showPayment ? t("invoices.wizard.summary.balanceDue") : t("invoices.wizard.summary.total")}
+                {totalLabel}
               </span>
-              <span className="text-xl font-bold leading-none text-foreground">
-                {formatInvoiceMoney(balance)}
+              <span className="text-xl font-bold leading-none text-foreground tabular-nums">
+                {formattedBalance}
               </span>
             </div>
-          </div>
-        ) : (
-          <div className={cn("flex items-center justify-between px-4 pb-4 pt-1", summaryDividerClassName)}>
-            <span className="text-sm font-bold text-foreground">
-              {showPayment ? t("invoices.wizard.summary.balanceDue") : t("invoices.wizard.summary.total")}
-            </span>
-            <span className="text-lg font-bold text-foreground">{formatInvoiceMoney(balance)}</span>
-          </div>
-        )}
+          </>
+        ) : null}
       </div>
+      {!compact && !summaryOpen ? (
+        <div className={cn("mx-4 flex items-center justify-between gap-3 pt-2 pb-3", summaryDividerClassName)}>
+          <span className="text-sm font-semibold">{totalLabel}</span>
+          <span className="text-lg font-bold tabular-nums">{formattedBalance}</span>
+        </div>
+      ) : null}
     </div>
   );
 }
 
-/** Desktop sidebar — visible from lg breakpoint up. */
+/** Summary beside the form when the wizard has room for both columns. */
 export function InvoiceWizardSummarySidebar({
   values,
   className,
@@ -360,7 +364,7 @@ export function InvoiceWizardSummarySidebar({
     <aside
       data-print-hide
       className={cn(
-        "hidden w-72 shrink-0 flex-col overflow-y-auto border-l border-border bg-muted/20 p-4 lg:flex",
+        "hidden w-72 shrink-0 flex-col overflow-y-auto border-l border-border bg-muted/20 p-4 @min-[60rem]/invoice-wizard:flex",
         className,
       )}
     >
@@ -374,7 +378,7 @@ export function InvoiceWizardSummarySidebar({
   );
 }
 
-/** Mobile / tablet sticky summary — shown below lg. */
+/** Compact summary beneath the form in narrow workspaces. */
 export function InvoiceWizardSummaryMobileBar({
   values,
   className,
@@ -382,46 +386,18 @@ export function InvoiceWizardSummaryMobileBar({
   showPayment,
   registeredCost,
 }: Props) {
-  const { t } = useTranslation();
-  const [expanded, setExpanded] = useState(false);
-  const { balance } = useInvoiceTotals(values);
-
   return (
     <div
       data-print-hide
-      className={cn("shrink-0 border-t border-border bg-background px-4 py-3 lg:hidden", className)}
+      className={cn("shrink-0 border-t border-border bg-card @min-[60rem]/invoice-wizard:hidden", className)}
     >
-      {expanded ? (
-        <div className="max-h-[min(60vh,24rem)] space-y-3 overflow-y-auto">
-          <InvoiceSummaryCard
-            values={values}
-            onDiscountChange={onDiscountChange}
-            showPayment={showPayment}
-            registeredCost={registeredCost}
-            defaultExpanded
-          />
-          <button
-            type="button"
-            className="flex w-full items-center justify-center gap-1 text-sm font-medium text-primary underline-offset-2 hover:underline"
-            onClick={() => setExpanded(false)}
-          >
-            {t("invoices.wizard.summary.hideDetails")}
-            <ChevronDown className="size-4" />
-          </button>
-        </div>
-      ) : (
-        <button
-          type="button"
-          className={cn("flex w-full items-center justify-between gap-3 px-3 py-3 text-left", summaryPanelClassName)}
-          onClick={() => setExpanded(true)}
-        >
-          <span className="text-sm font-semibold text-foreground">{t("invoices.wizard.summary.title")}</span>
-          <span className="flex items-center gap-2">
-            <span className="text-base font-bold text-foreground">{formatInvoiceMoney(balance)}</span>
-            <ChevronUp className="size-4 text-muted-foreground" />
-          </span>
-        </button>
-      )}
+      <InvoiceSummaryCard
+        values={values}
+        onDiscountChange={onDiscountChange}
+        showPayment={showPayment}
+        registeredCost={registeredCost}
+        compact
+      />
     </div>
   );
 }

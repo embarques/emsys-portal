@@ -59,7 +59,7 @@ function InvoiceLineItemsCellContent({ invoice, canView }: { invoice: Invoice; c
   const summary = formatInvoiceTableLineItemsSummary(invoice, t);
   return (
     <div className="min-w-0" onClick={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()}>
-      <RecordViewSheet open={open && canView} onOpenChange={setOpen}>
+      <RecordViewSheet open={open && canView} onOpenChange={setOpen} scrollResetKey={invoice.invoiceId}>
         <p className="truncate" title={summary}>{summary}</p>
         {canView ? (
           <SheetTrigger asChild>

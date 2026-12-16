@@ -48,9 +48,8 @@ export type SearchableSelectProps = {
   /** Opt-in: expose small, complete option sets as buttons. Remote search always keeps its dropdown. */
   inlineOptionsLimit?: number;
   /**
-   * Inline option buttons fill the row in equal shares (default true):
-   * 1 → full width, 2 → 50/50, 3 → thirds; wraps with at most 3 per row.
-   * Set false to hug labels instead.
+   * Inline option buttons use an equal-width 2-column grid when true (default).
+   * Four options (e.g. payment methods) lay out as 2×2. Set false to hug labels.
    */
   stretchInlineOptions?: boolean;
   /** Inline option buttons only: set false to hide the built-in "Clear selection" control. */
@@ -182,8 +181,9 @@ function moveHighlight(
   return options[(index + direction + options.length) % options.length]!.value;
 }
 
+// Match `Input` chrome so selects and text fields share height, radius, and border.
 const triggerClassName =
-  "relative flex min-h-10 w-full min-w-0 max-w-full items-center rounded-lg border-2 border-foreground/60 bg-card py-2 pl-3 pr-9 text-sm outline-none transition-[border-color,box-shadow] focus-within:border-foreground data-[state=open]:border-foreground max-md:min-h-12 max-md:rounded-xl max-md:border-input max-md:text-base max-md:shadow-xs max-md:focus-within:border-ring max-md:focus-within:ring-[3px] max-md:focus-within:ring-ring/50 max-md:data-[state=open]:border-ring max-md:data-[state=open]:ring-[3px] max-md:data-[state=open]:ring-ring/50";
+  "relative flex h-9 w-full min-w-0 max-w-full items-center rounded-md border border-input bg-card py-1 pl-3 pr-9 text-sm shadow-xs outline-none transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-ring/50 focus-within:ring-[3px] data-[state=open]:border-ring data-[state=open]:ring-ring/50 data-[state=open]:ring-[3px] max-md:h-12 max-md:min-h-12 max-md:rounded-xl max-md:text-base";
 
 const chevronButtonClassName =
   "absolute inset-y-0 right-0 flex w-9 shrink-0 items-center justify-center text-foreground/70 disabled:cursor-not-allowed";
@@ -812,6 +812,7 @@ function SearchableSelectDropdown({
             type="button"
             id={id}
             role="combobox"
+            data-slot="searchable-select-trigger"
             aria-controls={open ? listboxId : undefined}
             aria-invalid={ariaInvalid}
             aria-expanded={open}
@@ -905,6 +906,7 @@ function SearchableSelectDropdown({
               type="button"
               id={id}
               role="combobox"
+              data-slot="searchable-select-trigger"
               aria-controls={open ? listboxId : undefined}
               aria-invalid={ariaInvalid}
               aria-expanded={open}
@@ -967,7 +969,7 @@ function SearchableSelectDropdown({
       {fitToOptions ? (
         <span
           aria-hidden
-          className="invisible inline-flex h-10 items-center whitespace-nowrap pl-3 pr-16 text-sm max-md:min-h-12 max-md:text-base"
+          className="invisible inline-flex h-9 items-center whitespace-nowrap pl-3 pr-16 text-sm max-md:h-12 max-md:min-h-12 max-md:text-base"
         >
           {fitToOptionsLabel}
         </span>
@@ -996,6 +998,7 @@ function SearchableSelectDropdown({
           <PopoverAnchor asChild>
             <div
               ref={anchorRef}
+              data-slot="searchable-select-trigger"
               data-state={open ? "open" : "closed"}
               onClick={() => {
                 if (disabled) return;

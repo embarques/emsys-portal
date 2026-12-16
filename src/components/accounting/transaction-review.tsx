@@ -124,6 +124,9 @@ export function TransactionReview({ values: v, onEdit, compact = false, currency
         ["accounting.dailyIncome.form.fields.checkNumber", isCheckPaymentMethod(v.paymentMethodName) ? v.checkNumber : undefined],
         ["accounting.dailyIncome.form.fields.externalReferenceNumber", isCheckPaymentMethod(v.paymentMethodName) ? undefined : v.externalReferenceNumber],
         ["accounting.dailyIncome.form.fields.autoClear", v.autoClear && isAutoClearEligible(v) ? t("accounting.dailyIncome.form.fields.autoClearReviewValue") : undefined],
+      ] as [string, string | undefined][]
+    }, {
+      step: "references" as const, rows: [
         ["accounting.dailyIncome.form.fields.referenceNumber", registerInvoice ? undefined : v.refNumberMode === "custom" ? v.refNumber : t("accounting.dailyIncome.form.fields.referenceNumberModeSystem")],
         ["accounting.dailyIncome.form.fields.description", v.description],
       ] as [string, string | undefined][]
