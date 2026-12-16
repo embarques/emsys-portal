@@ -171,6 +171,19 @@ export function useEnsurePickupRouteDetail() {
   );
 }
 
+export function useEnsureDailyRouteDetail() {
+  const queryClient = useQueryClient();
+
+  return useCallback(
+    (recordId: string) =>
+      queryClient.fetchQuery({
+        queryKey: queryKeys.dailyRouteSchedules.byId(recordId),
+        queryFn: () => fetchActiveRouteById(recordId),
+      }),
+    [queryClient],
+  );
+}
+
 export function useActiveRouteById(recordId: string | null, routeType?: RouteType) {
   const id = recordId ?? "";
   const queryKey =

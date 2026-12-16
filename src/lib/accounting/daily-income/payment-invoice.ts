@@ -5,7 +5,7 @@ import { unwrapApiData, type ApiSuccessEnvelope } from "@/lib/auth/utils/api-res
 import type { Invoice } from "@/lib/invoices/types";
 
 export type PaymentInvoiceReference = Pick<Invoice, "invoiceId" | "invoiceNumber" | "cost" | "discount" | "amountPaid" | "balance">;
-export type InvoicePaymentChoice = PaymentInvoiceReference & Partial<Pick<Invoice, "sender" | "receiver" | "lineItems">>;
+export type InvoicePaymentChoice = PaymentInvoiceReference & Partial<Pick<Invoice, "sender" | "receiver" | "lineItems" | "apiTableValues">>;
 type WireReference = { id: string; number: string; cost: number; discount: number; payment: number; balance: number };
 
 /** Exact-number lookup, with no customer or responsibility fields. */

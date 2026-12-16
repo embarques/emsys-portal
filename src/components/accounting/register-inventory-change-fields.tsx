@@ -857,7 +857,12 @@ export function RegisterInventoryChangeFields({
         <CompactActionDialogContent className={cn(compactActionDialogFormClassName, "sm:max-w-3xl")}>
           <CompactActionDialogHeader
             icon={Route}
-            title={editingRoute ? t("routes.dailyRoutes.editTitle") : t("routes.dailyRoutes.addTabLabel")}
+            title={editingRoute ? t("routes.dailyRoutes.editTitle") : t("routes.dailyRoutes.addTitle")}
+            description={
+              editingRoute
+                ? t("routes.dailyRoutes.editDescription")
+                : t("routes.dailyRoutes.addDescription")
+            }
           />
           <div className="min-h-0 flex-1 overflow-y-auto">
             <ActiveRouteSection

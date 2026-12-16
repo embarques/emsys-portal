@@ -24,6 +24,7 @@ type Props = {
   variant?: "switch" | "segmented";
   /** Segmented only: mode label can stay on the parent; the custom field still shows its own label like Pickup supervisor. */
   compact?: boolean;
+  compactChoices?: boolean;
   /** Show the mode label while keeping the compact custom-input layout. */
   showModeLabel?: boolean;
   modeLabelIcon?: ReactNode;
@@ -46,6 +47,7 @@ export function InvoiceNumberModeFields({
   className,
   variant = "switch",
   compact = false,
+  compactChoices = false,
   showModeLabel = !compact,
   modeLabelIcon,
   inputProps,
@@ -85,6 +87,9 @@ export function InvoiceNumberModeFields({
       disabled={disabled}
       placeholder={t("invoices.form.placeholders.invoiceNumber")}
       autoComplete="off"
+      autoCorrect="off"
+      autoCapitalize="none"
+      spellCheck={false}
       required
       className={cn(selectLikeInputClassName, inputClassName)}
       {...restInputProps}
@@ -111,6 +116,8 @@ export function InvoiceNumberModeFields({
               id={`${id}-mode`}
               aria-labelledby={`${id}-mode-label`}
               value={mode}
+              density={compactChoices ? "compact" : "default"}
+              className={compactChoices ? "@sm:grid-cols-2" : undefined}
               disabled={disabled}
               onValueChange={changeMode}
               options={[

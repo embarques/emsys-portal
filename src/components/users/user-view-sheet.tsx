@@ -50,7 +50,7 @@ export function UserViewSheet({ user, open, onOpenChange, onEdit, onDelete }: Pr
   );
 
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+    <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={user.id}>
       <RecordViewSheetContent>
         <RecordViewSheetHeader
           icon={KeyRound}

@@ -177,6 +177,37 @@ function invalidateInvoices(queryClient: ReturnType<typeof useQueryClient>) {
   ]);
 }
 
+/**
+ * After void/reverse of invoice-linked journals, refresh directory rows so
+ * paid status, balance, and payment columns match the server.
+ */
+export async function refreshInvoiceAfterAccountingChange(
+  queryClient: ReturnType<typeof useQueryClient>,
+  invoiceId: string,
+) {
+  const id = invoiceId.trim();
+  if (!id) return;
+
+  await invalidateInvoices(queryClient);
+  await queryClient.refetchQueries({ queryKey: queryKeys.invoices.lists() });
+
+  try {
+    const invoice = await fetchInvoiceById(id);
+    queryClient.setQueryData(queryKeys.invoices.detail(invoice.invoiceId), invoice);
+    queryClient.setQueriesData({ queryKey: queryKeys.invoices.lists() }, (current) => {
+      if (!isInvoiceListResult(current)) return current;
+      const index = current.items.findIndex((row) => row.invoiceId === invoice.invoiceId);
+      if (index < 0) return current;
+      const items = current.items.slice();
+      // Prefer the fresh detail payload wholesale — empty payments are meaningful after void.
+      items[index] = { ...items[index], ...invoice };
+      return { ...current, items };
+    });
+  } catch {
+    // List refetch already ran; detail upsert is best-effort.
+  }
+}
+
 export function useCreateInvoice() {
   const queryClient = useQueryClient();
 

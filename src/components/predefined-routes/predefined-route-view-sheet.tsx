@@ -63,7 +63,7 @@ export function PredefinedRouteViewSheet({
   const zipcodes = entries.filter(isRouteZipEntry);
 
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+    <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={route.id}>
       <RecordViewSheetContent>
         <RecordViewSheetHeader
           icon={MapPinned}

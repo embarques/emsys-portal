@@ -49,7 +49,7 @@ export function CheckViewSheet({
   const dash = t("common.empty.dash");
 
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+    <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={check.id}>
       <RecordViewSheetContent>
         <RecordViewSheetHeader
           icon={Banknote}

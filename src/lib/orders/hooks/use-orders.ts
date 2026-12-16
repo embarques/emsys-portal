@@ -23,6 +23,7 @@ import {
   unassignOrdersFromRoutes,
   unassignPickupsFromRoute,
   updateOrder,
+  updatePickupDates,
   type CreateOrderOptions,
   type PickupOrderNumberUpdate,
 } from "@/lib/orders/api/orders-api";
@@ -328,6 +329,17 @@ export function useSetOrdersCompleted() {
     onSuccess: (result) => {
       if (result.succeededIds.length) return invalidateOrders(queryClient);
     },
+  });
+}
+
+/** Batch-update appointment calendar dates (`PUT /pickups/{id}` with `{ date }`). */
+export function useUpdatePickupDates() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ orders, date }: { orders: Order[]; date: string }) =>
+      updatePickupDates(orders, date),
+    onSuccess: () => invalidateOrders(queryClient),
   });
 }
 

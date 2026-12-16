@@ -213,6 +213,12 @@ const tabsSlice = createSlice({
       tab.label = action.payload.label;
       persistTabs(state);
     },
+    updateWorkspaceTabHref(state, action: PayloadAction<{ id: string; href: string }>) {
+      const tab = state.tabs.find((entry) => entry.id === action.payload.id);
+      if (!tab || tab.href === action.payload.href) return;
+      tab.href = action.payload.href;
+      persistTabs(state);
+    },
     patchWorkspaceTabForm(
       state,
       action: PayloadAction<{
@@ -324,6 +330,7 @@ export const {
   openWorkspaceTab,
   setActiveWorkspaceTab,
   updateWorkspaceTabLabel,
+  updateWorkspaceTabHref,
   patchWorkspaceTabForm,
   updateWorkspaceTabColor,
   closeWorkspaceTab,

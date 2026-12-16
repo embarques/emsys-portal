@@ -307,7 +307,9 @@ export function InvoiceQuickEditDialog({
         <CompactActionDialogContent
           className={cn(
             "sm:max-w-lg",
-            mode === "lineItems" || mode === "details" ? "sm:max-w-2xl" : null,
+            // Details: wide enough for branch names in Payment location + 3 supervisor tiles.
+            mode === "details" ? "sm:max-w-4xl" : null,
+            mode === "lineItems" ? "sm:max-w-2xl" : null,
             compactActionDialogFormClassName,
           )}
         >

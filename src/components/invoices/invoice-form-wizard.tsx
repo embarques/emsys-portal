@@ -226,12 +226,19 @@ export function InvoiceFormWizard({
   }), [agreementValues.agreed, agreementValues.skipSignature, agreementValues.signatureDataUrl]);
   const setPoliciesAgreement = agreementForm.reset;
   const wizardRef = useRef<HTMLDivElement>(null);
+  const phoneHeadingRef = useRef<HTMLHeadingElement>(null);
   const isTabActive = useWorkspaceTabQueriesEnabled();
   const stepKind = getInvoiceWizardStepKind(layout, step);
 
   useEffect(() => {
     if (step > previewStep) setStep(previewStep);
   }, [previewStep, step]);
+
+  useEffect(() => {
+    if (!isMobileLayout || !isTabActive || numberPending) return;
+    wizardRef.current?.querySelector<HTMLElement>("[data-form-body]")?.scrollTo(0, 0);
+    phoneHeadingRef.current?.focus({ preventScroll: true });
+  }, [isMobileLayout, isTabActive, numberPending, step]);
 
   useEffect(() => {
     // Add workflow only: edit opens mid-form (e.g. Edit sender) and must not
@@ -918,7 +925,7 @@ export function InvoiceFormWizard({
 
   const nextOrSaveButton =
     step < previewStep ? (
-      <Button data-wizard-primary type="button" className="max-sm:px-3" onClick={handleNext} disabled={paymentSubmitting}>
+      <Button data-wizard-primary type="button" className="min-w-28" onClick={handleNext} disabled={paymentSubmitting}>
         {t("common.actions.next")}
         {paymentSubmitting ? <Loader2 className="size-4 animate-spin" /> : <ArrowRight className="size-4" />}
       </Button>
@@ -944,24 +951,21 @@ export function InvoiceFormWizard({
     );
 
   if (isMobileLayout) {
-    const steps = layout.steps.map((entry) => entry.id);
     const currentStepIndex = Math.max(
-      steps.findIndex((entry) => entry === step),
+      layout.steps.findIndex((entry) => entry.id === step),
       0,
     );
-    const phoneTitle =
-      step === previewStep
-        ? t("invoices.wizard.steps.preview")
-        : t(stepLabelKey);
-    const phoneStepText = t("invoices.wizard.phoneProgress", {
+    const phoneTitle = t(stepLabelKey);
+    const phoneStepText = t("invoices.wizard.progress", {
       current: currentStepIndex + 1,
-      total: steps.length,
+      total: layout.steps.length,
     });
+    const phoneActionClassName = "h-auto min-h-12 min-w-0 whitespace-normal rounded-xl px-3 py-2 text-sm";
     const phoneBackLabel =
       step > 1 ? t("invoices.wizard.actions.back") : t("common.actions.cancel");
     const phonePrimary =
       step < previewStep ? (
-        <Button data-wizard-primary type="button" className="h-12 rounded-xl px-4 text-base" onClick={handleNext} disabled={paymentSubmitting}>
+        <Button data-wizard-primary type="button" className={phoneActionClassName} onClick={handleNext} disabled={paymentSubmitting}>
           {t("common.actions.next")}
           {paymentSubmitting ? <Loader2 className="size-4 animate-spin" /> : <ArrowRight className="size-4" />}
         </Button>
@@ -978,13 +982,13 @@ export function InvoiceFormWizard({
           >
             {isPrinting ? <Loader2 className="size-4 animate-spin" /> : <Printer className="size-4" />}
           </Button>
-          <Button data-wizard-primary type="button" className="h-12 rounded-xl px-4 text-base" onClick={handleSave} disabled={saveDisabled}>
+          <Button data-wizard-primary type="button" className={phoneActionClassName} onClick={handleSave} disabled={saveDisabled}>
             {isSubmitting || preparingSave || documentsBusy ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
             {isSubmitting || preparingSave || documentsBusy ? t("common.actions.saving") : submitLabel}
           </Button>
         </div>
       ) : (
-        <Button data-wizard-primary type="button" className="h-12 rounded-xl px-4 text-base" onClick={handleSave} disabled={saveDisabled}>
+        <Button data-wizard-primary type="button" className={phoneActionClassName} onClick={handleSave} disabled={saveDisabled}>
           {isSubmitting || preparingSave || documentsBusy ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
           {isSubmitting || preparingSave || documentsBusy ? t("common.actions.saving") : submitLabel}
         </Button>
@@ -992,8 +996,8 @@ export function InvoiceFormWizard({
     const phoneBackControl = (
       <Button
         type="button"
-        variant="outline"
-        className="h-12 rounded-xl px-4 text-base"
+        variant={step > 1 ? "outline" : "ghost"}
+        className={phoneActionClassName}
         onClick={step > 1 ? handleBack : discardDraft}
       >
         {step > 1 ? <ArrowLeft className="size-4" /> : null}
@@ -1012,23 +1016,24 @@ export function InvoiceFormWizard({
           invoiceWizardTypographyRoot,
         )}
       >
-        <div
+        <header
           data-print-hide
-          className="shrink-0 border-b-4 border-primary/30 bg-primary px-4 py-4 text-primary-foreground"
+          className="shrink-0 border-b border-border bg-card px-4 py-2.5"
         >
           <div className="flex items-center justify-between gap-3">
-            <p className="min-w-0 truncate text-lg font-semibold">
-              {phoneTitle}
-            </p>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-muted-foreground" aria-hidden>{phoneStepText}</p>
+              <h2 ref={phoneHeadingRef} tabIndex={-1} className="text-lg leading-snug font-semibold">{phoneTitle}</h2>
+            </div>
+            <div className="flex shrink-0 items-center">
               {batchPinEnabled && currentStepPinnable ? (
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
                   className={cn(
-                    "size-8 text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground",
-                    batchStartStep === step && "bg-primary-foreground/15",
+                    "size-11 text-muted-foreground",
+                    batchStartStep === step && "bg-primary/10 text-primary",
                   )}
                   disabled={preparingSave || isSubmitting || documentsBusy || documentStage}
                   aria-pressed={batchStartStep === step}
@@ -1043,39 +1048,56 @@ export function InvoiceFormWizard({
                   />
                 </Button>
               ) : null}
-              <p className="text-sm font-semibold">{phoneStepText}</p>
-              <Button
-                type="button"
-                variant="ghost"
-                className="h-8 px-2 text-sm font-semibold text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
-                onClick={discardDraft}
-              >
-                {t("common.actions.cancel")}
-              </Button>
+              {step > 1 ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="h-auto min-h-11 px-2 text-muted-foreground"
+                  onClick={discardDraft}
+                >
+                  {t("common.actions.cancel")}
+                </Button>
+              ) : null}
             </div>
           </div>
           {batchPinEnabled && pinnedStepLabel ? (
-            <p className="mt-2 text-xs text-primary-foreground/80" aria-live="polite">
+            <p className="mt-1 text-xs text-muted-foreground" aria-live="polite">
               {t("invoices.wizard.batchPinnedStatus", {
                 step: t(getInvoiceWizardStepLabelKey(pinnedStepLabel.kind)),
               })}
             </p>
           ) : null}
-        </div>
+          <div
+            role="progressbar"
+            aria-label={t("invoices.wizard.navAriaLabel")}
+            aria-valuemin={1}
+            aria-valuemax={layout.steps.length}
+            aria-valuenow={currentStepIndex + 1}
+            aria-valuetext={phoneStepText}
+            className="mt-2 flex gap-1"
+          >
+            {layout.steps.map((entry, index) => (
+              <span
+                key={entry.id}
+                className={cn("h-1 flex-1 rounded-full bg-muted", index <= currentStepIndex && "bg-primary")}
+              />
+            ))}
+          </div>
+        </header>
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {step <= 3 ? (
             <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{formStep}</div>
           ) : paymentStepId != null && step === paymentStepId ? (
-            <div className="h-full min-w-0 overflow-x-hidden overflow-y-auto px-4 py-4 pb-[calc(5rem+env(safe-area-inset-bottom))]">
+            <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-4">
               {paymentStepContent}
             </div>
           ) : step === documentsStepId ? (
-            <div className="h-full min-w-0 overflow-x-hidden overflow-y-auto pb-[calc(5rem+env(safe-area-inset-bottom))]">
+            <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain">
               {documentsStepContent}
             </div>
           ) : (
-            <div className="h-full min-w-0 overflow-x-hidden overflow-y-auto px-4 py-4 pb-[calc(5rem+env(safe-area-inset-bottom))]">
+            <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-4">
               {previewContent}
             </div>
           )}
@@ -1087,13 +1109,12 @@ export function InvoiceFormWizard({
             onDiscountChange={summaryDiscountChange}
             showPayment={requireDailyIncomeRegistration}
             registeredCost={registeredCost}
-            className="shrink-0 border-t border-border/70 bg-card px-3 py-2"
           />
         ) : null}
 
         <div
           data-print-hide
-          className="grid shrink-0 grid-cols-2 gap-3 border-t border-border bg-background px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+          className="grid shrink-0 grid-cols-[minmax(5.5rem,1fr)_minmax(0,2fr)] gap-2 border-t border-border bg-card px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
         >
           {footerNotice ? <div className="col-span-2">{footerNotice}</div> : null}
           {phoneBackControl}
@@ -1109,7 +1130,7 @@ export function InvoiceFormWizard({
       inert={numberPending}
       aria-busy={numberPending}
       data-testid="invoice-form-wizard"
-      className={cn("flex min-h-0 flex-1 flex-col", invoiceWizardTypographyRoot)}
+      className={cn("@container/invoice-wizard flex min-h-0 min-w-0 flex-1 flex-col", invoiceWizardTypographyRoot)}
     >
       <div data-print-hide>
         <InvoiceWizardStepper
@@ -1176,9 +1197,6 @@ export function InvoiceFormWizard({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <Button type="button" variant="outline" className="max-sm:px-3" onClick={discardDraft}>
-              {t("common.actions.cancel")}
-            </Button>
             {nextOrSaveButton}
           </div>
         </div>

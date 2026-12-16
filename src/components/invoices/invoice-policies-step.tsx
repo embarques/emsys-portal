@@ -1,5 +1,6 @@
 "use client";
 
+import { InvoicePoliciesPreviewList } from "@/components/invoice-policies/invoice-policies-preview-list";
 import { SignaturePad } from "@/components/invoices/signature-pad";
 import { InvoiceWizardReviewSection } from "@/components/invoices/invoice-wizard-review-section";
 import { SwitchField } from "@/components/ui/switch-field";
@@ -48,25 +49,10 @@ export function InvoicePoliciesStep({
             {t("invoices.wizard.policies.description")}
           </p>
 
-          <div
-            role="region"
-            aria-label={t("invoices.wizard.policies.title")}
-            tabIndex={0}
-            className="max-h-[min(40dvh,24rem)] overflow-y-auto overscroll-contain rounded-lg border border-border p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-4"
-          >
-            <ol className="space-y-4">
-              {policies.map((policy, index) => (
-                <li key={policy.id} className="rounded-lg border border-border/80 bg-muted/20 p-3 sm:p-4">
-                  <p className="text-sm font-semibold text-foreground">
-                    {index + 1}. {policy.title}
-                  </p>
-                  <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">
-                    {policy.body}
-                  </p>
-                </li>
-              ))}
-            </ol>
-          </div>
+          <InvoicePoliciesPreviewList
+            policies={policies}
+            ariaLabel={t("invoices.wizard.policies.title")}
+          />
 
           <Label className="flex items-start gap-3 rounded-lg border border-border bg-muted/20 px-4 py-3">
             <input

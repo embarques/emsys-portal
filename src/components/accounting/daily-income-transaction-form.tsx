@@ -19,7 +19,7 @@ import { PaymentAutoClearField } from "@/components/accounting/payment-auto-clea
 import { TransactionSectionNavigation } from "@/components/accounting/transaction-section-navigation";
 import { INLINE_FIELD_ROW_CLASS_NAME } from "@/components/forms/inline-field-row";
 import { TransactionReview } from "@/components/accounting/transaction-review";
-import { getTransactionFieldStep, getTransactionStepHintKey, getTransactionStepFields, getTransactionStepLabelKey, hasPaymentDetailsStep, isExpensePaidByMethod, isFixedCashTransactionType, TRANSACTION_FIELD_IDS, type TransactionFormStep } from "@/lib/accounting/daily-income/transaction-workflow";
+import { getTransactionFieldStep, getTransactionStepHintKey, getTransactionStepFields, getTransactionStepLabelKey, hasPaymentDetailsStep, hasReferencesStep, isExpensePaidByMethod, isFixedCashTransactionType, TRANSACTION_FIELD_IDS, type TransactionFormStep } from "@/lib/accounting/daily-income/transaction-workflow";
 import { applyMoneyAccount, findDefaultCashAccount, isCashAccountSelectable, listCashAccounts, listCashHierarchyRoots, listExpenseSourceAccounts, listSelectableBankAccounts, listTransferHierarchyRoots, resolveDefaultBankAccount, shouldClearMoneyAccount } from "@/lib/accounting/daily-income/payment-accounts";
 import { HierarchicalAccountSelect } from "@/components/accounting/hierarchical-account-select";
 import { PaymentAccountSelect } from "@/components/accounting/payment-account-select";
@@ -62,7 +62,7 @@ import { getInvoicePaymentBalancePreview } from "@/lib/accounting/daily-income/i
 import { queryKeys } from "@/lib/query/query-keys";
 import type { Employee } from "@/lib/employees/types";
 import { useInvoiceSearch } from "@/lib/invoices/hooks/use-invoices";
-import { createInvoiceSearchFilter, getInvoiceBalanceAmount, getInvoicePrimaryReceiver, getInvoiceTotal, type Invoice } from "@/lib/invoices/types";
+import { createInvoiceSearchFilter, getInvoiceBalanceAmount, getInvoicePrimaryReceiver, getInvoiceSurcharge, getInvoiceTotal, type Invoice } from "@/lib/invoices/types";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 import { useTranslation } from "@/lib/i18n";
@@ -113,6 +113,11 @@ type Props = {
   onStepBack?: () => void;
   stepBackDisabled?: boolean;
   appearance?: "default" | "phone";
+  /**
+   * Host is a modal dialog (payment fast-entry). Keep Add employee/route nested
+   * so workspace tabs are not opened under the modal.
+   */
+  preferEntityDialog?: boolean;
   focusSecondFieldSignal?: number;
   /** When false, the form mounts without moving focus into any field. */
   autoFocusOnMount?: boolean;
@@ -121,8 +126,8 @@ type Props = {
   /** Register payment: show the selected invoice's parties and totals as read-only fields. */
   showInvoiceDetails?: boolean;
   /**
-   * Host-selected invoice (directory action / deep link). Seeds the picker and details card
-   * even before the invoices lookup page includes that row.
+   * Host-selected invoice (invoice directory / view action / deep link). Seeds the picker
+   * and locks it so payment, surcharge, and discount stay on that invoice.
    */
   preselectedInvoice?: Invoice | null;
   /** Edit only: the saved discount, which the discount cap adds back to the invoice balance. */
@@ -189,6 +194,7 @@ export function DailyIncomeTransactionForm({
   onStepBack,
   stepBackDisabled = false,
   appearance = "default",
+  preferEntityDialog = false,
   focusSecondFieldSignal,
   autoFocusOnMount = true,
   allowAutoClear = false,
@@ -219,6 +225,8 @@ export function DailyIncomeTransactionForm({
   const queryClient = useQueryClient();
   const isPhone = appearance === "phone";
   const invoiceDetailLabelClassName = "text-xs font-medium leading-4 text-muted-foreground";
+  const invoiceDetailValueClassName = "break-words text-sm font-semibold leading-5 text-foreground";
+  const invoiceDetailMoneyClassName = "break-words text-sm font-semibold leading-5 tabular-nums text-foreground";
   const typeOption = getTransactionTypeOption(transactionType, t);
   const handleEnterNavigation = useFormEnterNavigation();
   useScrollFocusedSectionToTop(formRef, showSectionNavigation);
@@ -457,6 +465,7 @@ export function DailyIncomeTransactionForm({
     statementDate,
     employeeId,
     routeId,
+    preferDialog: preferEntityDialog,
   });
   const invoiceId = watch("invoiceId");
   const invoiceNumber = watch("invoiceNumber");
@@ -561,6 +570,8 @@ export function DailyIncomeTransactionForm({
   const selectableBankAccounts = useMemo(() => listSelectableBankAccounts(bankAccounts), [bankAccounts]);
   const allowInvoiceDiscovery = invoiceDiscovery && (type === "PAYMENT" || type === "INITIAL-PAYMENT");
   const creatingDiscoveredInvoice = allowInvoiceDiscovery && type === "INITIAL-PAYMENT";
+  /** Invoice table/view (or deep link) already chose the record — do not let the user switch. */
+  const invoiceSelectionLocked = Boolean(preselectedInvoice?.invoiceId?.trim());
   const invoiceOptions = useMemo(() => {
     const existing = withPinnedSelectOption(
       invoiceResults.map((invoice) => {
@@ -662,15 +673,32 @@ export function DailyIncomeTransactionForm({
     onTransactionTypeChange?.("INITIAL-PAYMENT");
   }
 
-  const invoiceSelectRow = (details: React.ReactNode, stacked = false) => (
+  const invoiceSelectRow = (
+    details: React.ReactNode,
+    stacked = false,
+    { hideLabel = false }: { hideLabel?: boolean } = {},
+  ) => (
     <div className={stacked ? "min-w-0 space-y-1" : INLINE_FIELD_ROW_CLASS_NAME}>
-      <RequiredLabel htmlFor="journal-invoice">{t("accounting.dailyIncome.form.fields.invoice")}</RequiredLabel>
+      {hideLabel ? null : (
+        <RequiredLabel htmlFor="journal-invoice">{t("accounting.dailyIncome.form.fields.invoice")}</RequiredLabel>
+      )}
       <SearchableSelect
-        inlineOptionsLimit={activeStep && !debouncedInvoiceQuery ? QUICK_SELECT_OPTIONS_LIMIT : undefined}
+        inlineOptionsLimit={
+          invoiceSelectionLocked
+            ? undefined
+            : activeStep && !debouncedInvoiceQuery
+              ? QUICK_SELECT_OPTIONS_LIMIT
+              : undefined
+        }
         id="journal-invoice"
+        aria-label={hideLabel ? t("accounting.dailyIncome.form.fields.invoice") : undefined}
         aria-invalid={!selectedInvoicePaidOff && Boolean(errors.invoiceId)}
+        required
         value={creatingDiscoveredInvoice ? CREATE_NEW_INVOICE_VALUE : (invoiceId ?? "")}
+        disabled={invoiceSelectionLocked}
+        clearable={false}
         onValueChange={(next) => {
+          if (invoiceSelectionLocked) return;
           if (allowInvoiceDiscovery && next === CREATE_NEW_INVOICE_VALUE) {
             applyCreateNewInvoice();
             return;
@@ -697,9 +725,13 @@ export function DailyIncomeTransactionForm({
           }
           void trigger(["invoiceId", "invoiceBalance", "amount"]);
         }}
-        onSearchChange={setInvoiceQuery}
-        manualFiltering
-        loading={Boolean(debouncedInvoiceQuery) && (paymentInvoice.isFetching || invoiceSearch.isFetching)}
+        onSearchChange={invoiceSelectionLocked ? undefined : setInvoiceQuery}
+        manualFiltering={!invoiceSelectionLocked}
+        loading={
+          !invoiceSelectionLocked &&
+          Boolean(debouncedInvoiceQuery) &&
+          (paymentInvoice.isFetching || invoiceSearch.isFetching)
+        }
         placeholder={t(
           allowInvoiceDiscovery
             ? "accounting.dailyIncome.form.placeholders.selectInvoiceMode"
@@ -797,14 +829,19 @@ export function DailyIncomeTransactionForm({
       />
     );
     if (stacked) {
-      return renderInvoiceAmountRow(`accounting.dailyIncome.transactionTypes.${isDiscount ? "discount" : "surcharge"}.label`, {
-        error,
-        hint,
-        maxAmount,
-        preview: { previousBalance: baseBalance ?? null, newBalance: balanceAfter },
-        feedbackId: "journal-adjustment-amount-feedback",
-        leading: <div className="border-b border-border pb-3">{presets}</div>,
-      });
+      return renderInvoiceAmountRow(
+        isDiscount
+          ? "accounting.dailyIncome.form.fields.discountAmount"
+          : "accounting.dailyIncome.form.fields.surchargeAmount",
+        {
+          error,
+          hint,
+          maxAmount,
+          preview: { previousBalance: baseBalance ?? null, newBalance: balanceAfter },
+          feedbackId: "journal-adjustment-amount-feedback",
+          leading: presets,
+        },
+      );
     }
     return (
       <div className="space-y-4">
@@ -860,7 +897,7 @@ export function DailyIncomeTransactionForm({
       </div>
     );
     return (
-      <div className={cn("grid grid-cols-2 gap-x-4 gap-y-2 rounded-md bg-muted/70 px-3 py-2.5 text-sm", showAmounts && "sm:grid-cols-4")}>
+      <div className={cn("flex flex-wrap items-start gap-x-6 gap-y-2 rounded-md bg-muted/70 px-3 py-2.5 text-sm", showAmounts && "justify-between")}>
         {showParties && "sender" in selectedInvoice ? (
           <>
             {detail(t("accounting.dailyIncome.form.fields.senderClient"), selectedInvoice.sender?.name || t("common.empty.dash"), undefined, "journal-invoice-sender")}
@@ -870,6 +907,7 @@ export function DailyIncomeTransactionForm({
         {showAmounts ? (
           <>
             {amountDetail(t("accounting.dailyIncome.form.invoiceSummary.total"), getInvoiceTotal(selectedInvoice))}
+            {amountDetail(t("accounting.dailyIncome.form.invoiceSummary.surcharge"), getInvoiceSurcharge(selectedInvoice))}
             {amountDetail(t("accounting.dailyIncome.form.invoiceSummary.discount"), selectedInvoice.discount)}
             {amountDetail(t("accounting.dailyIncome.form.invoiceSummary.paid"), selectedInvoice.amountPaid)}
             {amountDetail(t("accounting.dailyIncome.form.invoiceSummary.balance"), getInvoiceBalanceAmount(selectedInvoice), getInvoiceBalanceTextClassName(getInvoiceBalanceAmount(selectedInvoice)))}
@@ -879,11 +917,20 @@ export function DailyIncomeTransactionForm({
     );
   }
 
-  function invoiceTextRow(id: string, label: string, value: string | null | undefined) {
+  function invoiceTextRow(
+    id: string,
+    label: string,
+    value: string | null | undefined,
+    { align = "start" }: { align?: "start" | "end" | "center" } = {},
+  ) {
     return (
-      <div className="min-w-0 space-y-1">
+      <div className={cn(
+        "min-w-0 space-y-1",
+        align === "end" && "sm:text-right",
+        align === "center" && "sm:text-center",
+      )}>
         <dt className={invoiceDetailLabelClassName}>{label}</dt>
-        <dd id={id} className="break-words text-sm font-semibold leading-5 text-foreground">{value || t("common.empty.dash")}</dd>
+        <dd id={id} className={invoiceDetailValueClassName}>{value || t("common.empty.dash")}</dd>
       </div>
     );
   }
@@ -892,7 +939,13 @@ export function DailyIncomeTransactionForm({
     return (
       <div className="min-w-0 space-y-1">
         <dt className={invoiceDetailLabelClassName}>{label}</dt>
-        <dd id={id} className={cn("break-words tabular-nums", isBalance ? cn("text-2xl font-semibold tracking-tight", getInvoiceBalanceTextClassName(amount)) : "text-sm font-semibold leading-5 text-foreground")}>
+        <dd
+          id={id}
+          className={cn(
+            invoiceDetailMoneyClassName,
+            isBalance && getInvoiceBalanceTextClassName(amount),
+          )}
+        >
           {amount == null ? t("common.empty.dash") : formatAccountingMoney(amount)}
         </dd>
       </div>
@@ -917,65 +970,79 @@ export function DailyIncomeTransactionForm({
     );
     const fullBalance = type === "PAYMENT" && preview.previousBalance != null && preview.previousBalance > 0 ? preview.previousBalance : null;
     const fullBalanceActive = fullBalance != null && isSameMoneyAmount(fullBalance, amount);
-    const balanceClassName = "break-words text-lg font-semibold tracking-tight tabular-nums md:text-xl";
+    // Wizard footer already surfaces field errors — keep aria-invalid, skip the inline duplicate.
+    const showInlineError = Boolean(error) && !activeStep;
+    const paymentStripValueClassName = "flex min-h-9 items-center text-2xl font-semibold tracking-tight tabular-nums";
     return (
-      <>
-        <div className="min-w-0 space-y-3 p-4">
-          {leading}
-          <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
-            <RequiredLabel htmlFor="journal-amount">{t(labelKey)}</RequiredLabel>
-            {fullBalance != null ? (
+      <div className="space-y-3 border-t border-border bg-muted/35 px-5 py-3">
+        {leading ? <div className="min-w-0">{leading}</div> : null}
+        <div className="space-y-2">
+          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,1.35fr)_minmax(0,1fr)] sm:items-start sm:gap-3">
+            <div className="min-w-0 space-y-1">
+              <p className={invoiceDetailLabelClassName}>{t("accounting.dailyIncome.form.invoiceSummary.balance")}</p>
+              <p
+                id="journal-invoice-balance"
+                className={cn(paymentStripValueClassName, getInvoiceBalanceTextClassName(preview.previousBalance))}
+              >
+                {preview.previousBalance == null ? t("common.empty.dash") : formatAccountingMoney(preview.previousBalance)}
+              </p>
+            </div>
+            <div className="min-w-0 space-y-1">
+              <label
+                htmlFor="journal-amount"
+                className={cn(invoiceDetailLabelClassName, "!text-xs !font-medium !leading-4 !text-muted-foreground")}
+              >
+                {t(labelKey)}
+                <span className="text-destructive"> *</span>
+              </label>
+              <Input
+                id="journal-amount"
+                type="number"
+                min="0.01"
+                step="0.01"
+                max={maxAmount != null && maxAmount > 0 ? maxAmount : undefined}
+                placeholder={t("accounting.dailyIncome.form.placeholders.amount")}
+                aria-invalid={Boolean(error)}
+                aria-describedby={showInlineError || hint ? feedbackId : undefined}
+                className={cn(RIGHT_ALIGNED_AMOUNT_INPUT_CLASS_NAME, "h-9 w-full")}
+                {...register("amount", { setValueAs: moneyFormSetValueAs })}
+              />
+              {showInlineError || hint ? (
+                <div id={feedbackId} className="min-w-0">
+                  <FieldMessage error={showInlineError ? error : undefined} hint={hint} />
+                </div>
+              ) : null}
+            </div>
+            <div className="min-w-0 space-y-1 sm:text-right">
+              <p className={invoiceDetailLabelClassName}>{t("accounting.dailyIncome.form.invoiceSummary.newBalance")}</p>
+              <p
+                id="journal-invoice-new-balance"
+                className={cn(paymentStripValueClassName, "text-emerald-700 sm:justify-end dark:text-emerald-400")}
+              >
+                {preview.newBalance == null ? t("common.empty.dash") : formatAccountingMoney(preview.newBalance)}
+              </p>
+            </div>
+          </div>
+          {fullBalance != null ? (
+            <div className="grid min-w-0 grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,1.35fr)_minmax(0,1fr)] sm:gap-3">
+              <div className="hidden sm:block" aria-hidden="true" />
               <Button
                 type="button"
                 size="sm"
                 variant={fullBalanceActive ? "default" : "outline"}
                 aria-pressed={fullBalanceActive}
-                className="tabular-nums"
+                className="h-8 w-full tabular-nums"
                 onClick={() => setValue("amount", fullBalance, { shouldDirty: true, shouldValidate: true })}
               >
                 {t("accounting.dailyIncome.wizard.quickFlow.fullBalance", { amount: formatAccountingMoney(fullBalance) })}
               </Button>
-            ) : null}
-          </div>
-          <Input
-            id="journal-amount"
-            type="number"
-            min="0.01"
-            step="0.01"
-            max={maxAmount != null && maxAmount > 0 ? maxAmount : undefined}
-            placeholder={t("accounting.dailyIncome.form.placeholders.amount")}
-            aria-invalid={Boolean(error)}
-            aria-describedby={error || hint ? feedbackId : undefined}
-            className={cn(RIGHT_ALIGNED_AMOUNT_INPUT_CLASS_NAME, "h-11 w-full text-lg font-semibold md:text-lg")}
-            {...register("amount", { setValueAs: moneyFormSetValueAs })}
-          />
-          {error || hint ? (
-            <div id={feedbackId} className="min-w-0">
-              <FieldMessage error={error} hint={hint} className="justify-end text-right" />
             </div>
           ) : null}
-        </div>
-        <div className="space-y-2 border-t border-border bg-muted/35 px-4 py-3">
-          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
-            <dl className="min-w-0 space-y-1">
-              <dt className={invoiceDetailLabelClassName}>{t("accounting.dailyIncome.form.invoiceSummary.previousBalance")}</dt>
-              <dd id="journal-invoice-balance" className={cn(balanceClassName, getInvoiceBalanceTextClassName(preview.previousBalance))}>
-                {preview.previousBalance == null ? t("common.empty.dash") : formatAccountingMoney(preview.previousBalance)}
-              </dd>
-            </dl>
-            <ArrowRight aria-hidden="true" className="size-4 text-muted-foreground" />
-            <dl className="min-w-0 space-y-1 text-right">
-              <dt className={invoiceDetailLabelClassName}>{t("accounting.dailyIncome.form.invoiceSummary.newBalance")}</dt>
-              <dd id="journal-invoice-new-balance" className={cn(balanceClassName, "text-emerald-700 dark:text-emerald-400")}>
-                {preview.newBalance == null ? t("common.empty.dash") : formatAccountingMoney(preview.newBalance)}
-              </dd>
-            </dl>
-          </div>
           {type === "PAYMENT" && paymentMethodName && !isCashPaymentMethod(paymentMethodName) && !clearPaymentOnSave ? (
-            <p className="text-xs text-muted-foreground">{t("accounting.dailyIncome.form.hints.balanceAfterClearance")}</p>
+            <p className="text-xs leading-4 text-muted-foreground">{t("accounting.dailyIncome.form.hints.balanceAfterClearance")}</p>
           ) : null}
         </div>
-      </>
+      </div>
     );
   }
 
@@ -1028,22 +1095,24 @@ export function DailyIncomeTransactionForm({
       setValue("autoClear", false, { shouldDirty: true });
       setValue("clearPaymentOnSave", false, { shouldDirty: true });
     }
-    setValue("paymentMethodId", method?.id, { shouldValidate: true });
-    setValue("paymentMethodName", method?.name ?? "", { shouldValidate: true });
+    // Do not validate yet — bank-account required should wait for Next / submit.
+    setValue("paymentMethodId", method?.id, { shouldDirty: true });
+    setValue("paymentMethodName", method?.name ?? "", { shouldDirty: true });
     const nextNeedsBank = requiresBankAccountSelection(type, method?.name);
     if (expensePaidByMethod) {
       if (shouldClearMoneyAccount(nextNeedsBank, sourceAccountType)) applyMoneyAccount(setValue, "sourceAccount", undefined);
     } else if (!nextNeedsBank || paymentAccountType !== "BANK") {
-      setValue("paymentAccountId", undefined, { shouldValidate: true });
-      setValue("paymentAccountName", undefined, { shouldValidate: true });
-      setValue("paymentAccountType", undefined, { shouldValidate: true });
+      setValue("paymentAccountId", undefined, { shouldDirty: true });
+      setValue("paymentAccountName", undefined, { shouldDirty: true });
+      setValue("paymentAccountType", undefined, { shouldDirty: true });
     }
     if (isCheckPaymentMethod(method?.name) || isCashPaymentMethod(method?.name)) {
-      setValue("externalReferenceNumber", "", { shouldValidate: true });
+      setValue("externalReferenceNumber", "", { shouldDirty: true });
     }
     if (!isCheckPaymentMethod(method?.name)) {
-      setValue("checkNumber", undefined, { shouldValidate: true });
+      setValue("checkNumber", undefined, { shouldDirty: true });
     }
+    clearErrors(["paymentAccountId", "sourceAccountId", "checkNumber"]);
   }
 
   async function submitEntry(values: DailyIncomeJournalValues) {
@@ -1085,8 +1154,6 @@ export function DailyIncomeTransactionForm({
     }
   });
 
-  // Bank payments keep their references with the method; cash leaves them with the notes.
-  const referenceInPayment = showPaymentDetails && Boolean(paymentMethodName) && !isCashPaymentMethod(paymentMethodName);
   const referenceFields = (
     <TransactionReferenceNumberFields
       mode={isFixedCashTransactionType(type) ? "system" : refNumberMode}
@@ -1101,7 +1168,11 @@ export function DailyIncomeTransactionForm({
   );
 
   const assignmentSection = (
-    <FormSection className={activeStep && activeStep !== "assignment" ? "hidden" : undefined} variant={activeStep ? "plain" : "card"} title={t("accounting.dailyIncome.form.sections.assignment")}>
+    <FormSection
+      className={activeStep && activeStep !== "assignment" ? "hidden" : undefined}
+      variant={activeStep ? "plain" : "card"}
+      title={activeStep ? undefined : t("accounting.dailyIncome.form.sections.assignment")}
+    >
       <TransactionAssigneeSelect
         canAssignResponsibility={responsibility.canAssign}
         ownEmployeeId={responsibility.ownEmployee?.id}
@@ -1150,7 +1221,7 @@ export function DailyIncomeTransactionForm({
   ) : null;
 
   const paymentSection = showPaymentDetails ? (
-    <FormSection className={activeStep && activeStep !== "payment" ? "hidden" : undefined} variant={activeStep ? "plain" : "card"} title={t("accounting.dailyIncome.form.sections.paymentDetails")}>
+    <FormSection className={activeStep && activeStep !== "payment" ? "hidden" : undefined} variant={activeStep ? "plain" : "card"} title={activeStep ? undefined : t("accounting.dailyIncome.form.sections.paymentDetails")}>
       <div className="grid gap-4 sm:grid-cols-2">
         <PaymentChannelFields
           inlineOptionsLimit={activeStep ? QUICK_SELECT_OPTIONS_LIMIT : undefined}
@@ -1214,9 +1285,8 @@ export function DailyIncomeTransactionForm({
             placeholder={t("accounting.dailyIncome.form.placeholders.externalReferenceNumber")}
             {...register("externalReferenceNumber")}
           />
+          <FieldMessage hint={t("accounting.dailyIncome.form.fields.externalReferenceHint")} />
         </div> : null}
-
-        {referenceInPayment ? referenceFields : null}
 
         {allowAutoClear ? (
           <PaymentAutoClearField
@@ -1291,13 +1361,31 @@ export function DailyIncomeTransactionForm({
         workflow={!isPhone && activeStep !== "review"}
         className={cn(
           activeStep && "[&_[data-form-section]>div>div>h3]:normal-case [&_[data-form-section]>div>div>h3]:tracking-normal [&_[data-form-section]>div>div>h3]:text-sm [&_[data-form-section]_label]:text-sm [&_[data-form-section]_label]:text-foreground",
+          activeStep && "bg-muted/35",
           activeStep && !isPhone && "lg:p-8",
           isPhone &&
-          "space-y-5 overflow-x-hidden bg-background px-4 py-5 [&_input]:h-12 [&_input]:rounded-xl [&_input]:text-base [&_label]:text-base [&_textarea]:min-h-28 [&_textarea]:rounded-xl [&_textarea]:text-base",
+          "space-y-5 overflow-x-hidden bg-muted/35 px-4 py-5 [&_input:not([role=combobox])]:h-12 [&_input:not([role=combobox])]:rounded-xl [&_input:not([role=combobox])]:text-base [&_[data-slot=searchable-select-trigger]]:h-12 [&_[data-slot=searchable-select-trigger]]:min-h-12 [&_[data-slot=searchable-select-trigger]]:rounded-xl [&_[data-slot=searchable-select-trigger]]:text-base [&_label]:text-base [&_textarea]:min-h-28 [&_textarea]:rounded-xl [&_textarea]:text-base",
         )}
       >
+        <div
+          className={cn(
+            activeStep === "assignment" || activeStep === "payment" || activeStep === "references"
+              ? "space-y-5 rounded-xl border border-border bg-card p-5 shadow-sm"
+              : activeStep === "amounts" && showExistingInvoiceDetails
+                ? "space-y-5 overflow-hidden rounded-xl border border-border bg-card px-5 pb-0 pt-5 shadow-sm"
+                : "contents",
+          )}
+        >
         {activeStep ? (
-          <header className="max-w-2xl space-y-2">
+          <header className={cn(
+            "max-w-2xl space-y-2",
+            !(
+              activeStep === "assignment"
+              || activeStep === "payment"
+              || activeStep === "references"
+              || (activeStep === "amounts" && showExistingInvoiceDetails)
+            ) && "mb-2 sm:mb-4",
+          )}>
             <div className={cn("flex min-w-0 items-center gap-1", onStepBack && "-ml-2")}>
               {onStepBack ? (
                 <Button
@@ -1319,9 +1407,11 @@ export function DailyIncomeTransactionForm({
                 {t(getTransactionStepLabelKey(activeStep, type))}
               </h2>
             </div>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {t(getTransactionStepHintKey(activeStep, type))}
-            </p>
+            {t(getTransactionStepHintKey(activeStep, type)) ? (
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {t(getTransactionStepHintKey(activeStep, type))}
+              </p>
+            ) : null}
           </header>
         ) : null}
         {stepError && !onStepErrorChange ? <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{stepError}</p> : null}
@@ -1375,7 +1465,6 @@ export function DailyIncomeTransactionForm({
               grouped
               guided
               manualInvoiceTotals
-              paymentReferenceFields={referenceInPayment ? referenceFields : null}
               quickEntry={quickEntry}
               activeStep={activeStep}
               employees={employees}
@@ -1412,22 +1501,55 @@ export function DailyIncomeTransactionForm({
             watch={watch}
           />
         ) : (
-          <div className="space-y-5">
+          <div className={cn("space-y-5", activeStep === "references" && "hidden")}>
             {assignmentSection}
             {activeStep ? null : paymentSection}
             {showExistingInvoiceDetails ? (
               <FormSection className={cn("[&_label]:min-h-0 [&_label]:text-xs [&_label]:font-medium [&_label]:leading-4 [&_label]:text-muted-foreground", !activeStep && "p-4", activeStep && activeStep !== "amounts" && "hidden")} variant={activeStep ? "plain" : "card"} title={activeStep ? undefined : t("accounting.dailyIncome.form.sections.invoiceDetails")}>
                 <div className="@container">
-                  <div className="flex min-w-0 flex-col gap-3">
-                    {invoiceSelectRow(null, true)}
-                    {selectedInvoice ? (
-                    <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-                      {"sender" in selectedInvoice ? <dl className="grid min-w-0 grid-cols-2 gap-4 px-4 py-3">
-                        {invoiceTextRow("journal-invoice-sender", t("accounting.dailyIncome.form.fields.senderClient"), selectedInvoice?.sender?.name)}
-                        {invoiceTextRow("journal-invoice-receiver", t("accounting.dailyIncome.form.fields.receiverClient"), selectedInvoice ? getInvoicePrimaryReceiver(selectedInvoice)?.name : null)}
-                      </dl> : null}
-                      <dl className="grid min-w-0 grid-cols-2 gap-4 border-y border-border bg-muted/35 px-4 py-3 tabular-nums sm:grid-cols-4">
+                  {selectedInvoice ? (
+                    <div className={cn(
+                      "min-w-0 overflow-hidden",
+                      activeStep
+                        ? "-mx-5"
+                        : "rounded-xl border border-border bg-card shadow-xs",
+                    )}>
+                      <dl className={cn(
+                        "grid min-w-0 gap-x-8 gap-y-3",
+                        activeStep ? "px-5 pb-4 pt-0" : "px-4 py-4",
+                        "sender" in selectedInvoice ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1",
+                      )}>
+                        {invoiceTextRow(
+                          "journal-invoice-number",
+                          t("accounting.dailyIncome.form.fields.invoice"),
+                          selectedInvoice.invoiceNumber || invoiceNumber,
+                        )}
+                        {"sender" in selectedInvoice ? (
+                          <>
+                            {invoiceTextRow(
+                              "journal-invoice-sender",
+                              t("accounting.dailyIncome.form.fields.senderClient"),
+                              selectedInvoice?.sender?.name,
+                            )}
+                            {invoiceTextRow(
+                              "journal-invoice-receiver",
+                              t("accounting.dailyIncome.form.fields.receiverClient"),
+                              selectedInvoice ? getInvoicePrimaryReceiver(selectedInvoice)?.name : null,
+                            )}
+                          </>
+                        ) : null}
+                      </dl>
+                      {selectedInvoicePaidOff ? (
+                        <div className="border-t border-border px-5 py-3">
+                          <FormFooterNoticeMessage
+                            tone="error"
+                            message={t("accounting.dailyIncome.form.validation.invoicePaidOff")}
+                          />
+                        </div>
+                      ) : null}
+                      <dl className="flex min-w-0 flex-wrap items-start justify-between gap-x-6 gap-y-3 border-y border-border bg-muted/35 px-5 py-3 tabular-nums">
                         {invoiceTextRow("journal-invoice-total", t("accounting.dailyIncome.form.sections.invoiceAmount"), selectedInvoice ? formatAccountingMoney(getInvoiceTotal(selectedInvoice)) : null)}
+                        {invoiceSummaryRow("journal-invoice-surcharge", t("accounting.dailyIncome.form.invoiceSummary.surcharge"), selectedInvoice ? getInvoiceSurcharge(selectedInvoice) : 0)}
                         {invoiceSummaryRow("journal-invoice-discount", t("accounting.dailyIncome.form.invoiceSummary.discount"), selectedInvoice?.discount ?? null)}
                         {invoiceSummaryRow("journal-invoice-paid", t("accounting.dailyIncome.form.invoiceSummary.paid"), selectedInvoice?.amountPaid ?? null)}
                         {invoiceSummaryRow(
@@ -1441,8 +1563,9 @@ export function DailyIncomeTransactionForm({
                         ? renderInvoiceAdjustmentAmountField(type, true)
                         : renderInvoiceAmountRow("accounting.dailyIncome.form.fields.paymentAmount", { error: errors.amount?.message })}
                     </div>
-                    ) : null}
-                  </div>
+                  ) : (
+                    invoiceSelectRow(null, true)
+                  )}
                 </div>
               </FormSection>
             ) : (
@@ -1601,12 +1724,12 @@ export function DailyIncomeTransactionForm({
           </div>
         )}
         <FormSection
-          className={activeStep && activeStep !== (showPaymentDetails ? "payment" : "amounts") ? "hidden" : undefined}
-          variant="card"
-          title={t(referenceInPayment ? "accounting.dailyIncome.form.sections.notes" : "accounting.dailyIncome.form.sections.referenceAndNotes")}
+          className={activeStep && activeStep !== (hasReferencesStep(type, amount) ? "references" : "amounts") ? "hidden" : undefined}
+          variant={activeStep ? "plain" : "card"}
+          title={activeStep ? undefined : t("accounting.dailyIncome.form.sections.referenceAndNotes")}
         >
           <div className="space-y-4">
-            {referenceInPayment ? null : referenceFields}
+            {referenceFields}
             {descriptionField}
           </div>
         </FormSection>
@@ -1614,6 +1737,7 @@ export function DailyIncomeTransactionForm({
           transactionType={type} amount={amount} paymentMethodName={paymentMethodName}
           checked={Boolean(autoClear)} onCheckedChange={checked => setValue("autoClear", checked, {shouldDirty: true})}
         /> : null}
+        </div>
       </FormBody>
     </form>
     {pendingCloseoutValues != null ? (

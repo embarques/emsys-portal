@@ -1,10 +1,7 @@
 "use client";
 
-import Link from "next/link";
-
 import { useEffect, useMemo, useState } from "react";
 import {
-  FilePenLine,
   FileText,
   Hash,
   Info,
@@ -57,7 +54,6 @@ import { RecordViewSheetTabs } from "@/components/app-shell/record-view-sheet-ta
 import { useFeedback } from "@/components/app-shell/feedback-provider";
 import { formatAuditDateTime } from "@/lib/audit/display";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
-import { changeRequestHref } from "@/lib/change-requests/utils/navigation";
 import { canAddInvoiceComment, resolveInvoiceComments } from "@/lib/invoices/comments";
 import { useAddInvoiceComment } from "@/lib/invoices/hooks/use-invoices";
 import { useOrder } from "@/lib/orders/hooks/use-orders";
@@ -249,7 +245,6 @@ export function InvoiceViewSheet({
       !invoice?.comments.length && canReadPickup,
   );
   const [focusComposerRequest, setFocusComposerRequest] = useState(0);
-  const allowRequestChange = hasPermission("canCreateChangeRequest", "change_request");
   const payment = useMemo(
     () => (invoice ? resolveInvoicePaymentSummary(invoice) : null),
     [invoice],
@@ -285,7 +280,7 @@ export function InvoiceViewSheet({
   const costLineTotal = getInvoiceCostLineTotal(payment.invoiceTotal, surcharge);
 
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+    <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={invoice.invoiceId}>
       <RecordViewSheetContent
         className={
           activeTab === "payments" ||
@@ -599,17 +594,6 @@ export function InvoiceViewSheet({
                   <Tags className="size-4" />
                   {t("invoices.staging.tableAction")}
                 </TableSelectionActionItem>
-                {allowRequestChange ? (
-                  <>
-                    <TableSelectionActionSeparator />
-                    <TableSelectionActionItem asChild className={tableSelectionActionMenuStyles.request}>
-                      <Link href={changeRequestHref("invoice", invoice.invoiceId)}>
-                        <FilePenLine className="size-4" />
-                        {t("accounting.journalLifecycle.request")}
-                      </Link>
-                    </TableSelectionActionItem>
-                  </>
-                ) : null}
               </TableSelectionActionsMenu>
             </>
           }

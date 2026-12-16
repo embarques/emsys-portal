@@ -165,17 +165,17 @@ export function WorkflowStepper({
       </div>
 
       <div className="hidden md:block">
-        <ol className="flex items-center gap-2">
-          {steps.map((entry) => {
+        <ol className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {steps.map((entry, index) => {
             const status = stepStatus(entry.id, step);
             const label = entry.label;
             const labelClassName = cn(
               "text-xs font-medium leading-tight",
-              status === "upcoming" ? "text-muted-foreground" : "text-foreground",
+              status === "current" ? "font-semibold text-foreground" : "text-muted-foreground",
             );
             const content = (
               <>
-                <StepCircle stepNumber={steps.indexOf(entry) + 1} status={status} />
+                <StepCircle stepNumber={index + 1} status={status} />
                 <span className={labelClassName}>{label}</span>
               </>
             );
@@ -183,7 +183,7 @@ export function WorkflowStepper({
             return (
               <li
                 key={entry.id}
-                className="flex min-w-0 flex-1 items-center gap-2 after:h-px after:min-w-2 after:flex-1 after:bg-border last:flex-none last:after:hidden"
+                className="flex flex-auto items-center gap-2 after:h-px after:min-w-2 after:flex-1 after:bg-border last:after:hidden"
                 aria-current={status === "current" ? "step" : undefined}
               >
                 <div className="flex min-w-0 items-center gap-1">

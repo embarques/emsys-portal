@@ -10,6 +10,7 @@ import type { TableFilterFieldOption } from "@/lib/table/filter-builder";
 import {
   cancelChange,
   createChange,
+  fetchChangeRequestById,
   fetchChangeRequestsPage,
   fetchChangeTarget,
   fetchPendingChangeRequestCount,
@@ -78,6 +79,18 @@ export function useChangeTarget(resource: ChangeResource, id: string, active: bo
     queryFn: ({ signal }) => fetchChangeTarget(resource, id, signal),
     enabled: ready && active && Boolean(id.trim()) && canSubmitChangeRequest(hasPermission),
     retry: false,
+  });
+}
+
+/** Detail fetch for review/view so before/after items are present even if the list row was sparse. */
+export function useChangeRequest(id: string | null | undefined) {
+  const { hasPermission, scope, ready } = useChangeScope();
+  const requestId = id?.trim() ?? "";
+  return useWorkspaceQuery({
+    queryKey: [key, ...scope, "detail", requestId],
+    queryFn: ({ signal }) => fetchChangeRequestById(requestId, signal),
+    enabled: ready && Boolean(requestId) && canAccessChangeRequests(hasPermission),
+    staleTime: 15_000,
   });
 }
 

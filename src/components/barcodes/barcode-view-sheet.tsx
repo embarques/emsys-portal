@@ -1,9 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import {
   Container as ContainerIcon,
-  FilePenLine,
   FileText,
   Info,
   PackageCheck,
@@ -14,8 +12,6 @@ import {
   Tag,
 } from "lucide-react";
 
-import { useAuth } from "@/lib/auth/hooks/use-auth";
-import { canSubmitChangeRequest } from "@/lib/change-requests/permissions";
 import {
   TableSelectionActionsMenu,
   TableSelectionActionItem
@@ -41,7 +37,6 @@ import {
 } from "@/lib/barcodes/display";
 import { formatAuditDateTime } from "@/lib/audit/display";
 import type { Barcode } from "@/lib/barcodes/types";
-import { changeRequestHref } from "@/lib/change-requests/utils/navigation";
 import { useTranslation } from "@/lib/i18n";
 import {
   tableSelectionActionMenuStyles,
@@ -119,13 +114,11 @@ export function BarcodeViewSheet({
   onDelete,
 }: BarcodeViewSheetProps) {
   const { t } = useTranslation();
-  const { hasPermission } = useAuth();
 
   if (!barcode) return null;
 
   const statusName = barcode.status?.name ?? "";
   const dash = t("common.empty.dash");
-  const allowRequestChange = canSubmitChangeRequest(hasPermission);
   const showDeliver = Boolean(canDeliver && onDeliver);
   const showOpenInvoice = Boolean(canOpenInvoice && onOpenInvoice);
   const showChangeStatus = Boolean(canChangeStatus && onChangeStatus);
@@ -139,13 +132,12 @@ export function BarcodeViewSheet({
     showChangeStatus ||
     showTransferContainer ||
     showAssignRoute ||
-    showUnassignRoute ||
-    allowRequestChange;
+    showUnassignRoute;
   const showRecordActions = (canEdit && onEdit) || (canDelete && onDelete);
   const showFooter = showPrint || showSecondaryActionsMenu || showRecordActions;
 
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+    <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={barcode.id}>
       <RecordViewSheetContent>
         <RecordViewSheetHeader
           icon={ScanBarcode}
@@ -313,19 +305,6 @@ export function BarcodeViewSheet({
                     >
                       <RouteOff className="size-4" />
                       {t("barcodes.bulk.unassignRoute")}
-                    </TableSelectionActionItem>
-                  ) : null}
-                  {allowRequestChange ? (
-                    <TableSelectionActionItem asChild className={tableSelectionActionMenuStyles.request}>
-                      <Link
-                        href={changeRequestHref(
-                          "labels",
-                          String(barcode.barcodeId || barcode.id),
-                        )}
-                      >
-                        <FilePenLine className="size-4" />
-                        {t("accounting.journalLifecycle.request")}
-                      </Link>
                     </TableSelectionActionItem>
                   ) : null}
                 </TableSelectionActionsMenu>

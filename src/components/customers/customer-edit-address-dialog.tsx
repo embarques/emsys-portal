@@ -27,9 +27,9 @@ import {
   coreAddressRequiresVerification,
   customerToFormValues,
   findDuplicateCustomerAddressIndex,
-  getCustomerAddressDuplicateKey,
   isAddressVerified,
   normalizeCustomerFormValues,
+  resolveCustomerAddressEditIndex,
   type Customer,
   type CustomerCoreAddress,
   type ParsedPlaceAddress,
@@ -50,33 +50,16 @@ const VERIFICATION_SENSITIVE_FIELDS: (keyof CustomerCoreAddress)[] = [
 
 type CustomerEditAddressDialogProps = {
   customer: Customer | null;
-  /** Address to edit — matched on the loaded customer by id, then content key. */
+  /**
+   * Address to edit — matched on the loaded customer by id, content, rematch
+   * key, then primary/first. Appointment/invoice table rows often pass a
+   * transaction snapshot that is not an exact customer-book row.
+   */
   address: CustomerCoreAddress | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onAddressUpdated?: (customer: Customer) => void;
 };
-
-function resolveAddressIndex(
-  addresses: CustomerCoreAddress[],
-  target: CustomerCoreAddress,
-): number {
-  const targetId = target.id?.trim();
-  if (targetId) {
-    const byId = addresses.findIndex((entry) => entry.id?.trim() === targetId);
-    if (byId >= 0) return byId;
-  }
-
-  const targetKey = getCustomerAddressDuplicateKey(target);
-  if (targetKey) {
-    const byKey = addresses.findIndex(
-      (entry) => getCustomerAddressDuplicateKey(entry) === targetKey,
-    );
-    if (byKey >= 0) return byKey;
-  }
-
-  return -1;
-}
 
 export function CustomerEditAddressDialog({
   customer,
@@ -119,7 +102,7 @@ export function CustomerEditAddressDialog({
     if (!data || !targetAddress || draftForCustomerId === data.id) return;
 
     const contentAddresses = data.addresses.filter(coreAddressHasContent);
-    const index = resolveAddressIndex(contentAddresses, targetAddress);
+    const index = resolveCustomerAddressEditIndex(contentAddresses, targetAddress);
     if (index < 0) {
       setAddress(null);
       setAddressIndex(-1);
@@ -128,12 +111,25 @@ export function CustomerEditAddressDialog({
       return;
     }
 
-    setAddress({ ...contentAddresses[index] });
+    setAddress({ ...contentAddresses[index]! });
     setAddressIndex(index);
     setDraftForCustomerId(data.id);
     setFormError(null);
     setIsSubmitting(false);
   }, [open, detailQuery.data, draftForCustomerId, targetAddress, t]);
+
+  // Compact dialogs suppress Radix open autofocus; put the caret in street once
+  // the live address is ready so Backspace/typing cannot hit the table underneath.
+  useEffect(() => {
+    if (!open || !detailReady) return;
+    const field = document.getElementById("edit-customer-address-address1");
+    if (!(field instanceof HTMLInputElement)) return;
+    const frame = window.requestAnimationFrame(() => {
+      field.focus();
+      field.select();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [open, detailReady]);
 
   function applyFieldEdit<K extends keyof CustomerCoreAddress>(
     current: CustomerCoreAddress,
@@ -255,28 +251,30 @@ export function CustomerEditAddressDialog({
           onKeyDown={handleEnterNavigation}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <CompactActionDialogBody>
-            {!detailReady ? (
-              <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-                {formError && !detailQuery.isLoading ? (
-                  <p className="text-destructive">{formError}</p>
-                ) : (
-                  <>
-                    <Loader2 className="size-4 animate-spin" />
-                    {t("customers.addresses.loadingAddresses")}
-                  </>
-                )}
-              </div>
-            ) : (
-              <CustomerAddressFieldGrid
-                idPrefix="edit-customer-address"
-                address={address}
-                mode={addressMode}
-                onChange={updateField}
-                onPlaceSelected={applyPlace}
-                onCitySelected={applyCity}
-              />
-            )}
+          <CompactActionDialogBody className="bg-muted/40">
+            <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+              {!detailReady ? (
+                <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+                  {formError && !detailQuery.isLoading ? (
+                    <p className="text-destructive">{formError}</p>
+                  ) : (
+                    <>
+                      <Loader2 className="size-4 animate-spin" />
+                      {t("customers.addresses.loadingAddresses")}
+                    </>
+                  )}
+                </div>
+              ) : (
+                <CustomerAddressFieldGrid
+                  idPrefix="edit-customer-address"
+                  address={address}
+                  mode={addressMode}
+                  onChange={updateField}
+                  onPlaceSelected={applyPlace}
+                  onCitySelected={applyCity}
+                />
+              )}
+            </div>
           </CompactActionDialogBody>
           <CompactActionDialogFooter
             error={detailReady ? formError : null}

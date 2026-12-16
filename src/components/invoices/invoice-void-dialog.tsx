@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Ban, CheckCircle2, CircleAlert, Loader2, XCircle } from "lucide-react";
 
@@ -15,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { useFeedback } from "@/components/app-shell/feedback-provider";
 import { applyJournalLifecycle } from "@/lib/accounting/daily-income/lifecycle-api";
 import { invalidateJournalLifecycle } from "@/lib/accounting/daily-income/journal-lifecycle-cache";
 import { transactionTypeLabel } from "@/lib/accounting/daily-income/journal-form";
@@ -23,7 +22,10 @@ import { normalizeApiError } from "@/lib/api/axios";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { changeRequestHref } from "@/lib/change-requests/utils/navigation";
 import { useTranslation } from "@/lib/i18n";
-import { useInvoiceJournals } from "@/lib/invoices/hooks/use-invoices";
+import {
+  refreshInvoiceAfterAccountingChange,
+  useInvoiceJournals,
+} from "@/lib/invoices/hooks/use-invoices";
 import type { Invoice } from "@/lib/invoices/types";
 import {
   buildInvoiceVoidCandidates,
@@ -31,6 +33,7 @@ import {
   listInvoiceVoidPreview,
   type InvoiceVoidItemResult,
 } from "@/lib/invoices/void-invoice-transactions";
+import { useWorkspaceTabs } from "@/lib/layout/hooks/use-workspace-tabs";
 import { createRandomId } from "@/lib/utils/id";
 import { cn } from "@/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
@@ -51,7 +54,8 @@ export function InvoiceVoidDialog({
   allowRequestChange = false,
 }: Props) {
   const { t } = useTranslation();
-  const router = useRouter();
+  const { openTab } = useWorkspaceTabs();
+  const { notifyError, notifySuccess } = useFeedback();
   const { companyId } = useAuth();
   const queryClient = useQueryClient();
   const reasonId = useId();
@@ -75,6 +79,11 @@ export function InvoiceVoidDialog({
   const actions = useMemo(() => listInvoiceVoidActions(candidates), [candidates]);
   const requiresInvoiceVoid = candidates.some((candidate) => candidate.status === "requiresInvoiceVoid");
   const busy = phase === "running";
+  const showEmptyReview =
+    !journalsQuery.isLoading &&
+    !journalsQuery.isError &&
+    phase !== "results" &&
+    preview.length === 0;
 
   useEffect(() => {
     if (!open) return;
@@ -164,6 +173,33 @@ export function InvoiceVoidDialog({
     setActiveJournalId(null);
     setPhase("results");
     await journalsQuery.refetch();
+
+    const succeeded = nextResults.filter((item) => item.status === "succeeded").length;
+    const failed = nextResults.filter((item) => item.status === "failed").length;
+    if (succeeded > 0) {
+      if (invoice?.invoiceId) {
+        await refreshInvoiceAfterAccountingChange(queryClient, invoice.invoiceId);
+      }
+      notifySuccess(
+        t(
+          succeeded === 1
+            ? "invoices.workspace.void.successToast_one"
+            : "invoices.workspace.void.successToast_other",
+          { count: succeeded },
+        ),
+      );
+    }
+    if (failed > 0) {
+      notifyError(t("invoices.workspace.void.partialFailureToast"));
+    }
+  }
+
+  function goToInvoiceVoidRequest() {
+    if (!invoice?.invoiceId) return;
+    notifySuccess(t("invoices.workspace.void.openingRequestToast"));
+    const href = changeRequestHref("invoice", invoice.invoiceId, "VOID");
+    close();
+    openTab(href, t("navigation.items.changeRequests"));
   }
 
   const succeededCount = results.filter((item) => item.status === "succeeded").length;
@@ -188,7 +224,9 @@ export function InvoiceVoidDialog({
                   failed: failedCount,
                   skipped: skippedCount,
                 })
-              : t("invoices.workspace.void.description")
+              : showEmptyReview
+                ? t("invoices.workspace.void.descriptionEmpty")
+                : t("invoices.workspace.void.description")
           }
         />
         <CompactActionDialogBody className="space-y-4">
@@ -238,7 +276,7 @@ export function InvoiceVoidDialog({
                 </li>
               ))}
             </ul>
-          ) : preview.length === 0 ? (
+          ) : showEmptyReview ? (
             <p className="text-sm text-muted-foreground">{t("invoices.workspace.void.empty")}</p>
           ) : (
             <>
@@ -285,30 +323,36 @@ export function InvoiceVoidDialog({
                   );
                 })}
               </ul>
-              <div className="space-y-2">
-                <Label htmlFor={reasonId}>{t("accounting.journalLifecycle.reason")}</Label>
-                <textarea
-                  id={reasonId}
-                  className="min-h-24 w-full rounded-md border bg-background p-3 text-sm"
-                  value={reason}
-                  onChange={(event) => {
-                    setReason(event.target.value);
-                    if (reasonError) setReasonError(null);
-                  }}
-                  required
-                  disabled={busy}
-                  aria-invalid={Boolean(reasonError)}
-                  aria-describedby={reasonError ? `${reasonId}-error` : undefined}
-                />
-                {reasonError ? (
-                  <p id={`${reasonId}-error`} role="alert" className="text-sm text-destructive">
-                    {reasonError}
-                  </p>
-                ) : null}
-              </div>
+              {actions.length > 0 ? (
+                <div className="space-y-2">
+                  <Label htmlFor={reasonId}>{t("accounting.journalLifecycle.reason")}</Label>
+                  <textarea
+                    id={reasonId}
+                    className="min-h-24 w-full rounded-md border bg-background p-3 text-sm"
+                    value={reason}
+                    onChange={(event) => {
+                      setReason(event.target.value);
+                      if (reasonError) setReasonError(null);
+                    }}
+                    required
+                    disabled={busy}
+                    aria-invalid={Boolean(reasonError)}
+                    aria-describedby={reasonError ? `${reasonId}-error` : undefined}
+                  />
+                  {reasonError ? (
+                    <p id={`${reasonId}-error`} role="alert" className="text-sm text-destructive">
+                      {reasonError}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
               {requiresInvoiceVoid || actions.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  {t("invoices.workspace.void.invoiceVoidHint")}
+                  {t(
+                    actions.length > 0
+                      ? "invoices.workspace.void.invoiceVoidHint"
+                      : "invoices.workspace.void.invoiceVoidHintOnly",
+                  )}
                 </p>
               ) : null}
             </>
@@ -320,11 +364,9 @@ export function InvoiceVoidDialog({
               {t("common.actions.close")}
             </Button>
             {allowRequestChange && invoice?.invoiceId ? (
-              <Button asChild>
-                <Link href={changeRequestHref("invoice", invoice.invoiceId, "VOID")} onClick={close}>
-                  <Ban className="size-4" />
-                  {t("invoices.workspace.void.requestInvoiceVoid")}
-                </Link>
+              <Button type="button" onClick={goToInvoiceVoidRequest}>
+                <Ban className="size-4" />
+                {t("invoices.workspace.void.requestInvoiceVoid")}
               </Button>
             ) : null}
           </CompactActionDialogFooter>
@@ -337,7 +379,7 @@ export function InvoiceVoidDialog({
               actions.length > 0
                 ? t("invoices.workspace.void.confirm", { count: actions.length })
                 : allowRequestChange
-                  ? t("invoices.workspace.delete.voidInvoice")
+                  ? t("invoices.workspace.void.requestInvoiceVoid")
                   : t("common.actions.close")
             }
             submitType="button"
@@ -349,9 +391,7 @@ export function InvoiceVoidDialog({
                 return;
               }
               if (allowRequestChange && invoice?.invoiceId) {
-                const href = changeRequestHref("invoice", invoice.invoiceId, "VOID");
-                close();
-                router.push(href);
+                goToInvoiceVoidRequest();
                 return;
               }
               close();

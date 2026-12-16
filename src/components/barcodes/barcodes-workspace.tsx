@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   barcodeStatusesMatch,
   canUserUnassignBarcodeRoute,
@@ -11,7 +11,6 @@ import {
   isDeliveredBarcode,
   statusChangeClearsAssignedRoute,
 } from "@/lib/labels/route-assignment-policy";
-import { changeRequestHref } from "@/lib/change-requests/utils/navigation";
 import { usePrintBarcodes } from "@/lib/barcodes/hooks/use-print-barcodes";
 import { barcodeSelectionKey } from "@/lib/barcodes/print-barcodes";
 import { useInitialBarcodeFilters } from "@/lib/barcodes/hooks/use-initial-barcode-filters";
@@ -19,6 +18,7 @@ import {
   Ban,
   Container as ContainerIcon,
   FileText,
+  Loader2,
   PackageCheck,
   Printer,
   Route as RouteIcon,
@@ -40,7 +40,10 @@ import {
 } from "@/lib/deliveries/utils/can-start-barcode-delivery";
 import { InvoiceEditWizard } from "@/components/invoices/invoice-form-workspace";
 import { InvoiceViewSheet } from "@/components/invoices/invoice-view-sheet";
+import { InvoiceVoidDialog } from "@/components/invoices/invoice-void-dialog";
 import { InvoicePrintSignaturesDialog } from "@/components/invoices/invoice-print-signatures-dialog";
+import { fetchJournalsForInvoice } from "@/lib/accounting/daily-income/api";
+import { queryKeys } from "@/lib/query/query-keys";
 import { DataTable } from "@/components/app-shell/data-table";
 import { TablePaginationControls } from "@/components/app-shell/table-pagination-controls";
 import { DirectoryTableLoader } from "@/components/app-shell/directory-table-loader";
@@ -186,6 +189,7 @@ function toAssignRouteBarcode(barcode: Barcode) {
 
 export function BarcodesWorkspace() {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const { toErrorMessage } = useUserError();
   const barcodeFilterFields = useBarcodeFilterFields();
   const { notifyDeleted, notifyUpdated, notifyError, notifySuccess } = useFeedback();
@@ -222,6 +226,8 @@ export function BarcodesWorkspace() {
   const [viewInvoiceId, setViewInvoiceId] = useState<string | null>(null);
   const [viewInvoiceNumberHint, setViewInvoiceNumberHint] = useState("");
   const [deleteInvoiceTarget, setDeleteInvoiceTarget] = useState<Invoice | null>(null);
+  const [voidInvoiceTarget, setVoidInvoiceTarget] = useState<Invoice | null>(null);
+  const [voidResolvePending, setVoidResolvePending] = useState(false);
   const [printInvoiceIds, setPrintInvoiceIds] = useState<string[]>([]);
   const [editInvoiceId, setEditInvoiceId] = useState<string | null>(null);
   const [editInvoiceNumber, setEditInvoiceNumber] = useState("");
@@ -466,6 +472,34 @@ export function BarcodesWorkspace() {
   function openManageItemsForInvoice(invoice: Invoice) {
     if (!canViewBarcodes) return;
     openTab(buildInvoiceBarcodesHref([invoice.invoiceNumber]), undefined, { forceNew: true });
+  }
+
+  async function openVoidFlowForInvoice(invoice: Invoice) {
+    setVoidResolvePending(true);
+    try {
+      const journals = await fetchJournalsForInvoice({
+        invoiceId: invoice.invoiceId,
+        invoiceNumber: invoice.invoiceNumber,
+      });
+      const invoiceId = invoice.invoiceId?.trim() ?? "";
+      const invoiceNumber = invoice.invoiceNumber?.trim() ?? "";
+      queryClient.setQueryData(queryKeys.invoices.journals(invoiceId, invoiceNumber), journals);
+    } catch (error) {
+      notifyError(normalizeApiError(error).message);
+    } finally {
+      setVoidResolvePending(false);
+    }
+    // Always confirm next step in the void dialog (never navigate away silently).
+    setVoidInvoiceTarget(invoice);
+  }
+
+  function openDeleteInvoice(invoice: Invoice) {
+    closeInvoiceView();
+    if (invoice.hasAccountingEntries) {
+      void openVoidFlowForInvoice(invoice);
+      return;
+    }
+    setDeleteInvoiceTarget(invoice);
   }
 
   async function confirmDeleteInvoice() {
@@ -1302,10 +1336,7 @@ export function BarcodesWorkspace() {
             { initialWizardStep: options?.initialWizardStep },
           )
         }
-        onDelete={(invoice) => {
-          closeInvoiceView();
-          setDeleteInvoiceTarget(invoice);
-        }}
+        onDelete={(invoice) => openDeleteInvoice(invoice)}
         canEdit={canUpdateInvoices}
         canDelete={canDeleteInvoices}
         onManageItems={openManageItemsForInvoice}
@@ -1485,8 +1516,24 @@ export function BarcodesWorkspace() {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={voidResolvePending} onOpenChange={() => {}}>
+        <CompactActionDialogContent className="sm:max-w-lg">
+          <CompactActionDialogHeader
+            icon={Ban}
+            title={t("invoices.workspace.delete.titleOne")}
+            description={t("invoices.workspace.void.resolving")}
+          />
+          <CompactActionDialogBody>
+            <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" />
+              {t("invoices.workspace.void.loading")}
+            </div>
+          </CompactActionDialogBody>
+        </CompactActionDialogContent>
+      </Dialog>
+
       <Dialog
-        open={deleteInvoiceTarget !== null}
+        open={deleteInvoiceTarget !== null && !voidResolvePending}
         onOpenChange={(open) => {
           if (!open) setDeleteInvoiceTarget(null);
         }}
@@ -1505,31 +1552,10 @@ export function BarcodesWorkspace() {
             }
           />
           {deleteInvoiceTarget?.hasAccountingEntries ? (
-            allowRequestChange && deleteInvoiceTarget.invoiceId ? (
-              <CompactActionDialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setDeleteInvoiceTarget(null)}
-                >
-                  {t("common.actions.close")}
-                </Button>
-                <Button asChild>
-                  <Link
-                    href={changeRequestHref("invoice", deleteInvoiceTarget.invoiceId, "VOID")}
-                    onClick={() => setDeleteInvoiceTarget(null)}
-                  >
-                    <Ban className="size-4" />
-                    {t("invoices.workspace.delete.voidInvoice")}
-                  </Link>
-                </Button>
-              </CompactActionDialogFooter>
-            ) : (
-              <CompactActionDialogFooter
-                onCancel={() => setDeleteInvoiceTarget(null)}
-                cancelLabel={t("common.actions.close")}
-              />
-            )
+            <CompactActionDialogFooter
+              onCancel={() => setDeleteInvoiceTarget(null)}
+              cancelLabel={t("common.actions.close")}
+            />
           ) : (
             <CompactActionDialogFooter>
               <Button
@@ -1548,6 +1574,15 @@ export function BarcodesWorkspace() {
           )}
         </CompactActionDialogContent>
       </Dialog>
+
+      <InvoiceVoidDialog
+        invoice={voidInvoiceTarget}
+        open={voidInvoiceTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setVoidInvoiceTarget(null);
+        }}
+        allowRequestChange={allowRequestChange}
+      />
 
       {printInvoiceIds.length > 0 ? (
         <InvoicePrintSignaturesDialog

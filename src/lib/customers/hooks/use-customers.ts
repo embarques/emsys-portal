@@ -209,7 +209,10 @@ export function useUpdateCustomer() {
       values: CustomerFormValues;
       originalValues?: CustomerFormValues;
     }) => updateCustomer(customerId, values, originalValues),
-    onSuccess: (_data, variables) => {
+    onSuccess: (data, variables) => {
+      // Seed detail immediately so appointment/invoice unverified badges clear
+      // without waiting on a background refetch of the embedded party snapshot.
+      queryClient.setQueryData(queryKeys.customers.detail(variables.customerId), data);
       invalidateCustomers(queryClient);
       queryClient.invalidateQueries({
         queryKey: queryKeys.customers.detail(variables.customerId),

@@ -186,7 +186,9 @@ export function applyMoneyAccount(
   target: MoneyAccountTarget,
   account: Pick<ChartAccount, "id" | "name" | "displayName" | "type"> | undefined,
 ) {
-  const options = { shouldValidate: true, shouldDirty: true };
+  // Validate only when an account is chosen so clearing a method does not flash
+  // "Select a bank account…" before Next / submit.
+  const options = { shouldValidate: account != null, shouldDirty: true };
   const name = account ? account.displayName || account.name : undefined;
   // The id is set last: its validation checks the account type, so name/type must already be in place.
   if (target === "sourceAccount") {

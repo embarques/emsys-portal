@@ -1155,6 +1155,15 @@ function isCatalogLookupMiss(error: unknown): boolean {
     (error instanceof Error && error.message === translateCurrent("labels.errors.notFound"));
 }
 
+/** True when the HTTP router has no matching handler (endpoint not deployed yet). */
+function isUnregisteredApiRouteError(error: unknown): boolean {
+  if (!isAxiosError(error) || error.response?.status !== 404) return false;
+  const data = error.response.data;
+  if (data === "404 page not found") return true;
+  const message = normalizeApiError(error).message;
+  return /no api route matches|404 page not found/i.test(message);
+}
+
 async function assignCatalogBarcodeRoute(
   catalogId: number,
   route: { id: string; name: string },
@@ -1275,9 +1284,11 @@ export async function assignBarcodesToDailyRoute(
       const assignedTargets = new Set(invoiceTargets);
       remainingTargets = targets.filter((target) => !assignedTargets.has(target));
     } catch (error) {
-      // A registered endpoint returns structured errors, including a missing piece.
-      if (!isAxiosError(error) || error.response?.status !== 404 ||
-        error.response.data !== "404 page not found") throw error;
+      // Prefer by-number when the API has it. Older/undeployed routers return a
+      // route-level 404 (Gin text or "No API route matches…"); fall back to the
+      // documented barcodeIds assign. A registered by-number still returns
+      // structured piece-not-found errors that must surface.
+      if (!isUnregisteredApiRouteError(error)) throw error;
     }
   }
 

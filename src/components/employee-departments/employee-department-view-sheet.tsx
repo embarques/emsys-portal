@@ -40,7 +40,7 @@ export function EmployeeDepartmentViewSheet({
   if (!department) return null;
 
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+    <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={department.id}>
       <RecordViewSheetContent>
         <RecordViewSheetHeader
           icon={Network}

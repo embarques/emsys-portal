@@ -36,6 +36,7 @@ const {
   buildInvoiceVoidCandidates,
   listInvoiceVoidActions,
   listInvoiceVoidPreview,
+  shouldShowInvoiceVoidReview,
 } = loadFeature("src/lib/invoices/void-invoice-transactions.ts");
 
 function journal(overrides = {}) {
@@ -90,5 +91,53 @@ test("sorts registration after other active ledger rows", () => {
   assert.deepEqual(
     candidates.map((item) => item.journal.id),
     ["pay", "reg"],
+  );
+});
+
+test("skips void review when empty or only zero-amount registration", () => {
+  assert.equal(shouldShowInvoiceVoidReview([]), false);
+  assert.equal(
+    shouldShowInvoiceVoidReview(
+      buildInvoiceVoidCandidates([
+        journal({ id: "reg", transactionType: "INITIAL-PAYMENT", amount: 0, allowedActions: {} }),
+      ]),
+    ),
+    false,
+  );
+  assert.equal(
+    shouldShowInvoiceVoidReview(
+      buildInvoiceVoidCandidates([
+        journal({ id: "old", transactionType: "PAYMENT", transactionStatus: "VOIDED", voidedAt: "2026-12-01T00:00:00.000Z" }),
+      ]),
+    ),
+    false,
+  );
+});
+
+test("shows void review for payments or non-zero registration", () => {
+  assert.equal(
+    shouldShowInvoiceVoidReview(
+      buildInvoiceVoidCandidates([journal({ id: "pay", transactionType: "PAYMENT", amount: 40 })]),
+    ),
+    true,
+  );
+  const registrationOnly = buildInvoiceVoidCandidates([
+    journal({ id: "reg", transactionType: "INITIAL-PAYMENT", amount: 120, allowedActions: {} }),
+  ]);
+  assert.equal(shouldShowInvoiceVoidReview(registrationOnly), true);
+  assert.deepEqual(
+    listInvoiceVoidPreview(registrationOnly).map((item) => item.journal.id),
+    ["reg"],
+  );
+});
+
+test("hides zero-amount registration from preview when other rows exist", () => {
+  const candidates = buildInvoiceVoidCandidates([
+    journal({ id: "reg", transactionType: "INITIAL-PAYMENT", amount: 0, allowedActions: {} }),
+    journal({ id: "pay", transactionType: "PAYMENT", amount: 40 }),
+  ]);
+  assert.deepEqual(
+    listInvoiceVoidPreview(candidates).map((item) => item.journal.id),
+    ["pay"],
   );
 });

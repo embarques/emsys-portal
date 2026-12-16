@@ -635,8 +635,16 @@ export function ActiveRoutesDirectoryWorkspace({
         <CompactActionDialogContent className={cn(compactActionDialogFormClassName, "sm:max-w-3xl")}>
           <CompactActionDialogHeader
             icon={Route}
-            title={editingActiveRoute ? t(`routes.${copyPrefix}.editTitle`) : t(`routes.${copyPrefix}.title`)}
-            description={t(`routes.${copyPrefix}.description`)}
+            title={
+              editingActiveRoute
+                ? t(`routes.${copyPrefix}.editTitle`)
+                : t(`routes.${copyPrefix}.addTitle`)
+            }
+            description={
+              editingActiveRoute
+                ? t(`routes.${copyPrefix}.editDescription`)
+                : t(`routes.${copyPrefix}.addDescription`)
+            }
           />
           <ActiveRouteSection
             key={editingActiveRoute?.id ?? `new-${variant.id}-${date}`}

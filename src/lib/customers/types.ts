@@ -238,6 +238,62 @@ export function getCustomerAddressDuplicateKey(address: CustomerCoreAddress): st
     .join("|");
 }
 
+/**
+ * Looser content key for rematching transaction snapshots to the live address
+ * book. Country is omitted because snapshots often omit or normalize it
+ * differently from the customer record.
+ */
+export function getCustomerAddressRematchKey(address: CustomerCoreAddress): string {
+  return [
+    address.address1,
+    address.apartment,
+    address.address2,
+    address.city,
+    address.state,
+    address.zipcode,
+  ]
+    .map(normalizeDuplicateAddressPart)
+    .filter(Boolean)
+    .join("|");
+}
+
+/**
+ * Resolve which content-address slot to edit from a table/dialog shortcut.
+ * Matches by id, full duplicate key, rematch key (no country), then primary/first.
+ * Returns -1 only when `addresses` is empty.
+ */
+export function resolveCustomerAddressEditIndex(
+  addresses: CustomerCoreAddress[],
+  target: CustomerCoreAddress,
+): number {
+  if (addresses.length === 0) return -1;
+
+  const targetId = target.id?.trim();
+  if (targetId) {
+    const byId = addresses.findIndex((entry) => entry.id?.trim() === targetId);
+    if (byId >= 0) return byId;
+  }
+
+  const targetKey = getCustomerAddressDuplicateKey(target);
+  if (targetKey) {
+    const byKey = addresses.findIndex(
+      (entry) => getCustomerAddressDuplicateKey(entry) === targetKey,
+    );
+    if (byKey >= 0) return byKey;
+  }
+
+  const rematchKey = getCustomerAddressRematchKey(target);
+  if (rematchKey) {
+    const byRematch = addresses.findIndex(
+      (entry) => getCustomerAddressRematchKey(entry) === rematchKey,
+    );
+    if (byRematch >= 0) return byRematch;
+  }
+
+  const primaryIndex = addresses.findIndex((entry) => entry.isPrimary);
+  return primaryIndex >= 0 ? primaryIndex : 0;
+}
+
 export function findDuplicateCustomerAddressIndex(addresses: CustomerCoreAddress[]): number {
   const seen = new Set<string>();
 

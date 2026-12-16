@@ -59,5 +59,16 @@
     }
   },
   "searchPlaceholder": "Search policies…",
-  "entities": "invoice policies"
+  "entities": "invoice policies",
+  "preview": {
+    "show": "View policies",
+    "back": "Back to table",
+    "eyebrow": "Customer view",
+    "title": "Active invoice policies",
+    "description": "Preview of how active policies appear when creating an invoice.",
+    "regionLabel": "Active invoice policies",
+    "empty": "No active policies. Activate a policy to show it during invoice creation.",
+    "activeCount": "{{count}} active policy",
+    "activeCount_plural": "{{count}} active policies"
+  }
 }

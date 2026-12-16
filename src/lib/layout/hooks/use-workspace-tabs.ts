@@ -24,6 +24,7 @@ import {
   resetWorkspaceTabs,
   setActiveWorkspaceTab,
   updateWorkspaceTabColor,
+  updateWorkspaceTabHref,
   updateWorkspaceTabLabel,
 } from "@/lib/store/layout/tabs-slice";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
@@ -80,11 +81,17 @@ export function useWorkspaceTabs() {
         return;
       }
 
+      // Keep deep-link query params (e.g. change-request VOID) on the tab href.
+      const tabHref = href.includes("?") ? href : pathnameOnly;
+
       if (!options.forceNew) {
         const existing = findTabByHref(store.getState().layoutTabs.tabs, pathnameOnly);
         if (existing) {
+          if (tabHref !== existing.href) {
+            dispatch(updateWorkspaceTabHref({ id: existing.id, href: tabHref }));
+          }
           dispatch(setActiveWorkspaceTab(existing.id));
-          navigateToTab(existing);
+          navigateToTab({ ...existing, href: tabHref });
           return;
         }
       }
@@ -95,7 +102,7 @@ export function useWorkspaceTabs() {
       dispatch(
         openWorkspaceTab({
           id: tabId,
-          href: options.forceNew ? href : pathnameOnly,
+          href: tabHref,
           label: label ?? resolveWorkspaceLabel(pathnameOnly, language),
         }),
       );

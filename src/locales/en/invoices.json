@@ -229,17 +229,19 @@
       "titleMany": "Delete invoices?",
       "descriptionOne": "This will permanently remove invoice {{number}}. {{cannotBeUndone}}",
       "descriptionMany": "This will permanently remove {{count}} selected invoices. {{cannotBeUndone}}",
-      "blockedOne": "This invoice has payments or other accounting entries, so it can't be deleted. Void the invoice instead.",
-      "blockedSelection_one": "{{count}} selected invoice has payments or other accounting entries and can't be deleted. Void it instead.",
-      "blockedSelection_other": "{{count}} selected invoices have payments or other accounting entries and can't be deleted. Void them instead.",
+      "blockedOne": "This invoice has accounting history, so it can't be deleted. Void the invoice instead.",
+      "blockedSelection_one": "{{count}} selected invoice has accounting history and can't be deleted. Void it instead.",
+      "blockedSelection_other": "{{count}} selected invoices have accounting history and can't be deleted. Void them instead.",
       "voidInvoice": "Void invoice",
       "voidFirstInvoice": "Void first invoice"
     },
     "void": {
       "title": "Void invoice {{number}}?",
       "description": "Review the related transactions below. Confirming voids or reverses each eligible payment, discount, and surcharge, then shows the result. Invoice registration still needs an invoice void request.",
+      "descriptionEmpty": "No active payments, discounts, or surcharges need to be voided or reversed.",
       "loading": "Loading related transactions…",
-      "empty": "No active related transactions were found for this invoice.",
+      "resolving": "Checking related transactions…",
+      "empty": "Accounting history still blocks delete. Request an invoice void to complete the lifecycle.",
       "transactionsLabel": "Related transactions",
       "willVoid": "Will be voided",
       "willReverse": "Will be reversed",
@@ -248,6 +250,7 @@
       "voiding": "Voiding…",
       "confirm": "Void {{count}} transaction(s)",
       "invoiceVoidHint": "After these transactions are handled, request an invoice void to complete the invoice lifecycle.",
+      "invoiceVoidHintOnly": "Request an invoice void to complete the invoice lifecycle. No related transactions need clearing first.",
       "resultsDescription": "{{succeeded}} voided, {{failed}} failed, {{skipped}} skipped.",
       "resultsListLabel": "Void results",
       "resultVoided": "Voided",
@@ -255,7 +258,11 @@
       "skippedRequiresInvoiceVoid": "Skipped — request an invoice void for the registration.",
       "skippedNotAllowed": "Skipped — this transaction cannot be voided directly.",
       "skippedInactive": "Skipped — already inactive.",
-      "requestInvoiceVoid": "Request invoice void"
+      "requestInvoiceVoid": "Request invoice void",
+      "successToast_one": "Voided {{count}} related transaction.",
+      "successToast_other": "Voided {{count}} related transactions.",
+      "partialFailureToast": "Some related transactions could not be voided.",
+      "openingRequestToast": "Opening invoice void request…"
     }
   },
   "print": {
@@ -278,9 +285,6 @@
   },
   "form": {
     "hints": {
-      "pickupSourceCreator": "You are responsible for picking up this merchandise",
-      "pickupSourceSupervisor": "A supervisor is responsible for picking up this merchandise",
-      "pickupSourceRoute": "A daily route and its supervisor are responsible for picking up this merchandise",
       "routeSupervisorAccountability": "The daily route is kept for reporting. Its supervisor is responsible for this merchandise."
     },
     "design": {

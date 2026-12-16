@@ -31,7 +31,7 @@ export function ItemViewSheet({ item, open, onOpenChange, onEdit, onDelete }: It
   if (!item) return null;
 
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+    <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={item.itemId}>
       <RecordViewSheetContent>
         <RecordViewSheetHeader
           icon={Package}

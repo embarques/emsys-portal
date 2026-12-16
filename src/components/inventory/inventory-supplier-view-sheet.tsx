@@ -51,7 +51,7 @@ export function InventorySupplierViewSheet({
     .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
 
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+    <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={supplier.id}>
       <RecordViewSheetContent>
         <RecordViewSheetHeader
           icon={Building2}

@@ -35,6 +35,9 @@ export const apiClient = {
       const params = new URL(url, "http://emsys.test").searchParams;
       return { data: { resourceType: params.get("resourceType"), resourceId: params.get("resourceId"), version: state().targetVersion ?? "version-1", allowedActions: { request_update: !state().denyRequest, request_void: true } } };
     }
+    if (url.match(/^\/change-requests\/[^/?]+$/)) {
+      return { data: { ...row, items: [{ field: "purpose", previousValue: "PICKUP", newValue: "TAKE" }] } };
+    }
     return { data: state().reviewer ? [row] : [], total: state().reviewer ? 1 : 0 };
   },
   async post(url: string, body: unknown) {

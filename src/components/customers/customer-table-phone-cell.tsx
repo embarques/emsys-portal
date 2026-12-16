@@ -77,7 +77,7 @@ function CustomerPhonesSheet({ customer, open, onOpenChange }: CustomerPhonesShe
 
   return (
     <>
-      <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+      <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={customer.id}>
         <RecordViewSheetContent>
           <RecordViewSheetHeader
             icon={PhoneIcon}

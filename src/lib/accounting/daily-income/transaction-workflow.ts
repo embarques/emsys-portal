@@ -1,7 +1,7 @@
 import { isPaymentAccountsEnabled } from "./payment-accounts";
 import type { DailyIncomeJournalValues, JournalTransactionType } from "./types";
 
-export type TransactionFormStep = "assignment" | "amounts" | "payment" | "parties" | "review";
+export type TransactionFormStep = "assignment" | "amounts" | "payment" | "references" | "parties" | "review";
 
 /** Copy follows the active task, including types that share the same form step. */
 export function getTransactionStepHintKey(step: TransactionFormStep, type: JournalTransactionType): string {
@@ -31,7 +31,8 @@ export const TRANSACTION_FIELD_IDS: Partial<Record<keyof DailyIncomeJournalValue
 export const TRANSACTION_STEP_FIELDS: Record<Exclude<TransactionFormStep, "review">, (keyof DailyIncomeJournalValues)[]> = {
   assignment: ["employeeId", "routeId", "supervisorId", "inventoryDirection", "inventorySupplierId", "inventoryHolderVehicleId", "inventoryHolderEmployees"],
   amounts: ["invoiceId", "invoiceNumber", "invoiceCost", "invoiceDiscount", "amount", "accountId", "sourceAccountId", "inventoryItemId", "inventoryQuantity", "inventoryUnitPrice", "inventoryTotal", "autoReconcile"],
-  payment: ["paymentMethodId", "paymentMethodName", "paymentAccountId", "paymentAccountType", "checkNumber", "autoClear", "externalReferenceNumber", "refNumberMode", "refNumber", "description"],
+  payment: ["paymentMethodId", "paymentMethodName", "paymentAccountId", "paymentAccountType", "checkNumber", "autoClear", "externalReferenceNumber"],
+  references: ["refNumberMode", "refNumber", "description"],
   parties: ["includeSender", "senderId", "includeReceiver", "receiverId"],
 };
 
@@ -40,9 +41,11 @@ export const TRANSACTION_STEP_FIELDS: Record<Exclude<TransactionFormStep, "revie
  * always posts Cash with a system reference. Expenses do the same until the payment-accounts contract
  * is enabled; then they choose a method and the cash or bank account the money comes from.
  *
- * Unpaid invoice registration (`INITIAL-PAYMENT` with amount 0) also skips the step: the API posts
- * Cash automatically. Pass `amount` so the wizard can hide Payment & references until a payment is entered.
- * Omit `amount` when only the transaction type is known (e.g. field ownership).
+ * Unpaid invoice registration (`INITIAL-PAYMENT` with amount 0) also skips payment and references:
+ * the API posts Cash automatically. Pass `amount` so the wizard can hide those steps until a payment
+ * is entered. Omit `amount` when only the transaction type is known (e.g. field ownership).
+ *
+ * Discounts and surcharges skip payment details but still get a Reference & notes step after amounts.
  */
 export function hasPaymentDetailsStep(
   type: JournalTransactionType | null,
@@ -53,6 +56,15 @@ export function hasPaymentDetailsStep(
     return false;
   }
   return true;
+}
+
+/** Internal reference and notes: after payment when recording one, or after amounts for discount/surcharge. */
+export function hasReferencesStep(
+  type: JournalTransactionType | null,
+  amount?: number | null,
+): boolean {
+  if (type === "DISCOUNT" || type === "SURCHARGE") return true;
+  return hasPaymentDetailsStep(type, amount);
 }
 
 export function isFixedCashTransactionType(type: JournalTransactionType | null | undefined): boolean {
@@ -77,6 +89,7 @@ export function getTransactionFormSteps(
     "assignment",
     "amounts",
     ...(hasPaymentDetailsStep(type, amount) ? ["payment" as const] : []),
+    ...(hasReferencesStep(type, amount) ? ["references" as const] : []),
     ...(hasPartiesStep(type) ? ["parties" as const] : []),
     "review",
   ];
@@ -91,18 +104,24 @@ export function getTransactionStepFields(
     if (step === "amounts") return fields.filter((field) => field !== "sourceAccountId");
     if (step === "payment") return [...fields, "sourceAccountId"];
   }
-  return step === "amounts" && isFixedCashTransactionType(type) ? [...fields, "description"] : fields;
+  if (step === "amounts" && isFixedCashTransactionType(type) && !hasReferencesStep(type)) {
+    return [...fields, "description"];
+  }
+  return fields;
 }
 
 export function getTransactionFieldStep(field: string, type: JournalTransactionType | null = null): Exclude<TransactionFormStep, "review"> {
   if (field === "sourceAccountId" && isExpensePaidByMethod(type)) return "payment";
   const step = (Object.keys(TRANSACTION_STEP_FIELDS) as Exclude<TransactionFormStep, "review">[])
     .find((entry) => TRANSACTION_STEP_FIELDS[entry].includes(field as keyof DailyIncomeJournalValues)) ?? "payment";
-  return step === "payment" && !hasPaymentDetailsStep(type) ? "amounts" : step;
+  if (step === "payment" && !hasPaymentDetailsStep(type)) return "amounts";
+  if (step === "references" && !hasReferencesStep(type)) return "amounts";
+  return step;
 }
 
 export function getTransactionStepLabelKey(step: TransactionFormStep, type: JournalTransactionType | null): string {
   if (step === "parties") return "accounting.dailyIncome.form.sections.customers";
+  if (step === "references") return "accounting.dailyIncome.form.sections.referenceAndNotes";
   if (type === "INVENTORY" && step !== "review") {
     return `accounting.dailyIncome.form.sections.${step === "assignment" ? "inventoryMovement" : "inventoryAmounts"}`;
   }
@@ -144,8 +163,9 @@ const BATCH_STEP_VALUE_KEYS: Record<Exclude<TransactionFormStep, "review">, (key
   payment: [
     "paymentMethodId", "paymentMethodName",
     "paymentAccountId", "paymentAccountName", "paymentAccountType",
-    "checkNumber", "autoClear", "clearPaymentOnSave", "externalReferenceNumber", "refNumberMode", "refNumber", "description",
+    "checkNumber", "autoClear", "clearPaymentOnSave", "externalReferenceNumber",
   ],
+  references: ["refNumberMode", "refNumber", "description"],
   parties: [
     "includeSender", "senderId", "senderName",
     "includeReceiver", "receiverId", "receiverName",
@@ -165,7 +185,7 @@ function getBatchStepValueKeys(
       return [...keys, "sourceAccountId", "sourceAccountName", "sourceAccountType"];
     }
   }
-  if (step === "amounts" && isFixedCashTransactionType(type)) {
+  if (step === "amounts" && isFixedCashTransactionType(type) && !hasReferencesStep(type)) {
     return [...keys, "description"];
   }
   return keys;

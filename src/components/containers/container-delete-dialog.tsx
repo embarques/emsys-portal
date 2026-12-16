@@ -9,17 +9,30 @@ import {
   CompactActionDialogContent,
   CompactActionDialogFooter,
   CompactActionDialogHeader,
+  compactActionDialogFormClassName,
 } from "@/components/forms/compact-action-dialog";
 import { Button } from "@/components/ui/button";
+import {
+  CompactTableScroll,
+  compactTableCellClassName,
+  compactTableClassName,
+  compactTableHeadClassName,
+  compactTableHeadRowClassName,
+  compactTableRowClassName,
+  compactTableShellClassName,
+} from "@/components/ui/compact-table";
 import { Dialog } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { normalizeApiError } from "@/lib/api/axios";
 import { fetchAllBarcodesByContainers } from "@/lib/barcodes/api/barcodes-catalog-api";
 import type { Barcode } from "@/lib/barcodes/types";
+import { formatContainerLabel } from "@/lib/containers/display";
+import { useContainerPicker } from "@/lib/containers/hooks/use-containers";
 import type { Container } from "@/lib/containers/types";
 import { useTranslation } from "@/lib/i18n";
-import { type BarcodeUpdate } from "@/lib/labels/api/barcodes-api";
+import { resolveBarcodeIdentity, type BarcodeUpdate } from "@/lib/labels/api/barcodes-api";
+import { getBarcodeStatusLabel } from "@/lib/labels/display";
 import { useUpdateBarcodes } from "@/lib/labels/hooks/use-barcodes";
 import { useBarcodeStatusOptions } from "@/lib/labels/hooks/use-label-display";
 import {
@@ -30,6 +43,7 @@ import {
 } from "@/lib/labels/route-assignment-policy";
 import { queryKeys } from "@/lib/query/query-keys";
 import { useWorkspaceQuery } from "@/lib/query/use-workspace-query";
+import { cn } from "@/lib/utils";
 
 type ContainerDeleteDialogProps = {
   targets: Container[] | null;
@@ -47,9 +61,10 @@ export function ContainerDeleteDialog({
   const { t } = useTranslation();
   const statusCatalog = useBarcodeStatusOptions();
   const updateBarcodesMutation = useUpdateBarcodes();
+  const [selectedContainerId, setSelectedContainerId] = useState("");
   const [selectedStatusName, setSelectedStatusName] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
-  const [isUpdatingStatuses, setIsUpdatingStatuses] = useState(false);
+  const [isUpdatingBarcodes, setIsUpdatingBarcodes] = useState(false);
 
   const open = targets != null && targets.length > 0;
   const targetKey = useMemo(
@@ -58,6 +73,10 @@ export function ContainerDeleteDialog({
         .map((container) => container.id)
         .sort((a, b) => a - b)
         .join(","),
+    [targets],
+  );
+  const deletingIds = useMemo(
+    () => new Set((targets ?? []).map((container) => container.id)),
     [targets],
   );
 
@@ -73,11 +92,16 @@ export function ContainerDeleteDialog({
     enabled: open && Boolean(targetKey),
   });
 
+  const containersQuery = useContainerPicker(200, {
+    enabled: open && Boolean(targetKey),
+  });
+
   useEffect(() => {
     if (!open) {
+      setSelectedContainerId("");
       setSelectedStatusName("");
       setActionError(null);
-      setIsUpdatingStatuses(false);
+      setIsUpdatingBarcodes(false);
     }
   }, [open, targetKey]);
 
@@ -87,6 +111,18 @@ export function ContainerDeleteDialog({
   const barcodesError = barcodesQuery.isError
     ? normalizeApiError(barcodesQuery.error).message
     : null;
+
+  const containerOptions = useMemo(
+    () =>
+      (containersQuery.data?.items ?? [])
+        .filter((container) => !deletingIds.has(container.id))
+        .map((container) => ({
+          value: String(container.id),
+          label: formatContainerLabel(container),
+          keywords: [container.name, container.containerNumber, String(container.id)],
+        })),
+    [containersQuery.data?.items, deletingIds],
+  );
 
   const statusOptions = useMemo(
     () =>
@@ -98,9 +134,13 @@ export function ContainerDeleteDialog({
     [statusCatalog],
   );
 
+  const destinationContainer = (containersQuery.data?.items ?? []).find(
+    (entry) => String(entry.id) === selectedContainerId,
+  );
   const selectedStatus = statusCatalog.find((entry) => entry.name === selectedStatusName);
-  const selectedStatusIsConduce = isConduceBarcode(selectedStatus);
-  const busy = isDeleting || isUpdatingStatuses;
+  const selectedStatusIsConduce = Boolean(selectedStatus && isConduceBarcode(selectedStatus));
+  const busy = isDeleting || isUpdatingBarcodes;
+  const containersLoading = containersQuery.isLoading || containersQuery.isFetching;
 
   const title =
     (targets?.length ?? 0) > 1
@@ -118,68 +158,70 @@ export function ContainerDeleteDialog({
           cannotBeUndone: t("common.dialogs.cannotBeUndone"),
         });
 
-  async function applyStatusUpdates(barcodes: Barcode[], statusName: string): Promise<boolean> {
-    const option = statusCatalog.find((entry) => entry.name === statusName);
-    if (!option) {
+  async function applyBarcodeMoves(
+    barcodes: Barcode[],
+    destination: Container,
+    statusName: string,
+  ): Promise<boolean> {
+    const option = statusName
+      ? statusCatalog.find((entry) => entry.name === statusName)
+      : undefined;
+
+    if (statusName && !option) {
       setActionError(t("barcodes.errors.selectValidStatus"));
       return false;
     }
-    if (isConduceBarcode(option)) {
+    if (option && isConduceBarcode(option)) {
       setActionError(t("labels.errors.conduceRequiresRoute"));
       return false;
     }
 
-    const eligible: Barcode[] = [];
-    const blockedByCode = new Map<
-      string,
-      { messageKey: string; count: number }
-    >();
+    if (option) {
+      const blockedByCode = new Map<string, { messageKey: string; count: number }>();
 
-    for (const barcode of barcodes) {
-      if (barcodeStatusesMatch(barcode.status, option)) continue;
-      const block = getBarcodeStatusChangeBlock(barcode.status, option, barcode.route);
-      if (!block) {
-        eligible.push(barcode);
-        continue;
+      for (const barcode of barcodes) {
+        if (barcodeStatusesMatch(barcode.status, option)) continue;
+        const block = getBarcodeStatusChangeBlock(barcode.status, option, barcode.route);
+        if (!block) continue;
+        const existing = blockedByCode.get(block.code);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          blockedByCode.set(block.code, { messageKey: block.messageKey, count: 1 });
+        }
       }
-      const existing = blockedByCode.get(block.code);
-      if (existing) {
-        existing.count += 1;
-      } else {
-        blockedByCode.set(block.code, { messageKey: block.messageKey, count: 1 });
+
+      const blockedCount = [...blockedByCode.values()].reduce((sum, entry) => sum + entry.count, 0);
+      // Do not partially update statuses when some barcodes are locked — resolve
+      // those first, then delete the container in one pass.
+      if (blockedCount > 0) {
+        const reasons = Array.from(blockedByCode.values())
+          .map((entry) => t(entry.messageKey))
+          .join(" ");
+        setActionError(
+          t("containers.dialogs.deleteBarcodesBlocked", {
+            blocked: blockedCount,
+            reason: reasons,
+          }),
+        );
+        return false;
       }
-    }
-
-    const blockedCount = [...blockedByCode.values()].reduce((sum, entry) => sum + entry.count, 0);
-
-    // Do not partially update statuses when some barcodes are locked — resolve
-    // those first, then delete the container in one pass.
-    if (blockedCount > 0) {
-      const reasons = Array.from(blockedByCode.values())
-        .map((entry) => t(entry.messageKey))
-        .join(" ");
-      setActionError(
-        t("containers.dialogs.deleteBarcodesBlocked", {
-          blocked: blockedCount,
-          reason: reasons,
-        }),
-      );
-      return false;
-    }
-
-    if (eligible.length === 0) {
-      // Every barcode already has the selected status.
-      return true;
     }
 
     const scanDate = new Date().toISOString();
-    const updates: BarcodeUpdate[] = eligible.map((barcode) => {
-      const clearRoute = statusChangeClearsAssignedRoute(
-        option,
-        barcode.route,
-        barcode.status,
-      );
-      return {
+    const updates: BarcodeUpdate[] = [];
+
+    for (const barcode of barcodes) {
+      const needsContainer = barcode.container?.id !== destination.id;
+      const needsStatus = Boolean(option && !barcodeStatusesMatch(barcode.status, option));
+      if (!needsContainer && !needsStatus) continue;
+
+      const clearRoute =
+        option && needsStatus
+          ? statusChangeClearsAssignedRoute(option, barcode.route, barcode.status)
+          : false;
+
+      updates.push({
         id: barcode.id,
         barcodeId: barcode.barcodeId,
         invoiceId: barcode.invoiceId,
@@ -191,12 +233,17 @@ export function ContainerDeleteDialog({
               : "barcodes",
         payload: {
           number: barcode.number,
-          status: { id: option.id, name: option.name },
+          container: { id: destination.id, name: destination.name },
+          ...(needsStatus && option ? { status: { id: option.id, name: option.name } } : {}),
           ...(clearRoute ? { route: null } : {}),
           scanDate,
         },
-      };
-    });
+      });
+    }
+
+    if (updates.length === 0) {
+      return true;
+    }
 
     const updated = await updateBarcodesMutation.mutateAsync(updates);
     const failed = updates.length - updated.length;
@@ -221,8 +268,8 @@ export function ContainerDeleteDialog({
     if (isCheckingBarcodes || barcodesError) return;
 
     if (hasAssignedBarcodes) {
-      if (!selectedStatusName.trim()) {
-        setActionError(t("containers.dialogs.deleteStatusRequired"));
+      if (!destinationContainer) {
+        setActionError(t("containers.dialogs.deleteContainerRequired"));
         return;
       }
       if (selectedStatusIsConduce) {
@@ -230,20 +277,26 @@ export function ContainerDeleteDialog({
         return;
       }
 
-      setIsUpdatingStatuses(true);
+      setIsUpdatingBarcodes(true);
       try {
-        const ok = await applyStatusUpdates(assignedBarcodes, selectedStatusName);
+        const ok = await applyBarcodeMoves(
+          assignedBarcodes,
+          destinationContainer,
+          selectedStatusName,
+        );
         if (!ok) return;
       } catch (error) {
         setActionError(normalizeApiError(error).message);
         return;
       } finally {
-        setIsUpdatingStatuses(false);
+        setIsUpdatingBarcodes(false);
       }
     }
 
     await onConfirmDelete();
   }
+
+  const showBarcodeBody = hasAssignedBarcodes || isCheckingBarcodes || Boolean(barcodesError);
 
   return (
     <Dialog
@@ -253,7 +306,13 @@ export function ContainerDeleteDialog({
         onOpenChange(nextOpen);
       }}
     >
-      <CompactActionDialogContent className="sm:max-w-lg">
+      <CompactActionDialogContent
+        centerInWorkspace
+        className={cn(
+          "sm:max-w-3xl",
+          showBarcodeBody && compactActionDialogFormClassName,
+        )}
+      >
         <CompactActionDialogHeader
           icon={Trash2}
           title={title}
@@ -271,22 +330,112 @@ export function ContainerDeleteDialog({
             <p className="text-sm text-destructive">{barcodesError}</p>
           </CompactActionDialogBody>
         ) : hasAssignedBarcodes ? (
-          <CompactActionDialogBody className="space-y-3">
+          <CompactActionDialogBody className="space-y-4">
             <p className="text-sm text-muted-foreground">
               {t("containers.dialogs.deleteBarcodesAssigned", {
                 count: assignedBarcodes.length,
               })}
             </p>
+
+            <div className={compactTableShellClassName}>
+              <CompactTableScroll
+                className="max-h-56"
+                aria-label={t("containers.dialogs.deleteBarcodesPreviewLabel")}
+              >
+                <table className={compactTableClassName}>
+                  <caption className="sr-only">
+                    {t("containers.dialogs.deleteBarcodesPreviewLabel")}
+                  </caption>
+                  <thead>
+                    <tr className={compactTableHeadRowClassName}>
+                      <th scope="col" className={compactTableHeadClassName}>
+                        {t("barcodes.columns.container")}
+                      </th>
+                      <th scope="col" className={compactTableHeadClassName}>
+                        {t("barcodes.columns.number")}
+                      </th>
+                      <th scope="col" className={compactTableHeadClassName}>
+                        {t("barcodes.columns.invoice")}
+                      </th>
+                      <th scope="col" className={compactTableHeadClassName}>
+                        {t("containers.dialogs.deleteBarcodeStatusColumn")}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {assignedBarcodes.map((barcode) => {
+                      const dash = t("common.empty.dash");
+                      const invoice = barcode.invoiceNumber?.trim() || dash;
+                      const statusName = barcode.status?.name?.trim() ?? "";
+                      const status = statusName
+                        ? getBarcodeStatusLabel(statusName, t)
+                        : dash;
+                      const containerName = barcode.container?.name?.trim() || dash;
+                      const barcodeNumber = barcode.number?.trim() || dash;
+                      return (
+                        <tr
+                          key={resolveBarcodeIdentity(barcode) || barcode.number || barcode.id}
+                          className={compactTableRowClassName}
+                        >
+                          <td className={compactTableCellClassName} title={containerName}>
+                            <span className="block max-w-[12rem] truncate">{containerName}</span>
+                          </td>
+                          <th
+                            scope="row"
+                            className={cn(compactTableCellClassName, "font-medium")}
+                            title={barcodeNumber}
+                          >
+                            <span className="block max-w-[14rem] truncate">{barcodeNumber}</span>
+                          </th>
+                          <td className={compactTableCellClassName} title={invoice}>
+                            <span className="block max-w-[10rem] truncate">{invoice}</span>
+                          </td>
+                          <td className={compactTableCellClassName} title={status}>
+                            <span className="block max-w-[10rem] truncate">{status}</span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </CompactTableScroll>
+            </div>
+
             <div className="space-y-2">
-              <Label>{t("barcodes.form.fields.status")}</Label>
+              <Label htmlFor="container-delete-destination">
+                {t("containers.dialogs.deleteMoveToContainer")}
+              </Label>
               <SearchableSelect
+                id="container-delete-destination"
+                value={selectedContainerId}
+                onValueChange={(value) => {
+                  setSelectedContainerId(value);
+                  setActionError(null);
+                }}
+                options={containerOptions}
+                placeholder={t("containers.dialogs.deleteContainerPlaceholder")}
+                searchPlaceholder={t("barcodes.form.search.containers")}
+                loading={containersLoading}
+                loadingMessage={t("common.loading")}
+                emptyMessage={t("containers.dialogs.deleteNoOtherContainers")}
+                disabled={busy || containersLoading || containerOptions.length === 0}
+                required
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="container-delete-status">
+                {t("containers.dialogs.deleteStatusOptional")}
+              </Label>
+              <SearchableSelect
+                id="container-delete-status"
                 value={selectedStatusName}
                 onValueChange={(value) => {
                   setSelectedStatusName(value);
                   setActionError(null);
                 }}
                 options={statusOptions}
-                placeholder={t("barcodes.form.placeholders.status")}
+                placeholder={t("containers.dialogs.deleteStatusPlaceholder")}
                 searchPlaceholder={t("barcodes.form.search.statuses")}
                 disabled={busy}
               />
@@ -308,10 +457,11 @@ export function ContainerDeleteDialog({
             disabled={
               isCheckingBarcodes ||
               Boolean(barcodesError) ||
-              (hasAssignedBarcodes && (!selectedStatusName || selectedStatusIsConduce))
+              (hasAssignedBarcodes &&
+                (!selectedContainerId || selectedStatusIsConduce || containerOptions.length === 0))
             }
             pendingLabel={
-              isUpdatingStatuses
+              isUpdatingBarcodes
                 ? t("containers.dialogs.updatingBarcodes")
                 : t("common.actions.deleting")
             }

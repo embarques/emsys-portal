@@ -5,7 +5,12 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { useIsDesktopWorkspaceTabs } from "@/hooks/use-is-mobile-viewport";
 import { useConfigurationStore } from "@/lib/configuration/use-configuration";
-import { buildWorkspaceTabUrl, pathnameFromHref, readWorkspaceTabNumber } from "@/lib/layout/workspace-tab-url";
+import {
+  buildWorkspaceTabUrl,
+  hrefFromPathAndSearch,
+  pathnameFromHref,
+  readWorkspaceTabNumber,
+} from "@/lib/layout/workspace-tab-url";
 import { isWorkspaceRoute, resolveWorkspaceLabel } from "@/lib/layout/workspace-registry";
 import {
   findTabByNumber,
@@ -14,6 +19,7 @@ import {
   openWorkspaceTab,
   readPersistedWorkspaceTabs,
   setActiveWorkspaceTab,
+  updateWorkspaceTabHref,
 } from "@/lib/store/layout/tabs-slice";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import { store } from "@/lib/store/store";
@@ -63,7 +69,8 @@ export function WorkspaceTabsSync() {
     if (!isDesktopTabs || !hydrated) return;
     if (!isWorkspaceRoute(pathname)) return;
 
-    const locationKey = `${pathname}?${searchParams.toString()}`;
+    const locationHref = hrefFromPathAndSearch(pathname, searchParams);
+    const locationKey = locationHref;
     const tabNumberFromUrl = readWorkspaceTabNumber(searchParams);
     const { tabs: currentTabs, activeTabId: currentActiveTabId } = store.getState().layoutTabs;
 
@@ -72,6 +79,9 @@ export function WorkspaceTabsSync() {
       const existing = findTabByNumber(currentTabs, tabNumberFromUrl);
 
       if (existing) {
+        if (locationHref !== pathname && locationHref !== existing.href) {
+          dispatch(updateWorkspaceTabHref({ id: existing.id, href: locationHref }));
+        }
         if (currentActiveTabId !== existing.id) {
           dispatch(setActiveWorkspaceTab(existing.id));
         }
@@ -80,10 +90,13 @@ export function WorkspaceTabsSync() {
 
       const tabOnCurrentRoute = currentTabs.find((tab) => pathnameFromHref(tab.href) === pathname);
       if (tabOnCurrentRoute) {
+        if (locationHref !== pathname && locationHref !== tabOnCurrentRoute.href) {
+          dispatch(updateWorkspaceTabHref({ id: tabOnCurrentRoute.id, href: locationHref }));
+        }
         if (currentActiveTabId !== tabOnCurrentRoute.id) {
           dispatch(setActiveWorkspaceTab(tabOnCurrentRoute.id));
         }
-        router.replace(buildWorkspaceTabUrl(tabOnCurrentRoute.href, tabOnCurrentRoute.number));
+        router.replace(buildWorkspaceTabUrl(locationHref, tabOnCurrentRoute.number));
         return;
       }
 
@@ -91,14 +104,14 @@ export function WorkspaceTabsSync() {
       dispatch(
         openWorkspaceTab({
           id: tabId,
-          href: pathname,
+          href: locationHref,
           label: resolveWorkspaceLabel(pathname, language),
         }),
       );
 
       const opened = store.getState().layoutTabs.tabs.find((tab) => tab.id === tabId);
       if (opened) {
-        router.replace(buildWorkspaceTabUrl(pathname, opened.number));
+        router.replace(buildWorkspaceTabUrl(locationHref, opened.number));
       }
       return;
     }
@@ -111,10 +124,13 @@ export function WorkspaceTabsSync() {
     const existingOnRoute = currentTabs.find((tab) => pathnameFromHref(tab.href) === pathname);
     if (existingOnRoute) {
       pendingAutoOpenLocation = null;
+      if (locationHref !== pathname && locationHref !== existingOnRoute.href) {
+        dispatch(updateWorkspaceTabHref({ id: existingOnRoute.id, href: locationHref }));
+      }
       if (currentActiveTabId !== existingOnRoute.id) {
         dispatch(setActiveWorkspaceTab(existingOnRoute.id));
       }
-      router.replace(buildWorkspaceTabUrl(existingOnRoute.href, existingOnRoute.number));
+      router.replace(buildWorkspaceTabUrl(locationHref, existingOnRoute.number));
       return;
     }
 
@@ -126,14 +142,14 @@ export function WorkspaceTabsSync() {
     dispatch(
       openWorkspaceTab({
         id: tabId,
-        href: pathname,
+        href: locationHref,
         label: resolveWorkspaceLabel(pathname, language),
       }),
     );
 
     const opened = store.getState().layoutTabs.tabs.find((tab) => tab.id === tabId);
     if (opened) {
-      router.replace(buildWorkspaceTabUrl(pathname, opened.number));
+      router.replace(buildWorkspaceTabUrl(locationHref, opened.number));
     }
   }, [dispatch, isDesktopTabs, hydrated, language, pathname, router, searchParams]);
 

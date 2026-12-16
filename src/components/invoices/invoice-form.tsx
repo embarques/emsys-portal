@@ -343,8 +343,23 @@ export function InvoiceForm({
     [pickupRoutesQuery.data?.items, responsibility.canAssign, responsibility.ownEmployee?.id],
   );
   const values = useMemo(() => {
-    if (isEditing || responsibilityLocked || !responsibility.ready || responsibility.canAssign || draftValues.pickupSource === "creator" ||
-      draftValues.pickupSource === "route" && pickupRoutes.some((route) => route.id === draftValues.routeId)) return draftValues;
+    // Keep an in-progress Daily route choice (tile selected, route not picked yet).
+    // Without this, route && some(id) is false for an empty routeId and the memo
+    // snaps unauthorized users back to "Me" — tile flickers and never sticks.
+    const routeChoiceAllowed =
+      draftValues.pickupSource === "route" &&
+      (!draftValues.routeId.trim() ||
+        pickupRoutes.some((route) => route.id === draftValues.routeId));
+    if (
+      isEditing ||
+      responsibilityLocked ||
+      !responsibility.ready ||
+      responsibility.canAssign ||
+      draftValues.pickupSource === "creator" ||
+      routeChoiceAllowed
+    ) {
+      return draftValues;
+    }
     return { ...draftValues, ...invoiceSelfResponsibility() };
   }, [draftValues, isEditing, responsibilityLocked, responsibility.ready, responsibility.canAssign, pickupRoutes]);
   const paymentLocations = useInvoicePaymentLocations(showPaymentLocation);
@@ -523,12 +538,15 @@ export function InvoiceForm({
   }
 
   function updatePickupSource(next: "creator" | "supervisor" | "route") {
+    // Re-clicking the active tile must not clear the supervisor / route already chosen.
+    if (next === "creator" && draftValues.pickupSource === "creator") return;
+    if (next === "supervisor" && isInvoiceEmployeePickupSource(draftValues.pickupSource)) return;
+    if (next === "route" && draftValues.pickupSource === "route") return;
+
     if (next === "creator") {
       commitValues((current) => ({ ...current, ...invoiceSelfResponsibility() }));
       setFormError(null);
-      return;
-    }
-    if (next === "supervisor") {
+    } else if (next === "supervisor") {
       commitValues((current) => ({
         ...current,
         pickupSource: "office",
@@ -541,20 +559,26 @@ export function InvoiceForm({
         routeCrewName: "",
       }));
       setFormError(null);
-      return;
+    } else {
+      commitValues((current) => ({
+        ...current,
+        pickupSource: "route",
+        pickupEmployeeId: "",
+        pickupEmployeeName: "",
+        officeBranchId: "",
+        officeBranchName: "",
+        routeId: "",
+        routeCrewId: "",
+        routeCrewName: "",
+      }));
+      setFormError(null);
     }
-    commitValues((current) => ({
-      ...current,
-      pickupSource: "route",
-      pickupEmployeeId: "",
-      pickupEmployeeName: "",
-      officeBranchId: "",
-      officeBranchName: "",
-      routeId: "",
-      routeCrewId: "",
-      routeCrewName: "",
-    }));
-    setFormError(null);
+
+    // Keep focus on the tile after the conditional picker remounts so dialog
+    // focus recovery does not land in the new SearchableSelect and auto-open it.
+    window.requestAnimationFrame(() => {
+      document.getElementById(`invoice-pickup-source-${next}`)?.focus();
+    });
   }
 
   function updatePickupRoute(routeId: string) {
@@ -885,7 +909,9 @@ export function InvoiceForm({
   const errorMessage = formError ?? externalError;
   const responsibilityAction = useResponsibilityRequiredRecoveryAction(errorMessage);
 
-  const pickupEmployeeFieldLabel = t("invoices.form.fields.supervisorEmployee");
+  // Match ChoiceTiles: Supervisor / Daily route — not the longer pickup-specific labels.
+  const pickupEmployeeFieldLabel = t("invoices.form.fields.pickupSourceSupervisor");
+  const pickupRouteFieldLabel = t("invoices.form.fields.pickupSourceRoute");
   const pickupEmployeePlaceholder = t("invoices.form.placeholders.selectSupervisor");
   function renderField(
     label: string,
@@ -971,6 +997,7 @@ export function InvoiceForm({
         id="invoiceNumber"
         variant="segmented"
         compact
+        compactChoices={isWizard}
         autoGenerate={Boolean(values.autoGenerateNumber)}
         invoiceNumber={values.invoiceNumber}
         generatedInvoiceNumber={initialValues?.generatedInvoiceNumber ?? values.generatedInvoiceNumber}
@@ -1019,7 +1046,7 @@ export function InvoiceForm({
             : t("invoices.form.fields.pickupSourceCreator")}
       </ReadOnlyField>
       {responsibilityChoice === "route" ? (
-        <ReadOnlyField label={t("invoices.form.fields.pickupRoute")}>
+        <ReadOnlyField label={pickupRouteFieldLabel}>
           {selectedRoute?.name || values.routeCrewName || values.routeId || t("common.empty.dash")}
         </ReadOnlyField>
       ) : null}
@@ -1034,14 +1061,14 @@ export function InvoiceForm({
         <ChoiceTiles<"creator" | "supervisor" | "route">
           id="invoice-pickup-source"
           aria-label={t("invoices.form.fields.responsibleParty")}
-          className="sm:grid-cols-3"
+          density={isWizard ? "compact" : "default"}
+          className={isWizard ? "@lg:grid-cols-3" : "sm:grid-cols-3"}
           value={responsibilityChoice}
           onValueChange={updatePickupSource}
           options={[
             {
               value: "route" as const,
               label: t("invoices.form.fields.pickupSourceRoute"),
-              description: t("invoices.form.hints.pickupSourceRoute"),
               icon: Route,
               iconClassName: "text-indigo-700",
               iconBackgroundClassName: "bg-indigo-50 dark:bg-muted",
@@ -1050,7 +1077,6 @@ export function InvoiceForm({
             {
               value: "supervisor" as const,
               label: t("invoices.form.fields.pickupSourceSupervisor"),
-              description: t("invoices.form.hints.pickupSourceSupervisor"),
               icon: UserRound,
               iconClassName: "text-blue-600",
               iconBackgroundClassName: "bg-blue-50 dark:bg-muted",
@@ -1059,7 +1085,6 @@ export function InvoiceForm({
             {
               value: "creator" as const,
               label: t("invoices.form.fields.pickupSourceCreator"),
-              description: t("invoices.form.hints.pickupSourceCreator"),
               icon: UserCheck,
               iconClassName: "text-emerald-700",
               iconBackgroundClassName: "bg-emerald-50 dark:bg-muted",
@@ -1073,7 +1098,7 @@ export function InvoiceForm({
       )}
       {showRoutePicker
         ? renderField(
-            t("invoices.form.fields.pickupRoute"),
+            pickupRouteFieldLabel,
             "routeId",
             true,
             <SearchableSelect
@@ -1161,17 +1186,23 @@ export function InvoiceForm({
       )
     : null;
 
+  // Quick-edit details: Date + Container share a row; Payment location is full width so
+  // long branch labels (e.g. "Embarque Tenares · NY") are not clipped in a 3-col squeeze.
+  const quickEditDetailsLayout = quickEdit === "details";
+  const detailsGridColumns = isWizard
+    ? showPaymentLocation ? "@2xl:grid-cols-3" : "@lg:grid-cols-2"
+    : quickEditDetailsLayout
+      ? "sm:grid-cols-2"
+      : showPaymentLocation
+        ? "sm:grid-cols-3"
+        : "sm:grid-cols-2";
+
   const detailsFields =
     quickEdit === "number" ? (
       <div className="grid min-w-0 grid-cols-1 gap-4">{invoiceNumberField}</div>
     ) : (
-    <div className="grid min-w-0 grid-cols-1 gap-4">
-      <div
-        className={cn(
-          "grid min-w-0 gap-4",
-          !isPhoneWizard && (showPaymentLocation ? "sm:grid-cols-3" : "sm:grid-cols-2"),
-        )}
-      >
+    <div className={cn("grid min-w-0 grid-cols-1 gap-4", isWizard && "gap-5")}>
+      <div className={cn("grid min-w-0 gap-4", detailsGridColumns)}>
         {renderField(
           t("invoices.form.fields.date"),
           "date",
@@ -1207,8 +1238,9 @@ export function InvoiceForm({
           undefined,
           <FieldEntityActions onAdd={openAddContainer} addIcon={ContainerIcon} />,
         )}
-        {paymentLocationField}
+        {quickEditDetailsLayout ? null : paymentLocationField}
       </div>
+      {quickEditDetailsLayout ? paymentLocationField : null}
       {showInvoiceNumberField ? invoiceNumberField : null}
       {responsibilityFields}
     </div>
@@ -1220,12 +1252,7 @@ export function InvoiceForm({
     <div className="min-w-0 space-y-3">
       <p className="text-sm text-muted-foreground">{t("invoices.assigned.detailsHint")}</p>
       <div className="grid min-w-0 grid-cols-1 gap-3">
-        <div
-          className={cn(
-            "grid min-w-0 gap-3",
-            !isPhoneWizard && (showPaymentLocation ? "sm:grid-cols-3" : "sm:grid-cols-2"),
-          )}
-        >
+        <div className={cn("grid min-w-0 gap-3", detailsGridColumns)}>
           <ReadOnlyField label={t("invoices.form.fields.date")}>
             {values.date ? formatInvoiceDate(values.date) : dash}
           </ReadOnlyField>
@@ -1437,7 +1464,7 @@ export function InvoiceForm({
           workflow={!isPhoneWizard}
           className={
             isPhoneWizard
-              ? "min-w-0 flex-1 space-y-5 overflow-x-hidden overflow-y-auto bg-background px-4 py-5 pb-[calc(5rem+env(safe-area-inset-bottom))]"
+              ? "@container min-w-0 flex-1 space-y-5 overflow-x-hidden overflow-y-auto bg-background px-4 py-4"
               : isWizard
               ? "min-w-0 flex-1 space-y-5 overflow-y-auto bg-muted/35 p-4 sm:p-6"
               : undefined
@@ -1449,7 +1476,12 @@ export function InvoiceForm({
                 {assignedMode ? assignedDetailsFields : detailsFields}
               </section>
             ) : (
-              <FormSection variant="card" icon={Receipt} title={`01 · ${t("invoices.form.sections.invoiceDetails")}`}>
+              <FormSection
+                variant="card"
+                icon={Receipt}
+                title={t("invoices.form.sections.invoiceDetails")}
+                className="mx-auto max-w-5xl space-y-4 shadow-none"
+              >
                 {assignedMode ? assignedDetailsFields : detailsFields}
               </FormSection>
             )
@@ -1461,7 +1493,7 @@ export function InvoiceForm({
                 {partiesFields}
               </section>
             ) : (
-              <FormSection variant="card" icon={Users} title={`02 · ${t("invoices.form.sections.senderReceiver")}`} description={t("invoices.form.design.partiesHint")}>
+              <FormSection variant="card" icon={Users} title={t("invoices.form.sections.senderReceiver")} description={t("invoices.form.design.partiesHint")}>
                 {partiesFields}
               </FormSection>
             )
@@ -1665,7 +1697,11 @@ export function InvoiceForm({
 
       <Dialog open={entityDialog === "route"} onOpenChange={(open) => !open && setEntityDialog(null)}>
         <CompactActionDialogContent className={cn(compactActionDialogFormClassName, "sm:max-w-3xl", "z-[70]")}>
-          <CompactActionDialogHeader icon={Route} title={t("routes.pickupRoutes.addTabLabel")} />
+          <CompactActionDialogHeader
+            icon={Route}
+            title={t("routes.pickupRoutes.addTitle")}
+            description={t("routes.pickupRoutes.addDescription")}
+          />
           <div className="min-h-0 flex-1 overflow-y-auto">
             <ActiveRouteSection
               key="new-pickup-route"

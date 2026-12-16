@@ -1,5 +1,12 @@
 "use client";
 
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
 import { Pencil, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -16,8 +23,19 @@ import { cn } from "@/lib/utils";
 type RecordViewSheetProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /**
+   * When this value changes (e.g. viewed record id), scroll regions reset to
+   * the top so switching rows does not keep the previous scroll offset.
+   */
+  scrollResetKey?: string | number | null;
   children: React.ReactNode;
 };
+
+const RecordViewScrollResetContext = createContext<string>("");
+
+function useRecordViewScrollResetToken() {
+  return useContext(RecordViewScrollResetContext);
+}
 
 type RecordViewSheetContentProps = {
   children: React.ReactNode;
@@ -92,11 +110,23 @@ type RecordViewSheetActionsProps = {
   deleteDisabled?: boolean;
 };
 
-export function RecordViewSheet({ open, onOpenChange, children }: RecordViewSheetProps) {
+export function RecordViewSheet({
+  open,
+  onOpenChange,
+  scrollResetKey = null,
+  children,
+}: RecordViewSheetProps) {
+  const scrollResetToken = useMemo(
+    () => `${open ? "open" : "closed"}:${scrollResetKey ?? ""}`,
+    [open, scrollResetKey],
+  );
+
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      {children}
-    </Sheet>
+    <RecordViewScrollResetContext.Provider value={scrollResetToken}>
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        {children}
+      </Sheet>
+    </RecordViewScrollResetContext.Provider>
   );
 }
 
@@ -199,8 +229,27 @@ export function RecordViewSheetHeader({
 }
 
 export function RecordViewSheetBody({ children, className, ...props }: RecordViewSheetBodyProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollResetToken = useRecordViewScrollResetToken();
+
+  useLayoutEffect(() => {
+    const node = scrollRef.current;
+    if (!node) return;
+    node.scrollTop = 0;
+    node.scrollLeft = 0;
+    // Nested overflow regions (e.g. history tables) keep their own offset.
+    node.querySelectorAll<HTMLElement>("[data-record-view-nested-scroll]").forEach((nested) => {
+      nested.scrollTop = 0;
+      nested.scrollLeft = 0;
+    });
+  }, [scrollResetToken]);
+
   return (
-    <div {...props} className={cn("min-h-0 flex-1 space-y-4 overflow-y-auto bg-muted/35 px-5 py-4", className)}>
+    <div
+      {...props}
+      ref={scrollRef}
+      className={cn("min-h-0 flex-1 space-y-4 overflow-y-auto bg-muted/35 px-5 py-4", className)}
+    >
       {children}
     </div>
   );

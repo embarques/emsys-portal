@@ -15,8 +15,6 @@ import {
   RecordViewSheetHeader,
   RecordViewSheetSection,
 } from "@/components/app-shell/record-view-sheet";
-import { useAuth } from "@/lib/auth/hooks/use-auth";
-import { canSubmitChangeRequest } from "@/lib/change-requests/permissions";
 import { formatAuditDateTime } from "@/lib/audit/display";
 import { getTransactionAssigneeDisplayName } from "@/lib/accounting/daily-income/assignee";
 import { formatDailyIncomeMoney } from "@/lib/accounting/daily-income/display";
@@ -86,7 +84,6 @@ export function DailyIncomeTransactionViewSheet({
   canEdit = true,
 }: DailyIncomeTransactionViewSheetProps) {
   const { t } = useTranslation();
-  const { hasPermission } = useAuth();
   const detailQuery = useDailyIncomeJournal(open && journal ? journal.id : null);
   const resolved = detailQuery.data ?? journal;
 
@@ -111,12 +108,10 @@ export function DailyIncomeTransactionViewSheet({
   const printReceiptDisabled = !/^[a-f0-9]{24}$/i.test(resolved.id);
   const actions = resolved.allowedActions;
   const showLifecycle = Boolean(actions && resolved.version);
-  const canRequest = canSubmitChangeRequest(hasPermission);
-  const showLifecycleMenu = showLifecycle || canRequest;
-  const showFooter = canEdit || showPrintReceipt || showLifecycleMenu;
+  const showFooter = canEdit || showPrintReceipt || showLifecycle;
 
   return (
-    <RecordViewSheet open={open} onOpenChange={onOpenChange}>
+    <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={journal.id}>
       <RecordViewSheetContent>
         <RecordViewSheetHeader
           icon={typeOption.icon}
@@ -260,7 +255,7 @@ export function DailyIncomeTransactionViewSheet({
                     {t("accounting.dailyIncome.actions.printReceipt")}
                   </Button>
                 ) : null}
-                <TableSelectionActionsMenu hidden={!showLifecycleMenu}>
+                <TableSelectionActionsMenu hidden={!showLifecycle}>
                   <JournalLifecycleActions
                     key={`${resolved.id}:${resolved.version}`}
                     journal={resolved}

@@ -47,7 +47,8 @@ export const CompactActionDialogContent = React.forwardRef<
       ref={ref}
       className={cn(compactActionDialogContentClassName, className)}
       onOpenAutoFocus={(event) => {
-        // Match assign-route dialogs: avoid stealing focus into the first control.
+        // Avoid stealing focus into the first control on open (assign-route, etc.).
+        // Feature dialogs may focus a field themselves after content is ready.
         event.preventDefault();
         onOpenAutoFocus?.(event);
       }}

@@ -79,8 +79,12 @@ export function ActiveRouteFormWorkspace({ tabId, mode, entityId, closeOnSave, v
 
   return (
     <FormTabShell
-      title={isEditing ? t(`routes.${copyPrefix}.editTitle`) : t(`routes.${copyPrefix}.title`)}
-      description={t(`routes.${copyPrefix}.description`)}
+      title={isEditing ? t(`routes.${copyPrefix}.editTitle`) : t(`routes.${copyPrefix}.addTitle`)}
+      description={
+        isEditing && editingLabel
+          ? editingLabel
+          : t(`routes.${copyPrefix}.addDescription`)
+      }
     >
       <ActiveRouteSection
         key={isEditing ? (editing?.id ?? "edit") : `new-${variant.id}`}

@@ -1,21 +1,26 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { formatAuditDateTime } from "@/lib/audit/display";
 import { Plus } from "lucide-react";
 
 import { CatalogBulkDeleteDialog } from "@/components/app-shell/catalog-bulk-delete-dialog";
 import { CatalogDataTable, CatalogTablePagination, CatalogTableToolbar } from "@/components/app-shell/catalog-table-toolbar";
-import { DirectoryTableRowActions } from "@/components/app-shell/directory-table-row-actions";
+import { DirectoryInsightsFlip } from "@/components/app-shell/directory-insights-flip";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { TableSelectionToolbar } from "@/components/app-shell/table-selection-toolbar";
 import { useColumnVisibility } from "@/components/app-shell/use-column-visibility";
+import {
+  InvoicePoliciesDirectoryPreview,
+  InvoicePoliciesPreviewToggle,
+} from "@/components/invoice-policies/invoice-policies-directory-preview";
 import { InvoicePolicyDialog } from "@/components/invoice-policies/invoice-policy-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { PermissionGuard } from "@/lib/auth/guards/permission-guard";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { PERMISSIONS } from "@/lib/auth/permissions";
+import { useActiveInvoicePolicies } from "@/lib/invoice-policies/hooks/use-invoice-policies";
 import { useInvoicePolicyWorkspace } from "@/lib/invoice-policies/hooks/use-invoice-policy-workspace";
 import type { InvoicePolicy } from "@/lib/invoice-policies/types";
 import { useTranslation } from "@/lib/i18n";
@@ -40,6 +45,8 @@ export function InvoicePoliciesWorkspace() {
   const { hasPermission } = useAuth();
   const canUpdate = hasPermission(PERMISSIONS.invoicePoliciesUpdate.name, PERMISSIONS.invoicePoliciesUpdate.resourceType);
   const canDelete = hasPermission(PERMISSIONS.invoicePoliciesDelete.name, PERMISSIONS.invoicePoliciesDelete.resourceType);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const activePoliciesQuery = useActiveInvoicePolicies(previewOpen);
   const state = useInvoicePolicyWorkspace();
   const table = useCatalogTable({
     fields: INVOICE_POLICY_TABLE_FILTER_FIELDS,
@@ -84,49 +91,59 @@ export function InvoicePoliciesWorkspace() {
         }
       />
 
-      <Card className="mt-6 gap-0">
-        <CardHeader className="gap-3 border-b py-4 pb-3">
-          <CatalogTableToolbar
-            state={table}
-            presetScope="invoice-policies"
-            searchPlaceholder={t("invoicePolicies.searchPlaceholder")}
-            columnLayout={columnLayout}
+      <DirectoryInsightsFlip
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        className="mt-6"
+        insights={
+          <InvoicePoliciesDirectoryPreview
+            policies={activePoliciesQuery.data ?? []}
+            isLoading={activePoliciesQuery.isLoading}
+            isError={activePoliciesQuery.isError}
+            error={activePoliciesQuery.error}
+            onBack={() => setPreviewOpen(false)}
+            onRetry={() => void activePoliciesQuery.refetch()}
           />
-        </CardHeader>
-
-        <TableSelectionToolbar
-          selectedIds={selectedIds}
-          pageRowIds={table.selection.pageRowIds}
-          totalCount={table.total}
-          onSelectedIdsChange={table.selection.setSelectedIds}
-          canEdit={canUpdate}
-          canDelete={canDelete}
-          editDisabled={state.busy}
-          deleteDisabled={state.busy || bulkDelete.isPending}
-          onEdit={() => { if (selectedRows[0]) state.edit(selectedRows[0]); }}
-          onDelete={() => bulkDelete.request(selectedRows)}
-        />
-
-        <CatalogDataTable
-          state={table}
-          columns={columnLayout.columns}
-          columnLayout={columnLayout}
-          rowKey={policyRowId}
-          rowLabel={(item) => item.title}
-          emptyMessage={t("invoicePolicies.empty")}
-          retryLabel={t("invoicePolicies.retry")}
-          renderSelectCellActions={(item) => (
-            <DirectoryTableRowActions
-              row={item}
-              onEdit={canUpdate ? (row) => state.edit(row) : undefined}
-              onDelete={canDelete ? (row) => void state.remove(row) : undefined}
-              editDisabled={state.busy}
-              deleteDisabled={state.busy}
+        }
+      >
+        <Card className="gap-0">
+          <CardHeader className="gap-3 border-b py-4 pb-3">
+            <CatalogTableToolbar
+              state={table}
+              presetScope="invoice-policies"
+              searchPlaceholder={t("invoicePolicies.searchPlaceholder")}
+              columnLayout={columnLayout}
+              actions={
+                <InvoicePoliciesPreviewToggle open={previewOpen} onOpenChange={setPreviewOpen} />
+              }
             />
-          )}
-        />
-        <CatalogTablePagination state={table} />
-      </Card>
+          </CardHeader>
+
+          <TableSelectionToolbar
+            selectedIds={selectedIds}
+            pageRowIds={table.selection.pageRowIds}
+            totalCount={table.total}
+            onSelectedIdsChange={table.selection.setSelectedIds}
+            canEdit={canUpdate}
+            canDelete={canDelete}
+            editDisabled={state.busy}
+            deleteDisabled={state.busy || bulkDelete.isPending}
+            onEdit={() => { if (selectedRows[0]) state.edit(selectedRows[0]); }}
+            onDelete={() => bulkDelete.request(selectedRows)}
+          />
+
+          <CatalogDataTable
+            state={table}
+            columns={columnLayout.columns}
+            columnLayout={columnLayout}
+            rowKey={policyRowId}
+            rowLabel={(item) => item.title}
+            emptyMessage={t("invoicePolicies.empty")}
+            retryLabel={t("invoicePolicies.retry")}
+          />
+          <CatalogTablePagination state={table} />
+        </Card>
+      </DirectoryInsightsFlip>
 
       <InvoicePolicyDialog state={state} />
       <CatalogBulkDeleteDialog state={bulkDelete} entity={t("invoicePolicies.entity")} entities={t("invoicePolicies.entities")} getName={(item) => item.title} />

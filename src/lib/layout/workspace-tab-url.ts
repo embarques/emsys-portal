@@ -12,6 +12,20 @@ export function buildWorkspaceTabUrl(href: string, tabNumber: number): string {
   return query ? `${pathname}?${query}` : pathname;
 }
 
+/** Path + current search, excluding the workspace tab number (for deep links). */
+export function hrefFromPathAndSearch(
+  pathname: string,
+  searchParams: URLSearchParams | string | null | undefined,
+): string {
+  const params =
+    typeof searchParams === "string"
+      ? new URLSearchParams(searchParams)
+      : new URLSearchParams(searchParams?.toString() ?? "");
+  params.delete(WORKSPACE_TAB_PARAM);
+  const query = params.toString();
+  return query ? `${pathname}?${query}` : pathname;
+}
+
 export function readWorkspaceTabNumber(
   searchParams: URLSearchParams | string | null | undefined,
 ): number | null {

@@ -14,9 +14,8 @@ export async function invalidateJournalLifecycle(client: QueryClient, companyId:
       return !input.noteOnly && financialViews.has(section);
     } }),
     ...(!input.noteOnly && input.invoiceId ? [
-      client.invalidateQueries({ queryKey: queryKeys.invoices.lists() }),
-      client.invalidateQueries({ queryKey: queryKeys.invoices.stats("outstanding") }),
-      client.invalidateQueries({ queryKey: queryKeys.invoices.stats("outstanding-balance") }),
+      client.invalidateQueries({ queryKey: queryKeys.invoices.all }),
+      client.invalidateQueries({ queryKey: queryKeys.insights.all }),
       client.invalidateQueries({ queryKey: queryKeys.invoices.detail(input.invoiceId) }),
       client.invalidateQueries({ queryKey: ["invoices", "journals", input.invoiceId] }),
       client.invalidateQueries({ predicate: query => query.queryKey[0] === "delivery-balance" && query.queryKey[1] === companyId && query.queryKey[3] === input.invoiceId }),

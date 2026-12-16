@@ -160,6 +160,7 @@ export function LoanViewSheet({
         if (!nextOpen) setActiveTab("overview");
         onOpenChange(nextOpen);
       }}
+      scrollResetKey={loan.id}
     >
       <RecordViewSheetContent
         className={activeTab === "activity" ? "sm:max-w-6xl" : undefined}

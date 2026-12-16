@@ -59,5 +59,16 @@
     }
   },
   "searchPlaceholder": "Buscar políticas…",
-  "entities": "políticas de factura"
+  "entities": "políticas de factura",
+  "preview": {
+    "show": "Ver políticas",
+    "back": "Volver a la tabla",
+    "eyebrow": "Vista del cliente",
+    "title": "Políticas de factura activas",
+    "description": "Vista previa de cómo aparecen las políticas activas al crear una factura.",
+    "regionLabel": "Políticas de factura activas",
+    "empty": "No hay políticas activas. Activa una política para mostrarla al crear facturas.",
+    "activeCount": "{{count}} política activa",
+    "activeCount_plural": "{{count}} políticas activas"
+  }
 }

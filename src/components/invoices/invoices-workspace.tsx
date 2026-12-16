@@ -2,12 +2,11 @@
 
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Ban,
   Check,
-  FilePenLine,
   FileText,
   Filter,
   Hash,
@@ -80,9 +79,9 @@ import {
   tableSelectionActionMenuStyles,
   tableSelectionActionStyles,
 } from "@/lib/table/selection-action-styles";
-import { changeRequestHref } from "@/lib/change-requests/utils/navigation";
 import { Card, CardHeader } from "@/components/ui/card";
 import {
+  CompactActionDialogBody,
   CompactActionDialogContent,
   CompactActionDialogFooter,
   CompactActionDialogHeader,
@@ -116,6 +115,7 @@ import {
   getPaymentLocationLabel,
   resolveInvoicePaidStatus,
 } from "@/lib/invoices/display";
+import { fetchJournalsForInvoice } from "@/lib/accounting/daily-income/api";
 import {
   useDeleteInvoices,
   useInvoice,
@@ -123,6 +123,7 @@ import {
   useInvoiceStats,
   useInvoices,
 } from "@/lib/invoices/hooks/use-invoices";
+import { queryKeys } from "@/lib/query/query-keys";
 import { InvoicePrintSignaturesDialog } from "@/components/invoices/invoice-print-signatures-dialog";
 import { INVOICE_TABLE_FILTER_FIELDS } from "@/lib/invoices/filter-fields";
 import { useInvoiceFilterFields } from "@/lib/invoices/hooks/use-invoice-filter-fields";
@@ -424,9 +425,11 @@ const defaultFilters: InvoiceFilterState = {
 
 export function InvoicesWorkspace() {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const invoiceFilterFields = useInvoiceFilterFields();
   const { notifyDeleted, notifyError } = useFeedback();
   const { hasPermission } = useAuth();
+  const allowRequestChange = hasPermission("canCreateChangeRequest", "change_request");
   const [filters, setFilters] = useState<InvoiceFilterState>(defaultFilters);
   const [desktopFiltersOpen, setDesktopFiltersOpen] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -440,6 +443,7 @@ export function InvoicesWorkspace() {
   const [viewScrollToComments, setViewScrollToComments] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Invoice | Invoice[] | null>(null);
   const [voidInvoiceTarget, setVoidInvoiceTarget] = useState<Invoice | null>(null);
+  const [voidResolvePending, setVoidResolvePending] = useState(false);
   const [addFormOpen, setAddFormOpen] = useState(false);
   const [editInvoiceId, setEditInvoiceId] = useState<string | null>(null);
   const [editWizardStep, setEditWizardStep] = useState<number | undefined>(undefined);
@@ -553,9 +557,38 @@ export function InvoicesWorkspace() {
     setEditInvoiceId(getInvoiceRecordId(invoice));
   }
 
-  function openDeleteInvoice(invoice: Invoice) {
+  async function openVoidFlowForInvoice(invoice: Invoice) {
+    setVoidResolvePending(true);
+    try {
+      const journals = await fetchJournalsForInvoice({
+        invoiceId: invoice.invoiceId,
+        invoiceNumber: invoice.invoiceNumber,
+      });
+      const invoiceId = invoice.invoiceId?.trim() ?? "";
+      const invoiceNumber = invoice.invoiceNumber?.trim() ?? "";
+      queryClient.setQueryData(queryKeys.invoices.journals(invoiceId, invoiceNumber), journals);
+    } catch (error) {
+      notifyError(normalizeApiError(error).message);
+    } finally {
+      setVoidResolvePending(false);
+    }
+    // Always confirm next step in the void dialog (never navigate away silently).
+    setVoidInvoiceTarget(invoice);
+  }
+
+  function openDeleteInvoices(target: Invoice | Invoice[]) {
     closeView();
-    setDeleteTarget(invoice);
+    const targets = Array.isArray(target) ? target : [target];
+    const blocked = targets.filter((invoice) => invoice.hasAccountingEntries);
+    if (blocked[0]) {
+      void openVoidFlowForInvoice(blocked[0]);
+      return;
+    }
+    setDeleteTarget(target);
+  }
+
+  function openDeleteInvoice(invoice: Invoice) {
+    openDeleteInvoices(invoice);
   }
 
   const listParams = useMemo(
@@ -650,7 +683,6 @@ export function InvoicesWorkspace() {
   const deleteBlockedTargets = deleteTargets.filter((invoice) => invoice.hasAccountingEntries);
   const deleteBlockedCount = deleteBlockedTargets.length;
   const deleteIsBlocked = deleteBlockedCount > 0;
-  const deleteVoidTarget = deleteBlockedTargets[0] ?? null;
   const deleteBlockedMessage = deleteIsBlocked
     ? deleteBlockedCount === 1
       ? t("invoices.workspace.delete.blockedOne")
@@ -694,7 +726,6 @@ export function InvoicesWorkspace() {
     setViewScrollToComments(false);
   }
 
-  const allowRequestChange = hasPermission("canCreateChangeRequest", "change_request");
   const selectedInvoice = selectedCount === 1 ? selectedInvoices[0] : undefined;
 
   /** Fresh tree per toolbar (mobile + desktop); do not reuse one React element. */
@@ -707,15 +738,13 @@ export function InvoicesWorkspace() {
       canViewBarcodes &&
       selectedCount > 0 &&
       selectedInvoices.length === selectedCount;
-    const showRequestChange = Boolean(allowRequestChange && singleSelected);
     const showInvoiceTransactions = Boolean(canCreateInvoiceTransactions && singleSelected);
     const showActionsMenu =
       showEditActions ||
       showInvoiceTransactions ||
       showManageDocuments ||
       showAddComment ||
-      showManageItems ||
-      showRequestChange;
+      showManageItems;
 
     return (
       <>
@@ -823,26 +852,6 @@ export function InvoicesWorkspace() {
               <Tags className="size-4" />
               {t("invoices.staging.tableAction")}
             </TableSelectionActionItem>
-          ) : null}
-          {showRequestChange && singleSelected ? (
-            <>
-              {showEditActions ||
-              showInvoiceTransactions ||
-              showManageDocuments ||
-              showAddComment ||
-              showManageItems ? (
-                <TableSelectionActionSeparator />
-              ) : null}
-              <TableSelectionActionItem
-                asChild
-                className={tableSelectionActionMenuStyles.request}
-              >
-                <Link href={changeRequestHref("invoice", singleSelected.invoiceId)}>
-                  <FilePenLine className="size-4" />
-                  {t("accounting.journalLifecycle.request")}
-                </Link>
-              </TableSelectionActionItem>
-            </>
           ) : null}
         </TableSelectionActionsMenu>
       </>
@@ -1262,7 +1271,7 @@ export function InvoicesWorkspace() {
             totalCount={totalInvoices}
             onSelectedIdsChange={setSelectedIds}
             onEdit={() => { if (selectedInvoices[0]) openEditForm(selectedInvoices[0]); }}
-            onDelete={() => setDeleteTarget(selectedInvoices)}
+            onDelete={() => openDeleteInvoices(selectedInvoices)}
             canEdit={canUpdateInvoices}
             canDelete={canDeleteInvoices}
             deleteDisabled={isDeleting}
@@ -1421,7 +1430,9 @@ export function InvoicesWorkspace() {
             if (invoice) openEditForm(invoice);
           }}
           onDelete={() =>
-            setDeleteTarget(invoices.filter((invoice) => selectedIds.includes(invoice.invoiceId)))
+            openDeleteInvoices(
+              invoices.filter((invoice) => selectedIds.includes(invoice.invoiceId)),
+            )
           }
           canEdit={canUpdateInvoices}
           canDelete={canDeleteInvoices}
@@ -1618,7 +1629,26 @@ export function InvoicesWorkspace() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+      <Dialog open={voidResolvePending} onOpenChange={() => {}}>
+        <CompactActionDialogContent className="sm:max-w-lg">
+          <CompactActionDialogHeader
+            icon={Ban}
+            title={t("invoices.workspace.delete.titleOne")}
+            description={t("invoices.workspace.void.resolving")}
+          />
+          <CompactActionDialogBody>
+            <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" />
+              {t("invoices.workspace.void.loading")}
+            </div>
+          </CompactActionDialogBody>
+        </CompactActionDialogContent>
+      </Dialog>
+
+      <Dialog
+        open={deleteTarget !== null && !voidResolvePending}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+      >
         <CompactActionDialogContent className="sm:max-w-lg">
           <CompactActionDialogHeader
             icon={deleteIsBlocked ? Ban : Trash2}
@@ -1642,30 +1672,10 @@ export function InvoicesWorkspace() {
             }
           />
           {deleteIsBlocked ? (
-            deleteVoidTarget ? (
-              <CompactActionDialogFooter>
-                <Button type="button" variant="outline" onClick={() => setDeleteTarget(null)}>
-                  {t("common.actions.close")}
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => {
-                    setVoidInvoiceTarget(deleteVoidTarget);
-                    setDeleteTarget(null);
-                  }}
-                >
-                  <Ban className="size-4" />
-                  {deleteBlockedCount > 1
-                    ? t("invoices.workspace.delete.voidFirstInvoice")
-                    : t("invoices.workspace.delete.voidInvoice")}
-                </Button>
-              </CompactActionDialogFooter>
-            ) : (
-              <CompactActionDialogFooter
-                onCancel={() => setDeleteTarget(null)}
-                cancelLabel={t("common.actions.close")}
-              />
-            )
+            <CompactActionDialogFooter
+              onCancel={() => setDeleteTarget(null)}
+              cancelLabel={t("common.actions.close")}
+            />
           ) : (
             <CompactActionDialogFooter>
               <Button type="button" variant="outline" onClick={() => setDeleteTarget(null)} disabled={isDeleting}>

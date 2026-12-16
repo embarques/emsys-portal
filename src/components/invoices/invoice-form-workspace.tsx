@@ -78,7 +78,6 @@ import { fetchCurrentUser } from "@/lib/users/api/users-api";
 
 type InvoiceWizardShellProps = {
   title: string;
-  description: string;
   onCancel: () => void;
   initialValues: InvoiceFormValues;
   submitLabel: string;
@@ -108,7 +107,6 @@ type InvoiceWizardShellProps = {
 
 function InvoiceWizardShell({
   title,
-  description,
   onCancel,
   initialValues,
   submitLabel,
@@ -145,11 +143,8 @@ function InvoiceWizardShell({
           )}
         >
           <div className="hidden shrink-0 items-center justify-between gap-4 border-b border-border px-5 py-2.5 md:flex">
-            <div className="flex min-w-0 flex-1 items-baseline gap-x-4">
-              <h1 className="shrink-0 text-base font-semibold leading-tight">{title}</h1>
-              <p className="min-w-0 truncate text-sm text-muted-foreground" title={description}>{description}</p>
-            </div>
-            <Button variant="outline" size="sm" className="shrink-0" onClick={() => cancelDraftRef.current?.()}>
+            <h1 className="min-w-0 text-lg leading-tight font-semibold wrap-anywhere">{title}</h1>
+            <Button variant="ghost" className="shrink-0 text-muted-foreground" onClick={() => cancelDraftRef.current?.()}>
               <ArrowLeft className="size-4" />
               {t("invoices.form.design.backToInvoices")}
             </Button>
@@ -427,7 +422,6 @@ export function InvoiceCreateWizard({
   return (
     <InvoiceWizardShell
       title={t("invoices.workspace.addInvoice")}
-      description={t("invoices.form.design.createDescription")}
       onCancel={onCancel}
       initialValues={initialValues}
       submitLabel={submitLabel}
@@ -644,7 +638,6 @@ export function InvoiceEditWizard({
         title={t("invoices.workspace.editInvoiceNamed", {
           number: formatInvoiceTabLabel(editSnapshot, t("invoices.workspace.untitledTab")),
         })}
-        description={t("invoices.form.design.editDescription")}
         onCancel={onCancel}
         initialValues={initialValues}
         submitLabel={submitLabel}

@@ -1,11 +1,13 @@
 import { useMutation } from "@tanstack/react-query";
 
 import type { Barcode } from "@/lib/barcodes/types";
+import type { Container } from "@/lib/containers/types";
 import type { BarcodeUpdate } from "@/lib/labels/api/barcodes-api";
 import { FALLBACK_BARCODE_STATUS_OPTIONS } from "@/lib/labels/types";
 
 type FixtureWindow = Window & {
   containerBarcodes?: Barcode[];
+  pickerContainers?: Container[];
   containerCatalogError?: string;
   barcodeUpdateCalls?: BarcodeUpdate[][];
   failBarcodeUpdatesAfter?: number;
@@ -16,11 +18,44 @@ function host(): FixtureWindow {
   return window as FixtureWindow;
 }
 
+const defaultPickerContainers = [
+  {
+    id: 10,
+    name: "C-10",
+    containerNumber: "MSCU10",
+  },
+  {
+    id: 20,
+    name: "C-20",
+    containerNumber: "MSCU20",
+  },
+  {
+    id: 30,
+    name: "C-30",
+    containerNumber: "MSCU30",
+  },
+] as Container[];
+
 export function useBarcodeStatusOptions() {
   return FALLBACK_BARCODE_STATUS_OPTIONS.map((option) => ({
     ...option,
     label: option.name,
   }));
+}
+
+export function useContainerPicker() {
+  return {
+    data: {
+      items: host().pickerContainers ?? defaultPickerContainers,
+      total: (host().pickerContainers ?? defaultPickerContainers).length,
+      page: 1,
+      limit: 200,
+    },
+    isLoading: false,
+    isFetching: false,
+    isError: false,
+    error: null,
+  };
 }
 
 export function useUpdateBarcodes() {

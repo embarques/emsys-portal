@@ -11,6 +11,7 @@ import {
 import type { GuidedTypeStep } from "@/components/accounting/guided-entry-chrome";
 import { TransactionTypeSelector } from "@/components/accounting/transaction-type-selector";
 import { TransactionWizardStepper } from "@/components/accounting/transaction-wizard-stepper";
+import { isTransactionAssignmentComplete } from "@/lib/accounting/daily-income/assignee";
 import {
   getDefaultBatchContinueStep,
   getTransactionFormSteps,
@@ -199,9 +200,11 @@ export function AddTransactionWizard(props: Props) {
   );
   const currentValuesRef = useRef<DailyIncomeJournalValues | null>(null);
   const [liveAmount, setLiveAmount] = useState(() => Number(detailValues.amount) || 0);
+  const [assignmentReady, setAssignmentReady] = useState(() => isTransactionAssignmentComplete(detailValues));
   const rememberFormValues = useCallback((values: DailyIncomeJournalValues) => {
     currentValuesRef.current = values;
     setLiveAmount(Number(values.amount) || 0);
+    setAssignmentReady(isTransactionAssignmentComplete(values));
   }, []);
   const [formSessionKey, setFormSessionKey] = useState(0);
   const [loanSessionKey, setLoanSessionKey] = useState(0);
@@ -504,11 +507,17 @@ export function AddTransactionWizard(props: Props) {
               }
               stepBackDisabled={isSubmitting}
               appearance={appearance}
+              preferEntityDialog={presentation === "dialog"}
               focusSecondFieldSignal={!isEdit ? focusSecondFieldSignal : undefined}
               // Invoice-directory actions already chose the invoice; do not land in its search combobox.
               autoFocusOnMount={isEdit || (!skipAutofocusAfterSave && !initialInvoice)}
               allowAutoClear={!isEdit}
-              invoiceDiscovery={!isEdit && (selectedType === "PAYMENT" || selectedType === "INITIAL-PAYMENT")}
+              // Invoice directory/view already fixed the invoice — no discovery / create-new switch.
+              invoiceDiscovery={
+                !isEdit &&
+                !initialInvoice &&
+                (selectedType === "PAYMENT" || selectedType === "INITIAL-PAYMENT")
+              }
               onTransactionTypeChange={
                 isEdit
                   ? undefined
@@ -579,7 +588,17 @@ export function AddTransactionWizard(props: Props) {
                         leaveTypeOrExit();
                         return;
                       }
-                      setActiveStep(steps[step - formStepOffset]);
+                      const targetIndex = step - formStepOffset;
+                      // Assignment must be complete (Me, employee, or route) before skipping ahead.
+                      if (
+                        activeStep === "assignment" &&
+                        !assignmentReady &&
+                        targetIndex > stepIndex
+                      ) {
+                        document.getElementById(formId)?.requestSubmit();
+                        return;
+                      }
+                      setActiveStep(steps[targetIndex]);
                     }}
                     appearance={appearance}
                     batchPin={{
@@ -636,21 +655,27 @@ export function AddTransactionWizard(props: Props) {
         )}
       </div>
       {(showTypePicker ? Boolean(footerError) : !specialType) ? (
-        <div className={cn("shrink-0 space-y-3 border-t border-border bg-card px-5 py-3", isPhone && "pb-[calc(env(safe-area-inset-bottom)+1rem)]")}>
-          {footerError ? (
-            <FormFooterNoticeMessage tone="error" message={footerError} action={responsibilityAction} />
-          ) : null}
-          {!showTypePicker ? <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={props.onCancel} disabled={isSubmitting}>
-              {t("common.actions.cancel")}
-            </Button>
-            {selectedType ? (
-              <Button type="submit" form={formId} disabled={isSubmitting} className="h-auto min-h-10 basis-full whitespace-normal py-2 sm:basis-auto">
-                {isSubmitting ? <Loader2 className="size-4 animate-spin" /> : isReview ? <Save className="size-4" /> : <ArrowRight className="size-4" />}
-                {t(isSubmitting ? "common.actions.saving" : isReview ? "accounting.dailyIncome.wizard.saveTransaction" : activeStep === "parties" ? "accounting.dailyIncome.wizard.continueToReview" : "accounting.dailyIncome.wizard.continueToStep", { step: t(getTransactionStepLabelKey(steps[Math.min(stepIndex + 1, steps.length - 1)], selectedType)) })}
-              </Button>
+        <div className={cn("shrink-0 border-t border-border bg-card px-5 py-3", isPhone && "pb-[calc(env(safe-area-inset-bottom)+1rem)]")}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {footerError ? (
+              <FormFooterNoticeMessage tone="error" message={footerError} action={responsibilityAction} />
+            ) : (
+              <span className="min-w-0 flex-1" aria-hidden />
+            )}
+            {!showTypePicker ? (
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                <Button type="button" variant="ghost" onClick={props.onCancel} disabled={isSubmitting}>
+                  {t("common.actions.cancel")}
+                </Button>
+                {selectedType ? (
+                  <Button type="submit" form={formId} disabled={isSubmitting} className="h-auto min-h-10 whitespace-normal py-2">
+                    {isSubmitting ? <Loader2 className="size-4 animate-spin" /> : isReview ? <Save className="size-4" /> : <ArrowRight className="size-4" />}
+                    {t(isSubmitting ? "common.actions.saving" : isReview ? "accounting.dailyIncome.wizard.saveTransaction" : steps[Math.min(stepIndex + 1, steps.length - 1)] === "review" ? "accounting.dailyIncome.wizard.continueToReview" : "accounting.dailyIncome.wizard.continueToStep", { step: t(getTransactionStepLabelKey(steps[Math.min(stepIndex + 1, steps.length - 1)], selectedType)) })}
+                  </Button>
+                ) : null}
+              </div>
             ) : null}
-          </div> : null}
+          </div>
         </div>
       ) : null}
       <Dialog open={Boolean(confirmation.pendingValues)} onOpenChange={(open) => { if (!open) confirmation.respond(false); }}>

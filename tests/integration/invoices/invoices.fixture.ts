@@ -213,35 +213,29 @@ export async function confirmInvoiceDailyIncomeRegistration(
     return;
   }
 
-  const createCuadreButton = wizard.getByRole("button", {
-    name: /Create Cuadre|Reopen Cuadre/,
+  // Payment step auto-opens today's closeout when missing/closed. RD may show
+  // currency/rate setup; non-RD creates silently. Wait for the payment UI.
+  const rdCloseoutDialog = page.getByRole("dialog").filter({
+    hasText: /closeout|cuadre|currency|exchange/i,
   });
-  if (await createCuadreButton.isVisible().catch(() => false)) {
-    await createCuadreButton.click();
-    const dialog = page.getByRole("dialog", { name: "Create daily income" });
-    if (await dialog.isVisible().catch(() => false)) {
-      const statementResponse = waitForApiResponse(
-        page,
-        "/income-statements",
-        "POST",
-        {
-          requireOk: false,
-        },
-      );
-      await dialog.getByTestId("invoice-daily-income-create").click();
-      const createdStatement = await statementResponse;
-      expect(
-        createdStatement.ok(),
-        `Daily Income creation failed with HTTP ${createdStatement.status()}`,
-      ).toBe(true);
-      // Dialog closes after create; dismiss if still open on error.
-      if (await dialog.isVisible().catch(() => false)) {
-        await page.keyboard.press("Escape");
-      }
-    }
+  if (await rdCloseoutDialog.isVisible().catch(() => false)) {
+    const statementResponse = waitForApiResponse(page, "/income-statements", "POST", {
+      requireOk: false,
+    });
+    const continueButton = rdCloseoutDialog.getByRole("button", {
+      name: /Continue|Continuar|Save|Guardar/i,
+    });
+    await continueButton.click();
+    const createdStatement = await statementResponse;
+    expect(
+      createdStatement.ok(),
+      `Daily Income creation failed with HTTP ${createdStatement.status()}`,
+    ).toBe(true);
   }
 
-  const recordButton = wizard.getByRole("button", { name: "Record payment" });
+  const skipPayment = wizard.getByLabel(/Skip payment|Omitir pago/i);
+  const recordButton = wizard.getByRole("button", { name: /Record payment|Registrar pago/i });
+  await expect(skipPayment.or(recordButton)).toBeVisible({ timeout: 20_000 });
   await expect(recordButton).toBeVisible({ timeout: 15_000 });
   await expect(recordButton).toBeEnabled();
 

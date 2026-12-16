@@ -1104,7 +1104,10 @@ function InvoiceLineItemsWizardEditor({
   };
 
   return (
-    <div className={cn("min-w-0 space-y-5", isPhoneWizard && "space-y-4")}>
+    <div
+      className={cn("min-w-0 space-y-5", isPhoneWizard && "space-y-4")}
+      data-invoice-line-items
+    >
       {isPhoneWizard ? (
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -1262,6 +1265,19 @@ export function InvoiceLineItemsEditor({
   const labelClass = isWizard ? "text-xs font-normal text-muted-foreground" : undefined;
   const [focusItemId, setFocusItemId] = useState<string | null>(null);
   const clearFocusItemId = useCallback(() => setFocusItemId(null), []);
+  // Merchandise quick-edit: dialog focus recovery can land on the first description
+  // and open the catalog. Clear that so the user picks quantity, price, or description.
+  useEffect(() => {
+    if (compareSubtotal == null) return;
+    const frame = window.requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (!(active instanceof HTMLInputElement)) return;
+      if (!active.id.endsWith("-description")) return;
+      if (!active.closest("[data-invoice-line-items]")) return;
+      active.blur();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [compareSubtotal]);
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: { distance: 6 },
@@ -1350,7 +1366,7 @@ export function InvoiceLineItemsEditor({
   const subtotal = lineItems.reduce((sum, item) => sum + resolveLineTotal(item), 0);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-invoice-line-items>
       <div className="flex items-center justify-end">
         <Button type="button" variant="outline" size="sm" onClick={addLineItem}>
           <Plus className="size-4" />

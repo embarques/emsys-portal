@@ -52,6 +52,7 @@ export function CompactTableScroll({
       tabIndex={0}
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
+      data-record-view-nested-scroll=""
       className={cn("min-h-0 overflow-auto", className)}
     >
       {children}

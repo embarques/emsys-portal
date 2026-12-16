@@ -136,9 +136,16 @@
     "deleteOne": "Esto eliminará permanentemente el contenedor {{name}}. {{cannotBeUndone}}",
     "deleteMany": "Esto eliminará permanentemente {{count}} contenedores seleccionados. {{cannotBeUndone}}",
     "deleteCheckingBarcodes": "Comprobando códigos de barras asignados a este contenedor…",
-    "deleteBarcodesAssigned": "{{count}} código(s) de barras están asignados a los contenedores seleccionados. Elija un nuevo estado para esos códigos antes de eliminar.",
+    "deleteBarcodesAssigned": "{{count}} código(s) de barras están asignados a los contenedores seleccionados. Muévalos a otro contenedor antes de eliminar. Puede cambiar su estado de forma opcional.",
+    "deleteBarcodesPreviewLabel": "Códigos de barras asignados",
+    "deleteBarcodeStatusColumn": "Estado del código",
+    "deleteMoveToContainer": "Mover a contenedor",
+    "deleteContainerPlaceholder": "Seleccione un contenedor",
+    "deleteNoOtherContainers": "No hay otros contenedores disponibles.",
+    "deleteContainerRequired": "Seleccione un contenedor para los códigos de barras asignados antes de eliminar.",
+    "deleteStatusOptional": "Estado (opcional)",
+    "deleteStatusPlaceholder": "Mantener el estado actual",
     "deleteBarcodesBlocked": "No se puede eliminar aún. {{blocked}} código(s) de barras no pueden cambiar de estado: {{reason}}",
-    "deleteStatusRequired": "Seleccione un estado de código de barras antes de eliminar este contenedor.",
     "updatingBarcodes": "Actualizando códigos de barras…"
   },
   "filters": {

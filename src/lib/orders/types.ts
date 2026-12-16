@@ -176,6 +176,18 @@ export function isOrderCommentComplete(comment: OrderCommentFormValues): boolean
   return true;
 }
 
+/** Payment / legacy charge purposes are tied to a sender's pending invoices. */
+export function isOrderCommentPaymentPurpose(purpose: string): boolean {
+  return normalizeOrderCommentPurpose(purpose) === "PAYMENT";
+}
+
+/** Drop payment purposes so they can be reselected after the sender changes. */
+export function withoutPaymentPurposeComments(
+  comments: OrderCommentFormValues[],
+): OrderCommentFormValues[] {
+  return comments.filter((comment) => !isOrderCommentPaymentPurpose(comment.purpose));
+}
+
 export type OrderReceiverFormValue = {
   key: string;
   customer: Customer | null;

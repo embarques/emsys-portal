@@ -53,11 +53,11 @@ export type ItemListParams = {
   filterRows?: TableFilterRowState[];
 };
 
-/** GET /invoice-descriptions?page=1&limit=50&offset=0&sort=name:asc */
+/** GET /invoice-descriptions?page=1&limit=50&offset=0&sort=createdAt:desc,name:asc */
 export const DEFAULT_ITEM_LIST_PARAMS = {
   page: 1,
   limit: 50,
-  sort: "name:asc",
+  sort: "createdAt:desc,name:asc",
 } as const satisfies Pick<ItemListParams, "page" | "limit" | "sort">;
 
 export function createEmptyItemForm(): ItemFormValues {

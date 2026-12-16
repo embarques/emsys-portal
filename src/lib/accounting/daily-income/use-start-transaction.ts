@@ -17,6 +17,28 @@ type EnsureOptions = {
 };
 
 /**
+ * Serializes create-or-reuse for one company+branch across remounts / Strict Mode /
+ * parallel callers (invoice wizard + loans + Add transaction). Re-fetches inside
+ * the lock so a loser never POSTs a second open closeout.
+ */
+const createCloseoutInFlight = new Map<string, Promise<DailyIncomeStatement>>();
+
+function joinCreateCloseout(
+  key: string,
+  work: () => Promise<DailyIncomeStatement>,
+): Promise<DailyIncomeStatement> {
+  const existing = createCloseoutInFlight.get(key);
+  if (existing) return existing;
+  const pending = work().finally(() => {
+    if (createCloseoutInFlight.get(key) === pending) {
+      createCloseoutInFlight.delete(key);
+    }
+  });
+  createCloseoutInFlight.set(key, pending);
+  return pending;
+}
+
+/**
  * Ensures today's Daily Income closeout is OPEN for the branch: fetch current,
  * create when missing/closed (RD branches prompt for currency/rate).
  * Same create path as Daily Income Add transaction.
@@ -55,23 +77,49 @@ export function useEnsureOpenCloseout(
 
   const mutation = useMutation({
     mutationFn: async (setup?: CloseoutSetupValues) => {
-      if (!canStart || !branch) throw new Error(t("accounting.dailyIncome.start.noPermission"));
-      const currentKey = [...queryKeys.accounting.all, "current-closeout", companyId, branch.id];
-      let current: DailyIncomeStatement | null = null;
-      try {
-        current = await client.fetchQuery({ queryKey: currentKey, queryFn: ({ signal }) => fetchCurrentIncomeStatement(branch.id, signal), staleTime: 0 });
-      } catch (failure) {
-        if (normalizeApiError(failure).status !== 404) throw failure;
+      if (!canStart || !branch || !companyId) {
+        throw new Error(t("accounting.dailyIncome.start.noPermission"));
       }
+      const targetBranch = branch;
+      const currentKey = [...queryKeys.accounting.all, "current-closeout", companyId, targetBranch.id];
+      const createKey = `${companyId}:${targetBranch.id}`;
+
+      async function readCurrent(): Promise<DailyIncomeStatement | null> {
+        try {
+          return await client.fetchQuery({
+            queryKey: currentKey,
+            queryFn: ({ signal }) => fetchCurrentIncomeStatement(targetBranch.id, signal),
+            staleTime: 0,
+          });
+        } catch (failure) {
+          if (normalizeApiError(failure).status !== 404) throw failure;
+          return null;
+        }
+      }
+
+      let current = await readCurrent();
       if (activeScope.current !== scope) return null;
-      if (current && current.branch?.id !== branch.id) throw new Error(t("accounting.dailyIncome.start.branchMismatch"));
+      if (current && current.branch?.id !== targetBranch.id) {
+        throw new Error(t("accounting.dailyIncome.start.branchMismatch"));
+      }
+      // Already open — never create.
       if (current?.status === "OPEN") return current;
       if (!canCreate) throw new Error(t("accounting.dailyIncome.start.noCreatePermission"));
-      if (!setup && isDeliveryBranchCode(branch.code)) {
+      if (!setup && isDeliveryBranchCode(targetBranch.code)) {
         setSetupOpen(true);
         return null;
       }
-      const statement = await createTodayIncomeStatement(branch, setup ?? { currency: "USD", rate: 1 });
+
+      const statement = await joinCreateCloseout(createKey, async () => {
+        // Another caller may have opened while we waited for the lock.
+        const latest = await readCurrent();
+        if (latest?.status === "OPEN") return latest;
+        if (latest && latest.branch?.id !== targetBranch.id) {
+          throw new Error(t("accounting.dailyIncome.start.branchMismatch"));
+        }
+        return createTodayIncomeStatement(targetBranch, setup ?? { currency: "USD", rate: 1 });
+      });
+
       if (activeScope.current !== scope) return null;
       client.setQueryData(currentKey, statement);
       client.setQueryData(queryKeys.accounting.incomeStatementById(statement.id), statement);
