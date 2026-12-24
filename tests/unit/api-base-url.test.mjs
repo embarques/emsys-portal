@@ -56,3 +56,18 @@ test("existing Next rewrite targets the configured local API without changing it
     if (previous === undefined) delete process.env.NEXT_PUBLIC_API_BASE_URL; else process.env.NEXT_PUBLIC_API_BASE_URL = previous;
   }
 });
+
+test("Next rewrite defaults to hosted development and preserves explicit production configuration", async () => {
+  const config = require("../../next.config.js");
+  const previous = process.env.NEXT_PUBLIC_API_BASE_URL;
+  try {
+    delete process.env.NEXT_PUBLIC_API_BASE_URL;
+    let proxy = (await config.rewrites()).find(rule => rule.source === "/api/proxy/:path*");
+    assert.equal(proxy.destination, "https://api-dev.embarqueros.com/v1/:path*");
+    process.env.NEXT_PUBLIC_API_BASE_URL = "https://api.embarqueros.com/v1";
+    proxy = (await config.rewrites()).find(rule => rule.source === "/api/proxy/:path*");
+    assert.equal(proxy.destination, "https://api.embarqueros.com/v1/:path*");
+  } finally {
+    if (previous === undefined) delete process.env.NEXT_PUBLIC_API_BASE_URL; else process.env.NEXT_PUBLIC_API_BASE_URL = previous;
+  }
+});
