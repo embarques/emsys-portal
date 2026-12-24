@@ -91,6 +91,7 @@
       "actions": "Actions"
     },
     "types": {
+      "CASH": "Cash drawer",
       "ASSET": "Asset",
       "EXPENSE": "Expense",
       "REVENUE": "Revenue",
@@ -126,11 +127,14 @@
         "branch": "Branch",
         "classification": "Classification",
         "subType": "Subtype",
+        "folder": "Account folder",
         "parent": "Parent account",
         "description": "Description",
         "code": "Account code (4 digits)"
       },
       "placeholders": {
+        "folder": "Select an account folder",
+        "requiredBranch": "Select a branch",
         "type": "Select account type",
         "branch": "All branches",
         "branchSearch": "Search branches…",
@@ -146,6 +150,7 @@
         "notSubAccount": "Not a sub-account"
       },
       "hints": {
+        "autoBankCode": "Leave blank to assign the next available bank code.",
         "typeChange": "Changing the type can affect how this account is used in reports.",
         "bankParent": "Bank accounts sit under the general Bank account. Choose another bank as the parent to create a sub-bank account.",
         "cashParent": "To create a cash account, choose Cash on hand (or another cash account) as the parent.",
@@ -154,7 +159,11 @@
         "nestedParentLocked": "This account is nested under a cash or bank parent. Change the parent in the chart hierarchy by recreating under a different parent if needed."
       },
       "validation": {
-        "displayNameRequired": "Account name is required."
+        "displayNameRequired": "Account name is required.",
+        "branchRequired": "Select a branch for this loan account.",
+        "codeRequired": "Enter an account code.",
+        "codeFormat": "Enter exactly four digits.",
+        "codeRange": "Enter a code in the {{range}} range."
       },
       "createSubmit": "Create account"
     },
@@ -163,6 +172,8 @@
       "description": "This removes \"{{name}}\" from the chart of accounts."
     },
     "errors": {
+      "lockedByTransactions": "Locked because this bucket has transactions.",
+      "usageUnknown": "Transaction history is unavailable for this account.",
       "deleteProtected": "System and master chart accounts cannot be deleted.",
       "deleteHasChildren": "Remove or reparent child accounts before deleting this account.",
       "deleteInUse": "This account is used by journal transactions and cannot be deleted."

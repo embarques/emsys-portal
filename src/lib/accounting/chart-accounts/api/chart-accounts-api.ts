@@ -59,6 +59,7 @@ type ApiChartAccount = {
   branch?: ApiBranchRef | null;
   parentAccount?: ApiAccountRef | null;
   systemAccount?: boolean;
+  hasTransactions?: boolean;
   branchAccount?: boolean;
   default?: boolean;
   createdAt?: string;
@@ -145,6 +146,7 @@ function normalizeChartAccount(raw: unknown): ChartAccount | null {
     branch: normalizeAccountRef(item.branch),
     parentAccount: normalizeAccountRef(item.parentAccount),
     systemAccount: item.systemAccount === true,
+    hasTransactions: typeof item.hasTransactions === "boolean" ? item.hasTransactions : undefined,
     branchAccount: item.branchAccount === true,
     default: item.default === true,
     createdAt: String(item.createdAt ?? "").trim() || undefined,

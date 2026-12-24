@@ -142,7 +142,7 @@ test("Add Child allowed only on permitted groups and cash/bank nests", () => {
   assert.equal(canAddChartAccountChild(ar, chart), false);
 });
 
-test("create-from-parent prefills cascade targets", () => {
+test("create-from-parent opens the matching bucket flow", () => {
   assert.equal(resolveCreateFromParentMode(bankGroup, chart), "master");
   assert.equal(resolveCreateFromParentMode(petty, chart), "nesting");
   assert.equal(inferChartAccountTypeFromParent(bankGroup), "BANK");
@@ -152,8 +152,8 @@ test("create-from-parent prefills cascade targets", () => {
     displayName: "",
     type: "BANK",
     description: "",
-    parentAccountId: 102,
-    parentAccountName: "Bank Accounts",
+    parentAccountId: bank.id,
+    parentAccountName: "Bank",
   });
 
   const fromCash = chartAccountValuesFromParent(petty, chart);

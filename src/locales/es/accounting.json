@@ -91,6 +91,7 @@
       "actions": "Acciones"
     },
     "types": {
+      "CASH": "Caja de efectivo",
       "ASSET": "Activo",
       "EXPENSE": "Gasto",
       "REVENUE": "Ingreso",
@@ -126,11 +127,14 @@
         "branch": "Sucursal",
         "classification": "Clasificación",
         "subType": "Subtipo",
+        "folder": "Carpeta de cuentas",
         "parent": "Cuenta padre",
         "description": "Descripción",
         "code": "Código de cuenta (4 dígitos)"
       },
       "placeholders": {
+        "folder": "Seleccione una carpeta de cuentas",
+        "requiredBranch": "Seleccione una sucursal",
         "type": "Seleccione el tipo de cuenta",
         "branch": "Todas las sucursales",
         "branchSearch": "Buscar sucursales…",
@@ -146,6 +150,7 @@
         "notSubAccount": "No es subcuenta"
       },
       "hints": {
+        "autoBankCode": "Deje el campo vacío para asignar el siguiente código bancario disponible.",
         "typeChange": "Cambiar el tipo puede afectar cómo se usa esta cuenta en los informes.",
         "bankParent": "Las cuentas bancarias van bajo la cuenta general Banco. Elige otro banco como cuenta principal para crear una subcuenta bancaria.",
         "cashParent": "Para crear una cuenta de efectivo, elige Efectivo en caja (u otra cuenta de efectivo) como cuenta principal.",
@@ -154,7 +159,11 @@
         "nestedParentLocked": "Esta cuenta está anidada bajo una cuenta de efectivo o banco. Para cambiar el padre, créela de nuevo bajo otra cuenta en la jerarquía."
       },
       "validation": {
-        "displayNameRequired": "El nombre de la cuenta es obligatorio."
+        "displayNameRequired": "El nombre de la cuenta es obligatorio.",
+        "branchRequired": "Seleccione una sucursal para esta cuenta de préstamos.",
+        "codeRequired": "Ingrese un código de cuenta.",
+        "codeFormat": "Ingrese exactamente cuatro dígitos.",
+        "codeRange": "Ingrese un código dentro del rango {{range}}."
       },
       "createSubmit": "Crear cuenta"
     },
@@ -163,6 +172,8 @@
       "description": "Esto elimina \"{{name}}\" del catálogo de cuentas."
     },
     "errors": {
+      "lockedByTransactions": "Bloqueada porque esta cuenta tiene transacciones.",
+      "usageUnknown": "El historial de transacciones no está disponible para esta cuenta.",
       "deleteProtected": "Las cuentas del sistema y del catálogo maestro no se pueden eliminar.",
       "deleteHasChildren": "Elimine o reasigne las cuentas hijas antes de eliminar esta cuenta.",
       "deleteInUse": "Esta cuenta se usa en asientos del diario y no se puede eliminar."

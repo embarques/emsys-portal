@@ -65,6 +65,7 @@ import { normalizeApiError } from "@/lib/api/axios";
 import { areFormValuesEquivalent } from "@/lib/forms/are-form-values-equivalent";
 import { useBranchPicker } from "@/lib/branches/hooks/use-branches";
 import { useTranslation } from "@/lib/i18n";
+import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { formatFormMutationError } from "@/lib/errors";
 import {
   buildTableSelectionResetKey,
@@ -115,6 +116,10 @@ function accountValues(account: ChartAccount): ChartAccountValues {
 export function ChartOfAccountsWorkspace() {
   const { t } = useTranslation();
   const feedback = useFeedback();
+  const { hasPermission } = useAuth();
+  const canCreateAccount = hasPermission("canCreateChartAccount", "chart_account");
+  const canUpdateAccount = hasPermission("canUpdateChartAccount", "chart_account");
+  const canRemoveAccount = hasPermission("canDeleteChartAccount", "chart_account");
   const isMobileViewport = useIsMobileViewport();
   const { page, setPage, pageSize, pageLimit, changePageSize, rememberTotal } = useTablePageSize();
   const { sort, onSortChange } = useTableSort(DEFAULT_CHART_ACCOUNT_LIST_PARAMS.sort, () => setPage(1));
@@ -220,8 +225,8 @@ export function ChartOfAccountsWorkspace() {
   const selectedDeleteAllowed = selectedAccount
     ? canDeleteChartAccount(selectedAccount, hierarchyAccounts).allowed
     : false;
-  const deleteDisabled = selectedIds.length !== 1 || !selectedDeleteAllowed;
-  const editDisabled = selectedIds.length !== 1 || !selectedEditAllowed;
+  const deleteDisabled = !canRemoveAccount || selectedIds.length !== 1 || !selectedDeleteAllowed;
+  const editDisabled = !canUpdateAccount || selectedIds.length !== 1 || !selectedEditAllowed;
 
   const columns: DataTableColumn<ChartAccount>[] = useMemo(
     () => [
@@ -245,7 +250,16 @@ export function ChartOfAccountsWorkspace() {
         id: "displayName",
         label: t("accounting.chartOfAccounts.columns.displayName"),
         cellClassName: "font-medium",
-        renderCell: (account) => account.displayName,
+        renderCell: (account) => (
+          <>
+            {account.displayName}
+            {!account.systemAccount && account.hasTransactions && (
+              <p className="text-xs font-normal text-muted-foreground">
+                {t("accounting.chartOfAccounts.errors.lockedByTransactions")}
+              </p>
+            )}
+          </>
+        ),
       },
       {
         id: "branch",
@@ -311,6 +325,7 @@ export function ChartOfAccountsWorkspace() {
   );
 
   function save(values: ChartAccountValues) {
+    if (editing ? !canUpdateAccount : !canCreateAccount) return;
     setFormError(null);
     if (editing && areFormValuesEquivalent(values, accountValues(editing))) {
       setDialogOpen(false);
@@ -333,10 +348,20 @@ export function ChartOfAccountsWorkspace() {
             : t("accounting.chartOfAccounts.toasts.created"),
         );
       })
-      .catch((error) => setFormError(formatFormMutationError(error, t)));
+      .catch((error) => {
+        const key = editing && chartAccountDeleteErrorKey(normalizeApiError(error).message);
+        if (key === "accounting.chartOfAccounts.errors.deleteInUse") {
+          setFormError(t("accounting.chartOfAccounts.errors.lockedByTransactions"));
+          void hierarchyQuery.refetch();
+          if (showList) void accountsQuery.refetch();
+          return;
+        }
+        setFormError(formatFormMutationError(error, t));
+      });
   }
 
   function openCreateDialog() {
+    if (!canCreateAccount) return;
     setEditing(null);
     setCreateInitialValues(EMPTY_ACCOUNT);
     setFormError(null);
@@ -344,6 +369,7 @@ export function ChartOfAccountsWorkspace() {
   }
 
   function openCreateFromParent(parent: ChartAccount) {
+    if (!canCreateAccount) return;
     const values = chartAccountValuesFromParent(parent, hierarchyAccounts);
     if (!values) return;
     setEditing(null);
@@ -353,7 +379,7 @@ export function ChartOfAccountsWorkspace() {
   }
 
   function openEditDialog(account: ChartAccount) {
-    if (!canEditChartAccount(account)) return;
+    if (!canUpdateAccount || !canEditChartAccount(account)) return;
     setEditing(account);
     setCreateInitialValues(EMPTY_ACCOUNT);
     setFormError(null);
@@ -361,13 +387,18 @@ export function ChartOfAccountsWorkspace() {
   }
 
   function requestDelete(account: ChartAccount) {
+    if (!canRemoveAccount) return;
     const gate = canDeleteChartAccount(account, hierarchyAccounts);
     if (!gate.allowed) {
       feedback.notifyError(
         t(
-          gate.reason === "hasChildren"
-            ? "accounting.chartOfAccounts.errors.deleteHasChildren"
-            : "accounting.chartOfAccounts.errors.deleteProtected",
+          gate.reason === "inUse"
+            ? "accounting.chartOfAccounts.errors.deleteInUse"
+            : gate.reason === "hasChildren"
+              ? "accounting.chartOfAccounts.errors.deleteHasChildren"
+              : gate.reason === "usageUnknown"
+                ? "accounting.chartOfAccounts.errors.usageUnknown"
+                : "accounting.chartOfAccounts.errors.deleteProtected",
         ),
       );
       return;
@@ -396,13 +427,12 @@ export function ChartOfAccountsWorkspace() {
             <p className="mt-2 text-sm text-muted-foreground">{treeSummary}</p>
           </div>
 
-          <Button
-            className="h-12 w-full rounded-xl text-base"
-            onClick={openCreateDialog}
-          >
-            <Plus className="size-5" />
-            {t("accounting.chartOfAccounts.addAccount")}
-          </Button>
+          {canCreateAccount && (
+            <Button className="h-12 w-full rounded-xl text-base" onClick={openCreateDialog}>
+              <Plus className="size-5" />
+              {t("accounting.chartOfAccounts.addAccount")}
+            </Button>
+          )}
 
           <TableSearchInput
             value={query}
@@ -422,9 +452,9 @@ export function ChartOfAccountsWorkspace() {
               accounts={hierarchyAccounts}
               query={query}
               isLoading={hierarchyQuery.isLoading}
-              onAddChild={openCreateFromParent}
-              onEdit={openEditDialog}
-              onDelete={requestDelete}
+              onAddChild={canCreateAccount ? openCreateFromParent : undefined}
+              onEdit={canUpdateAccount ? openEditDialog : undefined}
+              onDelete={canRemoveAccount ? requestDelete : undefined}
             />
           )}
         </div>
@@ -435,10 +465,12 @@ export function ChartOfAccountsWorkspace() {
           title={t("accounting.chartOfAccounts.title")}
           description={t("accounting.chartOfAccounts.description")}
           actions={
-            <Button onClick={openCreateDialog}>
-              <Plus className="h-4 w-4" />
-              {t("accounting.chartOfAccounts.addAccount")}
-            </Button>
+            canCreateAccount && (
+              <Button onClick={openCreateDialog}>
+                <Plus className="h-4 w-4" />
+                {t("accounting.chartOfAccounts.addAccount")}
+              </Button>
+            )
           }
         />
 
@@ -571,9 +603,9 @@ export function ChartOfAccountsWorkspace() {
                   accounts={hierarchyAccounts}
                   query={query}
                   isLoading={hierarchyQuery.isLoading}
-                  onAddChild={openCreateFromParent}
-                  onEdit={openEditDialog}
-                  onDelete={requestDelete}
+                  onAddChild={canCreateAccount ? openCreateFromParent : undefined}
+                  onEdit={canUpdateAccount ? openEditDialog : undefined}
+                  onDelete={canRemoveAccount ? requestDelete : undefined}
                 />
               )}
               {!hierarchyQuery.isLoading && !hierarchyQuery.isError ? (
@@ -620,10 +652,8 @@ export function ChartOfAccountsWorkspace() {
             }
             initialValues={editing ? accountValues(editing) : createInitialValues}
             branches={branchesQuery.data?.items ?? []}
-            accounts={hierarchyAccounts.filter(
-              (account) => account.id !== editing?.id,
-            )}
-            isEditing={Boolean(editing)}
+            accounts={hierarchyAccounts}
+            accountId={editing?.id}
             isSubmitting={
               createMutation.isPending || updateMutation.isPending
             }
@@ -657,7 +687,7 @@ export function ChartOfAccountsWorkspace() {
               variant="destructive"
               disabled={deleteMutation.isPending}
               onClick={() => {
-                if (!deleteTarget) return;
+                if (!deleteTarget || !canRemoveAccount) return;
                 deleteMutation
                   .mutateAsync(deleteTarget.id)
                   .then(() => {
@@ -671,6 +701,11 @@ export function ChartOfAccountsWorkspace() {
                     const message = normalizeApiError(error).message;
                     const key = chartAccountDeleteErrorKey(message);
                     feedback.notifyError(key ? t(key) : message);
+                    if (key === "accounting.chartOfAccounts.errors.deleteInUse") {
+                      setDeleteTarget(null);
+                      void hierarchyQuery.refetch();
+                      if (showList) void accountsQuery.refetch();
+                    }
                   });
               }}
             >

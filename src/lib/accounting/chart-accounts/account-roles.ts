@@ -146,15 +146,16 @@ export function canAddChartAccountChild(
     return account.customizationPolicy === "PERMITTED";
   }
 
-  if (isChartAccountGroup(account)) return true;
+  if (isChartAccountGroup(account)) return false;
   if (isBankAccount(account)) return true;
   if (accounts.length && isCashAccount(account, accounts)) return true;
 
-  return false;
+  return !account.systemAccount && ["EXPENSE", "REVENUE", "CONTRA-REVENUE"].includes(account.type);
 }
 
-export function inferChartAccountTypeFromParent(parent: ChartAccountNode): ChartAccountType {
+export function inferChartAccountTypeFromParent(parent: Pick<ChartAccountNode, "type" | "codeRange" | "classification">): ChartAccountType {
   if (parent.type === "BANK" || parent.codeRange === "1100-1199") return "BANK";
+  if (parent.codeRange === "1300-1399") return "LOAN";
   if (parent.type === "LOAN") return "LOAN";
   if (parent.type === "EXPENSE" || parent.type === "REVENUE" || parent.type === "CONTRA-REVENUE") {
     return parent.type;

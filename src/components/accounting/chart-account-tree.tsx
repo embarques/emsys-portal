@@ -38,9 +38,9 @@ type Props = {
   accounts: readonly ChartAccount[];
   query?: string;
   isLoading?: boolean;
-  onAddChild: (account: ChartAccount) => void;
-  onEdit: (account: ChartAccount) => void;
-  onDelete: (account: ChartAccount) => void;
+  onAddChild?: (account: ChartAccount) => void;
+  onEdit?: (account: ChartAccount) => void;
+  onDelete?: (account: ChartAccount) => void;
 };
 
 export function ChartAccountTree({
@@ -167,6 +167,11 @@ export function ChartAccountTree({
                     </TableTagText>
                   ) : null}
                 </div>
+                {!account.systemAccount && account.hasTransactions && (
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {t("accounting.chartOfAccounts.errors.lockedByTransactions")}
+                  </p>
+                )}
                 {account.codeRange || account.code ? (
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {account.codeRange || account.code}
@@ -176,7 +181,7 @@ export function ChartAccountTree({
             </div>
 
             <div className="ml-auto flex shrink-0 items-center gap-1.5">
-              {canAdd ? (
+              {canAdd && onAddChild ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -188,7 +193,7 @@ export function ChartAccountTree({
                   {t("accounting.chartOfAccounts.addChild")}
                 </Button>
               ) : null}
-              {canEdit ? (
+              {canEdit && onEdit ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -200,7 +205,7 @@ export function ChartAccountTree({
                   {t("common.actions.edit")}
                 </Button>
               ) : null}
-              {canDelete ? (
+              {canDelete && onDelete ? (
                 <Button
                   type="button"
                   variant="outline"

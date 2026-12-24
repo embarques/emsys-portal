@@ -35,7 +35,7 @@ test("renders the live paginated chart of accounts directory", async ({
   await expect(
     main.getByRole("heading", { name: "Chart of Accounts" }),
   ).toBeVisible();
-  await expect(main.getByText("Accounts", { exact: true })).toBeVisible();
+  await main.getByRole("radio", { name: "List", exact: true }).click();
   await expect(main.getByText("Loading accounts…")).toHaveCount(0, {
     timeout: 30_000,
   });
@@ -55,13 +55,16 @@ test("creates and deletes an account through the authenticated API", async ({
   const main = workspaceMain(page);
   const accountName = `Playwright Account ${Date.now()}`;
 
-  await main.getByRole("button", { name: "Add account" }).click();
+  await main.getByRole("button", { name: "New account" }).click();
 
   const dialog = page.getByRole("dialog", { name: "Create account" });
-  await dialog.getByLabel("Account name", { exact: true }).fill(accountName);
-  await dialog
-    .getByLabel("Account type", { exact: true })
-    .selectOption("REVENUE");
+  await expect(dialog.locator("#account-name")).toHaveCount(0);
+  await dialog.locator("#account-type").click();
+  await page.getByRole("option", { name: "Revenue", exact: true }).click();
+  await expect(dialog.locator('label[for="account-name"]')).toContainText("*");
+  await expect(dialog.locator('label[for="account-code"]')).not.toContainText("*");
+  await expect(dialog.locator('label[for="account-branch"]')).not.toContainText("*");
+  await dialog.locator("#account-name").fill(accountName);
   await dialog
     .getByLabel("Description", { exact: true })
     .fill("Created by Playwright integration testing");
@@ -79,9 +82,9 @@ test("creates and deletes an account through the authenticated API", async ({
   await expect(page.getByText("Account created.")).toBeVisible();
 
   await main.getByPlaceholder("Search accounts").fill(accountName);
-  const row = main.locator("tr").filter({ hasText: accountName });
+  const row = main.getByRole("treeitem").filter({ hasText: accountName });
   await expect(row).toBeVisible({ timeout: 15_000 });
-  await row.getByRole("button", { name: "Delete account" }).click();
+  await row.getByRole("button", { name: "Delete", exact: true }).click();
 
   const deleteResponse = waitForApiResponse(
     page,
@@ -108,4 +111,18 @@ test("opens the route in a workspace tab", async ({ page }) => {
       .locator("[data-tab-id]")
       .filter({ hasText: "Chart of Accounts" }),
   ).toBeVisible();
+});
+
+test("reveals loan requirements only after choosing the loan flow", async ({ page }) => {
+  await skipIfChartAccountsApiUnavailable(page);
+  await workspaceMain(page).getByRole("button", { name: "New account" }).click();
+  const dialog = page.getByRole("dialog", { name: "Create account" });
+  await expect(dialog.locator("#account-branch")).toHaveCount(0);
+  await expect(dialog.locator("#account-code")).toHaveCount(0);
+  await dialog.locator("#account-type").click();
+  await page.getByRole("option", { name: "Loan", exact: true }).click();
+  await expect(dialog.locator('label[for="account-branch"]')).toContainText("*");
+  await expect(dialog.locator('label[for="account-code"]')).toContainText("*");
+  await expect(dialog.locator("#account-code")).toHaveAttribute("placeholder", "1300-1399");
+  await expect(dialog.locator("#parent-account")).toHaveCount(0);
 });

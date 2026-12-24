@@ -4,6 +4,7 @@ import type { ChartAccount, ChartAccountType } from "@/lib/accounting/chart-acco
 export type MasterChartParent = Pick<
   ChartAccount,
   | "id"
+  | "type"
   | "name"
   | "displayName"
   | "templateLayer"

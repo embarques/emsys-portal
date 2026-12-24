@@ -1,6 +1,6 @@
 import type { ChartAccount } from "@/lib/accounting/chart-accounts/types";
 
-export type ChartAccountDeleteBlockReason = "system" | "hasChildren";
+export type ChartAccountDeleteBlockReason = "system" | "hasChildren" | "inUse" | "usageUnknown";
 
 /** True when another loaded account lists this id as its parent. */
 export function chartAccountHasChildren(
@@ -10,15 +10,24 @@ export function chartAccountHasChildren(
   return accounts.some((account) => account.parentAccount?.id === accountId);
 }
 
-export function canEditChartAccount(account: Pick<ChartAccount, "systemAccount">): boolean {
-  return !account.systemAccount;
+type AccountWithUsage = Pick<ChartAccount, "systemAccount" | "nonPosting" | "hasTransactions">;
+
+function accountMutationBlockReason(account: AccountWithUsage): ChartAccountDeleteBlockReason | undefined {
+  if (account.systemAccount || account.nonPosting) return "system";
+  if (account.hasTransactions === true) return "inUse";
+  if (account.hasTransactions !== false) return "usageUnknown";
+}
+
+export function canEditChartAccount(account: AccountWithUsage): boolean {
+  return accountMutationBlockReason(account) === undefined;
 }
 
 export function canDeleteChartAccount(
-  account: Pick<ChartAccount, "id" | "systemAccount">,
+  account: AccountWithUsage & Pick<ChartAccount, "id">,
   accounts: readonly Pick<ChartAccount, "parentAccount">[],
 ): { allowed: boolean; reason?: ChartAccountDeleteBlockReason } {
-  if (account.systemAccount) return { allowed: false, reason: "system" };
+  const reason = accountMutationBlockReason(account);
+  if (reason) return { allowed: false, reason };
   if (chartAccountHasChildren(account.id, accounts)) {
     return { allowed: false, reason: "hasChildren" };
   }
