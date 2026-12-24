@@ -595,7 +595,10 @@ export function AddTransactionWizard(props: Props) {
                         !assignmentReady &&
                         targetIndex > stepIndex
                       ) {
-                        document.getElementById(formId)?.requestSubmit();
+                        const form = document.getElementById(formId);
+                        if (form instanceof HTMLFormElement) {
+                          form.requestSubmit();
+                        }
                         return;
                       }
                       setActiveStep(steps[targetIndex]);
