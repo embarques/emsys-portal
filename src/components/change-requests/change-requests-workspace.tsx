@@ -429,15 +429,15 @@ function Workspace({
               </div>
             ) : (
               <div className="space-y-2"><Label htmlFor="change-text">{text(field)}</Label>
-                <Input id="change-text" name="text" autoComplete="off" {...form.register("text")} disabled={submit.isPending} />
+                <Input id="change-text" autoComplete="off" {...form.register("text")} disabled={submit.isPending} />
               </div>
             )}
             {resource === "journal" ? <div className="space-y-2"><Label htmlFor="change-amount">{text("amount")}</Label>
-              <Input id="change-amount" name="amount" inputMode="decimal" autoComplete="off" {...form.register("amount")} disabled={submit.isPending} />
+              <Input id="change-amount" inputMode="decimal" autoComplete="off" {...form.register("amount")} disabled={submit.isPending} />
             </div> : null}
           </> : null}
           <div className="space-y-2"><Label htmlFor="change-reason">{text("reason")}</Label>
-            <textarea id="change-reason" name="reason" className="min-h-24 w-full rounded-md border bg-background p-3" {...form.register("reason")} disabled={submit.isPending} />
+            <textarea id="change-reason" className="min-h-24 w-full rounded-md border bg-background p-3" {...form.register("reason")} disabled={submit.isPending} />
           </div>
           {Object.keys(form.formState.errors).length ? <p role="alert">{text("invalid")}</p> : null}
           {!canSubmit ? <p role="status">{text("notAllowed")}</p> : null}
@@ -561,7 +561,7 @@ function Workspace({
                 <Label htmlFor="review-reason">{text("reviewReason")}</Label>
                 <textarea
                   id="review-reason"
-                  name="reviewReason"
+                  
                   className="min-h-24 w-full rounded-md border bg-background p-3"
                   {...reviewForm.register("reason")}
                   disabled={review.isPending}
