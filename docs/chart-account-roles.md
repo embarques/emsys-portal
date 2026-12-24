@@ -32,10 +32,13 @@ Cash and bank pickers in Daily Income consume the same helpers via
 
 ## Create flow
 
-- Blank **New account** uses Classification → Subtype → Parent for balance-sheet
-  types (master layer-3 parents).
-- Tree **Add Child** prefills parent (and type) from the selected group or
-  cash/bank umbrella (`create-from-parent.ts`).
+- **New account** starts with the bucket type. Asset and liability buckets show
+  matching permitted folders. Cash and bank buckets use their posting umbrellas.
+  Loans use Notes Receivable and require a branch.
+- Tree **Add child** fills in the parent and type from the selected row
+  (`create-from-parent.ts`).
+- A bucket with a journal transaction is read-only. Deleting an unused company
+  bucket also requires it to have no children.
 
 ## Future API (optional)
 

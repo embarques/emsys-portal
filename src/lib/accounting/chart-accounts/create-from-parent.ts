@@ -1,5 +1,7 @@
 import {
   canAddChartAccountChild,
+  findDefaultBankAccount,
+  findDefaultCashAccount,
   inferChartAccountTypeFromParent,
   isBankAccount,
   isCashAccount,
@@ -52,24 +54,19 @@ export function chartAccountValuesFromParent(
 ): ChartAccountValues | null {
   if (!canAddChartAccountChild(parent, accounts)) return null;
 
-  const parentName = parent.displayName || parent.name;
   const type = inferChartAccountTypeFromParent(parent);
-
-  // Nesting under a bank ledger uses that ledger as parent; master Bank Accounts
-  // group still uses the layer-3 parent id for code allocation.
-  let parentAccountId = parent.id;
-  let parentAccountName = parentName;
-
-  if (parent.templateLayer === 3 && parent.codeRange === BANK_MASTER_CODE_RANGE) {
-    parentAccountId = parent.id;
-    parentAccountName = parentName;
-  }
+  const target = parent.templateLayer === 3 && parent.codeRange === BANK_MASTER_CODE_RANGE
+    ? findDefaultBankAccount(accounts)
+    : parent.templateLayer === 3 && parent.codeRange === "1000-1099"
+      ? findDefaultCashAccount(accounts)
+      : parent;
+  if (!target) return null;
 
   return {
     displayName: "",
     type,
     description: "",
-    parentAccountId,
-    parentAccountName,
+    parentAccountId: target.id,
+    parentAccountName: target.displayName || target.name,
   };
 }

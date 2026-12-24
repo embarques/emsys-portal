@@ -2,9 +2,12 @@ import { z } from "zod";
 
 type TranslateFn = (key: string, params?: Record<string, string | number>) => string;
 
-export function createChartAccountSchema(t: TranslateFn) {
+export function createChartAccountSchema(
+  t: TranslateFn,
+  { codeRange, requireCode }: { codeRange?: string; requireCode?: boolean } = {},
+) {
   return z.object({
- code:z.string().regex(/^$|^\d{4}$/).optional(),
+    code: z.string().trim().regex(/^$|^\d{4}$/, t("accounting.chartOfAccounts.form.validation.codeFormat")).optional(),
     displayName: z
       .string()
       .trim()
@@ -16,6 +19,32 @@ export function createChartAccountSchema(t: TranslateFn) {
     branchCode: z.string().optional(),
     parentAccountId: z.number().optional(),
     parentAccountName: z.string().optional(),
+  }).superRefine((values, context) => {
+    if (values.type === "LOAN" && !values.branchId) {
+      context.addIssue({
+        code: "custom",
+        path: ["branchId"],
+        message: t("accounting.chartOfAccounts.form.validation.branchRequired"),
+      });
+    }
+    if (!values.code && requireCode) {
+      context.addIssue({
+        code: "custom",
+        path: ["code"],
+        message: t("accounting.chartOfAccounts.form.validation.codeRequired"),
+      });
+    }
+    if (values.code && codeRange) {
+      const [min, max] = codeRange.split("-").map(Number);
+      const code = Number(values.code);
+      if (code < min || code > max) {
+        context.addIssue({
+          code: "custom",
+          path: ["code"],
+          message: t("accounting.chartOfAccounts.form.validation.codeRange", { range: codeRange }),
+        });
+      }
+    }
   });
 }
 

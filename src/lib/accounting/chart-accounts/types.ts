@@ -23,6 +23,7 @@ export type ChartAccount = ApiTableRecord & {
   branch?: ChartAccountRef;
   parentAccount?: ChartAccountRef;
   systemAccount: boolean;
+  hasTransactions?: boolean;
   branchAccount: boolean;
   default: boolean;
   createdAt?: string;
