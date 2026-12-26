@@ -961,8 +961,7 @@ export function InvoiceFormWizard({
       total: layout.steps.length,
     });
     const phoneActionClassName = "h-auto min-h-12 min-w-0 whitespace-normal rounded-xl px-3 py-2 text-sm";
-    const phoneBackLabel =
-      step > 1 ? t("invoices.wizard.actions.back") : t("common.actions.cancel");
+    const phoneBackLabel = t("invoices.wizard.actions.back");
     const phonePrimary =
       step < previewStep ? (
         <Button data-wizard-primary type="button" className={phoneActionClassName} onClick={handleNext} disabled={paymentSubmitting}>
@@ -993,17 +992,17 @@ export function InvoiceFormWizard({
           {isSubmitting || preparingSave || documentsBusy ? t("common.actions.saving") : submitLabel}
         </Button>
       );
-    const phoneBackControl = (
+    const phoneBackControl = step > 1 ? (
       <Button
         type="button"
-        variant={step > 1 ? "outline" : "ghost"}
+        variant="outline"
         className={phoneActionClassName}
-        onClick={step > 1 ? handleBack : discardDraft}
+        onClick={handleBack}
       >
-        {step > 1 ? <ArrowLeft className="size-4" /> : null}
+        <ArrowLeft className="size-4" />
         {phoneBackLabel}
       </Button>
-    );
+    ) : null;
 
     return (
       <div
@@ -1048,16 +1047,14 @@ export function InvoiceFormWizard({
                   />
                 </Button>
               ) : null}
-              {step > 1 ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="h-auto min-h-11 px-2 text-muted-foreground"
-                  onClick={discardDraft}
-                >
-                  {t("common.actions.cancel")}
-                </Button>
-              ) : null}
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-auto min-h-11 px-2 text-muted-foreground"
+                onClick={discardDraft}
+              >
+                {t("common.actions.cancel")}
+              </Button>
             </div>
           </div>
           {batchPinEnabled && pinnedStepLabel ? (
@@ -1114,9 +1111,9 @@ export function InvoiceFormWizard({
 
         <div
           data-print-hide
-          className="grid shrink-0 grid-cols-[minmax(5.5rem,1fr)_minmax(0,2fr)] gap-2 border-t border-border bg-card px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+          className={cn("grid shrink-0 gap-2 border-t border-border bg-card px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]", step > 1 ? "grid-cols-[minmax(5.5rem,1fr)_minmax(0,2fr)]" : "grid-cols-1")}
         >
-          {footerNotice ? <div className="col-span-2">{footerNotice}</div> : null}
+          {footerNotice ? <div className="col-span-full">{footerNotice}</div> : null}
           {phoneBackControl}
           {phonePrimary}
         </div>

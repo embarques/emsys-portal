@@ -1,3 +1,4 @@
+import { MobileInvoiceFormPage } from "@/components/invoices/mobile-invoice-form-page";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -8,23 +9,30 @@ import { createEmptyInvoiceForm, type InvoiceFormValues } from "@/lib/invoices/t
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
+function DesktopSurface({ children }: { children: React.ReactNode; title: string }) {
+  return <div className="flex h-dvh min-h-0 flex-col">{children}</div>;
+}
+
 function InvoiceWizardStepFixture() {
   const step = Number(document.documentElement.dataset.step ?? 1) as 1 | 2 | 3;
   const assigned = document.documentElement.dataset.assigned === "true";
   const [receiverId, setReceiverId] = useState("");
+  const [closed, setClosed] = useState(false);
+  const Surface = document.documentElement.dataset.mobilePage === "true" ? MobileInvoiceFormPage : DesktopSurface;
+  if (closed) return <p role="status">Invoice directory</p>;
   if (document.documentElement.dataset.fullWizard === "true") {
     return (
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
-          <div className="flex h-dvh min-h-0 flex-col">
+          <Surface title="Invoice form">
             <InvoiceFormWizard
               initialValues={{ ...createEmptyInvoiceForm(), containerId: "7" }}
               initialWizardStep={step}
               submitLabel="Save"
               onSubmit={async () => ({ error: null })}
-              onCancel={() => {}}
+              onCancel={() => setClosed(true)}
             />
-          </div>
+          </Surface>
         </TooltipProvider>
       </QueryClientProvider>
     );
