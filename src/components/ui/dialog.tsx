@@ -7,7 +7,7 @@ import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/lib/i18n";
-import { useWorkspaceTabPortalContainer } from "@/lib/layout/workspace-tab-scope";
+import { useWorkspaceTabPortalContainer, useWorkspaceTabScope } from "@/lib/layout/workspace-tab-scope";
 
 function Dialog({
   modal = true,
@@ -103,10 +103,16 @@ const DialogContent = React.forwardRef<
   ...props
 }, ref) => {
   const { t } = useTranslation();
+  const scope = useWorkspaceTabScope();
   const portalContainer = useWorkspaceTabPortalContainer();
   const tabScoped = portalContainer != null;
   const centeredInBody = centerInWorkspace && tabScoped;
   useWorkspaceBodyViewport(portalContainer, centeredInBody);
+
+  // Tabs keep their React state while hidden. Unmount the physical modal so
+  // its focus, pointer and scroll locks cannot block the active workspace.
+  // The Root keeps its open state, so returning to this tab restores the dialog.
+  if (scope && !scope.isActive) return null;
 
   function isShellChromeInteraction(target: EventTarget | null) {
     if (!(target instanceof Element) || !portalContainer) return false;

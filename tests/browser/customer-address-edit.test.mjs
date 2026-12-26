@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { before, after, test } from "node:test";
-import { chromium } from "@playwright/test";
+import { chromium, webkit } from "@playwright/test";
 import webpackPackage from "next/dist/compiled/webpack/webpack.js";
 import postcss from "postcss";
 import tailwind from "@tailwindcss/postcss";
@@ -13,7 +13,6 @@ before(async () => {
   directory = await mkdtemp(path.join(tmpdir(), "emsys-address-edit-"));
   const state = path.resolve("tests/browser/fixtures/customer-address-edit-state.ts");
   const i18n = path.resolve("tests/browser/fixtures/customer-address-edit-i18n.ts");
-  const maps = path.resolve("tests/browser/fixtures/appointment-hooks.ts");
   const autocomplete = path.resolve("tests/browser/fixtures/address-autocomplete.ts");
   const compiler = webpackPackage.webpack({
     mode: "development", devtool: false,
@@ -23,7 +22,7 @@ before(async () => {
     resolve: { extensions: [".tsx", ".ts", ".js"], alias: {
       "@/lib/auth/hooks/use-auth$": state,
       "@/lib/customers/hooks/use-customers$": state,
-      "@/lib/company/hooks/use-current-company$": maps,
+      "@/lib/company/hooks/use-current-company$": state,
       "@/hooks/use-address-autocomplete$": autocomplete,
       "@/components/app-shell/feedback-provider$": state,
       "@/lib/layout/hooks/use-workspace-tabs$": path.resolve("tests/browser/fixtures/journal-workspace-tabs.ts"),
@@ -37,12 +36,12 @@ before(async () => {
   script = await readFile(path.join(directory, "fixture.js"), "utf8");
   const cssPath = path.resolve("src/app/globals.css");
   css = (await postcss([tailwind()]).process(await readFile(cssPath, "utf8"), { from: cssPath })).css;
-  browser = await chromium.launch();
+  browser = await (process.env.PLAYWRIGHT_BROWSER === "webkit" ? webkit : chromium).launch();
 });
 after(async () => { await browser?.close(); if (directory) await rm(directory, { recursive: true, force: true }); });
 
 async function fixture(options = {}) {
-  const page = await browser.newPage({ viewport: { width: options.width ?? 1280, height: 800 } });
+  const page = await browser.newPage({ viewport: { width: options.width ?? 1280, height: options.height ?? 800 }, hasTouch: Boolean(options.touch) });
   await page.setContent('<html><body><div id="root"></div></body></html>');
   await page.evaluate(options => {
     window.customerAddressFixture = { denied: false, verified: false, receiver: false, empty: false, locale: "en", rowClicks: 0, rowDoubleClicks: 0, ...options };
@@ -50,7 +49,9 @@ async function fixture(options = {}) {
   }, options);
   await page.addStyleTag({ content: css });
   await page.addScriptTag({ content: script });
-  await page.locator("td").waitFor();
+  if (options.hiddenDialog) { await page.getByRole("button", { name: "Open customer editor", exact: true }).click(); }
+  if (options.fullForm) await page.locator("button[type=submit]").waitFor();
+  else await page.locator("td").waitFor();
   return page;
 }
 const trigger = page => page.getByRole("button", { name: "Edit unverified address: Primary for Fixture Client", exact: true });
@@ -179,5 +180,45 @@ test("Spanish shortcut opens the address dialog on mobile", async () => {
     await dialog.waitFor();
     assert.equal(await dialog.locator("#edit-customer-address-address1").inputValue(), "2 Primary Street");
     assert.equal(await page.locator("main").evaluate(node => node.scrollWidth > node.clientWidth), false);
+  } finally { await page.close(); }
+});
+
+for (const width of [390, 900]) {
+  test(`customer editor stays scrollable and cancellable after blocked Save at ${width}px`, async () => {
+    const page = await fixture({ fullForm: true, touch: true, width, height: 900 });
+    try {
+      const body = page.locator("[data-form-body]");
+      const save = page.getByRole("button", { name: "Save changes", exact: true });
+      await save.tap();
+      assert.equal(await page.evaluate(() => window.customerAddressFixture.submissions ?? 0), 0);
+      await page.locator("#address-0-address1").waitFor();
+      const before = await body.evaluate(node => node.scrollTop);
+      await body.hover({ position: { x: 12, y: 100 } });
+      await page.mouse.wheel(0, before > 0 ? -200 : 200);
+      await page.waitForFunction(previous => document.querySelector('[data-form-body]').scrollTop !== previous, before);
+      await page.getByRole("button", { name: "Cancel", exact: true }).tap();
+      assert.equal(await page.evaluate(() => window.customerAddressFixture.cancelled), true);
+      assert.notEqual(await page.locator("body").evaluate(node => getComputedStyle(node).pointerEvents), "none");
+    } finally { await page.close(); }
+  });
+}
+
+test("hidden origin dialog releases input and scrolling locks when customer editor opens", async () => {
+  const page = await fixture({ fullForm: true, hiddenDialog: true, touch: true, width: 900, height: 900 });
+  try {
+    await page.getByRole("button", { name: "Save changes", exact: true }).tap({ timeout: 2000 });
+    assert.equal(await page.evaluate(() => window.customerAddressFixture.submissions ?? 0), 0);
+    const body = page.locator("[data-form-body]");
+    const previous = await body.evaluate(node => node.scrollTop);
+    await body.hover({ position: { x: 12, y: 100 } });
+    await page.mouse.wheel(0, previous > 0 ? -200 : 200);
+    await page.waitForFunction(before => document.querySelector('[data-form-body]').scrollTop !== before, previous);
+    await page.getByRole("button", { name: "Cancel", exact: true }).tap({ timeout: 2000 });
+    assert.equal(await page.evaluate(() => window.customerAddressFixture.cancelled), true);
+    assert.notEqual(await page.locator("body").evaluate(node => getComputedStyle(node).pointerEvents), "none");
+    await page.getByRole("button", { name: "Return to origin", exact: true }).tap();
+    await page.getByRole("dialog", { name: "Origin dialog", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Open customer editor", exact: true }).tap();
+    await page.getByRole("button", { name: "Cancel", exact: true }).tap();
   } finally { await page.close(); }
 });
