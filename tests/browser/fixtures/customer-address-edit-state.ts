@@ -5,6 +5,10 @@ declare global {
   interface Window {
     customerAddressFixture: {
       denied: boolean;
+      fullForm?: boolean;
+      hiddenDialog?: boolean;
+      cancelled?: boolean;
+      submissions?: number;
       verified: boolean;
       receiver: boolean;
       empty: boolean;
@@ -37,5 +41,5 @@ export function useCustomer() { return { data: customer(), isLoading: false, isF
 export function useUpdateCustomer() {
   return { mutateAsync: async () => customer(), isPending: false };
 }
-export function useIsGoogleMapsConfigured() { return false; }
+export function useIsGoogleMapsConfigured() { return Boolean(window.customerAddressFixture.fullForm); }
 export function useFeedback() { return { notifySuccess: () => {}, notifyError: () => {} }; }
