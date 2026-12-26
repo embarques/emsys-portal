@@ -24,6 +24,7 @@ import {
   Wallet,
 } from "lucide-react";
 
+import { MobileInvoiceFormPage } from "@/components/invoices/mobile-invoice-form-page";
 import { InvoiceCreateWizard, InvoiceEditWizard } from "@/components/invoices/invoice-form-workspace";
 import {
   InvoiceQuickEditDialog,
@@ -86,12 +87,7 @@ import {
   CompactActionDialogFooter,
   CompactActionDialogHeader,
 } from "@/components/forms/compact-action-dialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { normalizeApiError } from "@/lib/api/axios";
 import { reportBulkSettled } from "@/lib/api/report-bulk-settled";
 import { formatAuditDateTime } from "@/lib/audit/display";
@@ -163,9 +159,6 @@ import { useAuth } from "@/lib/auth/hooks/use-auth";
 import type { OrderParty } from "@/lib/orders/types";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n";
-
-const invoiceWizardDialogClassName =
-  "left-0 top-0 flex h-[100dvh] max-h-[100dvh] w-[100dvw] max-w-[100dvw] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden overflow-x-hidden rounded-none border-0 p-0 max-sm:[&>button:last-child]:hidden sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[90vh] sm:w-full sm:max-w-6xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:border";
 
 function InvoicePartyAddressCell({ party }: { party: OrderParty | null | undefined }) {
   const { t } = useTranslation();
@@ -1152,6 +1145,35 @@ export function InvoicesWorkspace() {
     t,
   );
 
+  // On phones, creation/editing replaces the directory with a full-screen page.
+  // Only phone entry points set these states. Keep the same page mounted on
+  // rotation so changing viewport width cannot discard the unsaved invoice.
+  // Keep these branches after the workspace hooks so query state survives return.
+  if (addFormOpen) {
+    return (
+      <MobileInvoiceFormPage title={t("invoices.workspace.addInvoice")}>
+        <InvoiceCreateWizard onCancel={() => setAddFormOpen(false)} />
+      </MobileInvoiceFormPage>
+    );
+  }
+  if (editInvoiceId) {
+    return (
+      <MobileInvoiceFormPage title={editingInvoice
+        ? t("invoices.workspace.editInvoiceNamed", { number: formatInvoiceTabLabel(editingInvoice, t("invoices.workspace.untitledTab")) })
+        : t("invoices.workspace.editInvoice")}>
+        <InvoiceEditWizard
+          key={`${editInvoiceId}-${editWizardStep ?? "default"}`}
+          invoiceId={editInvoiceId}
+          initialWizardStep={editWizardStep}
+          onCancel={() => {
+            setEditInvoiceId(null);
+            setEditWizardStep(undefined);
+          }}
+        />
+      </MobileInvoiceFormPage>
+    );
+  }
+
   return (
     <div>
       <div className="[&>div>div>p]:max-md:hidden">
@@ -1559,75 +1581,6 @@ export function InvoicesWorkspace() {
         entryType={invoiceTransactionType}
         initialInvoice={invoiceTransactionInvoice}
       />
-
-      <Dialog
-        open={addFormOpen}
-        onOpenChange={(open) => {
-          if (!open) setAddFormOpen(false);
-        }}
-      >
-        <DialogContent
-          className={invoiceWizardDialogClassName}
-          onOpenAutoFocus={(event) => {
-            // Let the wizard focus the first field without opening SearchableSelect lists
-            // (e.g. pickup reference on Edit sender/receiver → parties step).
-            event.preventDefault();
-          }}
-        >
-          <DialogHeader className="hidden shrink-0 border-b border-border px-5 py-4 sm:block sm:px-6">
-            <DialogTitle>{t("invoices.workspace.addInvoice")}</DialogTitle>
-          </DialogHeader>
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            <InvoiceCreateWizard inDialog onCancel={() => setAddFormOpen(false)} />
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
-        open={editInvoiceId !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setEditInvoiceId(null);
-            setEditWizardStep(undefined);
-          }
-        }}
-      >
-        <DialogContent
-          className={invoiceWizardDialogClassName}
-          onOpenAutoFocus={(event) => {
-            // Let the wizard focus the first field without opening SearchableSelect lists
-            // (e.g. pickup reference on Edit sender/receiver → parties step).
-            event.preventDefault();
-          }}
-        >
-          <DialogHeader className="hidden shrink-0 border-b border-border px-5 py-4 sm:block sm:px-6">
-            <DialogTitle>
-              {editingInvoice
-                ? t("invoices.workspace.editInvoiceNamed", {
-                    number: formatInvoiceTabLabel(
-                      editingInvoice,
-                      t("invoices.workspace.untitledTab"),
-                    ),
-                  })
-                : t("invoices.workspace.editInvoice")}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            {editInvoiceId ? (
-              <InvoiceEditWizard
-                key={`${editInvoiceId}-${editWizardStep ?? "default"}`}
-                inDialog
-                invoiceId={editInvoiceId}
-                initialWizardStep={editWizardStep}
-                onCancel={() => {
-                  setEditInvoiceId(null);
-                  setEditWizardStep(undefined);
-                }}
-              />
-            ) : null}
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={voidResolvePending} onOpenChange={() => {}}>
         <CompactActionDialogContent className="sm:max-w-lg">

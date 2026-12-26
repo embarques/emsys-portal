@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { before, after, test } from "node:test";
-import { chromium } from "@playwright/test";
+import { chromium, webkit } from "@playwright/test";
 import webpackPackage from "next/dist/compiled/webpack/webpack.js";
 import postcss from "postcss";
 import tailwind from "@tailwindcss/postcss";
@@ -54,25 +54,26 @@ before(async () => {
   script = await readFile(path.join(directory, "fixture.js"), "utf8");
   const cssPath = path.resolve("src/app/globals.css");
   css = (await postcss([tailwind()]).process(await readFile(cssPath, "utf8"), { from: cssPath })).css;
-  browser = await chromium.launch();
+  browser = await (process.env.PLAYWRIGHT_BROWSER === "webkit" ? webkit : chromium).launch();
 });
 after(async () => {
   await browser?.close();
   if (directory) await rm(directory, { recursive: true, force: true });
 });
 
-async function fixture({ manualNumber = true, step = 1, assigned = false, fullWizard = false, width = 1280 } = {}) {
+async function fixture({ manualNumber = true, step = 1, assigned = false, fullWizard = false, mobilePage = false, width = 1280 } = {}) {
   const page = await browser.newPage({ viewport: { width, height: 800 } });
   page.on("pageerror", (error) => console.error(error));
   page.setDefaultTimeout(5000);
   await page.setContent('<div id="root"></div>');
-  await page.evaluate(({ step, assigned, fullWizard }) => {
+  await page.evaluate(({ step, assigned, fullWizard, mobilePage }) => {
     Object.assign(document.documentElement.dataset, {
       step: String(step),
       assigned: String(assigned),
       fullWizard: String(fullWizard),
+      mobilePage: String(mobilePage),
     });
-  }, { step, assigned, fullWizard });
+  }, { step, assigned, fullWizard, mobilePage });
   if (!manualNumber) await page.evaluate(() => { window.readOnly = true; });
   await page.addStyleTag({ content: css });
   await page.addScriptTag({ content: script });
@@ -351,5 +352,52 @@ test("typing an employee name and pressing Enter selects it and focuses Next", a
     await page.keyboard.press("Enter");
     await focusedId(page, "wizard-next");
     assert.equal(await page.locator("#pickupEmployeeId").inputValue(), "Ana Warehouse");
+  } finally { await page.close(); }
+});
+
+for (const width of [390, 700, 767]) {
+  test(`mobile invoice page fills the screen and follows the keyboard at ${width}px`, async () => {
+    const page = await fixture({ width, fullWizard: true, mobilePage: true });
+    try {
+      const surface = page.getByTestId("mobile-invoice-page");
+      const initial = await surface.boundingBox();
+      assert.equal(initial.x, 0);
+      assert.equal(initial.y, 0);
+      assert.equal(initial.width, width);
+      assert.equal(initial.height, 800);
+      assert.equal(await page.getByRole("dialog").count(), 0);
+      await page.screenshot({ path: path.join(tmpdir(), `emsys-mobile-invoice-page-${width}.png`) });
+      const cancel = page.getByRole("button", { name: "common.actions.cancel", exact: true });
+      const next = page.getByRole("button", { name: "common.actions.next", exact: true });
+      assert.ok((await cancel.boundingBox()).y < 100, "Cancel belongs to the page header");
+      await page.evaluate(() => {
+        Object.defineProperty(window.visualViewport, "height", { configurable: true, value: 420 });
+        window.visualViewport.dispatchEvent(new Event("resize"));
+      });
+      await page.waitForFunction(() => document.querySelector('[data-testid="mobile-invoice-page"]').getBoundingClientRect().height === 420);
+      const footer = await next.boundingBox();
+      assert.ok(footer.y + footer.height <= 420, "Next must stay above the keyboard");
+      await page.evaluate(() => {
+        Object.defineProperty(window.visualViewport, "offsetTop", { configurable: true, value: 50 });
+        window.visualViewport.dispatchEvent(new Event("scroll"));
+      });
+      await page.waitForFunction(() => document.querySelector('[data-testid="mobile-invoice-page"]').getBoundingClientRect().top === 50);
+    } finally { await page.close(); }
+  });
+}
+
+test("mobile invoice page retains typed values on rotation and returns to the directory on Cancel", async () => {
+  const page = await fixture({ width: 700, fullWizard: true, mobilePage: true });
+  try {
+    await page.getByRole("radio", { name: "invoices.form.autoNumber.modeCustom" }).click();
+    await page.locator("#invoiceNumber").fill("PHONE-DRAFT-42");
+    await page.setViewportSize({ width: 900, height: 500 });
+    assert.equal(await page.locator("#invoiceNumber").inputValue(), "PHONE-DRAFT-42");
+    assert.equal(await page.getByTestId("mobile-invoice-page").count(), 1);
+    await page.setViewportSize({ width: 390, height: 800 });
+    assert.equal(await page.locator("#invoiceNumber").inputValue(), "PHONE-DRAFT-42");
+    await page.getByRole("button", { name: "common.actions.cancel", exact: true }).click();
+    await page.getByRole("status").filter({ hasText: "Invoice directory" }).waitFor();
+    assert.equal(await page.getByTestId("mobile-invoice-page").count(), 0);
   } finally { await page.close(); }
 });
