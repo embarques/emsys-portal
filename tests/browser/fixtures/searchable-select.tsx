@@ -46,10 +46,15 @@ function CustomerFixture() {
   const navigate = useFormEnterNavigation();
   return <QueryClientProvider client={customerQueryClient}>
     <form onKeyDown={navigate} onSubmit={(event) => event.preventDefault()}>
+      <div data-customer-scroll style={{ height: 360, overflowY: "auto" }}>
+      <div style={{ minHeight: 1200 }}>
       <CustomerPartySelect id="sender" partyType="sender" required value={sender?.id ?? ""}
         selectedCustomer={sender} onValueChange={(_id, customer) => setSender(customer)} />
       <CustomerPartySelect id="receiver" partyType="receiver" value="" onValueChange={() => {}} />
       <input id="after-party" />
+      <button type="button" onClick={(event) => { event.currentTarget.textContent = "Responsive"; }}>Outside control</button>
+      </div>
+      </div>
     </form>
   </QueryClientProvider>;
 }

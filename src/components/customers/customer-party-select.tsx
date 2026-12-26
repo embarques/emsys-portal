@@ -202,6 +202,7 @@ export function CustomerPartySelect({
   const queryClient = useQueryClient();
   const listboxId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const anchorRef = useRef<HTMLDivElement>(null);
   const keyboardSelectionRef = useRef(false);
   const skipCloseFocusRef = useRef(false);
   const selectionEditedRef = useRef(false);
@@ -755,10 +756,11 @@ export function CustomerPartySelect({
       <Popover
         open={open}
         onOpenChange={handleOpenChange}
-        modal
+        modal={false}
       >
         <PopoverAnchor asChild>
           <div
+            ref={anchorRef}
             className={cn(
               "flex h-9 w-full min-w-0 max-w-full items-center rounded-md border border-input bg-background px-3 pr-9 text-sm shadow-xs max-md:h-12 max-md:rounded-xl max-md:text-base",
               disabled && "cursor-not-allowed opacity-50",
@@ -835,7 +837,13 @@ export function CustomerPartySelect({
             if (skipCloseFocusRef.current) event.preventDefault();
             skipCloseFocusRef.current = false;
           }}
-          className="w-[var(--radix-popover-trigger-width)] min-w-[320px] p-0"
+          onPointerDownOutside={(event) => {
+            if (anchorRef.current?.contains(event.target as Node)) event.preventDefault();
+          }}
+          onFocusOutside={(event) => {
+            if (anchorRef.current?.contains(event.target as Node)) event.preventDefault();
+          }}
+          className="pointer-events-auto z-[80] w-[var(--radix-popover-trigger-width)] min-w-[320px] p-0"
         >
           <div
             id={listboxId}
