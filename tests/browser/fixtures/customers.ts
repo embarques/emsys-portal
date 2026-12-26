@@ -8,7 +8,9 @@ export const customer = {
 } as Customer;
 export function useCustomerPicker() { return { data: { items: [customer] }, isFetching: false }; }
 export function useCustomerAutocomplete(query: string) {
-  return { data: query === "missing" ? [] : [{ customer }], isFetching: false };
+  const count = Number(document.documentElement.dataset.customerResults ?? 1);
+  const results = Array.from({ length: count }, (_, index) => ({ customer: index === 0 ? customer : { ...customer, id: `sender-${index}`, name: `Test sender ${index}` } }));
+  return { data: query === "missing" ? [] : results, isFetching: false };
 }
 export function useCustomerDetailsBatch() {}
 export function useCustomer() { return { data: customer, isFetching: false }; }

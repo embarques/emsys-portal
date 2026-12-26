@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { before, after, test } from "node:test";
-import { chromium } from "@playwright/test";
+import { chromium, webkit } from "@playwright/test";
 import webpackPackage from "next/dist/compiled/webpack/webpack.js";
 
 let browser;
@@ -63,7 +63,7 @@ async function compileFixture(paymentAccountsEnabled) {
 before(async () => {
   directory = await mkdtemp(path.join(tmpdir(), "emsys-select-test-"));
   script = await compileFixture(false);
-  browser = await chromium.launch();
+  browser = await (process.env.PLAYWRIGHT_BROWSER === "webkit" ? webkit : chromium).launch();
 });
 after(async () => {
   await browser?.close();
@@ -122,7 +122,7 @@ async function assignToMaria(page) {
 }
 
 async function fixture(width = 1280, kind = "select", settings = {}, paymentAccountsEnabled = false) {
-  const page = await browser.newPage({ viewport: { width, height: 800 } });
+  const page = await browser.newPage({ viewport: { width, height: 800 }, hasTouch: settings.touch === "true" });
   page.on("pageerror", (error) => console.error(error));
   page.setDefaultTimeout(5000);
   await page.setContent('<div id="root"></div>');
@@ -1025,3 +1025,62 @@ for (const transactionType of ["SALES", "EXPENSE"]) {
     });
   }
 }
+
+for (const width of [900, 1280]) {
+  test(`customer picker keeps touch controls and form scrolling responsive at ${width}px`, async () => {
+    const page = await fixture(width, "customer", { styled: "true", touch: "true", customerResults: "40" });
+    try {
+      const sender = page.locator("#sender");
+      await sender.tap();
+      await sender.fill("Test");
+      await page.getByRole("option").first().waitFor();
+      assert.notEqual(await page.locator("body").evaluate(node => getComputedStyle(node).pointerEvents), "none");
+      // The search input is outside the results portal and must stay editable.
+      await sender.tap();
+      await sender.fill("Test sender");
+      const list = page.getByRole("listbox");
+      await list.hover();
+      await page.mouse.wheel(0, 250);
+      await page.waitForFunction(() => document.querySelector('[role="listbox"]').scrollTop > 0);
+      assert.equal(await page.locator("[data-customer-scroll]").evaluate(node => node.scrollTop), 0);
+      await page.getByRole("option").first().tap();
+      await page.waitForFunction(() => document.querySelector("#sender").getAttribute("aria-expanded") === "false");
+      const control = page.getByRole("button", { name: "Outside control", exact: true });
+      await control.tap();
+      assert.equal(await page.getByRole("button", { name: "Responsive", exact: true }).isVisible(), true);
+      await sender.tap();
+      await sender.fill("Test");
+      await page.getByRole("option").first().waitFor();
+      const scroller = page.locator("[data-customer-scroll]");
+      const box = await scroller.boundingBox();
+      await page.mouse.move(box.x + box.width - 5, box.y + 10);
+      await page.mouse.wheel(0, 250);
+      await page.waitForFunction(() => document.querySelector("[data-customer-scroll]").scrollTop > 0);
+      assert.notEqual(await page.locator("body").evaluate(node => getComputedStyle(node).pointerEvents), "none");
+    } finally { await page.close(); }
+  });
+}
+
+test("customer sheet restores touch controls and form scrolling after selection on a narrow phone", async () => {
+  const page = await fixture(390, "customer", { styled: "true", touch: "true", customerResults: "40" });
+  try {
+    await page.waitForFunction(() => document.querySelector("#sender").tagName === "BUTTON");
+    await page.locator("#sender").tap();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByRole("textbox").first().fill("Test");
+    await sheet.getByRole("option").first().waitFor();
+    const list = sheet.getByRole("listbox");
+    await list.hover();
+    await page.mouse.wheel(0, 250);
+    await page.waitForFunction(() => document.querySelector('[role="listbox"]').scrollTop > 0);
+    await sheet.getByRole("option").first().tap({ position: { x: 20, y: 20 } });
+    await sheet.waitFor({ state: "hidden" });
+    await page.waitForFunction(() => getComputedStyle(document.body).pointerEvents !== "none");
+    await page.getByRole("button", { name: "Outside control", exact: true }).tap();
+    assert.equal(await page.getByRole("button", { name: "Responsive", exact: true }).isVisible(), true);
+    const box = await page.locator("[data-customer-scroll]").boundingBox();
+    await page.mouse.move(box.x + box.width - 5, box.y + 10);
+    await page.mouse.wheel(0, 250);
+    await page.waitForFunction(() => document.querySelector("[data-customer-scroll]").scrollTop > 0);
+  } finally { await page.close(); }
+});
