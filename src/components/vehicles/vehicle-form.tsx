@@ -13,8 +13,9 @@ import { SwitchField } from "@/components/ui/switch-field";
 import { formatBranchFilterLabel } from "@/lib/branches/display";
 import { useBranchPicker } from "@/lib/branches/hooks/use-branches";
 import { useCanSelectAnyBranch } from "@/lib/branches/hooks/use-can-select-any-branch";
-import { findBranchByCodeOrId, resolveUserBranchRef } from "@/lib/branches/user-branch";
+import { resolveUserBranchRef } from "@/lib/branches/user-branch";
 import { useTranslation } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { useCurrentUser } from "@/lib/users/hooks/use-users";
 import {
   VEHICLE_FUEL_TYPES,
@@ -49,6 +50,9 @@ export function VehicleForm({
   const branches = useMemo(() => branchesQuery.data?.items ?? [], [branchesQuery.data?.items]);
   const currentUserQuery = useCurrentUser();
   const userBranchRef = resolveUserBranchRef(currentUserQuery.data?.branch, branches);
+  // Create always stays on the signed-in user's branch. Edit keeps the existing
+  // cross-branch rule: only users with branch list/CRUD permissions may change it.
+  const branchLocked = !isEditing || !canSelectAnyBranch;
 
   const fuelTypeOptions = useMemo(
     () =>
@@ -63,57 +67,29 @@ export function VehicleForm({
     setValues(initialValues ?? createEmptyVehicleForm());
   }, [initialValues]);
 
-  // Default new vehicles to the logged-in user's branch. Resolve `{ id, name }`
-  // against the branch directory to get the `{ id, code }` vehicle ref.
-  // Without branch list/CRUD permissions, create stays on the user's branch;
-  // edit keeps the record branch.
+  // New vehicles always belong to the logged-in user's branch. Resolve
+  // `{ id, name }` against the branch directory to get the `{ id, code }`
+  // vehicle ref. Edit keeps the record branch.
   useEffect(() => {
-    if (isEditing) return;
+    if (isEditing || !userBranchRef) return;
 
-    if (!canSelectAnyBranch && userBranchRef) {
-      setValues((current) => {
-        if (current.branch.id === userBranchRef.id && current.branch.code === userBranchRef.code) {
-          return current;
-        }
-        return {
-          ...current,
-          branch: { id: userBranchRef.id, code: userBranchRef.code },
-        };
-      });
-      return;
-    }
-
-    if (values.branch.id > 0) return;
-
-    const resolved = userBranchRef
-      ? { id: userBranchRef.id, code: userBranchRef.code }
-      : branches[0]
-        ? { id: branches[0].id, code: branches[0].code }
-        : null;
-    if (!resolved) return;
-    setValues((current) =>
-      current.branch.id > 0 ? current : { ...current, branch: resolved },
-    );
-  }, [branches, canSelectAnyBranch, isEditing, userBranchRef, values.branch.id]);
+    setValues((current) => {
+      if (current.branch.id === userBranchRef.id && current.branch.code === userBranchRef.code) {
+        return current;
+      }
+      return {
+        ...current,
+        branch: { id: userBranchRef.id, code: userBranchRef.code },
+      };
+    });
+  }, [isEditing, userBranchRef]);
 
   function updateField<K extends keyof VehicleFormValues>(key: K, value: VehicleFormValues[K]) {
     setValues((current) => ({ ...current, [key]: value }));
   }
 
   const branchOptions = useMemo(() => {
-    const scopedBranches = canSelectAnyBranch
-      ? branches
-      : userBranchRef
-        ? [
-            findBranchByCodeOrId(branches, userBranchRef) ?? {
-              id: userBranchRef.id,
-              code: userBranchRef.code,
-              name: userBranchRef.name,
-            },
-          ]
-        : [];
-
-    const options = scopedBranches.map((branch) => {
+    const options = branches.map((branch) => {
       const name = branch.name?.trim() ?? "";
       const code = branch.code.trim();
       return {
@@ -136,10 +112,10 @@ export function VehicleForm({
     }
 
     return options;
-  }, [branches, canSelectAnyBranch, t, userBranchRef, values.branch.id, values.branch.code]);
+  }, [branches, t, values.branch.code, values.branch.id]);
 
   function handleBranchChange(nextValue: string) {
-    if (!canSelectAnyBranch) return;
+    if (branchLocked) return;
     const branchId = Number(nextValue) || 0;
     const branch = branches.find((entry) => entry.id === branchId);
     updateField("branch", { id: branchId, code: branch?.code ?? values.branch.code });
@@ -147,14 +123,22 @@ export function VehicleForm({
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+    if (!isEditing) {
+      if (!userBranchRef) return;
+      onSubmit({
+        ...values,
+        branch: { id: userBranchRef.id, code: userBranchRef.code },
+      });
+      return;
+    }
     onSubmit(values);
   }
 
   return (
     <form onSubmit={handleSubmit} onKeyDown={handleEnterNavigation} className="flex min-h-0 flex-1 flex-col">
       <FormBody workflow isBusy={isSubmitting}>
-        <div className="grid gap-5 @4xl:grid-cols-2">
-          <FormSection variant="card" icon={Car} title={`01 · ${t("vehicles.form.sections.vehicle")}`} description={t("vehicles.form.design.vehicle")}>
+        <div className="grid items-stretch gap-5 @4xl:grid-cols-2">
+          <FormSection variant="card" className="flex h-full flex-col" icon={Car} title={`01 · ${t("vehicles.form.sections.vehicle")}`} description={t("vehicles.form.design.vehicle")}>
             <div className="space-y-2.5">
               <SwitchField
                 id="status"
@@ -229,9 +213,15 @@ export function VehicleForm({
             </div>
           </FormSection>
 
-          <div className="flex min-w-0 flex-col gap-5">
-            <FormSection variant="card" icon={CalendarCheck} title={`02 · ${t("vehicles.form.sections.compliance")}`} description={t("vehicles.form.design.compliance")}>
-              <div className="grid gap-4 sm:grid-cols-2">
+          <div className="flex h-full min-w-0 flex-col gap-5">
+            <FormSection
+              variant="card"
+              className={cn("flex flex-col", branchLocked && "h-full flex-1")}
+              icon={CalendarCheck}
+              title={`02 · ${t("vehicles.form.sections.compliance")}`}
+              description={t("vehicles.form.design.compliance")}
+            >
+              <div className="space-y-2.5">
                 <div className="space-y-1">
                   <Label htmlFor="inspectionDate">{t("vehicles.form.fields.inspectionDate")}</Label>
                   <DateInput
@@ -261,23 +251,31 @@ export function VehicleForm({
               </div>
             </FormSection>
 
-            <FormSection variant="card" className="flex-1" icon={Building2} title={`03 · ${t("vehicles.form.sections.branch")}`} description={t("vehicles.form.design.branch")}>
-              <div className="space-y-1">
-                <Label htmlFor="branch">
-                  {t("vehicles.form.fields.branch")} <span className="text-destructive">*</span>
-                </Label>
-                <SearchableSelect
-                  id="branch"
-                  value={values.branch.id > 0 ? String(values.branch.id) : ""}
-                  onValueChange={handleBranchChange}
-                  placeholder={t("vehicles.form.placeholders.branch")}
-                  searchPlaceholder={t("vehicles.form.placeholders.branchSearch")}
-                  loading={branchesQuery.isLoading}
-                  options={branchOptions}
-                  disabled={!canSelectAnyBranch}
-                />
-              </div>
-            </FormSection>
+            {branchLocked ? null : (
+              <FormSection
+                variant="card"
+                className="flex-1"
+                icon={Building2}
+                title={`03 · ${t("vehicles.form.sections.branch")}`}
+                description={t("vehicles.form.design.branch")}
+              >
+                <div className="space-y-1">
+                  <Label htmlFor="branch">
+                    {t("vehicles.form.fields.branch")} <span className="text-destructive">*</span>
+                  </Label>
+                  <SearchableSelect
+                    id="branch"
+                    value={values.branch.id > 0 ? String(values.branch.id) : ""}
+                    onValueChange={handleBranchChange}
+                    placeholder={t("vehicles.form.placeholders.branch")}
+                    searchPlaceholder={t("vehicles.form.placeholders.branchSearch")}
+                    loading={branchesQuery.isLoading || currentUserQuery.isLoading}
+                    options={branchOptions}
+                    required
+                  />
+                </div>
+              </FormSection>
+            )}
           </div>
         </div>
       </FormBody>
@@ -286,7 +284,7 @@ export function VehicleForm({
         error={externalError}
         submitLabel={submitLabel}
         isSubmitting={isSubmitting}
-        submitDisabled={!(values.branch.id > 0)}
+        submitDisabled={!(values.branch.id > 0) || (!isEditing && !userBranchRef)}
         onCancel={onCancel}
       />
     </form>
