@@ -10,7 +10,9 @@
     "add": "Nuevo cliente",
     "edit": "Editar cliente",
     "editNamed": "Editar {{name}}",
-    "selectAtLeastOne": "Seleccione al menos un cliente."
+    "selectAtLeastOne": "Seleccione al menos un cliente.",
+    "changePrimaryPhone": "Cambiar teléfono principal",
+    "changePrimaryAddress": "Cambiar dirección principal"
   },
   "types": {
     "sender": "Remitente",
@@ -24,6 +26,12 @@
     "editDialogTitle": "Actualizar dirección",
     "editDialogDescription": "Actualice la dirección de {{name}}. Elija una sugerencia de Google para verificar la ubicación.",
     "editDialogMissing": "No se pudo encontrar esta dirección en el registro del cliente.",
+    "manageTitle": "Direcciones",
+    "manageDescription": "Elimine, edite o marque la dirección principal de {{name}}.",
+    "deleteTitle": "¿Eliminar dirección?",
+    "deleteDescription": "Esto quitará \"{{address}}\" de {{name}}.",
+    "deleteHint": "Las demás direcciones se conservan. Si esta era la principal, otra dirección pasará a serlo.",
+    "empty": "Este cliente todavía no tiene direcciones.",
     "matchedBadge": "Coincidencia",
     "primaryPrefix": "Principal:",
     "countBadge": "{{count}} direcciones",
@@ -156,6 +164,16 @@
   "empty": {
     "noMatch": "Ningún cliente coincide con su búsqueda o filtros.",
     "noneYet": "Aún no hay clientes."
+  },
+  "phones": {
+    "manageTitle": "Números de teléfono",
+    "manageDescription": "Elimine, edite o marque el teléfono principal de {{name}}.",
+    "editTitle": "Editar número de teléfono",
+    "deleteTitle": "¿Eliminar número de teléfono?",
+    "deleteDescription": "Esto quitará {{number}} de {{name}}.",
+    "deleteHint": "Los demás números se conservan. Si este era el principal, otro número pasará a serlo.",
+    "empty": "Este cliente todavía no tiene números de teléfono.",
+    "keepOne": "Conserve al menos un número de teléfono en el cliente."
   },
   "form": {
     "addTitle": "Agregar cliente",

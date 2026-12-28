@@ -13,6 +13,7 @@ import {
 } from "@/components/app-shell/record-view-sheet";
 import { formatAuditDateTime } from "@/lib/audit/display";
 import { PhoneActionRow } from "@/components/phones/phone-action-row";
+import { CustomerPrimaryContactActions } from "@/components/customers/customer-primary-contact-actions";
 import { FlippableCustomerAddresses } from "@/components/customers/flippable-customer-addresses";
 import { getOrderedRecordPhones } from "@/lib/phones/phones";
 import {
@@ -34,6 +35,8 @@ type CustomerViewSheetProps = {
   onOpenChange: (open: boolean) => void;
   onEdit: (customer: Customer) => void;
   onDelete: (customer: Customer) => void;
+  onChangePrimaryPhone?: (customer: Customer) => void;
+  onChangePrimaryAddress?: (customer: Customer) => void;
   canEdit?: boolean;
   canDelete?: boolean;
 };
@@ -44,6 +47,8 @@ export function CustomerViewSheet({
   onOpenChange,
   onEdit,
   onDelete,
+  onChangePrimaryPhone,
+  onChangePrimaryAddress,
   canEdit = true,
   canDelete = true,
 }: CustomerViewSheetProps) {
@@ -152,6 +157,15 @@ export function CustomerViewSheet({
           editLabel={t("customers.view.edit")}
           onEdit={canEdit ? () => onEdit(customer) : undefined}
           onDelete={canDelete ? () => onDelete(customer) : undefined}
+          leading={
+            canEdit && onChangePrimaryPhone && onChangePrimaryAddress ? (
+              <CustomerPrimaryContactActions
+                customer={resolvedCustomer}
+                onChangePrimaryPhone={onChangePrimaryPhone}
+                onChangePrimaryAddress={onChangePrimaryAddress}
+              />
+            ) : null
+          }
         />
       </RecordViewSheetContent>
     </RecordViewSheet>

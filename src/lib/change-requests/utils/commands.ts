@@ -8,6 +8,7 @@ export function canRequestChange(
   id: string,
   action: "UPDATE" | "VOID",
 ): boolean {
+  if (resource === "journal" && action === "UPDATE") return false;
   return Boolean(target && target.resourceType === resource && target.resourceId === id &&
     typeof target.version === "string" && target.version.trim() &&
     target.allowedActions?.[action === "UPDATE" ? "request_update" : "request_void"] === true);
@@ -38,9 +39,6 @@ export function buildChangeCommand(values: ChangeRequestFormValues, target: Targ
   command.proposedChanges = parsed.resourceType === "invoice"
     ? { receiver: { name: parsed.text } }
     : { [field]: parsed.text };
-  if (parsed.resourceType === "journal" && parsed.amount.trim()) {
-    command.proposedChanges.amount = Number(parsed.amount);
-  }
   return command;
 }
 

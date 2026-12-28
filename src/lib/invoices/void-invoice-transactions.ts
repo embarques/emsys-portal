@@ -1,11 +1,9 @@
-import { journalDeleteOperation } from "@/lib/accounting/daily-income/journal-editability";
+import { canReverseJournal } from "@/lib/accounting/daily-income/journal-editability";
 import type { DailyIncomeJournal } from "@/lib/accounting/daily-income/types";
-
-export type InvoiceVoidOperation = "void" | "reverse";
 
 export type InvoiceVoidCandidateStatus =
   | "pending"
-  | "voidable"
+  | "reversible"
   | "alreadyInactive"
   | "requiresInvoiceVoid"
   | "notAllowed";
@@ -13,7 +11,6 @@ export type InvoiceVoidCandidateStatus =
 export type InvoiceVoidCandidate = {
   journal: DailyIncomeJournal;
   status: InvoiceVoidCandidateStatus;
-  operation: InvoiceVoidOperation | null;
 };
 
 export type InvoiceVoidItemResult = {
@@ -21,7 +18,6 @@ export type InvoiceVoidItemResult = {
   label: string;
   amount: number;
   status: "succeeded" | "failed" | "skipped";
-  operation: InvoiceVoidOperation | null;
   message?: string;
 };
 
@@ -47,16 +43,15 @@ export function sortInvoiceJournalsForVoid(journals: DailyIncomeJournal[]): Dail
 
 export function classifyInvoiceVoidCandidate(journal: DailyIncomeJournal): InvoiceVoidCandidate {
   if (isInvoiceJournalInactive(journal)) {
-    return { journal, status: "alreadyInactive", operation: null };
+    return { journal, status: "alreadyInactive" };
   }
   if (journal.transactionType === "INITIAL-PAYMENT") {
-    return { journal, status: "requiresInvoiceVoid", operation: null };
+    return { journal, status: "requiresInvoiceVoid" };
   }
-  const operation = journalDeleteOperation(journal);
-  if (operation) {
-    return { journal, status: "voidable", operation };
+  if (canReverseJournal(journal)) {
+    return { journal, status: "reversible" };
   }
-  return { journal, status: "notAllowed", operation: null };
+  return { journal, status: "notAllowed" };
 }
 
 export function buildInvoiceVoidCandidates(journals: DailyIncomeJournal[]): InvoiceVoidCandidate[] {
@@ -73,7 +68,7 @@ export function isIgnorableInvoiceVoidCandidate(candidate: InvoiceVoidCandidate)
 }
 
 export function listInvoiceVoidActions(candidates: InvoiceVoidCandidate[]): InvoiceVoidCandidate[] {
-  return candidates.filter((candidate) => candidate.status === "voidable" && candidate.operation);
+  return candidates.filter((candidate) => candidate.status === "reversible");
 }
 
 export function listInvoiceVoidPreview(candidates: InvoiceVoidCandidate[]): InvoiceVoidCandidate[] {

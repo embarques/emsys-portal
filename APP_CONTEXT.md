@@ -150,7 +150,7 @@ details. A reserved number has an assigned user (`allocation.userId`) and a
 device receipt timestamp (`receivedAt`). Both belong to the number handoff.
 
 Invoice comments are free-text notes owned by the invoice and can be posted from
-the invoice sheet in Invoices or Barcodes, including invoices without a linked
+the invoice sheet in Invoices or Barcode Manager, including invoices without a linked
 appointment. Posting requires invoice view, invoice update and `canEditDirectly`.
 The Portal sends the invoice detail revision to `POST /invoices/{id}/comments`
 and shows the saved author and time. A stale save keeps the draft and refreshes
@@ -176,52 +176,28 @@ numbers** portal directory is removed; numbers are system-generated.
 
 Portal route: `/invoice-policies` (Invoices header → Invoice policies). Tenant catalog of policy titles and body text with sort order and active flag.
 
-Active invoice policies are shown during **invoice creation** in the review step. The customer must agree to active policies. “Skip signature” is checked by default; unchecking it requires a signature (mouse or touch), including when there are no active policies. Creation sends `customerSignature: { signerName, data, contentType }` using the sender name, raw base64 PNG data, and `image/png`. The API supplies `signedAt` and `collectedBy`. Edit payloads omit signatures so the API preserves them; invoice JSON responses exclude both signatures. The signature is stored on the invoice instead of uploaded as a policy agreement document.
+Active invoice policies are shown during **invoice creation** in the review step. The customer must agree to active policies. “Skip signature” is unchecked by default, so a signature (mouse or touch) is required unless the user opts out — including when there are no active policies. Creation sends `customerSignature: { signerName, data, contentType }` using the sender name, raw base64 PNG data, and `image/png`. The API supplies `signedAt` and `collectedBy`. Edit payloads omit signatures so the API preserves them; invoice JSON responses exclude both signatures. The signature is stored on the invoice instead of uploaded as a policy agreement document.
 
 Report mapping: sender signature → Autorizado por; receiver signature, API signing date, and submitted ID → Recibido por / Fecha / ID. Receiver signatures are collected through the shared delivery wizard opened from **Deliveries** or the permission-gated **Deliver** action in Barcodes.
 
 Permissions: `canListInvoicePolicy`, `canViewInvoicePolicy`, `canCreateInvoicePolicy`, `canUpdateInvoicePolicy`, `canDeleteInvoicePolicy` (`resourceType: invoice_policy`).
 
-### Barcodes
+### Barcode Manager
 
-Barcodes identify and track **individual pieces of merchandise on an invoice**.
+Barcodes identify and track individual pieces of merchandise on an invoice. Digitizing an invoice with line items and a label count creates the labels on the invoice (`invoiceDetails.barcodes`). Manage label creation, structure, and deletion through the invoice.
 
-**Creation source of truth:** barcodes are created when an **invoice is digitized** with line items and a **labels** count. The API creates those labels on the invoice (`invoiceDetails.barcodes`). Do not create, edit structure, or delete barcodes from the Barcodes table — manage those through the invoice.
-
-```txt
-Invoice (line items + labels count)
-  → Barcodes created on the invoice
-    → Barcode Scanner: scan number → update status / container / route
-    → Barcodes table: browse / filter / print / bulk status·container·route
-```
-
-**Surfaces (same labels, different jobs):**
-
-Both are **separate top-level sidebar** entries in the daily band (not nested under one Barcodes submenu), so warehouse scanners and directory users can open their tool in one click.
-
-| Surface | Role |
+| Menu item | Purpose |
 | --- | --- |
-| **Barcode Scanner** (`/label-updater`) | Operations: find a label by printed number and update location fields |
-| **Barcodes table** (`/barcodes`) | Browse / filter / print / bulk status·container·route (no standalone create/delete) |
+| **Barcode Scanner** (`/label-updater`) | Find a label by printed number and update its logistics fields |
+| **Barcode Manager** (`/barcodes`) | Find invoices, review their labels, and prepare selected labels for bulk processing |
 
-Lookups and updates should prefer **invoice-embedded** barcodes when the number lives on an invoice. The `/barcodes` catalog may mirror or denormalize the same labels for directory search and reports; the barcode API keeps both stores in sync when the portal updates status, container, or route. Barcode Updater uses the invoice-scoped barcode endpoint for invoice-owned pieces. Barcodes can update its catalog rows through the standard barcode endpoint and its invoice-only pieces through the invoice-scoped endpoint.
+**Find invoices** starts empty. Staff can search exact invoice numbers separated by commas and combine them with invoice number bounds, invoice container, daily pickup route, paid status, or invoice dates. Invoice number bounds use the invoice API’s string ordering. **Manage invoice items** in Invoices opens this search with the chosen invoice numbers. Search is server-paginated. Select page acts on the displayed page, and selected invoices remain selected when paging.
 
-Barcode **route** is the **DR branch daily vehicle-route**, separate from invoice `receivedBy`. The barcode Route filter uses only **Equals** against `route.id`, with a dropdown of DR daily routes.
+**Review items** shows the labels on invoices added to the working list. **Prepare for processing** adds selected labels to the processing list. **Process labels** supports a barcode status filter and the existing permission-gated print, assign route, unassign route, change status, and change container actions. List removal only affects the active working list. Select all in the processing table applies to visible labels, and changing the status filter clears the selection.
 
-Barcode **status** is a manual location flag in the logistics process (where the piece is now), not an automatic workflow stage. Workers assign it via the scanner or Barcodes table. Status options come from the tenant `barcode_statuses` collection via `GET /v1/barcodes/status-options` (labels:view). Typical values include `ALM-NY`, `DEV-NY`, `EN TRANSITO`, `ALM-RD`, `DEV-RD`, `CONDUCE`, `ENTREGADO`, `SUBASTADO`.
+The search and batch readback use `POST /v1/invoices/search` with invoice view permission. Barcode Manager also requires labels view. Status and container changes use `PUT /v1/barcodes/embedded/{invoiceId}` with labels update permission. The API updates the invoice-owned barcode and its catalog mirror together. Route assignment and printing keep the existing invoice route workflow and labels report. Invoice search container and pickup route refer to the invoice, and logistics actions target individual labels and their DR delivery routes.
 
-**Default on create:** every newly created barcode / invoice line-item label should start as **`ALM-NY`**. The API should set this when status is omitted (including barcodes created with the invoice). The portal also sends `ALM-NY` when it must gap-fill a missing label so creates are never empty. Later location changes stay manual.
-
-**Barcode statuses** (`/barcode-statuses`) opens from the **Barcode statuses** header action on both the Barcodes table and Barcode Scanner, subject to the existing labels view permission. It has no separate sidebar entry. Its list, create, update, and delete UI is wired for the forthcoming barcode-status catalog API.
-
-**Barcodes table (Barcode Manager):**
-
-- View: barcode, invoice, description, container, status, route (when assigned)
-- Search / filter: invoice, description, container, status, route
-- Multi-select bulk: print selected labels, change status, transfer container, assign route
-- “Manage invoice items” on selected invoices opens the Barcodes table filtered to those invoices. The separate Label manager workflow is retired.
-- Printing uses the existing labels report with selected barcode IDs; selection is scoped to the current page and resets when paging or filtering.
-- No direct create / edit / delete — those belong on the invoice
+Barcode status is the manually assigned location of a piece. Tenant status choices come from `GET /v1/barcodes/status-options` with labels view. Typical values include `ALM-NY`, `DEV-NY`, `EN TRANSITO`, `ALM-RD`, `DEV-RD`, `CONDUCE`, `ENTREGADO`, and `SUBASTADO`. New labels default to `ALM-NY`. **Barcode statuses** (`/barcode-statuses`) opens from the header in Barcode Manager and Barcode Scanner.
 
 **When editing an invoice (line items + labels):**
 
@@ -280,7 +256,7 @@ Daily Income **Add transaction categories** are Income (Invoice payment or other
 
 **Loan principal decrease** forgives principal without receiving money. It debits the server-owned **LOAN PRINCIPAL REDUCTIONS** expense account and credits the loan receivable; cash/bank accounts and paid amount stay unchanged. It requires a positive outstanding balance and a positive cent-precision amount that **cannot exceed the open balance** (principal − paid). Exactly zero outstanding closes the loan as PAID. The portal sends a stable UUID to `POST /loans/{id}/decreases`, without a source account or payment method, and keeps uncertain retries within the mounted session. A distinct DECREASE transaction / LOAN-DECREASE journal records the loss separately from payments. The tenant chart-accounts seed must install the fixed loss account before posting; authenticated deployed acceptance remains required. Browser-reload recovery is not established. **Loan payment** records money received, raises paid amount and lowers amount owed without changing principal, and also cannot exceed the open balance.
 
-**Register new invoice** starts an `INITIAL-PAYMENT`; **Register invoice payment** starts a `PAYMENT` for an existing invoice. Both retain Assignment → Invoice details → Payment → Reference & notes → Review (new invoices also include optional sender/receiver before Review). Their invoice mode is fixed by the chosen category. Existing invoices display sender, receiver, total, discount, paid, and balance read-only above the payment amount. New invoices allow system or custom numbers, optional sender/receiver, and Total/Discount/Paid with the calculated Balance. After saving, the same category remains active and shared employee/daily-route and payment-method selections carry forward. These fast invoice entries (payment, new invoice, surcharge, discount) open in a popup dialog from Daily Income and from the Invoices directory; when started from a selected invoice, that invoice is prefilled.
+**Register new invoice** starts an `INITIAL-PAYMENT`; **Register invoice payment** starts a `PAYMENT` for an existing invoice. Both retain Assignment → Invoice details → Payment → Reference & notes → Review (new invoices also include optional sender/receiver before Review). Their invoice mode is fixed by the chosen category. Existing invoices display sender, receiver, total, discount, paid, and balance read-only above the payment amount. New invoices allow system or custom numbers, optional sender/receiver, and Total/Discount/Paid with the calculated Balance. After saving, the same category remains active and shared employee/daily-route and payment-method selections carry forward. From Daily Transactions on desktop, invoice payment, surcharge, and discount open in a workspace tab like other income. From the Invoices directory, payment, surcharge, and discount still open in a popup; when started from a selected invoice, that invoice is prefilled.
 
 **Register inventory payment** opens the existing Inventory → Pending Transactions dispatch reconciliation/payment workspace. This card requires inventory dispatch list and reconcile permissions; it does not introduce a journal transaction type or a new endpoint. **Register new inventory** reuses the existing `INVENTORY` journal entry form.
 
@@ -325,7 +301,7 @@ This section helps coordinate the day-to-day movement of employees and merchandi
 
 **Complete delivery balance gate:** Completion requires an authoritative finite invoice balance of exactly zero and no linked uncleared receipts. Cash receipts apply immediately; bank receipts apply through journal clearance. The wizard rechecks the API balance before completion; it does not subtract pending payments locally or offer an uncleared-payment override. Payments remain independent of delivery cancellation. Payment entry uses the collecting branch's current closeout and its permissions; opening a missing period requires the separate closeout-create grant. USD/DOP display uses the documented route rate. Remaining atomicity, assignment and balance-case acceptance is in `docs/delivery-completion-api-contract.md`.
 
-Portal route: `/deliveries` (**Deliveries** in the Routes sidebar). This is the restricted barcode work table: **Deliver** and **Print invoice** are its only record actions. `canViewDelivery` returns all tenant pending pieces; `canViewAssignedDeliveries` returns only the linked designated supervisor’s delivery work. The same controls apply to both scopes; the API enforces assignment isolation. The API may include pending pieces without a route or numeric delivery for broad-access users. Delivery requires a valid numeric delivery; invoice printing requires only a linked invoice. Columns include barcode, invoice, balance and its DOP equivalent, daily-route rate, merchandise, container, sender/receiver contact details, address and city. Server sorting defaults to city ascending. On phones, records become cards grouped by city when sorting by city. The Delivery Supervisor chooses which assigned barcodes to deliver. The main **Barcodes** table also exposes permission-gated **Deliver** (CONDUCE, ALM-RD, or DEV-RD with invoice and numeric delivery — warehouse pickup included), reusing the same delivery wizard. ALM-RD / DEV-RD pieces are restored to CONDUCE before completion so the delivery API accepts them. **Print invoice** stays on Invoices (and Deliveries), not Barcode Manager.
+Portal route: `/deliveries` (**Deliveries** in the Routes sidebar). This is the restricted barcode work table: **Deliver** and **Print invoice** are its only record actions. `canViewDelivery` returns all tenant pending pieces; `canViewAssignedDeliveries` returns only the linked designated supervisor’s delivery work. The same controls apply to both scopes; the API enforces assignment isolation. The API may include pending pieces without a route or numeric delivery for broad-access users. Delivery requires a valid numeric delivery; invoice printing requires only a linked invoice. Columns include barcode, invoice, balance and its DOP equivalent, daily-route rate, merchandise, container, sender/receiver contact details, address and city. Server sorting defaults to city ascending. On phones, records become cards grouped by city when sorting by city. The Delivery Supervisor chooses which assigned barcodes to deliver. **Barcode Manager** also exposes permission-gated **Deliver** (CONDUCE, ALM-RD, or DEV-RD with invoice and numeric delivery — warehouse pickup included), reusing the same delivery wizard. ALM-RD / DEV-RD pieces are restored to CONDUCE before completion so the delivery API accepts them. **Print invoice** stays on Invoices (and Deliveries), not Barcode Manager.
 
 Assigned-only access (`canViewAssignedDeliveries` without `canViewDelivery`) opens with `routeEmployee=me`. The API resolves the authenticated portal user's active linked employee and returns only pieces whose daily route designates that employee as its canonical `supervisor`. Driver/helper membership never grants Delivery Supervisor access. An explicit `canViewDelivery` grant can open Filters and must scope the list by **supervisor** (`routeEmployee=<id>`) or **daily route** (`route.id` only — `routeEmployee` is omitted so the list is that route, not every pending piece). Until a supervisor or daily route is chosen, that broad-view list stays **empty** and does not fetch — never `me` and never the full tenant. The supervisor filter lists employees and sends the exact employee id; the API matches only `dailyRoute.supervisor.id`, never names or general crew membership. Daily-route scope uses the route document id, not the display name. Pieces appear in receiver city, invoice number, and barcode number order.
 
@@ -374,9 +350,11 @@ Vehicles manages the company's fleet.
 
 The system stores and manages information about company vehicles, including their assignments and operational use.
 
-Each vehicle belongs to a **branch**. Without branch list/CRUD permissions, users view and CRUD vehicles for their signed-in branch only. Users with those permissions may view/CRUD vehicles from any branch (directory branch filter + form branch selector). Vehicle dropdowns/search pickers stay on the user’s branch unless branch list/CRUD permissions allow a company-wide or explicit other-branch query.
+Each vehicle belongs to a **branch**. Creating a vehicle always assigns the signed-in user’s branch; the add form does not show a branch section. Compliance tracks **inspection**, **registration**, and **insurance** expiration dates. Without branch list/CRUD permissions, users view and update/delete vehicles for their signed-in branch only. Users with those permissions may view vehicles from any branch and may change a vehicle’s branch when editing (directory branch filter + edit-form branch selector). Vehicle dropdowns/search pickers stay on the user’s branch unless branch list/CRUD permissions allow a company-wide or explicit other-branch query.
 
 **Daily route vehicle selection** follows the same rule: the picker is scoped to the daily route’s selected branch. Users with cross-branch vehicle access can switch the route (or Vehicles directory) branch and then work with that branch’s fleet; others stay on their branch.
+
+The Vehicles API uses optional `YYYY-MM-DD` calendar dates for **Inspection expires** (`inspectionDate`), **Registration expires** (`registrationDate`), and **Insurance expires** (`insuranceDate`). The portal uses these values as expiration dates in the directory and alerts.
 
 Vehicles can also be associated with employees, routes, and deliveries where applicable.
 
@@ -417,6 +395,10 @@ branch; users with branch list/CRUD permissions may switch to any branch.
 Employee and daily-route dropdowns/search used while registering transactions
 stay on the user’s branch unless branch list/CRUD permissions allow a
 company-wide or explicit other-branch query.
+
+Posted transactions are immutable. To correct one, use **Reverse** and then
+record the replacement with **New transaction**. The original and its offset
+remain in history. Journal Change Request approvals use the same reversal.
 
 **Register income** covers invoice payment (`PAYMENT` / `INITIAL-PAYMENT`) and
 other income (`SALES`). Invoice surcharge and discount are flat first-step tiles
@@ -480,36 +462,13 @@ an override. Never carry that override into another payment.
 
 Financial writes respect current grants, versions and backend `allowedActions`.
 
-**Direct journal edit (same-day outstanding):** Daily Income Edit and
-`PUT /journals/{id}` correct unrestricted journals in the **current open
-closeout** while reconciliation is `OUTSTANDING` and bank clearance is not
-`CLEARED` — typical fixes are amount typos, wrong payment method or funding
-account, and description. Period membership cannot change. Invoice registrations
-(`INITIAL-PAYMENT`), inventory-backed journals, and loan journals keep dedicated
-workflows. After reconciliation, clearance, void/reversal, closeout closure, or a
-pending change request, use audited void / reverse / correct or
-`/change-requests` instead of direct edit.
-
-Protected corrections use an audited void/reversal/correction or approved change
-request, with dedicated invoice, inventory and loan lifecycles preserved. Pending
-work is in `docs/financial-controls.md` and `docs/payment-accounts-api-contract.md`.
-
-**Portal Edit / Delete lifecycle:** Edit updates an eligible outstanding journal
-in the current open closeout; otherwise an explicit API `allowedActions.correct`
-grant opens an audited correction confirmation with a required reason. The API
-reverses and replaces the entry atomically in today's open closeout. Delete is
-an audited cancellation: prefer an explicitly allowed void; otherwise use an
-explicitly allowed reversal. No journal is hard-deleted. Confirmations explain
-the affected closeout and that no bank refund is initiated. Reconciliation and
-clearance evidence remains in history. Both original and offset leave pending
-clearance (`NOT_REQUIRED`). Only the active offset requires reconciliation
-(`OUTSTANDING`); the original retains a prior `RECONCILED` state or becomes
-`NOT_REQUIRED`. A replacement follows normal reconciliation and bank clearance,
-without inheriting approval or auto-clear consent. Historical or
-verified entries require the protected API correction grants, not merely a date
-check or a severe alert. Approval requests remain separate; authorized
-self-approval is unchanged. Dedicated invoice registration, inventory and loan
-workflows remain authoritative.
+**Transaction corrections** start with the API's allowed **Reverse** action.
+The offset posts in today's open closeout and retains the original journal's
+date and verification evidence. After either command succeeds, staff can use
+**New transaction** to record the replacement. The replacement has its own
+approval and settlement lifecycle. Journal change requests support cancellation
+through the existing approval workflow. Invoice registration, inventory and
+loans keep their dedicated lifecycles. See [Financial controls](docs/financial-controls.md).
 
 ### Checks
 
@@ -841,8 +800,7 @@ committed. See `docs/transaction-triggered-closeouts.md` for remaining acceptanc
 
 Accounting's two pending queues use server search, sorting, totals and scoped
 permissions. Reconciliation checks internal custody; clearance settles bank
-receipts. Backend versions and `allowedActions` govern edits and audited
-corrections. Current unresolved work is in `docs/financial-controls.md`.
+receipts. Backend versions and `allowedActions` govern reversals and settlement. Current unresolved work is in `docs/financial-controls.md`.
 
 **Inventory → Pending Transactions** (`/inventory/pending-transactions`) tracks
 posted supplies until every unit is accounted for. Reconciliations cover sold,

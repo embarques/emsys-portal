@@ -4,8 +4,7 @@ import { TableSelectionActionItem } from "@/components/app-shell/table-selection
 import { useId, useRef, useState } from "react";
 import { NotebookPen } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useFeedback } from "@/components/app-shell/feedback-provider";
-import { journalLifecycleSchema } from "@/lib/accounting/daily-income/schemas/journal-correction.schema";
+import { journalLifecycleReasonSchema } from "@/lib/accounting/daily-income/schemas/journal-lifecycle.schema";
 import { useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
@@ -24,71 +23,51 @@ import { createRandomId } from "@/lib/utils/id";
 import { tableSelectionActionMenuStyles, tableSelectionActionStyles } from "@/lib/table/selection-action-styles";
 import { cn } from "@/lib/utils";
 import type { DailyIncomeJournal } from "@/lib/accounting/daily-income/types";
-import { journalDeleteOperation } from "@/lib/accounting/daily-income/journal-editability";
-import { useWorkspaceTabs } from "@/lib/layout/hooks/use-workspace-tabs";
+import { canReverseJournal } from "@/lib/accounting/daily-income/journal-editability";
 import { useJournalLifecycle } from "@/lib/accounting/daily-income/lifecycle-hooks";
-
-type Action = "reverse" | "void" | "note";
 
 type JournalLifecycleActionsProps = {
   journal: DailyIncomeJournal;
   /** Sheet footer, compact toolbar buttons, or selection Actions menu items. */
   variant?: "sheet" | "toolbar" | "menu";
-  /** Called after a successful void / reverse / note (e.g. clear table selection). */
+  /** Called after a successful reversal (e.g. clear table selection). */
   onCompleted?: () => void;
-  hasEditAction?: boolean;
 };
 
 export function JournalLifecycleActions({
   journal,
   variant = "sheet",
   onCompleted,
-  hasEditAction = false,
 }: JournalLifecycleActionsProps) {
   const { t } = useTranslation();
-  const { notifySuccess } = useFeedback();
-  const { openFormTab } = useWorkspaceTabs();
   const text = (key: string) => t(`accounting.journalLifecycle.${key}`);
-  const [action, setAction] = useState<Action | null>(null);
+  const [isOpen, setIsOpen] = useState(false);
   const [requestId, setRequestId] = useState(createRandomId);
   const mutation = useJournalLifecycle();
-  const form = useForm<{ reason: string; description: string }>({
-    resolver: zodResolver(journalLifecycleSchema(action === "note")),
-    defaultValues: { reason: "", description: journal.description },
+  const form = useForm<{ reason: string }>({
+    resolver: zodResolver(journalLifecycleReasonSchema),
+    defaultValues: { reason: "" },
   });
   const reasonId = useId();
   const submitting = useRef(false);
-  const deleteOperation = journalDeleteOperation(journal);
-  const actions = journal.allowedActions;
-  const showLifecycle = Boolean(actions && journal.version);
-  if (!showLifecycle) return null;
-
-  function edit() {
-    openFormTab({ feature: "daily-income-transactions", baseHref: "/accounting/daily-income", mode: "edit", entityId: journal.id, label: t("common.actions.edit") });
-  }
+  if (!canReverseJournal(journal)) return null;
 
   const size = variant === "toolbar" ? "sm" : "default";
   const buttonClass = variant === "toolbar" ? "whitespace-nowrap" : undefined;
 
-  function open(next: Action) {
-    setAction(next);
+  function open() {
+    setIsOpen(true);
     setRequestId(createRandomId());
-    form.reset({ reason: "", description: journal.description });
+    form.reset({ reason: "" });
     mutation.reset();
   }
 
   const submit = (event: React.FormEvent<HTMLFormElement>) => form.handleSubmit((values) => {
-    if (!action || !journal.version || submitting.current) return;
-    if (action === "note" && values.description === journal.description) {
-      notifySuccess(t("common.form.noChanges"));
-      setAction(null);
-      return;
-    }
+    if (!isOpen || !journal.version || submitting.current) return;
     submitting.current = true;
     mutation.mutate(
       {
         id: journal.id,
-        action,
         requestId,
         expectedVersion: journal.version,
         invoiceId: journal.invoice?.id ? String(journal.invoice.id) : undefined,
@@ -97,7 +76,7 @@ export function JournalLifecycleActions({
       {
         onSettled: () => { submitting.current = false; },
         onSuccess: () => {
-          setAction(null);
+          setIsOpen(false);
           onCompleted?.();
         },
       },
@@ -106,16 +85,16 @@ export function JournalLifecycleActions({
 
   const dialog = (
     <Dialog
-        open={Boolean(action)}
+        open={isOpen}
         onOpenChange={(openState) => {
-          if (!openState && !mutation.isPending) setAction(null);
+          if (!openState && !mutation.isPending) setIsOpen(false);
         }}
       >
         <CompactActionDialogContent>
           <CompactActionDialogHeader
             icon={NotebookPen}
-            title={action === "note" || !action ? text("note") : t("common.actions.delete")}
-            description={text(action === "note" ? "noteDescription" : action === "void" ? "voidDescription" : "reverseDescription")}
+            title={text("reverse")}
+            description={text("reverseDescription")}
           />
           <form
             onSubmit={submit}
@@ -126,44 +105,25 @@ export function JournalLifecycleActions({
             }}
           >
             <CompactActionDialogBody className="space-y-4">
-            {action === "note" ? (
-              <>
-                <Label htmlFor={reasonId}>{text("description")}</Label>
-                <textarea
-                  id={reasonId}
-                  className="min-h-24 w-full rounded-md border bg-background p-3"
-                  {...form.register("description")}
-                  aria-invalid={Boolean(form.formState.errors.description)}
-                  aria-describedby={form.formState.errors.description ? `${reasonId}-error` : undefined}
-                  disabled={mutation.isPending}
-                />
-                {journal.restrictionReason ? (
-                  <p className="text-sm text-muted-foreground">{journal.restrictionReason}</p>
-                ) : null}
-              </>
-            ) : (
-              <>
-                <Label htmlFor={reasonId}>{text("reason")}</Label>
-                <textarea
-                  id={reasonId}
-                  className="min-h-24 w-full rounded-md border bg-background p-3"
-                  {...form.register("reason")}
-                  required
-                  aria-invalid={Boolean(form.formState.errors.reason)}
-                  aria-describedby={form.formState.errors.reason ? `${reasonId}-error` : undefined}
-                  disabled={mutation.isPending}
-                />
-              </>
-            )}
-            {form.formState.errors[action === "note" ? "description" : "reason"] ? (
-              <p id={`${reasonId}-error`} role="alert">{t(form.formState.errors[action === "note" ? "description" : "reason"]!.message!)}</p>
+            <Label htmlFor={reasonId}>{text("reason")}</Label>
+            <textarea
+              id={reasonId}
+              className="min-h-24 w-full rounded-md border bg-background p-3"
+              {...form.register("reason")}
+              required
+              aria-invalid={Boolean(form.formState.errors.reason)}
+              aria-describedby={form.formState.errors.reason ? `${reasonId}-error` : undefined}
+              disabled={mutation.isPending}
+            />
+            {form.formState.errors.reason?.message ? (
+              <p id={`${reasonId}-error`} role="alert">{t(form.formState.errors.reason.message)}</p>
             ) : null}
             {mutation.isError ? (
               <p role="alert">{normalizeApiError(mutation.error).message}</p>
             ) : null}
             </CompactActionDialogBody>
             <CompactActionDialogFooter
-              onCancel={() => setAction(null)}
+              onCancel={() => setIsOpen(false)}
               cancelDisabled={mutation.isPending}
               submitLabel={text("confirm")}
               submitType="submit"
@@ -177,51 +137,13 @@ export function JournalLifecycleActions({
   if (variant === "menu") {
     return (
       <>
-        {deleteOperation ? (
-          <TableSelectionActionItem onSelect={() => open(deleteOperation)} className={tableSelectionActionMenuStyles.delete}>
-            {t("common.actions.delete")}
-          </TableSelectionActionItem>
-        ) : null}
-        {actions?.correct && !hasEditAction ? (
-          <TableSelectionActionItem onSelect={edit} className={tableSelectionActionMenuStyles.request}>
-            {t("common.actions.edit")}
-          </TableSelectionActionItem>
-        ) : null}
-        {actions?.note ? (
-          <TableSelectionActionItem onSelect={() => open("note")} className={tableSelectionActionMenuStyles.note}>
-            {text("note")}
-          </TableSelectionActionItem>
-        ) : null}
+        <TableSelectionActionItem onSelect={open} className={tableSelectionActionMenuStyles.delete}>
+          {text("reverse")}
+        </TableSelectionActionItem>
         {dialog}
       </>
     );
   }
-
-  const buttons = (
-    <>
-      {deleteOperation ? (
-        <Button type="button" variant="outline" size={size} className={cn(buttonClass, tableSelectionActionStyles.delete)} onClick={() => open(deleteOperation)}>
-          {t("common.actions.delete")}
-        </Button>
-      ) : null}
-      {actions?.correct && !hasEditAction ? (
-        <Button type="button" variant="outline" size={size} className={buttonClass} onClick={edit}>
-          {t("common.actions.edit")}
-        </Button>
-      ) : null}
-      {actions?.note ? (
-        <Button
-          type="button"
-          variant="outline"
-          size={size}
-          className={cn(buttonClass, tableSelectionActionStyles.note)}
-          onClick={() => open("note")}
-        >
-          {text("note")}
-        </Button>
-      ) : null}
-    </>
-  );
 
   return (
     <>
@@ -232,7 +154,9 @@ export function JournalLifecycleActions({
             : "flex flex-wrap gap-2 border-t px-6 py-4"
         }
       >
-        {buttons}
+        <Button type="button" variant="outline" size={size} className={cn(buttonClass, tableSelectionActionStyles.delete)} onClick={open}>
+          {text("reverse")}
+        </Button>
         {variant === "sheet" && journal.restrictionReason ? (
           <p className="w-full text-sm text-muted-foreground">{journal.restrictionReason}</p>
         ) : null}

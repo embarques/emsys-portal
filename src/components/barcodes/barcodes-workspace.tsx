@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   barcodeStatusesMatch,
+  canUnassignBarcodeRoute,
   canUserUnassignBarcodeRoute,
   getBarcodeStatusChangeBlock,
   getBarcodeStatusChangeCurrentBlock,
@@ -12,7 +13,12 @@ import {
   statusChangeClearsAssignedRoute,
 } from "@/lib/labels/route-assignment-policy";
 import { usePrintBarcodes } from "@/lib/barcodes/hooks/use-print-barcodes";
-import { barcodeSelectionKey } from "@/lib/barcodes/print-barcodes";
+import { getManagerBarcodes, updateManagerSelection, type ManagerBarcode } from "@/lib/barcodes/manager";
+import { useManagerInvoices } from "@/lib/barcodes/hooks/use-manager-invoices";
+import { useAppSelector } from "@/lib/store/hooks";
+import { canEditDirectly } from "@/lib/change-requests/permissions";
+import { ManagerInvoiceSearch } from "./manager-invoice-search";
+import { ManagerSelectionActions } from "./manager-selection-actions";
 import { useInitialBarcodeFilters } from "@/lib/barcodes/hooks/use-initial-barcode-filters";
 import {
   Ban,
@@ -23,10 +29,8 @@ import {
   Printer,
   Route as RouteIcon,
   RouteOff,
-  ScanBarcode,
   Tag,
   Trash2,
-  Truck,
 } from "lucide-react";
 
 import { BarcodeViewSheet } from "@/components/barcodes/barcode-view-sheet";
@@ -45,33 +49,20 @@ import { InvoicePrintSignaturesDialog } from "@/components/invoices/invoice-prin
 import { fetchJournalsForInvoice } from "@/lib/accounting/daily-income/api";
 import { queryKeys } from "@/lib/query/query-keys";
 import { DataTable } from "@/components/app-shell/data-table";
-import { TablePaginationControls } from "@/components/app-shell/table-pagination-controls";
-import { DirectoryTableLoader } from "@/components/app-shell/directory-table-loader";
 import { useFeedback } from "@/components/app-shell/feedback-provider";
 import { ConfirmDeleteButton } from "@/components/app-shell/confirm-delete-button";
 import { PageHeader } from "@/components/app-shell/page-header";
 import {
-  DirectoryInsightsFlip,
-  DirectoryInsightsToggle,
-} from "@/components/app-shell/directory-insights-flip";
-import {
   TableSelectionActionsMenu,
   TableSelectionActionItem
 } from "@/components/app-shell/table-selection-actions-menu";
-import { TableSelectionToolbar } from "@/components/app-shell/table-selection-toolbar";
-import { TableSearchInput } from "@/components/app-shell/table-search-input";
-import { TableAdvancedFilterBuilder } from "@/components/app-shell/table-advanced-filter-builder";
-import {
-  TableDirectoryToolbar,
-  TableFilterPanel,
-} from "@/components/app-shell/table-directory-toolbar";
 import { AssignBarcodeRouteDialog } from "@/components/invoices/assign-barcode-route-dialog";
 import { useApiTableColumns } from "@/components/app-shell/use-api-table-columns";
 import { BARCODE_API_TABLE_FIELDS } from "@/lib/barcodes/table-fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
-import { Card, CardHeader } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import {
   CompactActionDialogBody,
   CompactActionDialogContent,
@@ -86,20 +77,11 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
-import { useBarcodeFilterFields } from "@/lib/barcodes/hooks/use-barcode-filter-fields";
-import { countCompleteFilterRows } from "@/lib/table/filter-builder";
-import {
-  buildTableSelectionResetKey,
-  useResolvedPaginatedItems,
-  useTableSelectionReset,
-} from "@/lib/table/directory-table-state";
-import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useTranslation } from "@/lib/i18n";
 import { useUserError } from "@/lib/errors";
 import { normalizeApiError } from "@/lib/api/axios";
 import { reportBulkSettled } from "@/lib/api/report-bulk-settled";
 import {
-  computeBarcodeKpis,
   formatBarcodeContainer,
   formatBarcodeDelivery,
   formatBarcodeDeliveryRoute,
@@ -108,14 +90,8 @@ import {
   getBarcodeStatusBadgeClass,
 } from "@/lib/barcodes/display";
 import { formatAuditDateTime } from "@/lib/audit/display";
-import { useBarcodeKpis, useBarcodeStats, useBarcodes } from "@/lib/barcodes/hooks/use-barcodes";
+import type { Barcode } from "@/lib/barcodes/types";
 import { buildInvoiceBarcodesHref } from "@/lib/barcodes/invoice-search";
-import {
-  DEFAULT_BARCODE_DIRECTORY_SORT,
-  buildBarcodeListParams,
-  type Barcode,
-  type BarcodeFilterState,
-} from "@/lib/barcodes/types";
 import { formatContainerLabel } from "@/lib/containers/display";
 import { useContainerPicker } from "@/lib/containers/hooks/use-containers";
 import { formatInvoiceTabLabel } from "@/lib/invoices/display";
@@ -142,21 +118,11 @@ import { useWorkspaceTabs } from "@/lib/layout/hooks/use-workspace-tabs";
 import { useAuth } from "@/lib/auth/hooks/use-auth";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 import type { DataTableColumn } from "@/lib/table/types";
-import { useTablePageSize } from "@/lib/table/hooks/use-table-page-size";
-import { formatPaginatedListSummary } from "@/lib/table/list-summary";
-import { useTableSort } from "@/lib/table/use-table-sort";
 import { tableSelectionActionMenuStyles, tableSelectionActionStyles } from "@/lib/table/selection-action-styles";
 import { cn } from "@/lib/utils";
 
-const SEARCH_DEBOUNCE_MS = 300;
-
 const invoiceWizardDialogClassName =
   "left-0 top-0 flex h-[100dvh] max-h-[100dvh] w-[100dvw] max-w-[100dvw] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden overflow-x-hidden rounded-none border-0 p-0 max-sm:[&>button:last-child]:hidden sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[90vh] sm:w-full sm:max-w-6xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:border";
-
-const defaultFilters: BarcodeFilterState = {
-  query: "",
-  rows: [],
-};
 
 function getInvoiceTargetForBarcode(barcode: Barcode) {
   const invoiceId = barcode.invoiceId?.trim();
@@ -172,7 +138,7 @@ function getInvoiceTargetForBarcode(barcode: Barcode) {
   };
 }
 
-function toAssignRouteBarcode(barcode: Barcode) {
+function toAssignRouteBarcode(barcode: ManagerBarcode) {
   return {
     number: barcode.number,
     barcodeId:
@@ -181,6 +147,7 @@ function toAssignRouteBarcode(barcode: Barcode) {
     catalogId: barcode.id > 0 ? barcode.id : undefined,
     invoiceId: barcode.invoiceId,
     currentRouteId: barcode.route?.id,
+    packageSequence: barcode.packageSequence,
     // Warehouse statuses can Deliver without a trip; route assign no-op only when
     // the piece is already CONDUCE with numeric delivery membership on this route.
     deliveryReady: canStartBarcodeDelivery(barcode) && !isWarehouseDeliverableStatus(barcode.status),
@@ -189,9 +156,25 @@ function toAssignRouteBarcode(barcode: Barcode) {
 
 export function BarcodesWorkspace() {
   const { t } = useTranslation();
+  const { hasAllPermissions, isAuthenticated, permissionsLoading, roleId } = useAuth();
+  const contextVersion = useAppSelector((state) => state.auth.contextVersion);
+  const initialFilters = useInitialBarcodeFilters();
+  const initialNumbers = initialFilters.rows.map((row) => row.value).join(", ");
+  const scope = JSON.stringify([contextVersion, roleId, initialNumbers]);
+
+  if (!isAuthenticated || permissionsLoading || !hasAllPermissions([PERMISSIONS.invoicesView, PERMISSIONS.packagesView])) {
+    return <PageHeader title={t("barcodes.title")} description={t(permissionsLoading ? "barcodes.manager.loading" : "barcodes.manager.accessRequired")} />;
+  }
+
+  return <BarcodeManager key={scope} scope={scope} initialNumbers={initialNumbers} />;
+}
+
+type ManagerStage = "search" | "items" | "processing";
+
+function BarcodeManager({ scope, initialNumbers }: { scope: string; initialNumbers: string }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { toErrorMessage } = useUserError();
-  const barcodeFilterFields = useBarcodeFilterFields();
   const { notifyDeleted, notifyUpdated, notifyError, notifySuccess } = useFeedback();
   const { openTab, openFormTab, isDesktopTabs } = useWorkspaceTabs();
   const { hasPermission } = useAuth();
@@ -203,7 +186,14 @@ export function BarcodesWorkspace() {
   const canViewBarcodes = hasPermission(PERMISSIONS.packagesView.name, PERMISSIONS.packagesView.resourceType);
   const allowRequestChange = hasPermission("canCreateChangeRequest", "change_request");
   const barcodeStatusOptions = useBarcodeStatusOptions();
-  const { data: containersData } = useContainerPicker(200);
+  const canEditBarcodes = hasPermission(PERMISSIONS.packagesUpdate.name, PERMISSIONS.packagesUpdate.resourceType);
+  const canViewContainers = hasPermission(PERMISSIONS.containersView.name, PERMISSIONS.containersView.resourceType);
+  const [stage, setStage] = useState<ManagerStage>("search");
+  const statusFilterId = useId();
+  const containerFilterId = useId();
+  const stageButtons = useRef<Partial<Record<ManagerStage, HTMLButtonElement>>>({});
+  const focusStage = useRef<ManagerStage | null>(null);
+  const { data: containersData } = useContainerPicker(200, { enabled: stage === "processing" && canEditBarcodes && canViewContainers });
   const containers = useMemo(() => containersData?.items ?? [], [containersData?.items]);
   const updateBarcodesMutation = useUpdateBarcodes();
   const deleteInvoicesMutation = useDeleteInvoices();
@@ -213,16 +203,14 @@ export function BarcodesWorkspace() {
   const [deliveryTarget, setDeliveryTarget] = useState<{ scope: string; barcode: Barcode } | null>(null);
   const deliverBarcode = deliveryTarget?.scope === deliveryScope ? deliveryTarget.barcode : null;
 
-  const initialFilters = useInitialBarcodeFilters();
-  const [filters, setFilters] = useState<BarcodeFilterState>(initialFilters);
-  const [filtersOpen, setFiltersOpen] = useState(initialFilters.rows.length > 0);
-  const [insightsOpen, setInsightsOpen] = useState(false);
-  const debouncedQuery = useDebouncedValue(filters.query, SEARCH_DEBOUNCE_MS);
-  const isSearchPending = filters.query.trim() !== debouncedQuery.trim();
+  const [invoiceIds, setInvoiceIds] = useState<string[]>([]);
+  const [removedItemIds, setRemovedItemIds] = useState<string[]>([]);
+  const [itemSelection, setItemSelection] = useState<string[]>([]);
+  const [processingIds, setProcessingIds] = useState<string[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const { page, setPage, pageSize, pageLimit, changePageSize, rememberTotal } = useTablePageSize();
-  const { sort, onSortChange } = useTableSort(DEFAULT_BARCODE_DIRECTORY_SORT, () => setPage(1));
-  const [viewedBarcode, setViewBarcode] = useState<Barcode | null>(null);
+  const [statusFilter, setStatusFilter] = useState("");
+  const [containerFilter, setContainerFilter] = useState("");
+  const [viewedBarcode, setViewBarcode] = useState<ManagerBarcode | null>(null);
   const [viewInvoiceId, setViewInvoiceId] = useState<string | null>(null);
   const [viewInvoiceNumberHint, setViewInvoiceNumberHint] = useState("");
   const [deleteInvoiceTarget, setDeleteInvoiceTarget] = useState<Invoice | null>(null);
@@ -247,21 +235,49 @@ export function BarcodesWorkspace() {
   const [newContainerId, setNewContainerId] = useState("");
   const [bulkError, setBulkError] = useState<string | null>(null);
 
-  const listParams = useMemo(
-    () =>
-      buildBarcodeListParams({
-        page,
-        limit: pageLimit,
-        query: debouncedQuery,
-        rows: filters.rows,
-        sort,
-      }),
-    [debouncedQuery, filters.rows, page, pageLimit, sort],
-  );
-
-  const { data, isLoading, isError, error, isFetching } = useBarcodes(listParams);
-  const stats = useBarcodeStats();
-  const kpiQuery = useBarcodeKpis();
+  const workQueries = useManagerInvoices(scope, invoiceIds, stage !== "search");
+  const workError = workQueries.find((query) => query.isError)?.error;
+  const workLoading = workQueries.some((query) => query.isPending);
+  const workRefreshing = workQueries.some((query) => query.isFetching);
+  const workBarcodes = getManagerBarcodes(workQueries.flatMap((query) => query.data?.items ?? []));
+  const excludedItems = new Set(removedItemIds);
+  const preparedIds = new Set(processingIds);
+  const activeItems = workBarcodes.filter((row) => !excludedItems.has(row.key));
+  const processingRows = workBarcodes.filter((row) => preparedIds.has(row.key));
+  const activeStatus = processingRows.some((row) => row.status?.name === statusFilter) ? statusFilter : "";
+  const processingContainerOptions = useMemo(() => {
+    const byId = new Map<string, string>();
+    for (const row of processingRows) {
+      const id = row.container?.id;
+      if (!id || id <= 0) continue;
+      const value = String(id);
+      if (!byId.has(value)) {
+        byId.set(value, formatBarcodeContainer(row.container, t));
+      }
+    }
+    return [...byId.entries()]
+      .map(([value, label]) => ({ value, label }))
+      .sort((left, right) => left.label.localeCompare(right.label));
+  }, [processingRows, t]);
+  const activeContainer =
+    processingContainerOptions.some((option) => option.value === containerFilter) ? containerFilter : "";
+  const barcodes = processingRows.filter((row) => {
+    if (activeStatus && row.status?.name !== activeStatus) return false;
+    if (activeContainer) {
+      const containerId = row.container?.id && row.container.id > 0 ? String(row.container.id) : "";
+      if (containerId !== activeContainer) return false;
+    }
+    return true;
+  });
+  const reviewIds = activeItems.map((row) => row.key);
+  const visibleIds = barcodes.map((row) => row.key);
+  const processingSelectionSet = new Set(selectedIds);
+  const selectedBarcodes = barcodes.filter((row) => processingSelectionSet.has(row.key));
+  const viewBarcode = viewedBarcode ? processingRows.find((row) => row.key === viewedBarcode.key) ?? null : null;
+  const itemSelectionSet = new Set(itemSelection);
+  const selectedItemIds = reviewIds.filter((id) => itemSelectionSet.has(id));
+  const allPageSelected = visibleIds.length > 0 && selectedBarcodes.length === visibleIds.length;
+  const busy = workLoading || workRefreshing || Boolean(workError);
   const { data: detailInvoice } = useInvoice(viewInvoiceId, canViewInvoices);
   const viewedInvoiceNumber =
     detailInvoice?.invoiceNumber?.trim() || viewInvoiceNumberHint.trim() || undefined;
@@ -271,19 +287,6 @@ export function BarcodesWorkspace() {
     Boolean(viewInvoiceId),
   );
 
-  const barcodes = useResolvedPaginatedItems(data?.items, data?.total, isFetching);
-  // Keep the open view sheet on the live list row so delivery-ready updates after assign.
-  const viewedBarcodeKey = viewedBarcode ? barcodeSelectionKey(viewedBarcode) : null;
-  const viewBarcode = viewedBarcodeKey
-    ? barcodes.find((barcode) => barcodeSelectionKey(barcode) === viewedBarcodeKey) ?? viewedBarcode
-    : null;
-  const totalBarcodes = data?.total ?? 0;
-  rememberTotal(totalBarcodes);
-  const totalPages = Math.max(1, Math.ceil(totalBarcodes / pageLimit));
-  const currentPage = Math.min(page, totalPages);
-  const allPageSelected =
-    barcodes.length > 0 && barcodes.every((barcode) => selectedIds.includes(barcodeSelectionKey(barcode)));
-  const selectedBarcodes = barcodes.filter((barcode) => selectedIds.includes(barcodeSelectionKey(barcode)));
   const isUpdating = updateBarcodesMutation.isPending;
   const isDeletingInvoice = deleteInvoicesMutation.isPending;
   const isPrintingInvoice = printInvoiceIds.length > 0;
@@ -304,13 +307,6 @@ export function BarcodesWorkspace() {
       payments: journalPayments,
     };
   }, [detailInvoice, invoiceJournals, t, viewInvoiceId]);
-
-  useTableSelectionReset<string>(
-    buildTableSelectionResetKey(debouncedQuery, filters.rows, page, pageLimit),
-    setSelectedIds,
-  );
-
-  const kpis = useMemo(() => computeBarcodeKpis(kpiQuery.items), [kpiQuery.items]);
 
   const statusCatalog = useMemo(
     () => (barcodeStatusOptions.length > 0 ? barcodeStatusOptions : FALLBACK_BARCODE_STATUS_OPTIONS),
@@ -344,7 +340,8 @@ export function BarcodesWorkspace() {
   );
 
   function canUnassign(barcode: Barcode) {
-    return canUserUnassignBarcodeRoute(barcode, hasPermission);
+    return (canEditBarcodes && canEditDirectly(hasPermission) && canUnassignBarcodeRoute(barcode)) ||
+      (Boolean(barcode.barcodeId) && canUserUnassignBarcodeRoute(barcode, hasPermission));
   }
 
   const unassignRouteBarcodes = selectedBarcodes.filter(canUnassign);
@@ -530,7 +527,7 @@ export function BarcodesWorkspace() {
   }
 
   function selectBarcodeForBulk(barcode: Barcode) {
-    setSelectedIds([barcodeSelectionKey(barcode)]);
+    if (viewBarcode?.number === barcode.number) setSelectedIds([viewBarcode.key]);
   }
 
   function openStatusForBarcode(barcode: Barcode) {
@@ -584,13 +581,14 @@ export function BarcodesWorkspace() {
 
     let target = barcode;
     if (isWarehouseDeliverableStatus(barcode.status)) {
+      if (!canEditBarcodes) return;
       try {
         await updateBarcodesMutation.mutateAsync([
           {
             id: barcode.id,
             barcodeId: barcode.barcodeId,
             invoiceId: barcode.invoiceId,
-            writeTarget: barcode.id > 0 ? "barcodes" : "invoice-embedded",
+            writeTarget: "embedded-logistics",
             payload: {
               number: barcode.number,
               status: CONDUCE_BARCODE_STATUS,
@@ -620,6 +618,7 @@ export function BarcodesWorkspace() {
   }
 
   async function applyUnassignRoute() {
+    if (isUpdating) return;
     if (unassignRouteBarcodes.length === 0) {
       const message = t("barcodes.bulk.unassignRouteNoneEligible");
       setBulkError(message);
@@ -633,11 +632,11 @@ export function BarcodesWorkspace() {
       id: barcode.id,
       barcodeId: barcode.barcodeId,
       invoiceId: barcode.invoiceId,
-      writeTarget: barcode.id > 0 ? "barcodes" : "invoice-embedded",
+      writeTarget: canEditBarcodes ? "embedded-logistics" : "invoice-embedded",
       payload: {
         number: barcode.number,
         route: null,
-        ...(barcode.id > 0 ? { scanDate } : { status: returnStatus }),
+        ...(canEditBarcodes ? { scanDate } : { status: returnStatus }),
       },
     }));
 
@@ -660,7 +659,7 @@ export function BarcodesWorkspace() {
         );
       }
       setUnassignRouteDialogOpen(false);
-      setSelectedIds([]);
+      if (failed === 0) setSelectedIds([]);
       setViewBarcode(null);
     } catch (mutationError) {
       setBulkError(normalizeApiError(mutationError).message);
@@ -668,25 +667,8 @@ export function BarcodesWorkspace() {
     }
   }
 
-  function toggleSelectAll(checked: boolean) {
-    if (checked) {
-      setSelectedIds((current) =>
-        Array.from(new Set([...current, ...barcodes.map(barcodeSelectionKey)])),
-      );
-      return;
-    }
-    setSelectedIds((current) =>
-      current.filter((id) => !barcodes.some((barcode) => barcodeSelectionKey(barcode) === id)),
-    );
-  }
-
-  function toggleSelect(barcodeId: string, checked: boolean) {
-    setSelectedIds((current) =>
-      checked ? [...current, barcodeId] : current.filter((entry) => entry !== barcodeId),
-    );
-  }
-
   async function applyStatusChange() {
+    if (isUpdating || !canEditBarcodes) return;
     const option = (barcodeStatusOptions.length > 0
       ? barcodeStatusOptions
       : FALLBACK_BARCODE_STATUS_OPTIONS
@@ -726,6 +708,10 @@ export function BarcodesWorkspace() {
 
     // CONDUCE is owned by Assign route — next step is assign/overwrite a daily route.
     if (isConduceBarcode(option)) {
+      if (!canUpdateInvoices) {
+        setBulkError(t("barcodes.manager.assignPermissionRequired"));
+        return;
+      }
       handoffConduceToAssignRoute();
       return;
     }
@@ -754,13 +740,7 @@ export function BarcodesWorkspace() {
         id: barcode.id,
         barcodeId: barcode.barcodeId,
         invoiceId: barcode.invoiceId,
-        // Prefer catalog writes; invoice embed only when the piece has no catalog id.
-        writeTarget:
-          barcode.id > 0
-            ? "barcodes"
-            : barcode.invoiceId?.trim()
-              ? "invoice-embedded"
-              : "barcodes",
+        writeTarget: "embedded-logistics",
         payload: {
           number: barcode.number,
           status: { id: option.id, name: option.name },
@@ -776,7 +756,7 @@ export function BarcodesWorkspace() {
       const updated = await updateBarcodesMutation.mutateAsync(updates);
       const succeeded = updated.length;
       const failed = updates.length - succeeded;
-      const skippedBlocked = selectedBarcodes.length - eligible.length;
+      const skippedBlocked = [...blockedByCode.values()].reduce((total, { count }) => total + count, 0);
       notifyUpdated(t("barcodes.entity"), t("barcodes.bulk.updatedCount", { count: succeeded }));
       if (failed > 0) {
         notifyError(
@@ -799,7 +779,7 @@ export function BarcodesWorkspace() {
         );
       }
       setStatusDialogOpen(false);
-      setSelectedIds([]);
+      if (failed === 0 && skippedBlocked === 0) setSelectedIds([]);
     } catch (mutationError) {
       setBulkError(normalizeApiError(mutationError).message);
       notifyError(toErrorMessage(mutationError));
@@ -807,19 +787,19 @@ export function BarcodesWorkspace() {
   }
 
   async function applyContainerChange() {
+    if (isUpdating || !canEditBarcodes || !canViewContainers) return;
     const container = containers.find((entry) => String(entry.id) === newContainerId);
-    if (!container || selectedBarcodes.length === 0) return;
+    if (!container || !selectedBarcodes.length || selectedBarcodes.some((barcode) => isDeliveredBarcode(barcode.status))) return;
 
     const scanDate = new Date().toISOString();
     const updates: BarcodeUpdate[] = selectedBarcodes.map((barcode) => ({
       id: barcode.id,
       barcodeId: barcode.barcodeId,
       invoiceId: barcode.invoiceId,
-      writeTarget: barcode.id > 0 ? "barcodes" : "invoice-embedded",
+      writeTarget: "embedded-logistics",
       payload: {
         number: barcode.number,
         container: { id: container.id, name: container.name },
-        // Stamp scanDate so invoice Package tracker can show the container change.
         scanDate,
       },
     }));
@@ -840,49 +820,14 @@ export function BarcodesWorkspace() {
         );
       }
       setContainerDialogOpen(false);
-      setSelectedIds([]);
+      if (failed === 0) setSelectedIds([]);
     } catch (mutationError) {
       setBulkError(normalizeApiError(mutationError).message);
       notifyError(toErrorMessage(mutationError));
     }
   }
 
-  const statCards = [
-    {
-      label: t("barcodes.stats.total.label"),
-      value: stats.isLoading ? "…" : stats.total.toString(),
-      description: t("barcodes.stats.total.description"),
-      icon: ScanBarcode,
-    },
-    {
-      label: t("barcodes.stats.created.label"),
-      value: kpiQuery.isLoading ? "…" : kpis.created.toString(),
-      description: t("barcodes.stats.created.description"),
-      icon: Tag,
-    },
-    {
-      label: t("barcodes.stats.printed.label"),
-      value: kpiQuery.isLoading ? "…" : kpis.printed.toString(),
-      description: t("barcodes.stats.printed.description"),
-      icon: Printer,
-    },
-    {
-      label: t("barcodes.stats.inTransit.label"),
-      value: kpiQuery.isLoading ? "…" : kpis.inTransit.toString(),
-      description: t("barcodes.stats.inTransit.description"),
-      icon: Truck,
-    },
-    {
-      label: t("barcodes.stats.delivered.label"),
-      value: kpiQuery.isLoading ? "…" : kpis.delivered.toString(),
-      description: t("barcodes.stats.delivered.description"),
-      icon: PackageCheck,
-    },
-  ];
-
-  const insightMetrics = statCards;
-
-  const tableColumns: DataTableColumn<Barcode>[] = [
+  const tableColumns: DataTableColumn<ManagerBarcode>[] = [
     {
       id: "id",
       label: t("barcodes.columns.id"),
@@ -994,285 +939,327 @@ export function BarcodesWorkspace() {
       renderCell: (barcode) => barcode.barcodeId?.trim() || t("common.empty.dash"),
     },
   ]);
-  const activeFilterCount = countCompleteFilterRows(filters.rows, barcodeFilterFields);
-  const hasActiveFilters = Boolean(filters.query.trim()) || activeFilterCount > 0;
-  const listSummary = formatPaginatedListSummary(
-    {
-      itemCountOnPage: barcodes.length,
-      page: currentPage,
-      pageSize: pageLimit,
-      total: totalBarcodes,
-      noun: t("barcodes.noun"),
-      isFiltered: hasActiveFilters,
-      isLoading: isFetching,
-      catalogTotal: stats.total,
-      catalogLoading: stats.isLoading,
-    },
-    t,
+  const processingStatuses = [...new Set(processingRows.flatMap((barcode) => barcode.status?.name || []))];
+  const processingStatusOptions = useMemo(
+    () =>
+      processingStatuses
+        .map((status) => ({ value: status, label: getBarcodeStatusLabel(status, t) }))
+        .sort((left, right) => left.label.localeCompare(right.label)),
+    [processingStatuses, t],
   );
+  const uiBusy = busy || isUpdating;
+  const processingSelection = selectedBarcodes.map((row) => row.key);
+
+  const managerSteps = ["search", "items", "processing"] as const;
+  const itemsStepEnabled = invoiceIds.length > 0;
+  const processingStepEnabled = processingIds.length > 0;
+  const stageEnabled: Record<ManagerStage, boolean> = {
+    search: true,
+    items: itemsStepEnabled,
+    processing: processingStepEnabled,
+  };
+
+  function activateManagerStage(next: ManagerStage, unlocked = stageEnabled[next]) {
+    // Callers that unlock a step in the same tick (setInvoiceIds / setProcessingIds)
+    // pass unlocked=true — React state is not updated yet when this runs.
+    if (next === stage || !unlocked || isUpdating) return;
+    focusStage.current = next;
+    setViewBarcode(null);
+    setSelectedIds([]);
+    setStage(next);
+  }
+
+  function removeReviewItems(ids: string[]) {
+    setRemovedItemIds((current) => updateManagerSelection(current, ids, true));
+    setItemSelection((current) => updateManagerSelection(current, ids, false));
+  }
+
+  function removeProcessingItems(ids: string[]) {
+    const remaining = updateManagerSelection(processingIds, ids, false);
+    setProcessingIds(remaining);
+    setSelectedIds((current) => updateManagerSelection(current, ids, false));
+    if (remaining.length === 0) activateManagerStage("items");
+  }
+
+  useEffect(() => {
+    if (focusStage.current !== stage) return;
+    stageButtons.current[stage]?.focus();
+    focusStage.current = null;
+  }, [stage]);
 
   return (
     <div>
       <PageHeader
         title={t("barcodes.title")}
         description={t("barcodes.pages.description")}
-        actions={
-          <>
-            <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
-            <BarcodeStatusesButton />
-          </>
-        }
+        actions={<BarcodeStatusesButton />}
       />
-
-      <DirectoryInsightsFlip
-        open={insightsOpen}
-        onOpenChange={setInsightsOpen}
-        metrics={insightMetrics}
-        title={t("barcodes.title")}
-        className="mt-6"
-      >
-      <Card className="gap-0">
-        <CardHeader className="gap-3 border-b py-4 pb-3">
-          <TableDirectoryToolbar
-            filtersOpen={filtersOpen}
-            onFiltersOpenChange={setFiltersOpen}
-            activeFilterCount={activeFilterCount}
-            columnLayout={columnVisibility}
-            search={
-              <TableSearchInput
-                value={filters.query}
-                onChange={(query) => {
-                  setFilters((current) => ({ ...current, query }));
-                  setPage(1);
-                }}
-                placeholder={t("barcodes.search.placeholder")}
-              />
-            }
-            filterPanel={
-              <TableFilterPanel isLoading={isFetching || isSearchPending}
-                resultSummary={listSummary}
-                presets={{
-                  storageKey: "barcodes",
-                  rows: filters.rows,
-                  fields: barcodeFilterFields,
-                  onApply: (rows) => {
-                    setFilters((current) => ({ ...current, rows }));
-                    setPage(1);
-                  },
-                }}
-                onClearAll={
-                  hasActiveFilters
-                    ? () => {
-                        setFilters(defaultFilters);
-                        setPage(1);
-                      }
-                    : undefined
+      <nav aria-label={t("barcodes.manager.stepsAriaLabel")} className="my-4 flex flex-wrap gap-2">
+        {managerSteps.map((step, index) => {
+          const unlocked = stageEnabled[step];
+          const disabled = isUpdating || !unlocked;
+          const label = t(`barcodes.manager.steps.${step}`);
+          const lockedHint =
+            step === "items"
+              ? t("barcodes.manager.stepsDisabled.items")
+              : step === "processing"
+                ? t("barcodes.manager.stepsDisabled.processing")
+                : undefined;
+          return (
+            <Button
+              key={step}
+              type="button"
+              variant={stage === step ? "default" : "outline"}
+              ref={(button) => {
+                if (button) stageButtons.current[step] = button;
+              }}
+              aria-current={stage === step ? "step" : undefined}
+              aria-disabled={disabled || undefined}
+              disabled={disabled}
+              title={disabled && lockedHint ? lockedHint : label}
+              onClick={() => activateManagerStage(step)}
+            >
+              <span
+                className={
+                  stage === step ? "tabular-nums font-semibold" : "tabular-nums text-muted-foreground"
                 }
               >
-                <TableAdvancedFilterBuilder
-                  open={filtersOpen}
-                  rows={filters.rows}
-                  fields={barcodeFilterFields}
-                  onChange={(rows) => {
-                    setFilters((current) => ({ ...current, rows }));
-                    setPage(1);
-                  }}
-                />
-              </TableFilterPanel>
-            }
-          />
-        </CardHeader>
+                {index + 1}
+              </span>
+              {label}
+            </Button>
+          );
+        })}
+      </nav>
+      <ManagerInvoiceSearch scope={scope} initialNumbers={initialNumbers} active={stage === "search"} onAdd={(ids) => {
+        if (!ids.length) return;
+        // Replace step 2 with this selection and clear step 3.
+        setInvoiceIds([...new Set(ids)]);
+        setRemovedItemIds([]);
+        setItemSelection([]);
+        setProcessingIds([]);
+        setStatusFilter("");
+        setContainerFilter("");
+        activateManagerStage("items", true);
+      }} />
 
-        <TableSelectionToolbar
-          selectedIds={selectedIds}
-          pageRowIds={barcodes.map(barcodeSelectionKey)}
-          totalCount={totalBarcodes}
-          onSelectedIdsChange={setSelectedIds}
-          onEdit={() => {
-            if (selectedBarcodes[0]) {
-              openInvoiceForBarcode(selectedBarcodes[0], {
-                initialWizardStep: 3,
-                focusBarcode: true,
-              });
-            }
-          }}
-          onDelete={() => {
-            if (selectedBarcodes[0]) {
-              openInvoiceForBarcode(selectedBarcodes[0], {
-                initialWizardStep: 3,
-                focusBarcode: true,
-              });
-            }
-          }}
-          canEdit={canUpdateInvoices}
-          canDelete={canUpdateInvoices}
-          editDisabled={!selectedInvoiceTarget || isUpdating}
-          deleteDisabled={!selectedInvoiceTarget || isUpdating}
-          actions={
-            <>
+      {stage !== "search" ? (
+        <Card className="gap-0 py-0">
+          {workError ? (
+            <div role="alert" className="flex flex-wrap items-center gap-2 border-b px-4 py-3 text-sm text-destructive">
+              {toErrorMessage(workError)}
+              <Button type="button" size="sm" variant="outline" onClick={() => {
+                for (const query of workQueries) if (query.isError) void query.refetch();
+              }}>{t("barcodes.manager.retry")}</Button>
+            </div>
+          ) : null}
+          {stage === "items" ? (
+            <ManagerSelectionActions
+              rowCount={activeItems.length}
+              selectedCount={selectedItemIds.length}
+              disabled={uiBusy}
+              onInvert={() => setItemSelection(reviewIds.filter((id) => !itemSelectionSet.has(id)))}
+              onRemoveSelected={() => removeReviewItems(selectedItemIds)}
+              onRemoveOthers={() => removeReviewItems(reviewIds.filter((id) => !itemSelectionSet.has(id)))}
+              onRemoveAll={() => removeReviewItems(reviewIds)}
+            >
               <Button
                 type="button"
                 size="sm"
-                variant="outline"
-                className={cn("whitespace-nowrap", tableSelectionActionStyles.print)}
-                disabled={
-                  !canPrint ||
-                  isPrinting ||
-                  isUpdating ||
-                  selectedBarcodes.length === 0 ||
-                  selectedBarcodes.length !== selectedIds.length
-                }
-                onClick={() => void printBarcodes(selectedBarcodes)}
+                className={cn("whitespace-nowrap", tableSelectionActionStyles.complete)}
+                disabled={uiBusy || !selectedItemIds.length}
+                onClick={() => {
+                  if (!selectedItemIds.length) return;
+                  // Replace step 3 with the current step 2 selection.
+                  setProcessingIds([...new Set(selectedItemIds)]);
+                  setStatusFilter("");
+                  setContainerFilter("");
+                  activateManagerStage("processing", true);
+                }}
               >
-                <Printer className="h-4 w-4" />
-                {t(isPrinting ? "barcodes.print.preparing" : "barcodes.print.action")}
+                {t("barcodes.manager.prepare")}
               </Button>
-              <TableSelectionActionsMenu
-                disabled={isUpdating}
-                hidden={
-                  !deliveryAccess.canDeliver &&
-                  !canViewInvoices &&
-                  !canUpdateInvoices &&
-                  selectedIds.length === 0
-                }
-              >
-                {deliveryAccess.canDeliver ? (
-                  <TableSelectionActionItem
-                    disabled={
-                      selectedBarcodes.length !== 1 ||
-                      !canStartBarcodeDelivery(selectedBarcodes[0]) ||
-                      isUpdating
-                    }
-                    onSelect={() => {
-                      const barcode = selectedBarcodes[0];
-                      if (barcode) void openDeliverForBarcode(barcode);
+            </ManagerSelectionActions>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-end gap-3 border-b px-4 py-3">
+                <div className="min-w-[12rem] flex-1 space-y-1 sm:max-w-xs">
+                  <Label htmlFor={statusFilterId}>{t("barcodes.manager.filterStatus")}</Label>
+                  <SearchableSelect
+                    id={statusFilterId}
+                    value={activeStatus}
+                    onValueChange={(value) => {
+                      setStatusFilter(value);
+                      setSelectedIds([]);
                     }}
-                    className={tableSelectionActionMenuStyles.deliver}
-                  >
-                    <PackageCheck className="size-4" />
-                    {t("deliveries.deliver.action")}
-                  </TableSelectionActionItem>
-                ) : null}
-                {canViewInvoices ? (
-                  <TableSelectionActionItem
-                    disabled={!selectedInvoiceTarget || isUpdating}
-                    onSelect={() => openSelectedInvoiceView()}
-                    className={tableSelectionActionMenuStyles.view}
-                  >
-                    <FileText className="size-4" />
-                    {t("barcodes.bulk.openInvoice")}
-                  </TableSelectionActionItem>
-                ) : null}
-                <TableSelectionActionItem
-                  disabled={selectedIds.length === 0 || isUpdating}
-                  onSelect={() => {
-                    setBulkError(null);
-                    setNewStatus(
-                      selectedBarcodes[0]?.status?.name?.trim() ||
-                        barcodeStatusOptions[0]?.name ||
-                        FALLBACK_BARCODE_STATUS_OPTIONS[0]?.name ||
-                        "ALM-NY",
-                    );
-                    setStatusDialogOpen(true);
-                  }}
-                  className={tableSelectionActionMenuStyles.status}
-                >
-                  <Tag className="size-4" />
-                  {t("barcodes.bulk.changeStatus")}
-                </TableSelectionActionItem>
-                <TableSelectionActionItem
-                  disabled={selectedIds.length === 0 || isUpdating}
-                  onSelect={() => {
-                    setBulkError(null);
-                    setNewContainerId(containers[0] ? String(containers[0].id) : "");
-                    setContainerDialogOpen(true);
-                  }}
-                  className={tableSelectionActionMenuStyles.transfer}
-                >
-                  <ContainerIcon className="size-4" />
-                  {t("barcodes.bulk.changeContainer")}
-                </TableSelectionActionItem>
-                <TableSelectionActionItem
-                  disabled={assignRouteBarcodes.length === 0 || isUpdating}
-                  onSelect={() => setRouteDialogOpen(true)}
-                  className={tableSelectionActionMenuStyles.assign}
-                >
-                  <RouteIcon className="size-4" />
-                  {t("barcodes.bulk.assignRoute")}
-                </TableSelectionActionItem>
-                {unassignRouteBarcodes.length > 0 ? (
-                  <TableSelectionActionItem
+                    options={processingStatusOptions}
+                    placeholder={t("barcodes.manager.anyStatus")}
+                    aria-label={t("barcodes.manager.filterStatus")}
+                    searchable={false}
                     disabled={isUpdating}
-                    onSelect={openUnassignRouteDialog}
-                    className={tableSelectionActionMenuStyles.caution}
+                    emptyMessage={t("common.ui.noResults")}
+                  />
+                </div>
+                <div className="min-w-[12rem] flex-1 space-y-1 sm:max-w-xs">
+                  <Label htmlFor={containerFilterId}>{t("barcodes.manager.filterContainer")}</Label>
+                  <SearchableSelect
+                    id={containerFilterId}
+                    value={activeContainer}
+                    onValueChange={(value) => {
+                      setContainerFilter(value);
+                      setSelectedIds([]);
+                    }}
+                    options={processingContainerOptions}
+                    placeholder={t("barcodes.manager.anyContainer")}
+                    searchPlaceholder={t("barcodes.manager.searchContainers")}
+                    aria-label={t("barcodes.manager.filterContainer")}
+                    disabled={isUpdating}
+                    emptyMessage={t("common.ui.noResults")}
+                  />
+                </div>
+              </div>
+              <ManagerSelectionActions
+                rowCount={processingIds.length}
+                selectedCount={processingSelection.length}
+                disabled={uiBusy}
+                onInvert={() => setSelectedIds(visibleIds.filter((id) => !processingSelectionSet.has(id)))}
+                onRemoveSelected={() => removeProcessingItems(processingSelection)}
+                onRemoveOthers={() => removeProcessingItems(processingIds.filter((id) => !processingSelection.includes(id)))}
+                onRemoveAll={() => removeProcessingItems(processingIds)}
+              >
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className={cn("whitespace-nowrap", tableSelectionActionStyles.print)}
+                  disabled={
+                    !canPrint ||
+                    isPrinting ||
+                    uiBusy ||
+                    selectedBarcodes.length === 0 ||
+                    selectedBarcodes.some((barcode) => !barcode.barcodeId)
+                  }
+                  onClick={() => void printBarcodes(selectedBarcodes)}
+                >
+                  <Printer className="h-4 w-4" />
+                  {t(isPrinting ? "barcodes.print.preparing" : "barcodes.print.action")}
+                </Button>
+                <TableSelectionActionsMenu
+                  disabled={uiBusy}
+                  hidden={
+                    !deliveryAccess.canDeliver &&
+                    !canViewInvoices &&
+                    !canUpdateInvoices &&
+                    selectedIds.length === 0
+                  }
+                >
+                  {deliveryAccess.canDeliver ? (
+                    <TableSelectionActionItem
+                      disabled={
+                        selectedBarcodes.length !== 1 ||
+                        !canStartBarcodeDelivery(selectedBarcodes[0]) ||
+                        (!canEditBarcodes && isWarehouseDeliverableStatus(selectedBarcodes[0]?.status)) ||
+                        isUpdating
+                      }
+                      onSelect={() => {
+                        const barcode = selectedBarcodes[0];
+                        if (barcode) void openDeliverForBarcode(barcode);
+                      }}
+                      className={tableSelectionActionMenuStyles.deliver}
+                    >
+                      <PackageCheck className="size-4" />
+                      {t("deliveries.deliver.action")}
+                    </TableSelectionActionItem>
+                  ) : null}
+                  {canViewInvoices ? (
+                    <TableSelectionActionItem
+                      disabled={!selectedInvoiceTarget || isUpdating}
+                      onSelect={() => openSelectedInvoiceView()}
+                      className={tableSelectionActionMenuStyles.view}
+                    >
+                      <FileText className="size-4" />
+                      {t("barcodes.bulk.openInvoice")}
+                    </TableSelectionActionItem>
+                  ) : null}
+                  {canEditBarcodes ? <TableSelectionActionItem
+                    disabled={selectedBarcodes.length === 0 || isUpdating}
+                    onSelect={() => {
+                      setBulkError(null);
+                      setNewStatus(
+                        selectedBarcodes[0]?.status?.name?.trim() ||
+                          barcodeStatusOptions[0]?.name ||
+                          FALLBACK_BARCODE_STATUS_OPTIONS[0]?.name ||
+                          "ALM-NY",
+                      );
+                      setStatusDialogOpen(true);
+                    }}
+                    className={tableSelectionActionMenuStyles.status}
                   >
-                    <RouteOff className="size-4" />
-                    {t("barcodes.bulk.unassignRoute")}
-                  </TableSelectionActionItem>
-                ) : null}
-              </TableSelectionActionsMenu>
+                    <Tag className="size-4" />
+                    {t("barcodes.bulk.changeStatus")}
+                  </TableSelectionActionItem> : null}
+                  {canEditBarcodes && canViewContainers ? <TableSelectionActionItem
+                    disabled={selectedBarcodes.length === 0 || selectedBarcodes.some((barcode) => isDeliveredBarcode(barcode.status)) || isUpdating}
+                    onSelect={() => {
+                      setBulkError(null);
+                      setNewContainerId(containers[0] ? String(containers[0].id) : "");
+                      setContainerDialogOpen(true);
+                    }}
+                    className={tableSelectionActionMenuStyles.transfer}
+                  >
+                    <ContainerIcon className="size-4" />
+                    {t("barcodes.bulk.changeContainer")}
+                  </TableSelectionActionItem> : null}
+                  {canUpdateInvoices ? <TableSelectionActionItem
+                    disabled={assignRouteBarcodes.length === 0 || isUpdating}
+                    onSelect={() => setRouteDialogOpen(true)}
+                    className={tableSelectionActionMenuStyles.assign}
+                  >
+                    <RouteIcon className="size-4" />
+                    {t("barcodes.bulk.assignRoute")}
+                  </TableSelectionActionItem> : null}
+                  {unassignRouteBarcodes.length > 0 ? (
+                    <TableSelectionActionItem
+                      disabled={isUpdating}
+                      onSelect={openUnassignRouteDialog}
+                      className={tableSelectionActionMenuStyles.caution}
+                    >
+                      <RouteOff className="size-4" />
+                      {t("barcodes.bulk.unassignRoute")}
+                    </TableSelectionActionItem>
+                  ) : null}
+                </TableSelectionActionsMenu>
+              </ManagerSelectionActions>
             </>
-          }
-        />
-
-        {isError ? (
-          <div className="border-b px-6 py-3 text-sm text-destructive">{toErrorMessage(error)}</div>
-        ) : isLoading ? (
-          <DirectoryTableLoader
-            icon={ScanBarcode}
-            title={t("barcodes.loading.title")}
-            description={t("barcodes.loading.description")}
-            columns={[
-              t("barcodes.columns.number"),
-              t("barcodes.columns.invoice"),
-              t("barcodes.columns.description"),
-              t("barcodes.columns.container"),
-              t("barcodes.columns.status"),
-              t("barcodes.columns.route"),
-            ]}
-          />
-        ) : (
+          )}
           <DataTable
             columns={columnVisibility.columns}
-            rows={barcodes}
-            page={currentPage}
-            isPageDataPending={isFetching || isSearchPending}
-            rowKey={barcodeSelectionKey}
-            rowLabel={(barcode) => barcode.number}
+            rows={stage === "items" ? activeItems : barcodes}
+            rowKey={(row) => row.key}
+            rowLabel={(row) => row.number}
             columnLayout={columnVisibility}
-            minWidth={960}
-            sort={sort}
-            onSortChange={onSortChange}
+            minWidth={840}
             selectable
-            selectedIds={selectedIds}
-            allPageSelected={allPageSelected}
-            onToggleSelectAll={toggleSelectAll}
-            onToggleSelect={toggleSelect}
-            onRowClick={setViewBarcode}
-            activeRowId={viewBarcode ? barcodeSelectionKey(viewBarcode) : undefined}
-            emptyState={
-              <p className="text-sm text-muted-foreground">
-                {hasActiveFilters ? t("barcodes.empty.noMatch") : t("barcodes.empty.none")}
-              </p>
-            }
+            isRowSelectable={() => !uiBusy}
+            selectedIds={stage === "items" ? selectedItemIds : processingSelection}
+            allPageSelected={stage === "items" ? Boolean(reviewIds.length && selectedItemIds.length === reviewIds.length) : allPageSelected}
+            selectAllDisabled={uiBusy || (stage === "items" ? !reviewIds.length : !visibleIds.length)}
+            selectAllIndeterminate={stage === "items" ? selectedItemIds.length > 0 && selectedItemIds.length < reviewIds.length : processingSelection.length > 0 && !allPageSelected}
+            selectAllLabel={t("barcodes.manager.selectAll")}
+            onToggleSelectAll={(checked) => {
+              if (stage === "items") setItemSelection(checked ? reviewIds : []);
+              else setSelectedIds(checked ? visibleIds : []);
+            }}
+            onToggleSelect={(id, checked) => {
+              const setSelection = stage === "items" ? setItemSelection : setSelectedIds;
+              setSelection((current) => updateManagerSelection(current, [id], checked));
+            }}
+            onRowClick={stage === "processing" && !uiBusy ? setViewBarcode : undefined}
+            activeRowId={viewBarcode?.key}
+            emptyState={t(workLoading ? "barcodes.manager.loading" : stage === "items" ? "barcodes.manager.noItems" : "barcodes.manager.noPreparedItems")}
           />
-        )}
-
-        {!isLoading && !isError ? (
-          <div className="flex flex-col gap-3 border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-muted-foreground">{listSummary}</p>
-            <TablePaginationControls
-              page={currentPage}
-              totalPages={totalPages}
-              pageSize={pageSize}
-              onPageChange={setPage}
-              onPageSizeChange={changePageSize}
-              disabled={isLoading}
-            />
-          </div>
-        ) : null}
-      </Card>
-      </DirectoryInsightsFlip>
+        </Card>
+      ) : null}
 
       <BarcodeViewSheet
         barcode={viewBarcode}
@@ -1280,18 +1267,18 @@ export function BarcodesWorkspace() {
         onOpenChange={(open) => {
           if (!open) setViewBarcode(null);
         }}
-        actionsDisabled={isUpdating}
-        canDeliver={deliveryAccess.canDeliver}
+        actionsDisabled={uiBusy}
+        canDeliver={deliveryAccess.canDeliver && (canEditBarcodes || !isWarehouseDeliverableStatus(viewBarcode?.status))}
         canPrint={canPrint}
         canOpenInvoice={canViewInvoices}
-        canChangeStatus
-        canTransferContainer
-        canAssignRoute
+        canChangeStatus={canEditBarcodes}
+        canTransferContainer={canEditBarcodes && canViewContainers && !isDeliveredBarcode(viewBarcode?.status)}
+        canAssignRoute={canUpdateInvoices}
         canUnassignRoute={Boolean(viewBarcode && canUnassign(viewBarcode))}
         canEdit={canUpdateInvoices}
         canDelete={canUpdateInvoices}
         deliverDisabled={!viewBarcode || !canStartBarcodeDelivery(viewBarcode)}
-        printDisabled={!viewBarcode || !canPrint}
+        printDisabled={!viewBarcode?.barcodeId || !canPrint}
         isPrinting={isPrinting}
         openInvoiceDisabled={!viewBarcode || !getInvoiceTargetForBarcode(viewBarcode)}
         assignRouteDisabled={

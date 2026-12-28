@@ -182,11 +182,12 @@ function moveHighlight(
 }
 
 // Match `Input` chrome so selects and text fields share height, radius, and border.
+// Keep `pr-10` so the chevron sits with the same ~12px right inset as Input `px-3`.
 const triggerClassName =
-  "relative flex h-9 w-full min-w-0 max-w-full items-center rounded-md border border-input bg-card py-1 pl-3 pr-9 text-sm shadow-xs outline-none transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-ring/50 focus-within:ring-[3px] data-[state=open]:border-ring data-[state=open]:ring-ring/50 data-[state=open]:ring-[3px] max-md:h-12 max-md:min-h-12 max-md:rounded-xl max-md:text-base";
+  "relative flex h-9 w-full min-w-0 max-w-full items-center rounded-md border border-input bg-card py-1 pl-3 pr-10 text-sm shadow-xs outline-none transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-ring/50 focus-within:ring-[3px] data-[state=open]:border-ring data-[state=open]:ring-ring/50 data-[state=open]:ring-[3px] max-md:h-12 max-md:min-h-12 max-md:rounded-xl max-md:text-base";
 
 const chevronButtonClassName =
-  "absolute inset-y-0 right-0 flex w-9 shrink-0 items-center justify-center text-foreground/70 disabled:cursor-not-allowed";
+  "absolute inset-y-0 right-0 flex w-10 shrink-0 items-center justify-end pr-3 text-muted-foreground disabled:cursor-not-allowed";
 
 const popoverContentClassName =
   // pointer-events-auto keeps the list interactive when opened inside a Radix Dialog,
@@ -827,7 +828,7 @@ function SearchableSelectDropdown({
               wrapTriggerClassName,
               "disabled:cursor-not-allowed disabled:opacity-50",
               className,
-              "pr-9 pl-3",
+              "pr-10 pl-3",
             )}
           >
             <span className={cn(selectionClassName, !hasSelection && "text-muted-foreground")}>
@@ -921,7 +922,7 @@ function SearchableSelectDropdown({
                 wrapTriggerClassName,
                 "disabled:cursor-not-allowed disabled:opacity-50",
                 className,
-                "pr-9 pl-3",
+                "pr-10 pl-3",
               )}
             >
               <span className={cn(selectionClassName, !hasSelection && "text-muted-foreground")}>
@@ -969,7 +970,7 @@ function SearchableSelectDropdown({
       {fitToOptions ? (
         <span
           aria-hidden
-          className="invisible inline-flex h-9 items-center whitespace-nowrap pl-3 pr-16 text-sm max-md:h-12 max-md:min-h-12 max-md:text-base"
+          className="invisible inline-flex h-9 items-center whitespace-nowrap pl-3 pr-[4.5rem] text-sm max-md:h-12 max-md:min-h-12 max-md:text-base"
         >
           {fitToOptionsLabel}
         </span>
@@ -1009,7 +1010,7 @@ function SearchableSelectDropdown({
                 wrapTriggerClassName,
                 disabled && "cursor-not-allowed opacity-50",
                 className,
-                canClearSelection ? "pr-16 pl-3" : "pr-9 pl-3",
+                canClearSelection ? "pr-[4.5rem] pl-3" : "pr-10 pl-3",
               )}
             >
               {showSelectionLabel ? (
@@ -1087,7 +1088,7 @@ function SearchableSelectDropdown({
                   onClick={(event) => {
                     event.stopPropagation();
                   }}
-                  className="absolute inset-y-0 right-8 flex w-8 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+                  className="absolute inset-y-0 right-10 flex w-8 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
                 >
                   <X className="size-4" aria-hidden />
                 </button>

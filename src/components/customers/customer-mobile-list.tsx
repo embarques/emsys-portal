@@ -36,6 +36,7 @@ import { isCustomerReceiverType } from "@/lib/customers/customer-type";
 import { getPrimaryPhoneDisplayNumber } from "@/lib/phones/phones";
 import { useTranslation } from "@/lib/i18n";
 import { TableSelectionToolbar } from "@/components/app-shell/table-selection-toolbar";
+import { CustomerPrimaryContactActions } from "@/components/customers/customer-primary-contact-actions";
 import { cn } from "@/lib/utils";
 
 type FilterField = ComponentProps<typeof TableAdvancedFilterBuilder>["fields"][number];
@@ -73,6 +74,8 @@ type CustomerMobileListProps = {
   onSelectedIdsChange: (ids: string[]) => void;
   onView: (customer: Customer) => void;
   onEdit: (customer: Customer) => void;
+  onChangePrimaryPhone: (customer: Customer) => void;
+  onChangePrimaryAddress: (customer: Customer) => void;
   onDeleteSelected: () => void;
 };
 
@@ -226,6 +229,8 @@ export function CustomerMobileList({
   onSelectedIdsChange,
   onView,
   onEdit,
+  onChangePrimaryPhone,
+  onChangePrimaryAddress,
   onDeleteSelected,
 }: CustomerMobileListProps) {
   const { t } = useTranslation();
@@ -334,6 +339,17 @@ export function CustomerMobileList({
         onDelete={onDeleteSelected}
         canDelete={canDelete}
         deleteDisabled={isSaving}
+        actions={
+          canUpdate ? (
+            <CustomerPrimaryContactActions
+              customer={singleSelectedCustomer}
+              hidden={!singleSelectedCustomer}
+              disabled={isSaving}
+              onChangePrimaryPhone={onChangePrimaryPhone}
+              onChangePrimaryAddress={onChangePrimaryAddress}
+            />
+          ) : null
+        }
       />
 
       {listErrorMessage ? (
