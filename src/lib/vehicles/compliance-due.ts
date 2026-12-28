@@ -3,9 +3,13 @@ import type { Vehicle } from "@/lib/vehicles/types";
 /** Warn when a compliance date is this many days away or fewer, including past dates. */
 export const VEHICLE_COMPLIANCE_WARNING_DAYS = 10;
 
-export type VehicleComplianceKind = "inspection" | "registration";
+export type VehicleComplianceKind = "inspection" | "registration" | "insurance";
 
-export const VEHICLE_COMPLIANCE_KINDS: readonly VehicleComplianceKind[] = ["inspection", "registration"];
+export const VEHICLE_COMPLIANCE_KINDS: readonly VehicleComplianceKind[] = [
+  "inspection",
+  "registration",
+  "insurance",
+];
 
 export type VehicleComplianceDue = {
   vehicle: Vehicle;
@@ -38,7 +42,9 @@ export function daysUntilVehicleDate(value: string, today: string): number | nul
 }
 
 export function getVehicleComplianceDate(vehicle: Vehicle, kind: VehicleComplianceKind): string {
-  return kind === "inspection" ? vehicle.inspectionDate : vehicle.registrationDate;
+  if (kind === "inspection") return vehicle.inspectionDate;
+  if (kind === "insurance") return vehicle.insuranceDate;
+  return vehicle.registrationDate;
 }
 
 /** Inactive (out-of-service) vehicles never raise compliance warnings. */
@@ -54,7 +60,7 @@ export function getVehicleComplianceDue(
   return { vehicle, kind, date, daysRemaining };
 }
 
-/** Inspection/registration alerts for one vehicle, most urgent first. */
+/** Expiration alerts for one vehicle, most urgent first. */
 export function listVehicleComplianceDue(vehicle: Vehicle, today: string): VehicleComplianceDue[] {
   return VEHICLE_COMPLIANCE_KINDS.map((kind) => getVehicleComplianceDue(vehicle, kind, today))
     .filter((entry): entry is VehicleComplianceDue => entry !== null)

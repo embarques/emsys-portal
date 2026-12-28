@@ -39,8 +39,9 @@
     "fuelType": "Fuel type",
     "branch": "Branch",
     "status": "Status",
-    "inspectionDate": "Inspection date",
-    "registrationDate": "Registration date",
+    "inspectionDate": "Inspection expires",
+    "registrationDate": "Registration expires",
+    "insuranceDate": "Insurance expires",
     "createdAt": "Created at",
     "createdBy": "Created by",
     "updatedAt": "Updated at"
@@ -81,7 +82,8 @@
     "cautionTooltip": "{{kind}} {{timing}} ({{date}})",
     "kind": {
       "inspection": "Inspection",
-      "registration": "Registration"
+      "registration": "Registration",
+      "insurance": "Insurance"
     },
     "timing": {
       "overdue_one": "overdue by 1 day",
@@ -94,7 +96,7 @@
   "form": {
     "design": {
       "vehicle": "Identify the vehicle and confirm its operating status.",
-      "compliance": "Keep inspection and registration dates up to date.",
+      "compliance": "Keep inspection, registration, and insurance expiration dates up to date.",
       "branch": "Select the branch responsible for this vehicle."
     },
     "addTitle": "Add vehicle",
@@ -115,8 +117,9 @@
       "licensePlate": "License plate",
       "year": "Year",
       "fuelType": "Fuel type",
-      "inspectionDate": "Inspection date",
-      "registrationDate": "Registration date",
+      "inspectionDate": "Inspection expires",
+      "registrationDate": "Registration expires",
+      "insuranceDate": "Insurance expires",
       "branch": "Branch"
     },
     "placeholders": {
@@ -201,6 +204,18 @@
           "label": "Updated by",
           "placeholder": "Enter name…"
         }
+      },
+      "inspectionDate": {
+        "label": "Inspection expires",
+        "placeholder": "YYYY-MM-DD"
+      },
+      "registrationDate": {
+        "label": "Registration expires",
+        "placeholder": "YYYY-MM-DD"
+      },
+      "insuranceDate": {
+        "label": "Insurance expires",
+        "placeholder": "YYYY-MM-DD"
       },
       "createdAt": {
         "label": "Created at",

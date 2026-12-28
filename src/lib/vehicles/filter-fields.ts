@@ -53,6 +53,16 @@ export const VEHICLE_TABLE_FILTER_FIELDS: TableFilterFieldDefinition[] = [
     valueType: "text",
     placeholder: "Enter name…",
   },
+  ...[
+    { field: "inspectionDate", label: "Inspection expires" },
+    { field: "registrationDate", label: "Registration expires" },
+    { field: "insuranceDate", label: "Insurance expires" },
+  ].map((field): TableFilterFieldDefinition => ({
+    ...field,
+    operators: ["eq", "neq", "gt", "gte", "lt", "lte"],
+    valueType: "text",
+    placeholder: "YYYY-MM-DD",
+  })),
   {
     field: "createdAt",
     label: "Created at",
