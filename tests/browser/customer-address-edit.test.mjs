@@ -110,6 +110,8 @@ test("secondary address shortcut in the sheet opens that address for editing", a
   try {
     await page.getByRole("button", { name: "View 1 more addresses", exact: true }).click();
     const sheet = page.getByRole("dialog").filter({ hasText: "Customer addresses" });
+    assert.equal(await sheet.getByText("Phone", { exact: true }).count(), 0);
+    assert.equal(await sheet.getByText("(321) 323-2131").count(), 0);
     await sheet.getByRole("button", { name: "Edit unverified address: Other for Fixture Client", exact: true }).click();
     const dialog = editDialog(page);
     await dialog.waitFor();
