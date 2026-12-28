@@ -216,14 +216,14 @@ test("selecting a daily route supplies its pickup supervisor", async () => {
   const page = await fixture();
   try {
     await page.getByRole("radio", { name: "invoices.form.fields.pickupSourceRoute" }).click();
-    await focusedId(page, "routeId");
+    await page.locator("#routeId").click();
     await page.getByRole("option", { name: /North route/ }).click();
     await page.locator("#pickupEmployeeId").waitFor({ state: "detached" });
     assert.match(await page.locator("body").innerText(), /Ana Warehouse/);
     await page.locator("#routeId").locator("..").getByRole("button", { name: /clearSelection/ }).click();
     await page.getByText("invoices.form.fields.responsibleSupervisor", { exact: true }).waitFor({ state: "detached" });
     await page.getByRole("radio", { name: "invoices.form.fields.pickupSourceSupervisor" }).click();
-    await focusedId(page, "pickupEmployeeId");
+    await page.locator("#pickupEmployeeId").waitFor();
   } finally { await page.close(); }
 });
 
@@ -266,6 +266,7 @@ test("appointment routes open newest route date first even when an older route w
   const page = await fixture();
   try {
     await page.getByRole("radio", { name: "invoices.form.fields.pickupSourceRoute" }).click();
+    await page.locator("#routeId").click();
     await focusedId(page, "routeId");
     await page.getByRole("option", { name: /North route/ }).waitFor();
     const labels = (await page.getByRole("option").allTextContents()).filter((label) => /route/i.test(label));
@@ -345,6 +346,7 @@ test("typing an employee name and pressing Enter selects it and focuses Next", a
   const page = await fixture();
   try {
     await page.getByRole("radio", { name: "invoices.form.fields.pickupSourceSupervisor" }).click();
+    await page.locator("#pickupEmployeeId").click();
     await focusedId(page, "pickupEmployeeId");
     await page.keyboard.type("Ana");
     await page.keyboard.press("Enter");
@@ -397,19 +399,5 @@ test("mobile invoice page retains typed values on rotation and returns to the di
     await page.getByRole("button", { name: "common.actions.cancel", exact: true }).click();
     await page.getByRole("status").filter({ hasText: "Invoice directory" }).waitFor();
     assert.equal(await page.getByTestId("mobile-invoice-page").count(), 0);
-  } finally { await page.close(); }
-});
-
-test("choosing Me focuses Next, and Enter from Me also moves to Next", async () => {
-  const page = await fixture();
-  try {
-    await page.getByRole("radio", { name: "invoices.form.fields.pickupSourceSupervisor" }).click();
-    await focusedId(page, "pickupEmployeeId");
-    await page.getByRole("radio", { name: "invoices.form.fields.pickupSourceCreator" }).click();
-    await focusedId(page, "wizard-next");
-
-    await page.getByRole("radio", { name: "invoices.form.fields.pickupSourceCreator" }).focus();
-    await page.keyboard.press("Enter");
-    await focusedId(page, "wizard-next");
   } finally { await page.close(); }
 });

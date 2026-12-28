@@ -29,15 +29,6 @@ test("updatedBy columns prefer username over dumping the full user object", () =
   assert.equal(column.renderCell({ updatedBy: "legacy-user" }), "legacy-user");
 });
 
-test("createdBy columns show the actor name without the id", () => {
-  const [column] = completeApiTableColumns([], [{ field: "createdBy" }], formatters);
-  assert.equal(column.renderCell({ apiTableValues: { createdBy: { id: 75, name: "elk" } } }), "elk");
-  assert.equal(column.renderCell({ apiTableValues: { createdBy: { id: 75, fullName: "Elkin Garcia", userName: "elk" } } }), "Elkin Garcia");
-  assert.equal(column.renderCell({ apiTableValues: { createdBy: { id: 75, userName: "elk" } } }), "elk");
-  assert.equal(column.renderCell({ createdBy: "legacy-user" }), "legacy-user");
-  assert.equal(formatApiTableValue({ id: 75, name: "elk" }, formatters, "createdBy"), "elk");
-});
-
 test("existing business renderers and API aliases remain one column per concept", () => {
   const renderCell = () => "Received by route crew";
   const columns = completeApiTableColumns([

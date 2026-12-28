@@ -11,7 +11,7 @@ async function openFixture(page) {
  await page.goto("http://emsys.test/");
 }
 
-test("Posted transactions expose only Reverse and preserve cancellation retry identity",{timeout:60000},async()=>{
+test("Edit/Delete lifecycle confirmations preserve drafts, reasons and retry identity",{timeout:60000},async()=>{
  const directory=await mkdtemp(path.join(tmpdir(),"emsys-journal-browser-"));
  let browser;
  try {
@@ -40,47 +40,65 @@ test("Posted transactions expose only Reverse and preserve cancellation retry id
     page.setDefaultTimeout(10000);
     page.on("pageerror",error=>console.error(error));
     await openFixture(page);
-    await page.evaluate(() => { window.failCancellation = true; });
-    await page.addScriptTag({ content: script });
-    const action = name => page.getByRole("button", { name: `accounting.journalLifecycle.${name}`, exact: true });
-    const reason = page.getByRole("textbox", { name: "accounting.journalLifecycle.reason", exact: true });
-    const calls = () => page.evaluate(() => window.lifecycleCalls ?? []);
-    await action("reverse").first().waitFor();
-    assert.equal(await action("void").count(), 0);
-    assert.equal(await page.getByRole("button").count(), 2, "only authorized cancellation actions are visible");
-
-    await action("reverse").first().click();
-    await action("confirm").click();
-    await page.getByText("accounting.journalLifecycle.reasonRequired", { exact: true }).waitFor();
-    assert.equal(await reason.getAttribute("aria-invalid"), "true");
-    assert.deepEqual(await calls(), []);
+    await page.evaluate(()=>{window.failCorrection=true;});
+    await page.addScriptTag({content:script});
+    await page.getByRole("button",{name:"Edit protected",exact:true}).click();
+    await page.getByRole("dialog").waitFor();
+    await page.getByRole("button",{name:"accounting.journalLifecycle.confirm",exact:true}).click();
+    await page.getByText("accounting.journalLifecycle.reasonRequired",{exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>window.editCalls?.length??0),0);
+    assert.equal(await page.getByRole("textbox",{name:"accounting.journalLifecycle.reason",exact:true}).getAttribute("aria-invalid"),"true");
     await page.keyboard.press("Escape");
-    await page.getByRole("dialog").waitFor({ state: "hidden" });
-
-    await action("reverse").first().click();
-    await reason.fill("Correct posted amount");
-    await action("confirm").click();
+    await page.getByRole("status").filter({hasText:"cancelled"}).waitFor();
+    assert.equal(await page.getByRole("textbox",{name:"Amount",exact:true}).inputValue(),"105");
+    await page.getByRole("button",{name:"Edit protected",exact:true}).click();
+    await page.getByRole("textbox",{name:"accounting.journalLifecycle.reason",exact:true}).fill("Receipt confirms amount");
+    await page.getByRole("button",{name:"accounting.journalLifecycle.confirm",exact:true}).click();
     await page.getByRole("alert").waitFor();
-    assert.equal(await page.getByRole("alert").textContent(), "Temporary cancellation failure");
-    await action("confirm").click();
-    await page.getByRole("dialog").waitFor({ state: "hidden" });
-    const [failed, retry] = await calls();
-    assert.deepEqual(failed, retry);
-    assert.equal(retry.url, "/journals/original/reverse");
-    assert.equal(retry.body.expectedVersion, 7);
-    assert.equal(retry.body.reason, "Correct posted amount");
-
-    await action("reverse").nth(1).click();
-    await page.getByText("accounting.journalLifecycle.reverseDescription", { exact: true }).waitFor();
-    await reason.fill("Duplicate entry");
-    await action("confirm").click();
-    await page.getByRole("dialog").waitFor({ state: "hidden" });
-    const writes = await calls();
-    assert.equal(writes.length, 3);
-    assert.equal(writes.at(-1).url, "/journals/outstanding/reverse");
-    for (const write of writes) {
-      assert.equal(write.method, "POST");
-      assert.deepEqual(Object.keys(write.body).sort(), ["expectedVersion", "reason", "requestId"]);
+    assert.equal(await page.getByRole("alert").textContent(),"Temporary correction failure",JSON.stringify(await page.evaluate(()=>window.editCalls)));
+    await page.getByRole("button",{name:"accounting.journalLifecycle.confirm",exact:true}).click();
+    await page.getByRole("status").filter({hasText:"saved:replacement"}).waitFor();
+    const calls=await page.evaluate(()=>window.editCalls);
+    assert.equal(calls.length,2);
+    assert.deepEqual(calls[0],calls[1]);
+    assert.equal(calls[0].url,"/journals/original/correct");
+    assert.equal(calls[0].body.replacement.autoClear,undefined);
+    await page.getByRole("button",{name:"Edit outstanding",exact:true}).click();
+    await page.getByRole("status").filter({hasText:"saved:original"}).waitFor();
+    assert.equal((await page.evaluate(()=>window.editCalls)).at(-1).method,"PUT");
+    // Lifecycle state overrides even overly permissive/stale action flags.
+    // Desktop and mobile use the same hook and confirmation workflow.
+    for (const scenario of ["reconciled","cleared","historical"]) {
+      const before=await page.evaluate(()=>window.editCalls.length);
+      await page.getByRole("button",{name:`Edit ${scenario}`,exact:true}).click();
+      await page.getByRole("dialog").waitFor();
+      assert.equal(await page.evaluate(()=>window.editCalls.length),before);
+      await page.getByRole("textbox",{name:"accounting.journalLifecycle.reason",exact:true}).fill(`Correct ${scenario} amount`);
+      await page.getByRole("button",{name:"accounting.journalLifecycle.confirm",exact:true}).click();
+      await page.getByRole("dialog").waitFor({state:"hidden"});
+      const last=(await page.evaluate(()=>window.editCalls)).at(-1);
+      assert.equal(last.method,"POST");
+      assert.equal(last.url,"/journals/original/correct");
+      assert.equal(last.body.expectedVersion,7);
+    }
+    for (const scenario of ["incomplete","pending change","invalid version","without permission","without correction grant"]) {
+      const before=await page.evaluate(()=>window.editCalls.length);
+      await page.getByRole("button",{name:`Edit ${scenario}`,exact:true}).click();
+      await page.getByRole("status").filter({hasText:"blocked"}).waitFor();
+      assert.equal(await page.evaluate(()=>window.editCalls.length),before,scenario);
+      assert.equal(await page.getByRole("dialog").count(),0,scenario);
+    }
+    const deletes=page.getByRole("button",{name:"common.actions.delete",exact:true});
+    assert.equal(await deletes.count(),2,"one Delete per record, without separate Void/Reverse controls");
+    for (const [index,operation] of ["reverse","void"].entries()) {
+      await deletes.nth(index).click();
+      await page.getByText(`accounting.journalLifecycle.${operation}Description`,{exact:true}).waitFor();
+      await page.getByRole("textbox",{name:"accounting.journalLifecycle.reason",exact:true}).fill("Duplicate entry");
+      await page.getByRole("button",{name:"accounting.journalLifecycle.confirm",exact:true}).click();
+      await page.getByRole("dialog").waitFor({state:"hidden"});
+      const last=(await page.evaluate(()=>window.editCalls)).at(-1);
+      assert.ok(last.url.endsWith(`/${operation}`));
+      assert.equal(last.method,"POST");
     }
     await page.close();
   }

@@ -34,9 +34,9 @@ it does not apply the payment to the invoice. Cash requires no bank clearance.
 | Record | Outstanding | Outstanding | Not applied |
 | Reconcile | Reconciled | Outstanding | Not applied |
 | Clear, with or without earlier reconciliation | Reconciled | Cleared | Applied once |
-| Reverse | Preserve prior verification evidence | Not required | Undo only an applied receipt |
+| Void or reverse | Preserve prior verification evidence | Not required | Undo only an applied receipt |
 
-The active offset from a reversal requires its own reconciliation and never
+The active offset from a void/reversal requires its own reconciliation and never
 bank clearance. A correction posts an offset plus a replacement atomically; a
 bank replacement follows the receipt lifecycle above. Retries retain their command
 identity, and later verification/clearance does not reopen the original closeout.
@@ -68,10 +68,34 @@ cases, and daily-route crew validation. Authenticated acceptance against a deplo
 non-production API still needs configured Firebase credentials. Retained-data
 migration, permission refresh and deployment remain separate rollout steps.
 
-Posted journals are immutable, including descriptions and outstanding entries in
-the current open closeout. Reverse the original, then use **New
-transaction** to record its replacement. The replacement goes through the
-regular posting, reconciliation and clearance workflow.
+Confirmed policy: recording alone does not finalize a journal. Active, unverified
+journals may receive controlled financial edits in the server-selected current
+open closeout while reconciliation is OUTSTANDING and clearance is not CLEARED.
+Require the explicit update grant, API eligibility, expected-version checks,
+before/after audit and atomic financial updates. Pending changes and dedicated
+lifecycle restrictions still apply; identity and closeout membership stay intact.
+Reconciled, cleared and historical journals require permitted audited reversal/
+adjustment or atomic reversal-and-replacement corrections, with the required
+grants and reason. Administrators follow the same lifecycle gates. Separately
+authorized nonfinancial notes remain audited. The API's `AGENTS.md` and
+`CURSOR_RULES.md` now state this policy; this clarification changes no runtime
+behavior.
+
+Portal policy follow-up: the shared desktop/mobile guard now requires explicit
+OUTSTANDING reconciliation for direct edits and a positive, safe integer version
+for generic edits/corrections/cancellations. Generic correction/cancellation also rejects missing or
+ineligible reconciliation metadata. The update adapter requires acknowledgment
+of the same journal ID; missing or mismatched acknowledgments preserve the draft
+and show a localized error. English/Spanish blocked-edit messages direct verified
+entries to correction/reversal, never void. No additional requests were added.
+The expanded 1280/390 browser fixture verifies direct edits versus independent
+reconciled/cleared/historical correction paths, required reason, cancellation,
+retry identity and zero writes for incomplete state, pending changes, invalid
+versions and denied update/correction permissions. All 57 focused unit tests and
+both browser regressions pass. The full portal suite is 716 passing with the same
+seven pre-existing failures listed above. A detached checkout of the current
+`dev` baseline reproduced all seven failures (707 passing, 11 failing overall);
+this change repairs four baseline failures and introduces no new failing cases.
 
 Closeouts limit new transaction entry to a day and provide operational summaries.
 Existing transactions can reconcile/clear after that day closes without moving
@@ -95,7 +119,8 @@ older responses. Batch eligibility requires the same payment method only.
 Persisted money accounts (`sourceAccount.id`, else `paymentAccount.id`) remain
 per-journal metadata for display and settlement; do not invent them from
 SALES/AR credits or ledger lines, and do not reject mixed money accounts in one
-batch. The portal preserves the account snapshots it receives on historical reads.
+batch. Legacy edit defaults may still infer their source locally. The portal
+does not migrate accounting records.
 [API #383](https://github.com/embarques/emsys-api/pull/383) introduced the
 same-account constraint; that homogeneity rule is intentionally withdrawn.
 
@@ -107,22 +132,30 @@ with Go tests and an isolated MongoDB replica set, including rollback and retry
 behavior. Authenticated end-to-end checks against a deployed non-production API
 still require Firebase/API credentials.
 
-## Portal lifecycle alignment
+## Portal lifecycle alignment — API PR #381
 
-- The portal offers **Reverse** when allowed by the API. The offset posts in
-  today's open closeout. The original retains its closeout and verification
-  evidence. Reversing does not issue a refund. Dedicated invoice voiding
-  remains available.
-- The original and offset leave Pending Clearance. The offset requires
-  reconciliation. The original retains its prior reconciliation evidence or
-  leaves Pending Reconciliation when there is no prior confirmation.
-- Older clients receive 409 from the deprecated journal update, void,
-  combined correction and description edit endpoints when authorized to call them.
-  Journal update requests can no longer be submitted or approved. Reviewers can
-  reject existing pending update requests.
-- Reversal confirmations retain the reason and request ID on retry.
-  Reconciliation and clearance continue to use their own permissions and
-  lifecycle commands.
+The portal presents Edit and Delete while retaining distinct backend commands:
+
+- Edit uses PUT only for an explicitly editable outstanding journal in the
+  current open closeout. Verified or historical entries require the API's
+  `correct` grant, a reason, and confirmation before one atomic `/correct`
+  command reverses the original and posts its replacement in today's period.
+- Delete prefers a permitted `/void`, otherwise a permitted `/reverse`; both
+  retain the original and an audited offset. Confirmation explains the period
+  and that the command does not initiate a refund. No journal DELETE is sent.
+- Original and offset leave Pending Clearance (`NOT_REQUIRED`). Only the new
+  active offset requires reconciliation (`OUTSTANDING`). Preserve any existing
+  reconciliation state, actors and timestamps on the original; otherwise its
+  reconciliation becomes `NOT_REQUIRED`. Replacements start their normal
+  reconciliation/clearance lifecycle; correction never silently approves them.
+- Reconciliation confirms custody; it is not correction authorization. Existing
+  change requests and authorized self-approval remain separate. This change adds
+  no second-person approval policy or alert-delivery service.
+- Identical uncertain corrections retain UUID, reason, version and replacement
+  payload within the mounted editor. Failed confirmation retains the draft;
+  cancellation returns to the editor without posting. Reload recovery is not
+  established. Backend grants, versions, atomicity and domain restrictions remain
+  authoritative.
 
 Queue lists, summaries and badges share mandatory server filters: outstanding
 queue status and transaction status excluding VOIDED/REVERSED. Clearance also

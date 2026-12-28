@@ -12,7 +12,7 @@
     "routes": "Routes",
     "routeManager": "Routes",
     "inventory": "Inventory",
-    "barcodeManager": "Barcode Manager"
+    "barcodeManager": "Barcodes"
   },
   "items": {
     "dashboard": "Dashboard",
@@ -23,8 +23,8 @@
     "invoices": "Invoices",
     "invoicesManager": "Invoices",
     "labelManager": "Barcode Scanner",
-    "barcodeManager": "Barcode Manager",
-    "barcodes": "Barcode Manager",
+    "barcodeManager": "Barcodes",
+    "barcodes": "Barcodes",
     "inventory": "Inventory",
     "inventoryWorkflow": "Supply operations",
     "inventoryStock": "Stock",

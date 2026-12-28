@@ -54,29 +54,28 @@ function journal(overrides = {}) {
     transactionStatus: "ACTIVE",
     reconciliationStatus: "OUTSTANDING",
     clearanceStatus: "NOT_REQUIRED",
-    allowedActions: { reverse: true },
+    allowedActions: { void: true },
     createdAt: "2026-12-03T12:00:00.000Z",
     ...overrides,
   };
 }
 
-test("classifies payment discount surcharge as reversible and registration as invoice void", () => {
+test("classifies payment discount surcharge as voidable and registration as invoice void", () => {
   const candidates = buildInvoiceVoidCandidates([
     journal({ id: "reg", transactionType: "INITIAL-PAYMENT", allowedActions: {} }),
     journal({ id: "pay", transactionType: "PAYMENT", amount: 40 }),
     journal({ id: "disc", transactionType: "DISCOUNT", amount: 5, allowedActions: { reverse: true, void: false } }),
-    journal({ id: "stale", allowedActions: { void: true } }),
     journal({ id: "old", transactionType: "PAYMENT", transactionStatus: "VOIDED", voidedAt: "2026-12-01T00:00:00.000Z" }),
   ]);
 
-  assert.equal(candidates.find((item) => item.journal.id === "pay")?.status, "reversible");
-  assert.equal(candidates.find((item) => item.journal.id === "disc")?.status, "reversible");
+  assert.equal(candidates.find((item) => item.journal.id === "pay")?.status, "voidable");
+  assert.equal(candidates.find((item) => item.journal.id === "pay")?.operation, "void");
+  assert.equal(candidates.find((item) => item.journal.id === "disc")?.operation, "reverse");
   assert.equal(candidates.find((item) => item.journal.id === "reg")?.status, "requiresInvoiceVoid");
-  assert.equal(candidates.find((item) => item.journal.id === "stale")?.status, "notAllowed");
   assert.equal(candidates.find((item) => item.journal.id === "old")?.status, "alreadyInactive");
   assert.deepEqual(
     listInvoiceVoidPreview(candidates).map((item) => item.journal.id),
-    ["pay", "disc", "stale", "reg"],
+    ["pay", "disc", "reg"],
   );
   assert.deepEqual(
     listInvoiceVoidActions(candidates).map((item) => item.journal.id),

@@ -5,7 +5,6 @@ type FixtureState = {
   changeCalls?: Probe[];
   failChange?: boolean;
   denyRequest?: boolean;
-  journalRequest?: boolean;
   targetVersion?: string;
   viewerOnly?: boolean;
   reviewer?: boolean;
@@ -20,10 +19,7 @@ export function useAuth() {
       name === "canCreateChangeRequest" && !state().viewerOnly || name === "canApproveChangeRequest" && Boolean(state().reviewer),
   };
 }
-export function useSearchParams() {
-  const resource = state().journalRequest ? "journal" : "pickup";
-  return new URLSearchParams({ resourceType: resource, resourceId: "record-1" });
-}
+export function useSearchParams() { return new URLSearchParams("resourceType=pickup&resourceId=record-1"); }
 export function useTranslation() { return { t: (key: string) => key }; }
 export function useAppSelector<T>(select: (value: { auth: { idToken: string; companyId: string } }) => T): T {
   return select({ auth: { idToken: "fixture-token", companyId: "company-a" } });

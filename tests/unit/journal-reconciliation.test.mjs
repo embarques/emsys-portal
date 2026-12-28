@@ -417,6 +417,34 @@ test("both queues and badges exclude inactive journals without filtering a downl
  }
 });
 
+test("correction posts one atomic replacement and preserves identity after an uncertain failure", async () => {
+ const calls=[];
+ const api=loader({post:async(url,body)=>{
+  calls.push({url,body});
+  if(calls.length===1) throw new Error("connection lost after commit");
+  return {success:true,data:{replacement:{id:"replacement",transactionType:"SALES",transactionAmount:105}}};
+ }})("src/lib/accounting/daily-income/journal-correction-api.ts");
+ const correct=api.createJournalCorrector();
+ const input={journal:{id:"original",version:7},statement:{id:9,date:"2026-11-21",currency:"USD",rate:1},values:{transactionType:"SALES",amount:105,description:"Correct amount",paymentMethodName:"CASH",accountId:400,accountName:"Other income",autoClear:true,autoReconcile:true,clearPaymentOnSave:true}};
+ await assert.rejects(correct(input,"Receipt amount"),/connection lost/);
+ const result=await correct(input,"Receipt amount");
+ assert.equal(result.id,"replacement");
+ assert.equal(calls.length,2);
+ assert.equal(calls[0].url,"/journals/original/correct");
+ assert.deepEqual(calls[0],calls[1]);
+ assert.equal(calls[0].body.expectedVersion,7);
+ assert.equal(calls[0].body.reason,"Receipt amount");
+ assert.ok(calls[0].body.requestId);
+ assert.equal(calls[0].body.replacement.autoClear,undefined);
+ assert.equal(calls[0].body.replacement.autoReconcile,undefined);
+ assert.equal(calls[0].body.replacement.clearPaymentOnSave,undefined);
+});
+
+test("correction rejects missing acknowledgments instead of reporting a saved transaction", async () => {
+ const {createJournalCorrector}=loader({post:async()=>({success:true,data:{}})})("src/lib/accounting/daily-income/journal-correction-api.ts");
+ await assert.rejects(createJournalCorrector()({journal:{id:"j1",version:1},statement:{id:9,currency:"USD",rate:1},values:{transactionType:"SALES",amount:10,paymentMethodName:"CASH"}},"Fix amount"));
+});
+
 test("lifecycle writes refresh queues, badges, closeouts and the linked invoice without refreshing catalogs", async () => {
  const {invalidateJournalLifecycle}=loader()("src/lib/accounting/daily-income/journal-lifecycle-cache.ts");
  const keys=[
@@ -446,11 +474,13 @@ test("lifecycle writes refresh queues, badges, closeouts and the linked invoice 
 test("cancellation never hard-deletes and missing acknowledgment remains unconfirmed", async () => {
  const calls=[];
  const {applyJournalLifecycle}=loader({post:async(url,body)=>{calls.push({url,body});return {success:true,data:{id:"offset"}};}})("src/lib/accounting/daily-income/lifecycle-api.ts");
- await applyJournalLifecycle({id:"j1",requestId:"same-uuid",reason:"Duplicate",expectedVersion:2});
- assert.equal(calls.at(-1).url,"/journals/j1/reverse");
- assert.equal(calls.at(-1).body.expectedVersion,2);
+ for(const action of ["void","reverse"]) {
+  await applyJournalLifecycle({id:"j1",action,requestId:"same-uuid",reason:"Duplicate",expectedVersion:2});
+  assert.equal(calls.at(-1).url,`/journals/j1/${action}`);
+  assert.equal(calls.at(-1).body.expectedVersion,2);
+ }
  const missing=loader({post:async()=>({success:true})})("src/lib/accounting/daily-income/lifecycle-api.ts");
- await assert.rejects(missing.applyJournalLifecycle({id:"j1",requestId:"same-uuid",reason:"Duplicate",expectedVersion:2}),/The cancellation could not be confirmed/);
+ await assert.rejects(missing.applyJournalLifecycle({id:"j1",action:"reverse",requestId:"same-uuid",reason:"Duplicate",expectedVersion:2}),/The cancellation could not be confirmed/);
 });
 
 

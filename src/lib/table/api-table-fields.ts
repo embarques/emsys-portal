@@ -53,22 +53,6 @@ export function readApiUserUsername(value: unknown): string {
   return "";
 }
 
-/**
- * Display label for API `createdBy`.
- * Show the actor name only; do not dump id alongside it.
- */
-export function readApiUserDisplayName(value: unknown): string {
-  if (value == null) return "";
-  if (typeof value === "string" || typeof value === "number") return String(value).trim();
-  if (typeof value !== "object" || Array.isArray(value)) return "";
-
-  const entry = value as Record<string, unknown>;
-  const name = String(entry.name ?? entry.fullName ?? "").trim();
-  if (name) return name;
-
-  return String(entry.userName ?? entry.username ?? "").trim();
-}
-
 /** Preserve documented response fields that the feature's form model may omit. */
 export function captureApiTableFields(raw: unknown, fields: readonly ApiTableField[]): ApiTableRecord {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
@@ -110,10 +94,6 @@ export function formatApiTableValue(value: unknown, formatters: ApiTableFormatte
     return value.map((entry) => formatApiTableValue(entry, formatters)).join("; ") || formatters.empty;
   }
   if (typeof value === "object") {
-    // Created-by columns show the actor name, not "ID: … · Name: …".
-    if (field === "createdBy") {
-      return readApiUserDisplayName(value) || formatters.empty;
-    }
     // Updated-by columns must show the actor username, not the full user payload.
     if (field === "updatedBy") {
       return readApiUserUsername(value) || formatters.empty;
