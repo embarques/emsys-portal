@@ -822,19 +822,6 @@ export async function createDailyIncomeJournalSync(requestId: string, statement:
   return journal;
 }
 
-export async function updateDailyIncomeJournal(id: string, statement: DailyIncomeStatement, values: DailyIncomeJournalValues, options?: JournalWriteOptions) {
-  const payload = await apiClient.put<ApiEnvelope>(
-    `${API_ENDPOINTS.ACCOUNTING_JOURNAL}/${encodeURIComponent(id)}`,
-    { id, expectedVersion: options?.expectedVersion, ...journalPayload(statement, values, options) },
-  );
-  assertMutation(payload, "Unable to update transaction.");
-  const journal = normalizeJournal(unwrapArray(payload)[0] ?? unwrap(payload));
-  if (!journal?.id || journal.id !== id) {
-    throw new Error(translateCurrent("accounting.dailyIncome.errors.updateUnconfirmed"));
-  }
-  return journal;
-}
-
 export {
   createChartAccount,
   deleteChartAccount,

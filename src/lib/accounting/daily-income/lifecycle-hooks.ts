@@ -7,6 +7,6 @@ export function useJournalLifecycle() {
     const client = useQueryClient();
     const { companyId } = useAuth();
     return useMutation({ mutationFn: applyJournalLifecycle, retry: false,
-      onSuccess: (_data, command) => invalidateJournalLifecycle(client, companyId, { ...command, noteOnly: command.action === "note" }),
+      onSuccess: (_data, command) => invalidateJournalLifecycle(client, companyId, command),
     });
 }

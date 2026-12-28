@@ -12,7 +12,7 @@
     "routes": "Rutas",
     "routeManager": "Rutas",
     "inventory": "Inventario",
-    "barcodeManager": "Códigos de barras"
+    "barcodeManager": "Gestor de códigos de barras"
   },
   "items": {
     "dashboard": "Panel",
@@ -23,8 +23,8 @@
     "invoices": "Facturas",
     "invoicesManager": "Facturas",
     "labelManager": "Escáner de códigos de barras",
-    "barcodeManager": "Códigos de barras",
-    "barcodes": "Códigos de barras",
+    "barcodeManager": "Gestor de códigos de barras",
+    "barcodes": "Gestor de códigos de barras",
     "inventory": "Inventario",
     "inventoryWorkflow": "Operaciones de suministros",
     "inventoryStock": "Stock",

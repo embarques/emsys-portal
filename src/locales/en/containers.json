@@ -90,7 +90,7 @@
       "cost": "Cost",
       "departureDate": "Departure date",
       "arrivalDate": "Arrival date",
-      "namePre": "Prefix",
+      "namePre": "Container prefix",
       "bookingNumber": "Booking number",
       "transportCompany": "Transport company"
     },
@@ -110,15 +110,7 @@
       "costInvalid": "Cost must be a valid number greater than or equal to 0.",
       "namePreRequired": "Enter the container prefix before the year suffix.",
       "namePreInvalid": "Use only letters A–Z and digits 0–9 in the prefix."
-    },
-    "design": {
-      "container": "Enter the container prefix and booking. The full code is composed by the API.",
-      "logistics": "Record the shipping contacts, cost, and planned departure and arrival dates."
-    },
-    "nameYearHintCreate": "The API assigns the year suffix (for example -26) when you save.",
-    "nameYearHintEdit": "Year suffix stays {{year}} when you change the prefix.",
-    "namePreviewPending": "{{pre}}-YY (year on save)",
-    "namePreviewEmpty": "Assigned on save"
+    }
   },
   "view": {
     "shipping": "Container information",

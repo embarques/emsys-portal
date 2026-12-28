@@ -6,7 +6,10 @@ import {
   Users,
 } from "lucide-react";
 
+import { CustomerAddressesManageDialog } from "@/components/customers/customer-addresses-manage-dialog";
 import { CustomerMobileList } from "@/components/customers/customer-mobile-list";
+import { CustomerPhonesManageDialog } from "@/components/customers/customer-phones-manage-dialog";
+import { CustomerPrimaryContactActions } from "@/components/customers/customer-primary-contact-actions";
 import { CustomerTableAddressCell } from "@/components/customers/customer-addresses-sheet";
 import { CustomerDirectoryInsights } from "@/components/customers/customer-directory-insights";
 import { CustomerTablePhoneCell } from "@/components/customers/customer-table-phone-cell";
@@ -122,6 +125,9 @@ export function CustomersWorkspace() {
   const { page, setPage, pageSize, pageLimit, changePageSize, rememberTotal } = useTablePageSize();
   const { sort, onSortChange } = useTableSort(DEFAULT_CUSTOMER_DIRECTORY_SORT, () => setPage(1));
   const [viewCustomer, setViewCustomer] = useState<Customer | null>(null);
+  const [contactCustomer, setContactCustomer] = useState<Customer | null>(null);
+  const [phonesDialogOpen, setPhonesDialogOpen] = useState(false);
+  const [addressesDialogOpen, setAddressesDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<CustomerDeleteTarget | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -163,6 +169,10 @@ export function CustomersWorkspace() {
   const allPageSelected =
     customers.length > 0 && customers.every((customer) => selectedIds.includes(customer.id));
   const isSaving = deleteCustomersMutation.isPending;
+  const singleSelectedCustomer =
+    selectedIds.length === 1
+      ? customers.find((customer) => customer.id === selectedIds[0])
+      : undefined;
 
   useTableSelectionReset(
     buildTableSelectionResetKey(debouncedQuery, filters.rows),
@@ -191,6 +201,18 @@ export function CustomersWorkspace() {
 
   function openViewCustomer(customer: Customer) {
     setViewCustomer(customer);
+  }
+
+  function openPhonesDialog(customer: Customer) {
+    if (!canUpdateCustomers) return;
+    setContactCustomer(customer);
+    setPhonesDialogOpen(true);
+  }
+
+  function openAddressesDialog(customer: Customer) {
+    if (!canUpdateCustomers) return;
+    setContactCustomer(customer);
+    setAddressesDialogOpen(true);
   }
 
   async function confirmDelete() {
@@ -490,6 +512,8 @@ export function CustomersWorkspace() {
         onSelectedIdsChange={setSelectedIds}
         onView={openViewCustomer}
         onEdit={openEditForm}
+        onChangePrimaryPhone={openPhonesDialog}
+        onChangePrimaryAddress={openAddressesDialog}
         onDeleteSelected={() => openDeleteTarget({ mode: "bulk", ids: [...selectedIds] })}
       />
 
@@ -584,6 +608,17 @@ export function CustomersWorkspace() {
           onDelete={() => openDeleteTarget({ mode: "bulk", ids: [...selectedIds] })}
           canDelete={canDeleteCustomers}
           deleteDisabled={isSaving}
+          actions={
+            canUpdateCustomers ? (
+              <CustomerPrimaryContactActions
+                customer={singleSelectedCustomer}
+                hidden={!singleSelectedCustomer}
+                disabled={isSaving}
+                onChangePrimaryPhone={openPhonesDialog}
+                onChangePrimaryAddress={openAddressesDialog}
+              />
+            ) : null
+          }
         />
 
         {showInitialTableLoading ? (
@@ -653,9 +688,29 @@ export function CustomersWorkspace() {
           if (!open) setViewCustomer(null);
         }}
         onEdit={openEditForm}
+        onChangePrimaryPhone={openPhonesDialog}
+        onChangePrimaryAddress={openAddressesDialog}
         onDelete={(customer) => {
           setViewCustomer(null);
           openDeleteTarget({ mode: "single", customer });
+        }}
+      />
+
+      <CustomerPhonesManageDialog
+        customer={contactCustomer}
+        open={phonesDialogOpen}
+        onOpenChange={(open) => {
+          setPhonesDialogOpen(open);
+          if (!open && !addressesDialogOpen) setContactCustomer(null);
+        }}
+      />
+
+      <CustomerAddressesManageDialog
+        customer={contactCustomer}
+        open={addressesDialogOpen}
+        onOpenChange={(open) => {
+          setAddressesDialogOpen(open);
+          if (!open && !phonesDialogOpen) setContactCustomer(null);
         }}
       />
 

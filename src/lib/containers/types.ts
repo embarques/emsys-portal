@@ -106,6 +106,20 @@ export function isContainerNamePrefix(value: string): boolean {
   return /^[A-Za-z0-9]+$/.test(value.trim());
 }
 
+/** Two-digit year from the browser's local timezone, e.g. 2026 → "26". */
+export function localContainerYearSuffix(now = new Date()): string {
+  return String(now.getFullYear() % 100).padStart(2, "0");
+}
+
+export function composeContainerName(namePre: string, nameYear: string): string {
+  const pre = namePre.trim();
+  const year = nameYear.trim();
+  if (!pre || !year) {
+    return "";
+  }
+  return `${pre}-${year}`;
+}
+
 export function parseContainerName(name: string): { namePre: string; nameYear: string } {
   const trimmed = name.trim();
   const match = CONTAINER_NAME_PATTERN.exec(trimmed);

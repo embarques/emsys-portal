@@ -147,7 +147,7 @@ type InvoiceFormProps = {
    */
   showPaymentLocation?: boolean;
   onValuesChange?: (values: InvoiceFormValues) => void;
-  /** Wizard Next: called when Enter is pressed on invoice number or the last field. */
+  /** Wizard Next: called when Enter completes the last navigable field. */
   onContinue?: () => void;
   /** Focus this field after a wizard validation error. */
   focusFieldId?: string | null;
@@ -537,48 +537,87 @@ export function InvoiceForm({
     setFormError(null);
   }
 
+  function focusWizardPrimaryAction() {
+    const wizardRoot = document.querySelector('[data-testid="invoice-form-wizard"]');
+    const button =
+      wizardRoot?.querySelector<HTMLButtonElement>("[data-wizard-primary]:not(:disabled)") ??
+      document.querySelector<HTMLButtonElement>("#wizard-next:not(:disabled), [data-wizard-primary]:not(:disabled)");
+    if (!button) return false;
+    button.focus();
+    return document.activeElement === button;
+  }
+
+  function focusPickupSourceFollowUp(next: "creator" | "supervisor" | "route") {
+    const focus = () => {
+      // New invoices: continue the keyboard path after the tile choice.
+      // Supervisor / daily route → their picker. Me → Next (no dependent field).
+      // Edits keep focus on the tile so remounted SearchableSelects do not
+      // auto-open from dialog focus recovery.
+      if (!isEditing && (next === "supervisor" || next === "route")) {
+        const picker = document.getElementById(
+          next === "supervisor" ? "pickupEmployeeId" : "routeId",
+        );
+        if (picker) {
+          picker.focus();
+          return document.activeElement === picker;
+        }
+        return false;
+      }
+      if (!isEditing && next === "creator") {
+        return focusWizardPrimaryAction();
+      }
+      const tile = document.getElementById(`invoice-pickup-source-${next}`);
+      tile?.focus();
+      return Boolean(tile) && document.activeElement === tile;
+    };
+
+    window.requestAnimationFrame(() => {
+      if (focus()) return;
+      window.setTimeout(focus, 50);
+    });
+  }
+
   function updatePickupSource(next: "creator" | "supervisor" | "route") {
     // Re-clicking the active tile must not clear the supervisor / route already chosen.
-    if (next === "creator" && draftValues.pickupSource === "creator") return;
-    if (next === "supervisor" && isInvoiceEmployeePickupSource(draftValues.pickupSource)) return;
-    if (next === "route" && draftValues.pickupSource === "route") return;
+    const alreadySelected =
+      (next === "creator" && draftValues.pickupSource === "creator") ||
+      (next === "supervisor" && isInvoiceEmployeePickupSource(draftValues.pickupSource)) ||
+      (next === "route" && draftValues.pickupSource === "route");
 
-    if (next === "creator") {
-      commitValues((current) => ({ ...current, ...invoiceSelfResponsibility() }));
-      setFormError(null);
-    } else if (next === "supervisor") {
-      commitValues((current) => ({
-        ...current,
-        pickupSource: "office",
-        pickupEmployeeId: "",
-        pickupEmployeeName: "",
-        officeBranchId: "",
-        officeBranchName: "",
-        routeId: "",
-        routeCrewId: "",
-        routeCrewName: "",
-      }));
-      setFormError(null);
-    } else {
-      commitValues((current) => ({
-        ...current,
-        pickupSource: "route",
-        pickupEmployeeId: "",
-        pickupEmployeeName: "",
-        officeBranchId: "",
-        officeBranchName: "",
-        routeId: "",
-        routeCrewId: "",
-        routeCrewName: "",
-      }));
-      setFormError(null);
+    if (!alreadySelected) {
+      if (next === "creator") {
+        commitValues((current) => ({ ...current, ...invoiceSelfResponsibility() }));
+        setFormError(null);
+      } else if (next === "supervisor") {
+        commitValues((current) => ({
+          ...current,
+          pickupSource: "office",
+          pickupEmployeeId: "",
+          pickupEmployeeName: "",
+          officeBranchId: "",
+          officeBranchName: "",
+          routeId: "",
+          routeCrewId: "",
+          routeCrewName: "",
+        }));
+        setFormError(null);
+      } else {
+        commitValues((current) => ({
+          ...current,
+          pickupSource: "route",
+          pickupEmployeeId: "",
+          pickupEmployeeName: "",
+          officeBranchId: "",
+          officeBranchName: "",
+          routeId: "",
+          routeCrewId: "",
+          routeCrewName: "",
+        }));
+        setFormError(null);
+      }
     }
 
-    // Keep focus on the tile after the conditional picker remounts so dialog
-    // focus recovery does not land in the new SearchableSelect and auto-open it.
-    window.requestAnimationFrame(() => {
-      document.getElementById(`invoice-pickup-source-${next}`)?.focus();
-    });
+    focusPickupSourceFollowUp(next);
   }
 
   function updatePickupRoute(routeId: string) {
@@ -1058,43 +1097,45 @@ export function InvoiceForm({
         t("invoices.form.fields.responsibleParty"),
         undefined,
         true,
-        <ChoiceTiles<"creator" | "supervisor" | "route">
-          id="invoice-pickup-source"
-          aria-label={t("invoices.form.fields.responsibleParty")}
-          density={isWizard ? "compact" : "default"}
-          className={isWizard ? "@lg:grid-cols-3" : "sm:grid-cols-3"}
-          value={responsibilityChoice}
-          onValueChange={updatePickupSource}
-          options={[
-            {
-              value: "route" as const,
-              label: t("invoices.form.fields.pickupSourceRoute"),
-              icon: Route,
-              iconClassName: "text-indigo-700",
-              iconBackgroundClassName: "bg-indigo-50 dark:bg-muted",
-              disabled: !canChooseRoute,
-            },
-            {
-              value: "supervisor" as const,
-              label: t("invoices.form.fields.pickupSourceSupervisor"),
-              icon: UserRound,
-              iconClassName: "text-blue-600",
-              iconBackgroundClassName: "bg-blue-50 dark:bg-muted",
-              disabled: !responsibility.canAssign,
-            },
-            {
-              value: "creator" as const,
-              label: t("invoices.form.fields.pickupSourceCreator"),
-              icon: UserCheck,
-              iconClassName: "text-emerald-700",
-              iconBackgroundClassName: "bg-emerald-50 dark:bg-muted",
-            },
-          ].filter((option) =>
-            option.value === "creator" ||
-            option.value === "supervisor" && responsibility.canAssign ||
-            option.value === "route" && canChooseRoute,
-          )}
-        />,
+        <div data-enter-navigation="field">
+          <ChoiceTiles<"creator" | "supervisor" | "route">
+            id="invoice-pickup-source"
+            aria-label={t("invoices.form.fields.responsibleParty")}
+            density={isWizard ? "compact" : "default"}
+            className={isWizard ? "@lg:grid-cols-3" : "sm:grid-cols-3"}
+            value={responsibilityChoice}
+            onValueChange={updatePickupSource}
+            options={[
+              {
+                value: "route" as const,
+                label: t("invoices.form.fields.pickupSourceRoute"),
+                icon: Route,
+                iconClassName: "text-indigo-700",
+                iconBackgroundClassName: "bg-indigo-50 dark:bg-muted",
+                disabled: !canChooseRoute,
+              },
+              {
+                value: "supervisor" as const,
+                label: t("invoices.form.fields.pickupSourceSupervisor"),
+                icon: UserRound,
+                iconClassName: "text-blue-600",
+                iconBackgroundClassName: "bg-blue-50 dark:bg-muted",
+                disabled: !responsibility.canAssign,
+              },
+              {
+                value: "creator" as const,
+                label: t("invoices.form.fields.pickupSourceCreator"),
+                icon: UserCheck,
+                iconClassName: "text-emerald-700",
+                iconBackgroundClassName: "bg-emerald-50 dark:bg-muted",
+              },
+            ].filter((option) =>
+              option.value === "creator" ||
+              option.value === "supervisor" && responsibility.canAssign ||
+              option.value === "route" && canChooseRoute,
+            )}
+          />
+        </div>,
       )}
       {showRoutePicker
         ? renderField(

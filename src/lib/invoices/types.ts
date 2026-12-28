@@ -1,7 +1,7 @@
 import { sumInvoiceItemQuantities } from "@/lib/invoices/item-count";
 import type { ApiTableRecord } from "@/lib/table/api-table-fields";
 import type { ApiListSortInput } from "@/lib/api/list-query";
-import { createListTextSearch, type ApiListTextSearch } from "@/lib/api/search-query";
+import { createListTextSearch, type ApiListTextSearch, type ApiSearchFilter } from "@/lib/api/search-query";
 import { INVOICE_TABLE_FILTER_FIELDS } from "@/lib/invoices/filter-fields";
 import { isCompleteFilterRow, type TableFilterRowState } from "@/lib/table/filter-builder";
 import { DEFAULT_CREATED_BY } from "@/lib/audit/constants";
@@ -308,6 +308,7 @@ export type InvoiceListParams = {
   sort?: ApiListSortInput;
   search?: InvoiceSearchFilter;
   filterRows?: TableFilterRowState[];
+  filters?: ApiSearchFilter[];
   paymentLocation?: InvoicePaymentLocation | "all";
 };
 

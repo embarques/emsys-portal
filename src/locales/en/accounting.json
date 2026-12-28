@@ -664,6 +664,8 @@
     }
   },
   "dailyIncome": {
+    "immutableTitle": "Posted transaction",
+    "immutableDescription": "Reverse the original transaction, then create a new transaction with the correct details.",
     "start": {
       "branchMismatch": "The closeout returned by the server does not match the selected branch.",
       "title": "Start today’s closeout",
@@ -2486,6 +2488,8 @@
     "changesTitle": "Requested changes",
     "voidingTitle": "Void request",
     "voidingDescription": "This will void or correct the {{type}} below. The original stays unchanged until approval.",
+    "journalCancellationSummary": "Cancel journal",
+    "journalCancellation": "Cancellation",
     "voidSummary": "Void record",
     "changesUnavailable": "No field changes were included with this request.",
     "loadingChanges": "Loading requested changes…",
@@ -2541,7 +2545,6 @@
     "supervisor": "Supervisor"
   },
   "journalLifecycle": {
-    "void": "Void",
     "reverse": "Reverse",
     "correct": "Correct with review",
     "note": "Edit description",
@@ -2551,8 +2554,7 @@
     "reason": "Reason",
     "description": "Description",
     "confirm": "Confirm",
-    "voidDescription": "Delete this transaction by voiding it in the same open closeout. The original remains in history; its offset requires reconciliation. Neither entry requires bank clearance. This does not issue a refund.",
-    "reverseDescription": "Delete this transaction by recording an audited reversal in today's open closeout. The original keeps its closeout and verification evidence; its offset requires reconciliation. Neither entry requires bank clearance. This does not issue a refund.",
+    "reverseDescription": "Reverse this transaction in today’s open closeout. The original keeps its closeout and verification history, and the offset requires reconciliation. Reversal does not issue a refund. To correct the transaction, create a new one after reversing.",
     "correctDescription": "Saving this edit reverses the original and creates a replacement together in today's open closeout. The original keeps its history. The offset requires reconciliation, without bank clearance. The replacement follows normal reconciliation and bank clearance. This does not issue a refund. Enter a reason to confirm.",
     "reasonRequired": "Enter a reason.",
     "reasonTooLong": "Use no more than 1,000 characters.",

@@ -21,8 +21,8 @@
     "empty": "No rare activity right now.",
     "rareActivity": "Rare activity",
     "rareActivityFallback": "Rare user activity",
-    "vehicleComplianceDueTitle_one": "1 vehicle inspection or registration date needs attention",
-    "vehicleComplianceDueTitle_other": "{{count}} vehicle inspection or registration dates need attention",
+    "vehicleComplianceDueTitle_one": "1 vehicle expiration date needs attention",
+    "vehicleComplianceDueTitle_other": "{{count}} vehicle expiration dates need attention",
     "complaintFallback": "New complaint",
     "complaintDetail": "Complaint {{number}}"
   },

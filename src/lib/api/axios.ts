@@ -23,6 +23,8 @@ declare module "axios" {
      * directly. Useful for long-running requests that can outlive proxy limits.
      */
     useDirectApi?: boolean;
+    /** Keep successive requests in a batch on the session that started it. */
+    _authContextVersion?: number;
   }
 }
 
@@ -34,7 +36,6 @@ export const axiosInstance = axios.create({
 
 type RetriedAxiosRequestConfig = InternalAxiosRequestConfig & {
   _retriedAfterRefresh?: boolean;
-  _authContextVersion?: number;
 };
 
 function assertRequestContext(config: RetriedAxiosRequestConfig) {

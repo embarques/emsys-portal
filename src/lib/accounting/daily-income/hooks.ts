@@ -18,7 +18,6 @@ import {
   fetchOpenIncomeStatements,
   fetchIncomeStatementById,
   fetchIncomeStatementSummaryTotals,
-  updateDailyIncomeJournal,
 } from "@/lib/accounting/daily-income/api";
 import type {
   DailyIncomeJournal,
@@ -173,16 +172,6 @@ export function useCreateDailyIncomeJournal(sessionId?: string) {
         clear: clearJournals,
         newRequestId: () => crypto.randomUUID(),
       }),
-    retry: false,
-    onSuccess: () => invalidateDailyIncome(queryClient),
-  });
-}
-
-export function useUpdateDailyIncomeJournal() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, statement, values, options }: { id: string; statement: DailyIncomeStatement; values: DailyIncomeJournalValues; options?: JournalWriteOptions }) =>
-      updateDailyIncomeJournal(id, statement, values, options),
     retry: false,
     onSuccess: () => invalidateDailyIncome(queryClient),
   });

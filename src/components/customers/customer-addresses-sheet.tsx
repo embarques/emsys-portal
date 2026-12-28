@@ -11,7 +11,6 @@ import {
   RecordViewSheet,
   RecordViewSheetBody,
   RecordViewSheetContent,
-  RecordViewSheetDetailRow,
   RecordViewSheetHeader,
   RecordViewSheetSection,
 } from "@/components/app-shell/record-view-sheet";
@@ -31,7 +30,6 @@ import {
   orderAddressesForDisplay,
   resolveCustomerAddressCount,
 } from "@/lib/customers/utils/address-utils";
-import { getPrimaryPhoneDisplayNumber } from "@/lib/phones/phones";
 import { useWorkspaceTabs } from "@/lib/layout/hooks/use-workspace-tabs";
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -73,7 +71,6 @@ export function CustomerAddressesSheet({
 
   if (!customer) return null;
 
-  const phone = getPrimaryPhoneDisplayNumber(resolvedCustomer?.phones ?? customer.phones);
   const addresses = resolvedCustomer ? orderAddressesForDisplay(resolvedCustomer) : [];
   const addressCount = resolvedCustomer
     ? resolveCustomerAddressCount(resolvedCustomer)
@@ -105,9 +102,6 @@ export function CustomerAddressesSheet({
                 ) : null
               }
             >
-              {phone ? (
-                <RecordViewSheetDetailRow label={t("customers.columns.phone")} value={phone} />
-              ) : null}
               {detailQuery.isFetching && addresses.length <= 1 ? (
                 <div className="flex items-center gap-2 px-4 py-6 text-sm text-muted-foreground">
                   <Loader2 className="size-4 animate-spin" />

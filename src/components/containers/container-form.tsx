@@ -10,8 +10,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useTranslation } from "@/lib/i18n";
 import {
+  composeContainerName,
   createEmptyContainerForm,
   isContainerNamePrefix,
+  localContainerYearSuffix,
   type ContainerFormValues,
 } from "@/lib/containers/types";
 
@@ -38,7 +40,6 @@ export function ContainerForm({
   const [values, setValues] = useState<ContainerFormValues>(initialValues ?? createEmptyContainerForm());
   const [validationError, setValidationError] = useState<string | null>(null);
   const handleEnterNavigation = useFormEnterNavigation();
-  const prefixHintId = useId();
   const prefixErrorId = useId();
   const prefixInvalid = validationError === "containers.form.validation.namePreInvalid";
 
@@ -75,6 +76,12 @@ export function ContainerForm({
     return null;
   }
 
+  const yearSuffix = isEditing && values.nameYear ? values.nameYear : localContainerYearSuffix();
+  const composedName = isContainerNamePrefix(values.namePre)
+    ? composeContainerName(values.namePre, yearSuffix)
+    : "";
+  const containerPreview = composedName || `-${yearSuffix}`;
+
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     const error = getValidationError();
@@ -84,25 +91,22 @@ export function ContainerForm({
     }
 
     setValidationError(null);
-    onSubmit(values);
+    onSubmit({
+      ...values,
+      nameYear: yearSuffix,
+      name: composedName,
+    });
   }
-
-  const composedPreview =
-    values.namePre.trim() && values.nameYear
-      ? `${values.namePre.trim()}-${values.nameYear}`
-      : values.namePre.trim()
-        ? t("containers.form.namePreviewPending", { pre: values.namePre.trim() })
-        : t("containers.form.namePreviewEmpty");
 
   return (
     <form onSubmit={handleSubmit} onKeyDown={handleEnterNavigation} className="flex min-h-0 flex-1 flex-col">
       <FormBody workflow isBusy={isSubmitting}>
-        <div className="grid items-start gap-5 @4xl:grid-cols-2">
+        <div className="grid gap-5 @4xl:grid-cols-2 @4xl:items-stretch">
           <FormSection
             variant="card"
+            className="h-full"
             icon={Container}
             title={`01 · ${t("containers.form.sections.container")}`}
-            description={t("containers.form.design.container")}
           >
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1">
@@ -115,14 +119,9 @@ export function ContainerForm({
                   onChange={(event) => updateField("namePre", event.target.value)}
                   placeholder={t("containers.form.placeholders.namePre")}
                   aria-invalid={prefixInvalid}
-                  aria-describedby={prefixInvalid ? `${prefixHintId} ${prefixErrorId}` : prefixHintId}
+                  aria-describedby={prefixInvalid ? prefixErrorId : undefined}
                   required
                 />
-                <p id={prefixHintId} className="text-muted-foreground text-xs">
-                  {isEditing
-                    ? t("containers.form.nameYearHintEdit", { year: values.nameYear || "—" })
-                    : t("containers.form.nameYearHintCreate")}
-                </p>
                 {prefixInvalid ? (
                   <p id={prefixErrorId} role="alert" className="text-destructive text-sm">
                     {t("containers.form.validation.namePreInvalid")}
@@ -132,7 +131,12 @@ export function ContainerForm({
 
               <div className="space-y-1">
                 <Label htmlFor="namePreview">{t("containers.form.fields.name")}</Label>
-                <Input id="namePreview" value={composedPreview} readOnly className="bg-muted/40 font-mono text-xs" />
+                <p
+                  id="namePreview"
+                  className="flex min-h-9 items-center font-mono text-sm max-md:min-h-12 max-md:text-base"
+                >
+                  {containerPreview}
+                </p>
               </div>
 
               <div className="space-y-1">
@@ -159,7 +163,7 @@ export function ContainerForm({
                 />
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1 sm:col-span-2">
                 <Label htmlFor="sealNumber">{t("containers.form.fields.sealNumber")}</Label>
                 <Input
                   id="sealNumber"
@@ -184,12 +188,12 @@ export function ContainerForm({
 
           <FormSection
             variant="card"
+            className="h-full"
             icon={Ship}
             title={`02 · ${t("containers.form.sections.logistics")}`}
-            description={t("containers.form.design.logistics")}
           >
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1">
+              <div className="space-y-1 sm:col-span-2">
                 <Label htmlFor="broker">{t("containers.form.fields.broker")}</Label>
                 <Input
                   id="broker"
@@ -199,7 +203,7 @@ export function ContainerForm({
                 />
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1 sm:col-span-2">
                 <Label htmlFor="transportCompany">{t("containers.form.fields.transportCompany")}</Label>
                 <Input
                   id="transportCompany"

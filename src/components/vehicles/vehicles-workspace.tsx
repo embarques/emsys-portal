@@ -386,6 +386,14 @@ export function VehiclesWorkspace() {
         ),
       },
       {
+        id: "insuranceDate",
+        label: t("vehicles.columns.insuranceDate"),
+        cellClassName: "text-muted-foreground",
+        renderCell: (vehicle) => (
+          <VehicleComplianceDateCell vehicle={vehicle} kind="insurance" today={complianceToday} />
+        ),
+      },
+      {
         id: "createdAt",
         label: t("vehicles.columns.createdAt"),
         cellClassName: "text-muted-foreground",

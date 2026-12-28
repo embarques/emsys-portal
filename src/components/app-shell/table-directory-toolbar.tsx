@@ -85,9 +85,12 @@ function TableFilterDropdown({ open, onOpenChange, activeCount = 0, children }: 
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const [panelPosition, setPanelPosition] = useState<{ top: number; left: number; width: number } | null>(
-    null,
-  );
+  const [panelPosition, setPanelPosition] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    maxHeight: number;
+  } | null>(null);
 
   useLayoutEffect(() => {
     if (!open || !containerRef.current) {
@@ -102,22 +105,29 @@ function TableFilterDropdown({ open, onOpenChange, activeCount = 0, children }: 
       const width = Math.min(704, window.innerWidth - 16);
       const top = rect.bottom + 6;
       let left = rect.left;
+      const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+      const bottomGutter = 8;
+      const maxHeight = Math.max(12 * 16, viewportHeight - top - bottomGutter);
 
       if (left + width > window.innerWidth - 8) {
         left = window.innerWidth - 8 - width;
       }
 
       left = Math.max(8, left);
-      setPanelPosition({ top, left, width });
+      setPanelPosition({ top, left, width, maxHeight });
     }
 
     updatePosition();
     window.addEventListener("resize", updatePosition);
     window.addEventListener("scroll", updatePosition, true);
+    window.visualViewport?.addEventListener("resize", updatePosition);
+    window.visualViewport?.addEventListener("scroll", updatePosition);
 
     return () => {
       window.removeEventListener("resize", updatePosition);
       window.removeEventListener("scroll", updatePosition, true);
+      window.visualViewport?.removeEventListener("resize", updatePosition);
+      window.visualViewport?.removeEventListener("scroll", updatePosition);
     };
   }, [open]);
 
@@ -166,11 +176,13 @@ function TableFilterDropdown({ open, onOpenChange, activeCount = 0, children }: 
             id="table-filter-panel"
             role="dialog"
             aria-label={t("common.table.tableFiltersAria")}
-            className="fixed z-[100]"
+            className="fixed z-[100] flex flex-col overflow-hidden"
             style={{
               top: panelPosition.top,
               left: panelPosition.left,
               width: panelPosition.width,
+              maxHeight: panelPosition.maxHeight,
+              ["--table-filter-panel-max-height" as string]: `${panelPosition.maxHeight}px`,
             }}
           >
             {children}
@@ -258,6 +270,8 @@ type TableFilterPanelProps = {
   presets?: TableFilterPanelPresets;
   children: ReactNode;
   className?: string;
+  /** Extra classes for the scrollable body. */
+  bodyClassName?: string;
 };
 
 export function TableFilterPanel({
@@ -268,6 +282,7 @@ export function TableFilterPanel({
   presets,
   children,
   className,
+  bodyClassName,
 }: TableFilterPanelProps) {
   const { t } = useTranslation();
   const panelTitle = title ?? t("common.table.filters");
@@ -275,11 +290,11 @@ export function TableFilterPanel({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg",
+        "flex min-h-0 max-h-[var(--table-filter-panel-max-height,min(24rem,70vh))] flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg",
         className,
       )}
     >
-      <div className="flex items-start justify-between gap-3 border-b px-4 py-3">
+      <div className="flex shrink-0 items-start justify-between gap-3 border-b px-4 py-3">
         <div className="min-w-0 space-y-0.5">
           <h3 className="text-sm font-semibold leading-none">{panelTitle}</h3>
           {isLoading || resultSummary ? (
@@ -308,7 +323,10 @@ export function TableFilterPanel({
       </div>
 
       <div
-        className="max-h-[min(24rem,70vh)] space-y-4 overflow-x-auto overflow-y-auto p-4"
+        className={cn(
+          "min-h-0 flex-1 space-y-4 overflow-x-auto overflow-y-auto p-4",
+          bodyClassName,
+        )}
         onMouseDown={(event) => event.stopPropagation()}
       >
         {children}

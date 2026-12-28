@@ -16,7 +16,6 @@ import {
   transactionEntryTabLabel,
   type TransactionEntryCategory,
 } from "@/lib/accounting/daily-income/transaction-type-config";
-import { isInvoiceFastEntryType } from "@/components/accounting/invoice-transaction-workflow-dialog";
 import { useFeedback } from "@/components/app-shell/feedback-provider";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { StatCards, type StatCardItem } from "@/components/app-shell/stat-cards-carousel";
@@ -40,17 +39,13 @@ import {
   useChartAccounts,
   useAccountingPaymentMethods,
   useCreateDailyIncomeJournal,
-  useDailyIncomeJournal,
   useIncomeStatement,
   useCurrentIncomeStatement,
   useIncomeStatementSummaryTotals,
   useCloseoutCalendar,
 
 } from "@/lib/accounting/daily-income/hooks";
-import { journalToFormValues, areDailyIncomeJournalValuesEquivalent, journalCreatedToastMessage, transactionTypeLabel } from "@/lib/accounting/daily-income/journal-form";
-import { JournalCorrectionDialog } from "./journal-correction-dialog";
-import { useJournalEdit } from "@/lib/accounting/daily-income/use-journal-edit";
-import { journalEditOperation } from "@/lib/accounting/daily-income/journal-editability";
+import { journalCreatedToastMessage } from "@/lib/accounting/daily-income/journal-form";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 import { buildIncomeReportRequest, openIncomeReportUrl } from "@/lib/accounting/daily-income/print-income-report";
 import { fetchIncomeStatement } from "@/lib/accounting/daily-income/api";
@@ -279,7 +274,6 @@ export function DailyIncomeWorkspace() {
   const [typeDialogOpen, setTypeDialogOpen] = useState(false);
   const [pendingAddStatement, setPendingAddStatement] = useState<DailyIncomeStatement | null>(null);
   const [pendingEntryType, setPendingEntryType] = useState<TransactionEntryCategory | null>(null);
-  const [editingJournal, setEditingJournal] = useState<DailyIncomeJournal | null>(null);
   const [viewJournal, setViewJournal] = useState<DailyIncomeJournal | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [openCreateOnLoad, setOpenCreateOnLoad] = useState(false);
@@ -359,7 +353,7 @@ export function DailyIncomeWorkspace() {
   }
   const calendar = useCloseoutCalendar(selectedBranch?.id ?? 0);
   const serverToday = calendar.data?.today ?? "";
-  // Writable period for Add / Edit — may still be a prior open closeout until rollover.
+  // Writable period for transaction entry — may still be a prior open closeout until rollover.
   const currentStatementQuery = useCurrentIncomeStatement(selectedBranch?.id ?? 0);
   const transactionStatement = currentStatementQuery.data ?? null;
   // Browse the server business date on entry (Active / Closed / none). Do not land on a
@@ -428,35 +422,36 @@ export function DailyIncomeWorkspace() {
   const lookupError = failedLookups.length ? normalizeApiError(failedLookups[0].error).message : null;
   const retryLookups = () => { for (const query of failedLookups) void query.refetch(); };
 
-  const editingJournalQuery = useDailyIncomeJournal(
-    transactionDialog && editingJournal ? editingJournal.id : null,
-  );
-  const journalForForm = editingJournalQuery.data ?? editingJournal;
-  const editInitialValues = useMemo(
-    () => (journalForForm ? journalToFormValues(journalForForm) : undefined),
-    [journalForForm],
-  );
-
   const createJournal = useCreateDailyIncomeJournal();
-  const editWorkflow = useJournalEdit();
   const generateIncomeReportMutation = useGenerateIncomeReport();
   const generateReceiptMutation = useGenerateReport();
   const startTransaction = useStartTransaction(selectedBranch, openAddTransactionForm);
   const displayCurrency = statement?.currency || "USD";
-  const canUpdateJournals = hasPermission(PERMISSIONS.journalsUpdate.name, PERMISSIONS.journalsUpdate.resourceType);
-  const canEditJournal = (journal: DailyIncomeJournal) =>
-    journalEditOperation(journal, transactionStatement) === "correct" || (canUpdateJournals && journalEditOperation(journal, transactionStatement) === "edit");
-
   useEffect(() => {
     if (!requestedEntryType || !transactionStatement || targetInvoiceQuery.isLoading) return;
-    setPendingEntryType(requestedEntryType);
-    setEditingJournal(null);
-    setFormError(null);
-    setTransactionDialog(true);
+    if (isDesktopTabs) {
+      openFormTab({
+        feature: "daily-income-transactions",
+        baseHref: "/accounting/daily-income",
+        mode: "add",
+        entityId: String(transactionStatement.id),
+        transactionEntryType: requestedEntryType,
+        transactionInvoiceId: transactionTargetInvoiceId ?? undefined,
+        transactionTabGroup: transactionEntryTabGroup(requestedEntryType),
+        label: transactionEntryTabLabel(requestedEntryType, t),
+      });
+    } else {
+      setPendingEntryType(requestedEntryType);
+      setFormError(null);
+      setTransactionDialog(true);
+    }
     setRequestedEntryType(null);
     window.history.replaceState(window.history.state, "", window.location.pathname);
   }, [
+    isDesktopTabs,
+    openFormTab,
     requestedEntryType,
+    t,
     targetInvoice,
     targetInvoiceQuery.isLoading,
     transactionStatement,
@@ -504,28 +499,8 @@ export function DailyIncomeWorkspace() {
     const saveStatement = transactionStatement;
     if (!saveStatement) return Promise.reject(new Error(t("accounting.dailyIncome.errors.noCloseoutLoaded")));
     setFormError(null);
-    if (
-      journalForForm &&
-      areDailyIncomeJournalValuesEquivalent(values, journalToFormValues(journalForForm))
-    ) {
-      feedback.notifySuccess(t("common.form.noChanges"));
-      setTransactionDialog(false);
-      setEditingJournal(null);
-      return Promise.resolve();
-    }
-    return (editingJournal
-      ? editWorkflow.save({ journal: journalForForm ?? editingJournal, statement: saveStatement, values, options, canUpdate: canUpdateJournals })
-      : createJournal.mutateAsync({ statement: saveStatement, values, options })
-    )
+    return createJournal.mutateAsync({ statement: saveStatement, values, options })
       .then(async (journal) => {
-        if (editingJournal) {
-          if (!journal) return;
-          feedback.notifySuccess(t("accounting.dailyIncome.toasts.transactionUpdated"));
-          setTransactionDialog(false);
-          setEditingJournal(null);
-          return;
-        }
-
         if (journal?.incomeStatementId && journal.incomeStatementId !== saveStatement.id) {
           const [current] = await Promise.all([calendar.refetch(), currentStatementQuery.refetch()]);
           if (current.data?.current?.id === journal.incomeStatementId) setDate("");
@@ -610,8 +585,7 @@ export function DailyIncomeWorkspace() {
     const nextStatement = pendingAddStatement ?? transactionStatement;
     if (!nextStatement) return;
     setPendingAddStatement(null);
-    // Payment / new invoice / surcharge / discount stay in a popup for fast entry.
-    if (isDesktopTabs && !isInvoiceFastEntryType(type)) {
+    if (isDesktopTabs) {
       openFormTab({
         feature: "daily-income-transactions",
         baseHref: "/accounting/daily-income",
@@ -624,24 +598,6 @@ export function DailyIncomeWorkspace() {
       return;
     }
     setPendingEntryType(type);
-    setEditingJournal(null);
-    setFormError(null);
-    setTransactionDialog(true);
-  }
-
-  function openEditTransactionForm(row: DailyIncomeJournal) {
-    setViewJournal(null);
-    if (isDesktopTabs) {
-      openFormTab({
-        feature: "daily-income-transactions",
-        baseHref: "/accounting/daily-income",
-        mode: "edit",
-        entityId: row.id,
-        label: t("accounting.dailyIncome.tabs.editType", { type: transactionTypeLabel(row.transactionType, t) }),
-      });
-      return;
-    }
-    setEditingJournal(row);
     setFormError(null);
     setTransactionDialog(true);
   }
@@ -897,8 +853,6 @@ export function DailyIncomeWorkspace() {
         headerActions={addTransactionButton("md:hidden")}
         isPrintingReceipt={generateReceiptMutation.isPending}
         onView={setViewJournal}
-        onEdit={openEditTransactionForm}
-        canEditRow={canEditJournal}
         onPrintReceipt={(journal) => void printReceipt(journal)}
       />
     )}
@@ -912,7 +866,6 @@ export function DailyIncomeWorkspace() {
       isPending={generateIncomeReportMutation.isPending}
       onConfirm={handlePrintReport}
     />
-    <JournalCorrectionDialog workflow={editWorkflow} />
     <SelectTransactionTypeDialog
       open={typeDialogOpen}
       onOpenChange={(open) => {
@@ -921,7 +874,7 @@ export function DailyIncomeWorkspace() {
       }}
       onSelect={openAddTransactionForType}
     />
-    <Dialog open={transactionDialog} onOpenChange={(open) => { if (editWorkflow.isPending) return; setTransactionDialog(open); if (!open) { setEditingJournal(null); setPendingEntryType(null); setTransactionTargetInvoiceId(null); setFormError(null); } }}><DialogContent className="flex h-[100dvh] max-h-[100dvh] w-screen max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 max-md:[&>button.absolute]:hidden sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-lg">{editingJournal && editInitialValues ? <AddTransactionWizard open={transactionDialog} mode="edit" appearance="phone" initialValues={editInitialValues} paymentClearanceStatus={journalForForm?.clearanceStatus} employees={employees} dailyRoutes={dailyRoutes} statementDate={transactionStatement?.date ?? date} statementBranchId={transactionStatement?.branch?.id ?? selectedBranch?.id} statementBranchCode={transactionStatement?.branch?.code ?? branchCode} accounts={accountsQuery.data?.items ?? []} bankAccounts={bankAccountsQuery.data?.items ?? []} invoices={entryInvoices} paymentMethods={paymentMethodsQuery.data ?? []} lookupLoading={lookupLoading} lookupError={lookupError} onRetryLookups={retryLookups} isSubmitting={createJournal.isPending || editWorkflow.isPending} error={formError} onSubmit={saveJournal} onCancel={() => setTransactionDialog(false)} /> : <AddTransactionWizard open={transactionDialog} mode="add" appearance="phone" initialEntryType={pendingEntryType ?? undefined} initialInvoice={targetInvoice ?? undefined} employees={employees} dailyRoutes={dailyRoutes} statementDate={transactionStatement?.date ?? date} statementBranchId={transactionStatement?.branch?.id ?? selectedBranch?.id} statementBranchCode={transactionStatement?.branch?.code ?? branchCode} accounts={accountsQuery.data?.items ?? []} bankAccounts={bankAccountsQuery.data?.items ?? []} invoices={entryInvoices} paymentMethods={paymentMethodsQuery.data ?? []} lookupLoading={lookupLoading} lookupError={lookupError} onRetryLookups={retryLookups} isSubmitting={createJournal.isPending || editWorkflow.isPending} error={formError} onSubmit={saveJournal} onCancel={() => setTransactionDialog(false)} />}</DialogContent></Dialog>
+    <Dialog open={transactionDialog} onOpenChange={(open) => { setTransactionDialog(open); if (!open) { setPendingEntryType(null); setTransactionTargetInvoiceId(null); setFormError(null); } }}><DialogContent className="flex h-[100dvh] max-h-[100dvh] w-screen max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 max-md:[&>button.absolute]:hidden sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-lg"><AddTransactionWizard open={transactionDialog} mode="add" appearance="phone" initialEntryType={pendingEntryType ?? undefined} initialInvoice={targetInvoice ?? undefined} employees={employees} dailyRoutes={dailyRoutes} statementDate={transactionStatement?.date ?? date} statementBranchId={transactionStatement?.branch?.id ?? selectedBranch?.id} statementBranchCode={transactionStatement?.branch?.code ?? branchCode} accounts={accountsQuery.data?.items ?? []} bankAccounts={bankAccountsQuery.data?.items ?? []} invoices={entryInvoices} paymentMethods={paymentMethodsQuery.data ?? []} lookupLoading={lookupLoading} lookupError={lookupError} onRetryLookups={retryLookups} isSubmitting={createJournal.isPending} error={formError} onSubmit={saveJournal} onCancel={() => setTransactionDialog(false)} /></DialogContent></Dialog>
     <DailyIncomeTransactionViewSheet
       journal={viewJournal}
       currency={displayCurrency}
@@ -929,10 +882,8 @@ export function DailyIncomeWorkspace() {
       onOpenChange={(open) => {
         if (!open) setViewJournal(null);
       }}
-      onEdit={openEditTransactionForm}
       onPrintReceipt={(journal) => void printReceipt(journal)}
       isPrintingReceipt={generateReceiptMutation.isPending}
-      canEdit={viewJournal ? canEditJournal(viewJournal) : false}
     />
   </div>;
 }

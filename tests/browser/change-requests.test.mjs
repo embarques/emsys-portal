@@ -72,6 +72,20 @@ test("change requests validate effective actions, serialize submits, preserve re
     assert.equal((await viewer.evaluate(() => window.changeCalls)).filter(call => call.body).length, 0);
     await viewer.close();
 
+    const journal = await open({ journalRequest: true });
+    await journal.getByText("accounting.journalLifecycle.reverse", { exact: true }).waitFor();
+    assert.equal(await journal.getByText(label("void"), { exact: true }).count(), 0);
+    await journal.getByLabel(label("reason"), { exact: true }).fill("Entered twice");
+    await journal.getByRole("button", { name: label("submit"), exact: true }).click();
+    await journal.getByRole("status").filter({ hasText: label("submitted") }).waitFor();
+    const journalWrites = (await journal.evaluate(() => window.changeCalls)).filter(call => call.body);
+    assert.equal(journalWrites.length, 1);
+    assert.equal(journalWrites[0].url, "/change-requests");
+    assert.equal(journalWrites[0].body.resourceType, "journal");
+    assert.equal(journalWrites[0].body.action, "VOID");
+    assert.equal(journalWrites[0].body.proposedChanges, undefined);
+    await journal.close();
+
     const reviewer = await open({ reviewer: true, staleReview: true });
     await reviewer.getByRole("checkbox").nth(1).check();
     await reviewer.getByRole("button", { name: label("review"), exact: true }).click();

@@ -30,7 +30,7 @@ function loader(boundaries = {}) {
   }
   return load;
 }
-const values = { resourceType: "pickup", resourceId: "record-1", action: "UPDATE", reason: "A correction", text: "Updated", amount: "" };
+const values = { resourceType: "pickup", resourceId: "record-1", action: "UPDATE", reason: "A correction", text: "Updated" };
 const target = { resourceType: "pickup", resourceId: "record-1", version: "saved-version", allowedActions: { request_update: true, request_void: false } };
 const commands = loader()("src/lib/change-requests/utils/commands.ts");
 
@@ -44,9 +44,9 @@ test("submission requires matching resource, record, version and explicit action
 });
 
 test("all workflow resources produce scoped commands without mutating the original values", () => {
-  const changes = { pickup: { purpose: "Updated" }, invoice: { receiver: { name: "Updated" } }, journal: { description: "Updated", amount: 12.5 }, labels: { description: "Updated" }, inventory: { notes: "Updated" } };
+  const changes = { pickup: { purpose: "Updated" }, invoice: { receiver: { name: "Updated" } }, labels: { description: "Updated" }, inventory: { notes: "Updated" } };
   for (const [resourceType, proposedChanges] of Object.entries(changes)) {
-    const input = Object.freeze({ ...values, resourceType, amount: "12.50" });
+    const input = Object.freeze({ ...values, resourceType });
     const command = commands.buildChangeCommand(input, { ...target, resourceType }, "retry-id");
     assert.deepEqual(command.proposedChanges, proposedChanges);
     assert.equal(command.expectedVersion, "saved-version");
@@ -65,15 +65,21 @@ test("customer updates require an explicit full-form proposal", () => {
   assert.deepEqual(command.proposedChanges, proposal);
 });
 
-test("void requests exclude update fields and validation rejects whitespace reasons and invalid amounts", () => {
-  const command = commands.buildChangeCommand({ ...values, action: "VOID", text: "", amount: "not-a-number" }, { ...target, allowedActions: { request_void: true } }, "void-id");
+test("void requests exclude update fields and validation rejects whitespace reasons and incomplete edits", () => {
+  const command = commands.buildChangeCommand({ ...values, action: "VOID", text: "" }, { ...target, allowedActions: { request_void: true } }, "void-id");
   assert.equal("proposedChanges" in command, false);
   for (const invalid of [{ reason: "  " }, { reason: "x".repeat(1001) }, { text: "  " }]) {
     assert.throws(() => commands.buildChangeCommand({ ...values, ...invalid }, target, "id"));
   }
-  for (const amount of ["0", "-1", "NaN", "Infinity", "bad"]) {
-    assert.throws(() => commands.buildChangeCommand({ ...values, resourceType: "journal", amount }, { ...target, resourceType: "journal" }, "id"));
-  }
+});
+
+test("journal change requests accept voids and reject updates even with stale update grants", () => {
+  const input = { ...values, resourceType: "journal" };
+  const context = { ...target, resourceType: "journal", allowedActions: { request_update: true, request_void: true } };
+  assert.equal(commands.canRequestChange(context, "journal", input.resourceId, "UPDATE"), false);
+  assert.throws(() => commands.buildChangeCommand(input, context, "edit-id"));
+  assert.equal(commands.canRequestChange(context, "journal", input.resourceId, "VOID"), true);
+  assert.equal(commands.buildChangeCommand({ ...input, action: "VOID" }, context, "void-id").action, "VOID");
 });
 
 test("API commands use shared endpoints and never send direct resource updates or deletions", async () => {

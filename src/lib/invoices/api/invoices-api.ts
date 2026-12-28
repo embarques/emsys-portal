@@ -716,6 +716,9 @@ function normalizePaginatedInvoices(payload: PaginatedApiEnvelope<unknown[]>): P
 
 function buildInvoiceSearchFilterGroups(params: InvoiceListParams): ApiSearchFilterGroup[] {
   const groups: ApiSearchFilterGroup[] = [];
+  if (params.filters?.length) {
+    groups.push({ operator: "and", filters: params.filters });
+  }
 
   if (params.search?.value.trim()) {
     if (params.search.field) {
@@ -767,6 +770,7 @@ function buildInvoiceSearchFilterGroups(params: InvoiceListParams): ApiSearchFil
 
 function hasInvoiceListFilters(params: InvoiceListParams): boolean {
   return (
+    Boolean(params.filters?.length) ||
     hasListTextSearch(params.search) ||
     (params.filterRows ?? []).some((row) => isCompleteFilterRow(row, INVOICE_TABLE_FILTER_FIELDS)) ||
     Boolean(params.paymentLocation && params.paymentLocation !== "all")

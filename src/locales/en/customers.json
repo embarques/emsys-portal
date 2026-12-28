@@ -10,7 +10,9 @@
     "add": "New customer",
     "edit": "Edit customer",
     "editNamed": "Edit {{name}}",
-    "selectAtLeastOne": "Select at least one customer."
+    "selectAtLeastOne": "Select at least one customer.",
+    "changePrimaryPhone": "Change primary phone number",
+    "changePrimaryAddress": "Change primary address"
   },
   "types": {
     "sender": "Sender",
@@ -24,6 +26,12 @@
     "editDialogTitle": "Update address",
     "editDialogDescription": "Update the address for {{name}}. Choose a Google suggestion to verify the location.",
     "editDialogMissing": "This address could not be found on the customer record.",
+    "manageTitle": "Addresses",
+    "manageDescription": "Delete, edit, or set the primary address for {{name}}.",
+    "deleteTitle": "Delete address?",
+    "deleteDescription": "This will remove \"{{address}}\" from {{name}}.",
+    "deleteHint": "The remaining addresses stay on the customer. If this was the primary address, another address becomes primary.",
+    "empty": "No addresses on this customer yet.",
     "matchedBadge": "Matched",
     "primaryPrefix": "Primary:",
     "countBadge": "{{count}} addresses",
@@ -156,6 +164,16 @@
   "empty": {
     "noMatch": "No customers match your search or filters.",
     "noneYet": "No customers yet."
+  },
+  "phones": {
+    "manageTitle": "Phone numbers",
+    "manageDescription": "Delete, edit, or set the primary phone for {{name}}.",
+    "editTitle": "Edit phone number",
+    "deleteTitle": "Delete phone number?",
+    "deleteDescription": "This will remove {{number}} from {{name}}.",
+    "deleteHint": "The remaining phone numbers stay on the customer. If this was the primary phone, another number becomes primary.",
+    "empty": "No phone numbers on this customer yet.",
+    "keepOne": "Keep at least one phone number on the customer."
   },
   "form": {
     "addTitle": "Add customer",
