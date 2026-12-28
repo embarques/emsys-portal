@@ -39,9 +39,8 @@
     "fuelType": "Tipo de combustible",
     "branch": "Sucursal",
     "status": "Estado",
-    "inspectionDate": "Inspección vence",
-    "registrationDate": "Registro vence",
-    "insuranceDate": "Seguro vence",
+    "inspectionDate": "Fecha de inspección",
+    "registrationDate": "Fecha de registro",
     "createdAt": "Creado el",
     "createdBy": "Creado por",
     "updatedAt": "Actualizado el"
@@ -81,9 +80,8 @@
     "more": "+{{count}} más",
     "cautionTooltip": "{{kind}} {{timing}} ({{date}})",
     "kind": {
-      "inspection": "La inspección",
-      "registration": "El registro",
-      "insurance": "El seguro"
+      "inspection": "Inspección",
+      "registration": "Registro"
     },
     "timing": {
       "overdue_one": "venció hace 1 día",
@@ -96,7 +94,7 @@
   "form": {
     "design": {
       "vehicle": "Identifica el vehículo y confirma su estado operativo.",
-      "compliance": "Mantén actualizadas las fechas de vencimiento de la inspección, el registro y el seguro.",
+      "compliance": "Mantén actualizadas las fechas de inspección y registro.",
       "branch": "Selecciona la sucursal responsable de este vehículo."
     },
     "addTitle": "Agregar vehículo",
@@ -117,9 +115,8 @@
       "licensePlate": "Placa",
       "year": "Año",
       "fuelType": "Tipo de combustible",
-      "inspectionDate": "Inspección vence",
-      "registrationDate": "Registro vence",
-      "insuranceDate": "Seguro vence",
+      "inspectionDate": "Fecha de inspección",
+      "registrationDate": "Fecha de registro",
       "branch": "Sucursal"
     },
     "placeholders": {
@@ -204,18 +201,6 @@
           "label": "Actualizado por",
           "placeholder": "Escriba el nombre…"
         }
-      },
-      "inspectionDate": {
-        "label": "Inspección vence",
-        "placeholder": "AAAA-MM-DD"
-      },
-      "registrationDate": {
-        "label": "Registro vence",
-        "placeholder": "AAAA-MM-DD"
-      },
-      "insuranceDate": {
-        "label": "Seguro vence",
-        "placeholder": "AAAA-MM-DD"
       },
       "createdAt": {
         "label": "Creado",

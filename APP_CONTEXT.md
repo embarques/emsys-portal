@@ -374,11 +374,9 @@ Vehicles manages the company's fleet.
 
 The system stores and manages information about company vehicles, including their assignments and operational use.
 
-Each vehicle belongs to a **branch**. Creating a vehicle always assigns the signed-in user’s branch; the add form does not show a branch section. Compliance tracks **inspection**, **registration**, and **insurance** expiration dates. Without branch list/CRUD permissions, users view and update/delete vehicles for their signed-in branch only. Users with those permissions may view vehicles from any branch and may change a vehicle’s branch when editing (directory branch filter + edit-form branch selector). Vehicle dropdowns/search pickers stay on the user’s branch unless branch list/CRUD permissions allow a company-wide or explicit other-branch query.
+Each vehicle belongs to a **branch**. Without branch list/CRUD permissions, users view and CRUD vehicles for their signed-in branch only. Users with those permissions may view/CRUD vehicles from any branch (directory branch filter + form branch selector). Vehicle dropdowns/search pickers stay on the user’s branch unless branch list/CRUD permissions allow a company-wide or explicit other-branch query.
 
 **Daily route vehicle selection** follows the same rule: the picker is scoped to the daily route’s selected branch. Users with cross-branch vehicle access can switch the route (or Vehicles directory) branch and then work with that branch’s fleet; others stay on their branch.
-
-The Vehicles API uses optional `YYYY-MM-DD` calendar dates for **Inspection expires** (`inspectionDate`), **Registration expires** (`registrationDate`), and **Insurance expires** (`insuranceDate`). The portal uses these values as expiration dates in the directory and alerts.
 
 Vehicles can also be associated with employees, routes, and deliveries where applicable.
 

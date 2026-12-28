@@ -71,10 +71,6 @@ export function VehicleViewSheet({ vehicle, open, onOpenChange, onEdit, onDelete
               label={t("vehicles.columns.registrationDate")}
               value={formatVehicleDate(vehicle.registrationDate)}
             />
-            <RecordViewSheetDetailRow
-              label={t("vehicles.columns.insuranceDate")}
-              value={formatVehicleDate(vehicle.insuranceDate)}
-            />
           </RecordViewSheetSection>
 
           <RecordViewSheetSection title={t("vehicles.view.sections.audit")} icon={Info}>

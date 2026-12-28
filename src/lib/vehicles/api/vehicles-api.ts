@@ -104,7 +104,6 @@ type ApiVehicle = {
   active?: boolean;
   inspectionDate?: string;
   registrationDate?: string;
-  insuranceDate?: string;
   createdAt?: string;
   createdBy?: ApiUser | string;
   updatedAt?: string;
@@ -122,7 +121,6 @@ type ApiVehicleWritePayload = {
   active: boolean;
   inspectionDate?: string;
   registrationDate?: string;
-  insuranceDate?: string;
   id?: string;
 };
 
@@ -180,7 +178,6 @@ function normalizeVehicle(raw: unknown): Vehicle | null {
     active: item.active !== false,
     inspectionDate: String(item.inspectionDate ?? "").trim(),
     registrationDate: String(item.registrationDate ?? "").trim(),
-    insuranceDate: String(item.insuranceDate ?? "").trim(),
     createdAt: String(item.createdAt ?? "").trim(),
     createdBy: readUserName(item.createdBy),
     updatedAt: String(item.updatedAt ?? "").trim(),
@@ -232,11 +229,14 @@ function buildVehicleWritePayload(
     payload.branch = buildApiBranchRef({ id: values.branch.id, code: branchCode });
   }
 
-  for (const field of ["inspectionDate", "registrationDate", "insuranceDate"] as const) {
-    const date = values[field].trim();
-    if (date || options.recordId) {
-      payload[field] = date;
-    }
+  const inspectionDateValue = values.inspectionDate.trim();
+  if (inspectionDateValue || options.recordId) {
+    payload.inspectionDate = inspectionDateValue;
+  }
+
+  const registrationDateValue = values.registrationDate.trim();
+  if (registrationDateValue || options.recordId) {
+    payload.registrationDate = registrationDateValue;
   }
 
   // Audit fields (createdAt/By, updatedAt/By) are server-managed: the API sets
