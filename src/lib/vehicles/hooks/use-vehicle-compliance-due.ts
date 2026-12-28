@@ -15,10 +15,9 @@ import { useVehicleKpis } from "@/lib/vehicles/hooks/use-vehicles";
 const NO_DUE: VehicleComplianceDue[] = [];
 
 /**
- * Severe inspection/registration warnings for users who can open Vehicles:
+ * Expiration warnings for users who can open Vehicles:
  * active vehicles whose date is 10 days or fewer away (including overdue).
- * The API cannot filter by these dates yet, so this reads the shared fleet
- * snapshot; `isPartial` is true when the fleet exceeds that snapshot.
+ * Reads the shared fleet snapshot. `isPartial` is true when the fleet exceeds it.
  */
 export function useVehicleComplianceDue(options: { enabled?: boolean } = {}) {
   const { companyId, hasPermission, loading, roleLoading } = useAuth();

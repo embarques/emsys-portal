@@ -249,6 +249,15 @@ export function VehicleForm({
                     onChange={(event) => updateField("registrationDate", event.target.value)}
                   />
                 </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="insuranceDate">{t("vehicles.form.fields.insuranceDate")}</Label>
+                  <DateInput
+                    id="insuranceDate"
+                    value={values.insuranceDate}
+                    onChange={(event) => updateField("insuranceDate", event.target.value)}
+                  />
+                </div>
               </div>
             </FormSection>
 

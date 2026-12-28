@@ -21,7 +21,7 @@ const compliance = loadModule("src/lib/vehicles/compliance-due.ts");
 const TODAY = "2026-11-07";
 
 function vehicle(overrides = {}) {
-  return { id: "v1", name: "Unit 1", active: true, inspectionDate: "", registrationDate: "", ...overrides };
+  return { id: "v1", name: "Unit 1", active: true, inspectionDate: "", registrationDate: "", insuranceDate: "", ...overrides };
 }
 
 test("warns at the confirmed 10-calendar-day boundary, including today and overdue dates", () => {
@@ -29,11 +29,11 @@ test("warns at the confirmed 10-calendar-day boundary, including today and overd
   assert.equal(compliance.daysUntilVehicleDate("2026-11-07", TODAY), 0);
   assert.equal(compliance.daysUntilVehicleDate("2026-11-04", TODAY), -3);
 
-  for (const kind of ["inspection", "registration"]) {
+  for (const [kind, field] of [["inspection", "inspectionDate"], ["registration", "registrationDate"], ["insurance", "insuranceDate"]]) {
     for (const date of ["2026-11-17", "2026-11-07", "2026-10-01"]) {
-      assert.ok(compliance.getVehicleComplianceDue(vehicle({ [`${kind}Date`]: date }), kind, TODAY), `${kind} ${date}`);
+      assert.ok(compliance.getVehicleComplianceDue(vehicle({ [field]: date }), kind, TODAY), `${kind} ${date}`);
     }
-    assert.equal(compliance.getVehicleComplianceDue(vehicle({ [`${kind}Date`]: "2026-11-18" }), kind, TODAY), null);
+    assert.equal(compliance.getVehicleComplianceDue(vehicle({ [field]: "2026-11-18" }), kind, TODAY), null);
   }
 });
 
@@ -48,14 +48,14 @@ test("skips inactive vehicles and sorts most urgent first", () => {
   const items = compliance.collectVehicleComplianceDue(
     [
       vehicle({ id: "a", name: "Bravo", registrationDate: "2026-11-12" }),
-      vehicle({ id: "b", name: "Alpha", inspectionDate: "2026-11-01", registrationDate: "2026-11-09" }),
+      vehicle({ id: "b", name: "Alpha", inspectionDate: "2026-11-01", registrationDate: "2026-11-09", insuranceDate: "2026-11-10" }),
       vehicle({ id: "c", name: "Off", active: false, inspectionDate: "2026-11-01" }),
     ],
     TODAY,
   );
   assert.deepEqual(
     items.map((entry) => [entry.vehicle.id, entry.kind, entry.daysRemaining]),
-    [["b", "inspection", -6], ["b", "registration", 2], ["a", "registration", 5]],
+    [["b", "inspection", -6], ["b", "registration", 2], ["b", "insurance", 3], ["a", "registration", 5]],
   );
 });
 

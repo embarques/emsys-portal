@@ -378,6 +378,8 @@ Each vehicle belongs to a **branch**. Without branch list/CRUD permissions, user
 
 **Daily route vehicle selection** follows the same rule: the picker is scoped to the daily route’s selected branch. Users with cross-branch vehicle access can switch the route (or Vehicles directory) branch and then work with that branch’s fleet; others stay on their branch.
 
+The Vehicles API uses optional `YYYY-MM-DD` calendar dates for **Inspection expires** (`inspectionDate`), **Registration expires** (`registrationDate`), and **Insurance expires** (`insuranceDate`). The portal uses these values as expiration dates in the directory and alerts.
+
 Vehicles can also be associated with employees, routes, and deliveries where applicable.
 
 ### Accounting
