@@ -169,6 +169,7 @@ export function ReconcileWorkflowDialog({
   ];
   const stepNumber = step === "select" ? 1 : 2;
 
+  // Keep the dialog chrome copy stable so the shell does not reflow between steps.
   const title = t("accounting.journalReconciliation.workflow.typeSelector.title");
   const description = t("accounting.journalReconciliation.workflow.typeSelector.description");
 
@@ -299,10 +300,9 @@ export function ReconcileWorkflowDialog({
       }}
     >
       <CompactActionDialogContent
-        centerInWorkspace
         className={cn(
           compactActionDialogFormClassName,
-          "h-auto max-h-[90vh] w-full sm:max-w-5xl",
+          "h-[100dvh] max-h-[100dvh] w-screen max-w-none rounded-none sm:h-[min(90vh,52rem)] sm:max-h-[90vh] sm:w-full sm:max-w-5xl sm:rounded-lg",
         )}
       >
         <CompactActionDialogHeader icon={Scale} title={title} description={description} />
@@ -322,7 +322,7 @@ export function ReconcileWorkflowDialog({
           />
         </div>
 
-        <CompactActionDialogBody className="space-y-0 bg-muted/35 p-4 sm:p-6 lg:p-8">
+        <CompactActionDialogBody className="space-y-0 bg-muted/35 p-4 sm:overflow-hidden sm:p-6 lg:p-8">
             {step === "select" ? (
               <div className="space-y-5">
                 <GuidedStepHeading

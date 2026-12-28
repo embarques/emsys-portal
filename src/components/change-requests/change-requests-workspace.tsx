@@ -116,9 +116,10 @@ function Workspace({
     defaultValues: {
       resourceType: initialResource,
       resourceId: initialID,
-      action: initialResource === "journal" ? "VOID" : initialAction,
+      action: initialAction,
       reason: "",
       text: "",
+      amount: "",
     },
   });
   const reviewForm = useForm<{ reason: string }>({ resolver: zodResolver(changeReviewSchema), defaultValues: { reason: "" } });
@@ -131,7 +132,6 @@ function Workspace({
   const customerQuery = useCustomer(resource === "customer" && context ? id : null, resource === "customer" && Boolean(context));
   const reviewDetail = useChangeRequest(reviewing?.id);
   const reviewingDetail = reviewDetail.data ?? reviewing;
-  const journalUpdateReview = reviewingDetail?.resourceType === "journal" && reviewingDetail.action === "UPDATE";
   const canCreate = canSubmitChangeRequest(hasPermission);
   const canReview = canApproveChange(hasPermission);
   const editsDirectly = canEditDirectly(hasPermission);
@@ -154,7 +154,7 @@ function Workspace({
 
   function summarizeRowChanges(row: ChangeRequest) {
     return summarizeChangeRequestDiff(row, {
-      voidLabel: text(row.resourceType === "journal" ? "journalCancellationSummary" : "voidSummary"),
+      voidLabel: text("voidSummary"),
       emptyLabel: text("changesUnavailable"),
       multiLabel: (count) => t("accounting.changeRequests.changesCount", { count }),
       labelFor: (labelKey) => {
@@ -197,7 +197,7 @@ function Workspace({
         id: "action",
         label: text("columns.action"),
         sortField: "action",
-        renderCell: (row) => text(changeRequestActionKey(row)),
+        renderCell: (row) => text(row.action.toLowerCase()),
       },
       {
         id: "changes",
@@ -264,10 +264,10 @@ function Workspace({
         },
         {
           value: "VOID",
-          label: resource === "journal" ? t("accounting.journalLifecycle.reverse") : text("void"),
+          label: text("void"),
           disabled: !canRequestChange(context, resource, id, "VOID"),
         },
-      ].filter((option) => resource !== "journal" || option.value === "VOID"),
+      ] as const,
     [context, resource, id, t],
   );
 
@@ -319,9 +319,10 @@ function Workspace({
       form.reset({
         resourceType: initialResource,
         resourceId: initialID,
-        action: initialResource === "journal" ? "VOID" : initialAction,
+        action: initialAction,
         reason: "",
         text: "",
+        amount: "",
       });
       setLookup(null);
       setCustomerProposal(null);
@@ -336,7 +337,6 @@ function Workspace({
 
   async function reviewRequest(approve: boolean, values: { reason: string }) {
     if (!reviewing || reviewing.status !== "PENDING" || !canReview || reviewingPending.current || review.isPending) return;
-    if (approve && journalUpdateReview) return;
     if (!approve && !values.reason) {
       reviewForm.setError("reason", { message: text("reviewReason") });
       return;
@@ -352,7 +352,7 @@ function Workspace({
       setCloseoutRetry(null);
       setReviewing(null);
     } catch (error) {
-      // Invoice voids and journal reversals post through today's closeout — open it, then retry approve.
+      // Invoice/journal voids post through today's closeout — open it, then retry approve.
       if (approve && isCloseoutRequired(error)) {
         review.reset();
         setCloseoutRetry({ reason: values.reason });
@@ -432,6 +432,9 @@ function Workspace({
                 <Input id="change-text" autoComplete="off" {...form.register("text")} disabled={submit.isPending} />
               </div>
             )}
+            {resource === "journal" ? <div className="space-y-2"><Label htmlFor="change-amount">{text("amount")}</Label>
+              <Input id="change-amount" inputMode="decimal" autoComplete="off" {...form.register("amount")} disabled={submit.isPending} />
+            </div> : null}
           </> : null}
           <div className="space-y-2"><Label htmlFor="change-reason">{text("reason")}</Label>
             <textarea id="change-reason" className="min-h-24 w-full rounded-md border bg-background p-3" {...form.register("reason")} disabled={submit.isPending} />
@@ -528,7 +531,7 @@ function Workspace({
                   label={text(reviewingDetail.status.toLowerCase())}
                 />
                 <span className="ml-2 text-muted-foreground">
-                  {text(changeRequestActionKey(reviewingDetail))}
+                  {text(reviewingDetail.action.toLowerCase())}
                   {reviewingDetail.createdAt
                     ? ` · ${formatAuditDateTime(reviewingDetail.createdAt)}`
                     : null}
@@ -558,12 +561,12 @@ function Workspace({
                 <Label htmlFor="review-reason">{text("reviewReason")}</Label>
                 <textarea
                   id="review-reason"
+                  
                   className="min-h-24 w-full rounded-md border bg-background p-3"
                   {...reviewForm.register("reason")}
                   disabled={review.isPending}
                 />
                 {reviewForm.formState.errors.reason ? <p role="alert">{text("invalid")}</p> : null}
-                {journalUpdateReview ? <p role="status" className="text-sm text-muted-foreground">{t("accounting.dailyIncome.immutableDescription")}</p> : null}
                 {closeoutRetry ? (
                   <p role="status" className="text-sm text-amber-700 dark:text-amber-300">
                     {text("closeoutRequired")}
@@ -587,11 +590,9 @@ function Workspace({
               >
                 {text("reject")}
               </Button>
-              {journalUpdateReview ? null : (
-                <Button type="submit" disabled={review.isPending}>
-                  {text("approve")}
-                </Button>
-              )}
+              <Button type="submit" disabled={review.isPending}>
+                {text("approve")}
+              </Button>
             </CompactActionDialogFooter>
           ) : (
             <CompactActionDialogFooter
@@ -639,10 +640,6 @@ function Workspace({
       </DialogContent>
     </Dialog>
   </div>;
-}
-
-function changeRequestActionKey(row: ChangeRequest) {
-  return row.resourceType === "journal" && row.action === "VOID" ? "journalCancellation" : row.action.toLowerCase();
 }
 
 function isOwnRequest(row: ChangeRequest, uid: string) {

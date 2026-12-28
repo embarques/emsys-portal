@@ -11,7 +11,6 @@ import { translateCurrent } from "@/lib/i18n/translate-current";
 import { captureApiTableFields, readApiUserUsername } from "@/lib/table/api-table-fields";
 import { API_ENDPOINTS } from "@/lib/api/endpoints";
 import { apiClient } from "@/lib/api/client";
-import { getAuthContextVersion } from "@/lib/api/auth-transport";
 import { assertMutationSuccess } from "@/lib/api/mutation-response";
 import { normalizeApiDateTime } from "@/lib/audit/display";
 import { mapBarcodeLogisticsErrorMessage } from "@/lib/labels/barcode-api-error";
@@ -225,13 +224,12 @@ export type BarcodeUpdate = {
   invoiceId?: string;
   payload: BarcodeLogisticsPayload;
   /** When set, skips target resolution and uses the matching write path. */
-  writeTarget?: "barcodes" | "invoice-embedded" | "embedded-logistics";
+  writeTarget?: "barcodes" | "invoice-embedded";
 };
 
 type BarcodeWriteTarget =
   | { kind: "barcodes"; id: number }
-  | { kind: "invoice-embedded"; id: string }
-  | { kind: "embedded-logistics"; barcodeId?: string };
+  | { kind: "invoice-embedded"; id: string };
 
 function readNumericId(value: unknown): number | undefined {
   if (value == null) return undefined;
@@ -568,14 +566,6 @@ type ResolvedBarcodeUpdate = {
 async function resolveBarcodeUpdates(updates: BarcodeUpdate[]): Promise<ResolvedBarcodeUpdate[]> {
   return Promise.all(
     updates.map(async (update): Promise<ResolvedBarcodeUpdate> => {
-      if (update.writeTarget === "embedded-logistics") {
-        return {
-          invoiceId: update.invoiceId,
-          payload: update.payload,
-          target: { kind: "embedded-logistics", barcodeId: update.barcodeId },
-        };
-      }
-
       const embeddedId =
         update.barcodeId?.trim() ||
         (update.id > 0 ? String(update.id) : "");
@@ -686,7 +676,6 @@ export async function updateInvoiceBarcode(
 }
 
 export async function updateBarcodes(updates: BarcodeUpdate[]): Promise<Barcode[]> {
-  const authContextVersion = getAuthContextVersion();
   const resolved = await resolveBarcodeUpdates(updates);
   const results = new Map<ResolvedBarcodeUpdate, Barcode>();
   const settled = await runSettledWithConcurrency(resolved, {
@@ -694,28 +683,12 @@ export async function updateBarcodes(updates: BarcodeUpdate[]): Promise<Barcode[
     getId: (update) => update,
     run: async (update) => {
       const { target, invoiceId, payload } = update;
-      if (target.kind === "barcodes") {
-        results.set(update, await updateBarcode(target.id, payload));
-        return;
+      if (target.kind === "invoice-embedded" && !invoiceId?.trim()) {
+        throw new Error("Invoice id is required to update embedded barcodes.");
       }
-      if (!invoiceId?.trim()) throw new Error("Invoice id is required to update embedded barcodes.");
-      if (target.kind === "invoice-embedded") {
-        results.set(update, await updateInvoiceBarcode(invoiceId, target.id, payload));
-        return;
-      }
-      const response = await apiClient.put<ApiMutationEnvelope<unknown>>(
-        `${API_ENDPOINTS.EMBEDDED_BARCODES}/${encodeURIComponent(invoiceId)}`,
-        { ...payload, ...(target.barcodeId ? { barcodeId: target.barcodeId } : {}) },
-        { _authContextVersion: authContextVersion },
-      );
-      assertMutationSuccess(response, translateCurrent("labels.errors.updateFailed"));
-      const saved = normalizeBarcode(response.data);
-      if (!saved || saved.number !== payload.number ||
-        (target.barcodeId && saved.barcodeId !== target.barcodeId) ||
-        (payload.route === null && saved.route)
-      ) {
-        throw new Error(translateCurrent("labels.errors.updateFailed"));
-      }
+      const saved = target.kind === "barcodes"
+        ? await updateBarcode(target.id, payload)
+        : await updateInvoiceBarcode(invoiceId!, target.id, payload);
       results.set(update, saved);
     },
   });
@@ -847,7 +820,7 @@ export async function fetchBarcodeById(id: number): Promise<Barcode> {
 /** Retrieve an existing invoice-originated barcode (embed and/or catalog mirror). */
 async function retrieveExistingBarcode(
   snapshot: InvoiceLineItemBarcode,
-): Promise<{ barcode: Barcode; writeTarget: NonNullable<GeneratedLabel["writeTarget"]> }> {
+): Promise<{ barcode: Barcode; writeTarget: BarcodeWriteTarget["kind"] }> {
   const objectId = snapshot.barcodeId?.trim();
   const packageSequence = snapshot.packageSequence ?? readNumericId(snapshot.id);
   const number = snapshot.number.trim();
@@ -945,7 +918,7 @@ function toGeneratedLabel(
   sequence: number,
   total: number,
   source: GeneratedLabelSource,
-  writeTarget: GeneratedLabel["writeTarget"] = "barcodes",
+  writeTarget: BarcodeWriteTarget["kind"] = "barcodes",
 ): GeneratedLabel {
   const barcodeId = resolveBarcodeIdentity(barcode);
   return {

@@ -2,7 +2,6 @@
 
 import { Info, Loader2, Printer } from "lucide-react";
 
-import { canReverseJournal } from "@/lib/accounting/daily-income/journal-editability";
 import { JournalLifecycleActions } from "@/components/accounting/journal-lifecycle-actions";
 import { TableSelectionActionsMenu } from "@/components/app-shell/table-selection-actions-menu";
 import { Badge } from "@/components/ui/badge";
@@ -34,8 +33,10 @@ type DailyIncomeTransactionViewSheetProps = {
   currency: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onEdit: (journal: DailyIncomeJournal) => void;
   onPrintReceipt?: (journal: DailyIncomeJournal) => void;
   isPrintingReceipt?: boolean;
+  canEdit?: boolean;
 };
 
 function journalTitle(row: DailyIncomeJournal, fallback: string) {
@@ -77,8 +78,10 @@ export function DailyIncomeTransactionViewSheet({
   currency,
   open,
   onOpenChange,
+  onEdit,
   onPrintReceipt,
   isPrintingReceipt = false,
+  canEdit = true,
 }: DailyIncomeTransactionViewSheetProps) {
   const { t } = useTranslation();
   const detailQuery = useDailyIncomeJournal(open && journal ? journal.id : null);
@@ -103,8 +106,9 @@ export function DailyIncomeTransactionViewSheet({
   const showPrintReceipt =
     Boolean(onPrintReceipt) && canPrintPaymentReceipt(resolved);
   const printReceiptDisabled = !/^[a-f0-9]{24}$/i.test(resolved.id);
-  const showLifecycle = canReverseJournal(resolved);
-  const showFooter = showPrintReceipt || showLifecycle;
+  const actions = resolved.allowedActions;
+  const showLifecycle = Boolean(actions && resolved.version);
+  const showFooter = canEdit || showPrintReceipt || showLifecycle;
 
   return (
     <RecordViewSheet open={open} onOpenChange={onOpenChange} scrollResetKey={journal.id}>
@@ -230,6 +234,8 @@ export function DailyIncomeTransactionViewSheet({
         </RecordViewSheetBody>
         {showFooter ? (
           <RecordViewSheetActions
+            editLabel={t("common.actions.edit")}
+            onEdit={canEdit ? () => onEdit(resolved) : undefined}
             leading={
               <>
                 {showPrintReceipt ? (
@@ -253,6 +259,7 @@ export function DailyIncomeTransactionViewSheet({
                   <JournalLifecycleActions
                     key={`${resolved.id}:${resolved.version}`}
                     journal={resolved}
+                    hasEditAction={canEdit}
                     variant="menu"
                   />
                 </TableSelectionActionsMenu>

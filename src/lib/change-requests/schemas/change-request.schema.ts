@@ -8,14 +8,15 @@ export const changeRequestFormSchema = z.object({
   action: z.enum(["UPDATE", "VOID"]),
   reason: z.string().trim().min(1).max(1000),
   text: z.string(),
+  amount: z.string(),
 }).superRefine((values, context) => {
   if (values.action !== "UPDATE") return;
-  if (values.resourceType === "journal") {
-    context.addIssue({ code: "custom", path: ["action"], message: "Select Void" });
-    return;
-  }
   if (values.resourceType !== "customer" && !values.text.trim()) {
     context.addIssue({ code: "custom", path: ["text"], message: "Required" });
+  }
+  if (values.resourceType === "journal" && values.amount.trim() &&
+      (!Number.isFinite(Number(values.amount)) || Number(values.amount) <= 0)) {
+    context.addIssue({ code: "custom", path: ["amount"], message: "Enter a positive amount" });
   }
 });
 

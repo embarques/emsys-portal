@@ -90,7 +90,7 @@
       "cost": "Costo",
       "departureDate": "Fecha de salida",
       "arrivalDate": "Fecha de llegada",
-      "namePre": "Prefijo del contenedor",
+      "namePre": "Prefijo",
       "bookingNumber": "Número de reserva",
       "transportCompany": "Empresa de transporte"
     },
@@ -110,7 +110,15 @@
       "costInvalid": "El costo debe ser un número válido mayor o igual a 0.",
       "namePreRequired": "Ingrese el prefijo del contenedor antes del sufijo del año.",
       "namePreInvalid": "Use solo letras de la A a la Z y dígitos del 0 al 9 en el prefijo."
-    }
+    },
+    "design": {
+      "container": "Ingrese el prefijo del contenedor y el booking. La API compone el código completo.",
+      "logistics": "Registra los contactos de transporte, el costo y las fechas previstas de salida y llegada."
+    },
+    "nameYearHintCreate": "La API asigna el sufijo del año (por ejemplo -26) al guardar.",
+    "nameYearHintEdit": "El sufijo del año permanece {{year}} si cambia el prefijo.",
+    "namePreviewPending": "{{pre}}-AA (año al guardar)",
+    "namePreviewEmpty": "Se asigna al guardar"
   },
   "view": {
     "shipping": "Información del contenedor",

@@ -99,7 +99,7 @@ export function InvoiceVoidDialog({
     onOpenChange(false);
   }
 
-  async function reverseRelatedTransactions() {
+  async function confirmVoid() {
     const trimmed = reason.trim();
     if (!trimmed) {
       setReasonError(t("accounting.journalLifecycle.reasonRequired"));
@@ -116,12 +116,13 @@ export function InvoiceVoidDialog({
     const nextResults: InvoiceVoidItemResult[] = [];
     for (const candidate of preview) {
       const label = transactionTypeLabel(candidate.journal.transactionType, t);
-      if (candidate.status !== "reversible" || !candidate.journal.version) {
+      if (candidate.status !== "voidable" || !candidate.operation || !candidate.journal.version) {
         nextResults.push({
           journalId: candidate.journal.id,
           label,
           amount: candidate.journal.amount,
           status: "skipped",
+          operation: candidate.operation,
           message: t(
             candidate.status === "requiresInvoiceVoid"
               ? "invoices.workspace.void.skippedRequiresInvoiceVoid"
@@ -138,9 +139,11 @@ export function InvoiceVoidDialog({
       try {
         await applyJournalLifecycle({
           id: candidate.journal.id,
+          action: candidate.operation,
           requestId: createRandomId(),
           expectedVersion: candidate.journal.version,
           reason: trimmed,
+          description: candidate.journal.description,
           invoiceId: invoice?.invoiceId,
         });
         await invalidateJournalLifecycle(queryClient, companyId, {
@@ -152,6 +155,7 @@ export function InvoiceVoidDialog({
           label,
           amount: candidate.journal.amount,
           status: "succeeded",
+          operation: candidate.operation,
         });
       } catch (error) {
         nextResults.push({
@@ -159,6 +163,7 @@ export function InvoiceVoidDialog({
           label,
           amount: candidate.journal.amount,
           status: "failed",
+          operation: candidate.operation,
           message: normalizeApiError(error).message,
         });
       }
@@ -260,7 +265,11 @@ export function InvoiceVoidDialog({
                     </div>
                     <p className="text-xs text-muted-foreground">
                       {item.status === "succeeded"
-                        ? t("invoices.workspace.void.resultReversed")
+                        ? t(
+                            item.operation === "reverse"
+                              ? "invoices.workspace.void.resultReversed"
+                              : "invoices.workspace.void.resultVoided",
+                          )
                         : item.message}
                     </p>
                   </div>
@@ -291,8 +300,12 @@ export function InvoiceVoidDialog({
                         </p>
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {candidate.status === "reversible"
-                          ? t("invoices.workspace.void.willReverse")
+                        {candidate.status === "voidable"
+                          ? t(
+                              candidate.operation === "reverse"
+                                ? "invoices.workspace.void.willReverse"
+                                : "invoices.workspace.void.willVoid",
+                            )
                           : candidate.status === "requiresInvoiceVoid"
                             ? t("invoices.workspace.void.willRequireInvoiceVoid")
                             : t("invoices.workspace.void.willSkipNotAllowed")}
@@ -303,7 +316,7 @@ export function InvoiceVoidDialog({
                       {running ? (
                         <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                           <Loader2 className="size-3 animate-spin" />
-                          {t("invoices.workspace.void.reversing")}
+                          {t("invoices.workspace.void.voiding")}
                         </p>
                       ) : null}
                     </li>
@@ -374,7 +387,7 @@ export function InvoiceVoidDialog({
             submitIcon={actions.length > 0 || allowRequestChange ? <Ban className="size-4" /> : undefined}
             onSubmit={() => {
               if (actions.length > 0) {
-                void reverseRelatedTransactions();
+                void confirmVoid();
                 return;
               }
               if (allowRequestChange && invoice?.invoiceId) {

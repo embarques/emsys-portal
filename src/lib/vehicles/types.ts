@@ -25,7 +25,6 @@ export type Vehicle = ApiTableRecord & {
   active: boolean;
   inspectionDate: string;
   registrationDate: string;
-  insuranceDate: string;
   createdAt: string;
   createdBy: string;
   updatedAt: string;
@@ -43,7 +42,6 @@ export type VehicleFormValues = {
   active: boolean;
   inspectionDate: string;
   registrationDate: string;
-  insuranceDate: string;
   createdAt: string;
   createdBy: string;
   updatedAt: string;
@@ -218,7 +216,6 @@ export function createEmptyVehicleForm(): VehicleFormValues {
     active: true,
     inspectionDate: "",
     registrationDate: "",
-    insuranceDate: "",
     createdAt: "",
     createdBy: "",
     updatedAt: "",
@@ -238,7 +235,6 @@ export function vehicleToFormValues(vehicle: Vehicle): VehicleFormValues {
     active: vehicle.active,
     inspectionDate: vehicle.inspectionDate,
     registrationDate: vehicle.registrationDate,
-    insuranceDate: vehicle.insuranceDate,
     createdAt: vehicle.createdAt,
     createdBy: vehicle.createdBy,
     updatedAt: vehicle.updatedAt,

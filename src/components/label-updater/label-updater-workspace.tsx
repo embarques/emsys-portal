@@ -32,6 +32,10 @@ import { useTranslation } from "@/lib/i18n";
 import { useApplyCreatedOnTabReturn } from "@/lib/layout/hooks/use-apply-created-on-tab-return";
 import { useWorkspaceTabs } from "@/lib/layout/hooks/use-workspace-tabs";
 import {
+  getWorkspaceTabTopAccentStyle,
+  WORKSPACE_TAB_SECTION_COLORS,
+} from "@/lib/layout/workspace-tab-colors";
+import {
   DELIVERY_BRANCH_CODE,
   DELIVERY_ROUTE_FORM_FEATURE,
   DELIVERY_ROUTES_DIRECTORY_VARIANT,
@@ -41,6 +45,8 @@ import { useDailyRoutePicker } from "@/lib/pickup-delivery-routes/hooks/use-pick
 import { isAssignableRouteDate } from "@/lib/pickup-delivery-routes/assignment-policy";
 import { isDeliveryBranchCode } from "@/lib/pickup-delivery-routes/types";
 import { cn } from "@/lib/utils";
+
+const UPDATER_TAB_ACCENT = WORKSPACE_TAB_SECTION_COLORS.barcodes;
 
 function ResultCell({ value }: { value?: string | number }) {
   const { t } = useTranslation();
@@ -309,56 +315,108 @@ export function LabelUpdaterWorkspace() {
         actions={<BarcodeStatusesButton />}
       />
 
-      <nav aria-label={t("labels.updater.panels.ariaLabel")} className="my-4 flex flex-wrap gap-2">
-        {updaterTabs.map((tab, index) => {
-          const selected = activePanel === tab && (tab === "update" || resultsTabEnabled);
-          const disabled = tab === "statuses" && !resultsTabEnabled;
-          const label = t(
-            tab === "update"
-              ? "labels.updater.options.title"
-              : "labels.updater.results.title",
-          );
-          return (
-            <Button
-              key={tab}
-              type="button"
-              variant={selected ? "default" : "outline"}
-              aria-current={selected ? "step" : undefined}
-              aria-disabled={disabled || undefined}
-              disabled={disabled}
-              title={disabled ? t("labels.updater.results.disabledHint") : label}
-              onClick={() => {
-                if (disabled) return;
-                setActivePanel(tab);
-              }}
-            >
-              <span
-                className={
-                  selected ? "tabular-nums font-semibold" : "tabular-nums text-muted-foreground"
-                }
-              >
-                {index + 1}
-              </span>
-              {label}
-            </Button>
-          );
-        })}
-      </nav>
-
       <div
         className={cn(
-          "flex flex-col",
+          "mt-6 flex flex-col",
           showStatusesPanel && "min-h-[min(70vh,42rem)]",
         )}
       >
+        {/* Outer -mb-px overlaps the card; overflow stays on the inner row so it does not clip the seam. */}
+        <div className="relative z-10 -mb-px">
+          <div
+            role="tablist"
+            aria-label={t("labels.updater.panels.ariaLabel")}
+            className="flex shrink-0 items-end gap-0 overflow-x-auto"
+          >
+            {updaterTabs.map((tab, index) => {
+              const selected = activePanel === tab && (tab === "update" || resultsTabEnabled);
+              const disabled = tab === "statuses" && !resultsTabEnabled;
+              const label = t(
+                tab === "update"
+                  ? "labels.updater.options.title"
+                  : "labels.updater.results.title",
+              );
+              const topAccentStyle = getWorkspaceTabTopAccentStyle(
+                UPDATER_TAB_ACCENT,
+                selected,
+              );
+              return (
+                <button
+                  key={tab}
+                  id={`label-updater-tab-${tab}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-disabled={disabled || undefined}
+                  disabled={disabled}
+                  title={disabled ? t("labels.updater.results.disabledHint") : label}
+                  tabIndex={disabled ? -1 : selected ? 0 : -1}
+                  aria-controls={disabled ? undefined : `label-updater-panel-${tab}`}
+                  onKeyDown={(event) => {
+                    if (disabled) return;
+                    let next: UpdaterPanel | undefined;
+                    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                      next = tab === "update"
+                        ? resultsTabEnabled
+                          ? "statuses"
+                          : undefined
+                        : "update";
+                    }
+                    if (event.key === "Home") next = "update";
+                    if (event.key === "End") next = resultsTabEnabled ? "statuses" : "update";
+                    if (next) {
+                      event.preventDefault();
+                      setActivePanel(next);
+                      document.getElementById(`label-updater-tab-${next}`)?.focus();
+                    }
+                  }}
+                  onClick={() => {
+                    if (disabled) return;
+                    setActivePanel(tab);
+                  }}
+                  className={cn(
+                    "group relative mr-1 flex min-w-0 max-w-[min(100%,28rem)] shrink-0 items-center overflow-hidden rounded-t-lg border px-3 py-2 text-left text-sm transition",
+                    selected
+                      ? "z-10 border-border border-b-card bg-card font-medium text-foreground shadow-[0_1px_0_0_var(--card),0_-1px_4px_rgba(0,0,0,0.06)] dark:shadow-[0_1px_0_0_var(--card),0_-1px_4px_rgba(0,0,0,0.25)]"
+                      : "border-transparent border-b-transparent bg-muted/50 text-muted-foreground hover:bg-muted/70 hover:text-foreground",
+                    disabled &&
+                      "cursor-not-allowed opacity-50 hover:bg-muted/50 hover:text-muted-foreground",
+                  )}
+                >
+                  {topAccentStyle ? (
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-x-0 top-0"
+                      style={topAccentStyle}
+                    />
+                  ) : null}
+                  <span
+                    className={cn(
+                      "mr-1.5 shrink-0 tabular-nums",
+                      selected ? "font-semibold text-primary" : "text-muted-foreground",
+                    )}
+                  >
+                    {index + 1}
+                  </span>
+                  <span className="truncate">{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <Card
           className={cn(
-            "gap-0 py-0",
-            showStatusesPanel && "min-h-0 flex-1",
+            "relative z-0 gap-0 overflow-hidden rounded-t-none py-0 shadow-sm",
+            showStatusesPanel && "min-h-0 flex-1 rounded-b-lg",
           )}
         >
         {showUpdatePanel ? (
-          <div>
+          <div
+            role="tabpanel"
+            id="label-updater-panel-update"
+            aria-labelledby="label-updater-tab-update"
+          >
             <div className="space-y-6 px-6 py-6 pb-8">
               <p className="text-sm font-medium text-foreground">
                 {t("labels.updater.options.instruction")}
@@ -544,7 +602,12 @@ export function LabelUpdaterWorkspace() {
         ) : null}
 
         {showStatusesPanel ? (
-          <div className="flex min-h-0 flex-1 flex-col">
+          <div
+            role="tabpanel"
+            id="label-updater-panel-statuses"
+            aria-labelledby="label-updater-tab-statuses"
+            className="flex min-h-0 flex-1 flex-col"
+          >
             {results.length === 0 ? (
               <p className="px-4 py-6 text-sm text-muted-foreground">
                 {t("labels.updater.results.empty")}

@@ -50,7 +50,7 @@ type NameCellProps = {
   today: string;
 };
 
-/** Name plus a single caution control that lists every upcoming or overdue expiration. */
+/** Name plus a single caution control that lists every due inspection/registration. */
 export function VehicleComplianceNameCell({ vehicle, today }: NameCellProps) {
   const { t } = useTranslation();
   const dues = listVehicleComplianceDue(vehicle, today);

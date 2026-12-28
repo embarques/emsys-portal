@@ -12,7 +12,6 @@ import {TableSearchInput} from "@/components/app-shell/table-search-input";
 import {TablePaginationControls} from "@/components/app-shell/table-pagination-controls";
 import { TableSelectionActionsMenu } from "@/components/app-shell/table-selection-actions-menu";
 import {TableSelectionToolbar} from "@/components/app-shell/table-selection-toolbar";
-import { canReverseJournal } from "@/lib/accounting/daily-income/journal-editability";
 import {JournalLifecycleActions} from "@/components/accounting/journal-lifecycle-actions";
 import {JournalTotals} from "@/components/accounting/journal-totals";
 import {ReconcileWorkflowDialog} from "@/components/accounting/reconcile-workflow-dialog";
@@ -59,6 +58,8 @@ type JournalTransactionsTableProps = {
   onReconcileModeOpenChange?: (open: boolean) => void;
   isPrintingReceipt?: boolean;
   onView?: (row: DailyIncomeJournal) => void;
+  onEdit?: (row: DailyIncomeJournal) => void;
+  canEditRow?: (row: DailyIncomeJournal) => boolean;
   onPrintReceipt?: (row: DailyIncomeJournal) => void;
 };
 
@@ -79,6 +80,8 @@ function JournalTable({
   onReconcileModeOpenChange,
   isPrintingReceipt = false,
   onView,
+  onEdit,
+  canEditRow,
   onPrintReceipt,
 }: JournalTransactionsTableProps) {
   const {t} = useTranslation();
@@ -306,6 +309,9 @@ function JournalTable({
       totalCount={total}
       onSelectedIdsChange={applySelectedIds}
       canDelete={false}
+      onEdit={onEdit ? () => onEdit(selected[ids[0]]) : undefined}
+      canEdit={Boolean(onEdit && canEditRow)}
+      editDisabled={ids.length !== 1 || !canEditRow?.(selected[ids[0]])}
       meta={selectedTotals.isError
         ? <p role="alert" className="text-sm text-destructive">{normalizeApiError(selectedTotals.error).message}</p>
         : <JournalTotals layout="inline" label={text("selectedTotals")} totals={selectedTotals.data} journals={ids.map(id => selected[id])} chartAccounts={chartAccountsQuery.data?.items ?? []} loading={selectedTotals.isFetching}/>}
@@ -335,11 +341,12 @@ function JournalTable({
             {actionLabel}
           </Button>
         ) : null}
-        <TableSelectionActionsMenu hidden={ids.length !== 1 || !canReverseJournal(selected[ids[0]])}>
+        <TableSelectionActionsMenu hidden={ids.length !== 1}>
           {ids.length === 1 ? (
             <JournalLifecycleActions
               key={`selection-lifecycle:${ids[0]}:${selected[ids[0]]?.version ?? 0}`}
               journal={selected[ids[0]]}
+              hasEditAction={Boolean(onEdit && canEditRow?.(selected[ids[0]]))}
               variant="menu"
               onCompleted={() => setSelected({})}
             />
