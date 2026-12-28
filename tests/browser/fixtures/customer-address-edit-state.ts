@@ -24,7 +24,8 @@ export function customer(): Customer {
   const state = window.customerAddressFixture;
   return {
     id: "customer-1", name: "Fixture Client", customerType: state.receiver ? 2 : 1,
-    email: "", phones: [], active: true, IDNumber: "", notes: "", accountBalance: 0,
+    email: "", phones: [{ type: "mobile", number: "+13213232131", displayNumber: "(321) 323-2131", isPrimary: true }],
+    active: true, IDNumber: "", notes: "", accountBalance: 0,
     receivers: [],
     createdAt: "", updatedAt: "", createdBy: null, updatedBy: null,
     addresses: state.empty ? [blank] : [
