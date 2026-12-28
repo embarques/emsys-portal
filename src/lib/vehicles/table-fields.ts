@@ -9,7 +9,6 @@ export const VEHICLE_API_TABLE_FIELDS = [
   { field: "fuelType" },
   { field: "id" },
   { field: "inspectionDate", format: "date" },
-  { field: "insuranceDate", format: "date" },
   { field: "licensePlate" },
   { field: "name" },
   { field: "registrationDate", format: "date" },
