@@ -1,8 +1,9 @@
 "use client";
 
 import { Plus, Trash2 } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
+import { ConfirmDeleteDialog } from "@/components/app-shell/confirm-delete-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -45,6 +46,7 @@ export function InventoryDocumentLinesEditor<TLine extends InventoryEditableLine
   onChange,
 }: InventoryDocumentLinesEditorProps<TLine>) {
   const { t } = useTranslation();
+  const [pendingDeleteKey, setPendingDeleteKey] = useState<string | null>(null);
 
   const itemOptions = useMemo(
     () =>
@@ -193,7 +195,7 @@ export function InventoryDocumentLinesEditor<TLine extends InventoryEditableLine
                   className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                   title={t("inventory.form.removeLine")}
                   aria-label={t("inventory.form.removeLine")}
-                  onClick={() => onChange(lines.filter((entry) => entry.key !== line.key))}
+                  onClick={() => setPendingDeleteKey(line.key)}
                 >
                   <Trash2 className="size-4" />
                 </Button>
@@ -218,6 +220,19 @@ export function InventoryDocumentLinesEditor<TLine extends InventoryEditableLine
           {withUnitCost ? ` · ${t("inventory.form.totalCost")}: ${formatInventoryMinor(totalMinor)}` : ""}
         </p>
       </div>
+      <ConfirmDeleteDialog
+        open={pendingDeleteKey !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteKey(null);
+        }}
+        title={t("common.dialogs.confirmRemoveTitle", { item: t("common.dialogs.items.line") })}
+        description={t("common.dialogs.confirmRemoveDescription", { item: t("common.dialogs.items.line") })}
+        onConfirm={() => {
+          if (!pendingDeleteKey) return;
+          onChange(lines.filter((entry) => entry.key !== pendingDeleteKey));
+          setPendingDeleteKey(null);
+        }}
+      />
     </div>
   );
 }

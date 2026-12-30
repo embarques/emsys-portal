@@ -51,6 +51,7 @@ import {
   TableDirectoryToolbar,
   TableFilterPanel,
 } from "@/components/app-shell/table-directory-toolbar";
+import { DirectoryBranchFilterSelect } from "@/components/app-shell/directory-branch-filter-select";
 import { useTranslation } from "@/lib/i18n";
 import { formatFormMutationError } from "@/lib/errors";
 import { countCompleteFilterRows } from "@/lib/table/filter-builder";
@@ -68,9 +69,12 @@ import { reportBulkSettled } from "@/lib/api/report-bulk-settled";
 import { formatPrimaryPhonesDisplayOrDash } from "@/lib/phones/phones";
 import { formatAuditDate, formatAuditDateTime } from "@/lib/audit/display";
 import { formatBranchFilterLabel } from "@/lib/branches/display";
+import {
+  omitBranchFilterFields,
+  omitBranchFilterRows,
+} from "@/lib/branches/directory-branch-filters";
 import { useDirectoryBranchFilter } from "@/lib/branches/hooks/use-directory-branch-filter";
 import { sameBranchCode } from "@/lib/branches/user-branch";
-import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
   formatEmployeeDate,
   formatEmployeeId,
@@ -84,6 +88,7 @@ import { useEmployeeLabels } from "@/lib/employees/hooks/use-employee-labels";
 import {
   useCreateEmployee,
   useDeleteEmployees,
+  useEmployee,
   useEmployeeStats,
   useEmployees,
   useUpdateEmployee,
@@ -110,7 +115,7 @@ const defaultFilters: EmployeeFilterState = {
 export function EmployeesWorkspace() {
   const { t } = useTranslation();
   const employeeLabels = useEmployeeLabels();
-  const employeeFilterFields = useEmployeeFilterFields();
+  const localizedEmployeeFilterFields = useEmployeeFilterFields();
   const {
     branchCode,
     selectValue,
@@ -132,9 +137,21 @@ export function EmployeesWorkspace() {
   const { sort, onSortChange } = useTableSort(DEFAULT_EMPLOYEE_LIST_PARAMS.sort, () => setPage(1));
   const [viewEmployee, setViewEmployee] = useState<Employee | null>(null);
   const [formMode, setFormMode] = useState<"add" | "edit" | null>(null);
-  const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
+  const [employeeToEdit, setEditingEmployee] = useState<Employee | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Employee | Employee[] | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const viewDetail = useEmployee(viewEmployee ? String(viewEmployee.id) : null);
+  const editDetail = useEmployee(formMode === "edit" && employeeToEdit ? String(employeeToEdit.id) : null);
+  const editingEmployee = editDetail.data ?? employeeToEdit;
+
+  const employeeFilterFields = useMemo(
+    () => omitBranchFilterFields(localizedEmployeeFilterFields, canSelectAnyBranch),
+    [canSelectAnyBranch, localizedEmployeeFilterFields],
+  );
+  const employeeFilterRows = useMemo(
+    () => omitBranchFilterRows(filters.rows, canSelectAnyBranch),
+    [canSelectAnyBranch, filters.rows],
+  );
 
   const listParams = useMemo(
     () =>
@@ -142,11 +159,11 @@ export function EmployeesWorkspace() {
         page,
         limit: pageLimit,
         query: debouncedQuery,
-        rows: filters.rows,
+        rows: employeeFilterRows,
         sort,
         branchCode,
       }),
-    [branchCode, debouncedQuery, filters.rows, page, pageLimit, sort],
+    [branchCode, debouncedQuery, employeeFilterRows, page, pageLimit, sort],
   );
 
   const { data, isLoading, isError, error, isFetching } = useEmployees(listParams, {
@@ -174,7 +191,7 @@ export function EmployeesWorkspace() {
     deleteEmployeesMutation.isPending;
 
   useTableSelectionReset(
-    buildTableSelectionResetKey(debouncedQuery, filters.rows, branchCode),
+    buildTableSelectionResetKey(debouncedQuery, employeeFilterRows, branchCode),
     setSelectedIds,
   );
 
@@ -475,7 +492,7 @@ export function EmployeesWorkspace() {
 
   const columnVisibility = useApiTableColumns("employees", tableColumns, EMPLOYEE_API_TABLE_FIELDS);
   const listErrorMessage = isError ? normalizeApiError(error).message : null;
-  const activeFilterCount = countCompleteFilterRows(filters.rows, employeeFilterFields);
+  const activeFilterCount = countCompleteFilterRows(employeeFilterRows, employeeFilterFields);
   const hasActiveFilters = Boolean(filters.query.trim()) || activeFilterCount > 0;
   const hasBranchScope = Boolean(branchCode.trim());
   const listSummary = formatPaginatedListSummary(
@@ -523,13 +540,20 @@ export function EmployeesWorkspace() {
         isSaving={isSaving}
         showInitialLoading={isLoading && employees.length === 0}
         listErrorMessage={listErrorMessage}
-        filters={filters}
+        filters={{ ...filters, rows: employeeFilterRows }}
         filtersOpen={filtersOpen}
         activeFilterCount={activeFilterCount}
         hasActiveFilters={hasActiveFilters}
         employeeFilterFields={employeeFilterFields}
         branchFilterOptions={branchFilterOptions}
         branchesLoading={branchesLoading}
+        canSelectAnyBranch={canSelectAnyBranch}
+        branchSelectValue={selectValue}
+        directoryBranchOptions={branchOptions}
+        onBranchChange={(nextBranchCode) => {
+          setBranchCode(nextBranchCode);
+          setPage(1);
+        }}
         selectedIds={selectedIds}
         onAdd={openAddForm}
         onSearchChange={(query) => {
@@ -573,44 +597,21 @@ export function EmployeesWorkspace() {
               <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
             }
             search={
-              <div className="flex min-w-0 flex-1 items-center gap-2">
-                <div className="min-w-0 flex-1">
-                  <TableSearchInput
-                    value={filters.query}
-                    onChange={(query) => {
-                      setFilters((current) => ({ ...current, query }));
-                      setPage(1);
-                    }}
-                    placeholder={t("employees.search.placeholder")}
-                  />
-                </div>
-                {canSelectAnyBranch ? (
-                  <SearchableSelect
-                    id="employees-branch-filter"
-                    aria-label={t("routes.table.branchFilter")}
-                    value={selectValue}
-                    onValueChange={(nextBranchCode) => {
-                      setBranchCode(nextBranchCode);
-                      setPage(1);
-                    }}
-                    options={branchOptions}
-                    loading={branchesLoading}
-                    loadingMessage={t("common.loading")}
-                    placeholder={t("routes.table.branchFilter")}
-                    searchPlaceholder={t("routes.table.branchFilterSearch")}
-                    truncateSelection={false}
-                    fitToOptions
-                    className="max-w-full shrink-0"
-                  />
-                ) : null}
-              </div>
+              <TableSearchInput
+                value={filters.query}
+                onChange={(query) => {
+                  setFilters((current) => ({ ...current, query }));
+                  setPage(1);
+                }}
+                placeholder={t("employees.search.placeholder")}
+              />
             }
             filterPanel={
               <TableFilterPanel isLoading={isFetching || isSearchPending || !isBranchFilterReady}
                 resultSummary={listSummary}
                 presets={{
                   storageKey: "employees",
-                  rows: filters.rows,
+                  rows: employeeFilterRows,
                   fields: employeeFilterFields,
                   onApply: (rows) => {
                     setFilters((current) => ({ ...current, rows }));
@@ -626,9 +627,20 @@ export function EmployeesWorkspace() {
                     : undefined
                 }
               >
+                <DirectoryBranchFilterSelect
+                  id="employees-branch-filter"
+                  canSelectAnyBranch={canSelectAnyBranch}
+                  value={selectValue}
+                  options={branchOptions}
+                  loading={branchesLoading}
+                  onValueChange={(nextBranchCode) => {
+                    setBranchCode(nextBranchCode);
+                    setPage(1);
+                  }}
+                />
                 <TableAdvancedFilterBuilder
                   open={filtersOpen}
-                  rows={filters.rows}
+                  rows={employeeFilterRows}
                   fields={employeeFilterFields}
                   dynamicOptions={{
                     branches: branchesLoading ? [] : branchFilterOptions,
@@ -715,7 +727,7 @@ export function EmployeesWorkspace() {
       </DirectoryInsightsFlip>
 
       <EmployeeViewSheet
-        employee={viewEmployee}
+        employee={viewDetail.data ?? viewEmployee}
         open={Boolean(viewEmployee)}
         onOpenChange={(open) => {
           if (!open) setViewEmployee(null);

@@ -70,7 +70,6 @@ export function useBarcodeStatusesWorkspace() {
   }
 
   async function remove(status: BarcodeStatusOption) {
-    if (!window.confirm(t("barcodeStatuses.confirmDelete", { name: status.name }))) return;
     try {
       await deleteMutation.mutateAsync(status.id);
       notifyDeleted(t("barcodeStatuses.entity"), 1);

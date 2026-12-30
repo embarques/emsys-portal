@@ -1,8 +1,10 @@
 "use client";
 
 import { Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
 import { useFieldArray, useWatch, type UseFormReturn } from "react-hook-form";
 
+import { ConfirmDeleteDialog } from "@/components/app-shell/confirm-delete-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTranslation } from "@/lib/i18n";
@@ -23,6 +25,7 @@ export function PredefinedRouteCitiesEditor({ form, disabled, invalid, described
   const entries = useWatch({ control: form.control, name: "cities" }) ?? [];
   const filledCount = normalizeRouteCities(entries.map((entry) => entry?.value ?? "")).length;
   const rowErrors = form.formState.errors.cities;
+  const [pendingDeleteIndex, setPendingDeleteIndex] = useState<number | null>(null);
 
   /** Typing or pasting commas splits the text into separate rows so each entry stays a single city or ZIP. */
   function splitEntry(index: number, raw: string) {
@@ -79,7 +82,7 @@ export function PredefinedRouteCitiesEditor({ form, disabled, invalid, described
                 title={t("predefinedRoutes.form.removeCity")}
                 aria-label={t("predefinedRoutes.form.removeCityAria", { index: index + 1 })}
                 className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                onClick={() => removeEntry(index)}
+                onClick={() => setPendingDeleteIndex(index)}
               >
                 <Trash2 className="size-4" />
               </Button>
@@ -104,6 +107,19 @@ export function PredefinedRouteCitiesEditor({ form, disabled, invalid, described
           {t("predefinedRoutes.form.addCity")}
         </Button>
       </div>
+      <ConfirmDeleteDialog
+        open={pendingDeleteIndex !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteIndex(null);
+        }}
+        title={t("common.dialogs.confirmRemoveTitle", { item: t("common.dialogs.items.city") })}
+        description={t("common.dialogs.confirmRemoveDescription", { item: t("common.dialogs.items.city") })}
+        onConfirm={() => {
+          if (pendingDeleteIndex == null) return;
+          removeEntry(pendingDeleteIndex);
+          setPendingDeleteIndex(null);
+        }}
+      />
     </div>
   );
 }

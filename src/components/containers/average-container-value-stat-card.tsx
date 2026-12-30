@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { PeriodStatCard } from "@/components/app-shell/period-stat-card";
+import { PeriodInsightCard } from "@/components/app-shell/period-insight-card";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
   DEFAULT_DEPARTED_CONTAINER_STAT_PERIOD,
@@ -27,17 +27,19 @@ export function AverageContainerValueStatCard() {
   }));
 
   return (
-    <PeriodStatCard
+    <PeriodInsightCard
       description={
-        stats.isLoading
-          ? "…"
-          : t("containers.stats.averageValue.description", { count: stats.containerCount })
+        stats.isLoading ? (
+          <span className="text-muted-foreground">…</span>
+        ) : (
+          t("containers.stats.averageValue.description", { count: stats.containerCount })
+        )
       }
       label={t("containers.stats.averageValue.label")}
       periodControl={
         <SearchableSelect
           aria-label={t("containers.stats.averageValue.periodLabel")}
-          className="h-8 min-h-8 w-auto border py-0 pl-2 pr-7 text-xs max-md:min-h-8 max-md:rounded-md max-md:text-xs"
+          className="h-8 min-h-8 w-auto border bg-background py-0 pl-2 pr-7 text-xs"
           contentClassName="min-w-[7rem]"
           fitToOptions
           options={periodOptions}

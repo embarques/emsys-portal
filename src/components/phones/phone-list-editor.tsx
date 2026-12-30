@@ -3,6 +3,7 @@
 import { Plus, Star, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
+import { ConfirmDeleteDialog } from "@/components/app-shell/confirm-delete-dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { PhoneInput } from "@/components/ui/phone-input";
@@ -47,6 +48,7 @@ export function PhoneListEditor({
   const { t } = useTranslation();
   const entries = phones.length > 0 ? phones : createDefaultRecordPhones();
   const [pendingFocusIndex, setPendingFocusIndex] = useState<number | null>(null);
+  const [pendingDeleteIndex, setPendingDeleteIndex] = useState<number | null>(null);
 
   const savedPhoneKeys = useMemo(
     () => (savedPhones ? new Set(savedPhones.map(savedPhoneKey).filter(Boolean)) : null),
@@ -98,6 +100,24 @@ export function PhoneListEditor({
 
     onChange(ensureSinglePrimaryPhone(entries.filter((_, phoneIndex) => phoneIndex !== index)));
   }
+
+  function confirmRemovePhone() {
+    if (pendingDeleteIndex == null) return;
+    removePhone(pendingDeleteIndex);
+    setPendingDeleteIndex(null);
+  }
+
+  const deleteDialog = (
+    <ConfirmDeleteDialog
+      open={pendingDeleteIndex !== null}
+      onOpenChange={(open) => {
+        if (!open) setPendingDeleteIndex(null);
+      }}
+      title={t("common.dialogs.confirmRemoveTitle", { item: t("common.dialogs.items.phone") })}
+      description={t("common.dialogs.confirmRemoveDescription", { item: t("common.dialogs.items.phone") })}
+      onConfirm={confirmRemovePhone}
+    />
+  );
 
   if (compact) {
     return (
@@ -169,7 +189,7 @@ export function PhoneListEditor({
                   title={t("phones.remove")}
                   disabled={isOnly}
                   className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                  onClick={() => removePhone(index)}
+                  onClick={() => setPendingDeleteIndex(index)}
                 >
                   <Trash2 className="size-4" />
                 </Button>
@@ -187,6 +207,7 @@ export function PhoneListEditor({
           <Plus className="size-4" />
           {t("phones.add")}
         </Button>
+        {deleteDialog}
       </div>
     );
   }
@@ -210,7 +231,7 @@ export function PhoneListEditor({
                 variant="outline"
                 size="sm"
                 className="border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                onClick={() => removePhone(index)}
+                onClick={() => setPendingDeleteIndex(index)}
               >
                 <Trash2 className="size-4" />
                 {t("phones.removeButton")}
@@ -266,6 +287,7 @@ export function PhoneListEditor({
         <Plus className="size-4" />
         {t("phones.add")}
       </Button>
+      {deleteDialog}
     </div>
   );
 }

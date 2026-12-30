@@ -6,6 +6,7 @@ import type { FieldErrors, UseFormSetValue, UseFormWatch } from "react-hook-form
 
 import { FormSection } from "@/components/forms/form-shell";
 import { EmployeeForm } from "@/components/employees/employee-form";
+import { ConfirmDeleteDialog } from "@/components/app-shell/confirm-delete-dialog";
 import { FieldEntityActions } from "@/components/forms/field-entity-actions";
 import { FieldLabelRow } from "@/components/forms/field-label-row";
 import { InventoryAutoReconcileField } from "@/components/accounting/inventory-auto-reconcile-field";
@@ -154,6 +155,7 @@ export function RegisterInventoryChangeFields({
   const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
   const [entityError, setEntityError] = useState<string | null>(null);
+  const [pendingRemoveHolderId, setPendingRemoveHolderId] = useState<number | null>(null);
 
   const selectedSupplier = suppliers.find((supplier) => supplier.id === supplierId) ?? editingSupplier;
   const selectedRoute = dailyRoutes.find((route) => route.id === routeId) ?? editingRoute;
@@ -654,7 +656,7 @@ export function RegisterInventoryChangeFields({
                           variant="ghost"
                           size="icon"
                           className="size-8 shrink-0 text-muted-foreground hover:text-destructive"
-                          onClick={() => setHolderEmployees(holderEmployees.filter((item) => item.id !== employee.id))}
+                          onClick={() => setPendingRemoveHolderId(employee.id)}
                           aria-label={t("accounting.dailyIncome.form.inventory.removeHolderEmployee", { name: employee.name })}
                         >
                           <X className="size-4" />
@@ -876,6 +878,19 @@ export function RegisterInventoryChangeFields({
           </div>
         </CompactActionDialogContent>
       </Dialog>
+      <ConfirmDeleteDialog
+        open={pendingRemoveHolderId !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingRemoveHolderId(null);
+        }}
+        title={t("common.dialogs.confirmRemoveTitle", { item: t("common.dialogs.items.employee") })}
+        description={t("common.dialogs.confirmRemoveDescription", { item: t("common.dialogs.items.employee") })}
+        onConfirm={() => {
+          if (pendingRemoveHolderId == null) return;
+          setHolderEmployees(holderEmployees.filter((item) => item.id !== pendingRemoveHolderId));
+          setPendingRemoveHolderId(null);
+        }}
+      />
     </div>
   );
 }

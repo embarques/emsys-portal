@@ -106,9 +106,10 @@ export function BranchForm({
       className="flex min-h-0 flex-1 flex-col"
     >
       <FormBody workflow isBusy={isSubmitting}>
-        <div className="grid items-start gap-5 @4xl:grid-cols-2 @6xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="grid items-stretch gap-5 @4xl:grid-cols-2">
           <FormSection
             variant="card"
+            className="h-full"
             icon={Building2}
             title={`01 · ${t("branches.form.sections.branch")}`}
             description={t("branches.form.design.branch")}
@@ -179,8 +180,8 @@ export function BranchForm({
           </FormSection>
 
           <FormSection
-            className="@6xl:col-start-2 @6xl:row-span-2 @6xl:row-start-1"
             variant="card"
+            className="h-full"
             icon={MapPin}
             title={`02 · ${t("branches.form.sections.address")}`}
             description={t("branches.form.design.address")}
@@ -196,8 +197,8 @@ export function BranchForm({
             }
           >
             <div className="space-y-4">
-              <div className="flex items-end gap-3">
-                <div className="min-w-0 flex-1 space-y-1">
+              <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(7.5rem,9rem)] sm:items-end">
+                <div className="min-w-0 space-y-1">
                   <Label htmlFor="address-address1" className="text-xs text-muted-foreground">
                     {t("branches.form.fields.address1")}
                   </Label>
@@ -214,7 +215,7 @@ export function BranchForm({
                     manualEntryTogglePosition="none"
                   />
                 </div>
-                <div className="w-24 shrink-0 space-y-1">
+                <div className="min-w-0 space-y-1">
                   <Label htmlFor="address-apartment" className="text-xs text-muted-foreground">
                     {t("branches.form.fields.apartment")}
                   </Label>
@@ -305,8 +306,8 @@ export function BranchForm({
           </FormSection>
 
           <FormSection
-            className="@4xl:col-start-1 @4xl:row-start-2"
             variant="card"
+            className="@4xl:self-start"
             icon={Phone}
             title={`03 · ${t("branches.form.sections.contact")}`}
             description={t("branches.form.design.contact")}
@@ -315,7 +316,7 @@ export function BranchForm({
               <PhoneListEditor
                 idPrefix="branch-phone"
                 compact
-                listClassName="[&>div>div:first-child]:w-32 [&>div>div:first-child]:sm:w-32 max-md:[&>div]:flex-wrap max-md:[&>div>div:first-child]:basis-full"
+                listClassName="max-md:[&>div]:flex-wrap max-md:[&>div>div:first-child]:basis-full"
                 phones={values.phones}
                 onChange={(phones) => updateField("phones", phones)}
               />
@@ -323,8 +324,8 @@ export function BranchForm({
           </FormSection>
 
           <FormSection
-            className="@6xl:col-start-3 @6xl:row-span-2 @6xl:row-start-1"
             variant="card"
+            className="@4xl:self-start"
             icon={Settings}
             title={`04 · ${t("branches.form.sections.settings")}`}
             description={t("branches.form.design.settings")}
@@ -376,9 +377,6 @@ export function BranchForm({
                       updateSettingsField("defaultLabelStatus", Number(event.target.value) || 0)
                     }
                   />
-                  <p id="settings-defaultLabelStatus-help" className="text-xs text-muted-foreground">
-                    {t("branches.form.defaultLabelStatusHelp")}
-                  </p>
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="settings-imageResampleBy">
@@ -395,6 +393,9 @@ export function BranchForm({
                     }
                   />
                 </div>
+                <p id="settings-defaultLabelStatus-help" className="text-xs text-muted-foreground @4xl:col-span-2">
+                  {t("branches.form.defaultLabelStatusHelp")}
+                </p>
               </div>
 
               <div className="grid gap-4 @4xl:grid-cols-2">

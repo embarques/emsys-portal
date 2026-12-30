@@ -204,7 +204,24 @@
     "deleteOneTitle": "Delete {{entity}}?",
     "deleteManyTitle": "Delete {{entities}}?",
     "deleteOneDescription": "This will permanently remove {{name}}. {{cannotBeUndone}}",
-    "deleteManyDescription": "This will permanently remove {{count}} selected {{entities}}. {{cannotBeUndone}}"
+    "deleteManyDescription": "This will permanently remove {{count}} selected {{entities}}. {{cannotBeUndone}}",
+    "confirmRemoveTitle": "Delete {{item}}?",
+    "confirmRemoveDescription": "This will remove this {{item}}.",
+    "items": {
+      "phone": "phone",
+      "address": "address",
+      "lineItem": "line item",
+      "comment": "comment",
+      "city": "city or ZIP",
+      "line": "line",
+      "contact": "contact",
+      "payment": "payment",
+      "reference": "reference",
+      "receiver": "receiver",
+      "crewMember": "crew member",
+      "employee": "employee",
+      "priceGroup": "price group"
+    }
   },
   "apiColumns": {
     "IDNumber": "ID number",

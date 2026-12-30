@@ -14,7 +14,16 @@ export function useEmployeeDepartmentMutations() {
   const client = useQueryClient();
   const invalidate = () => client.invalidateQueries({ queryKey: queryKeys.employeeDepartments.all });
   const create = useMutation({ mutationFn: createEmployeeDepartment, onSuccess: invalidate });
-  const update = useMutation({ mutationFn: ({ id, values }: { id: number; values: EmployeeDepartmentFormValues }) => updateEmployeeDepartment(id, values), onSuccess: invalidate });
+  const update = useMutation({
+    mutationFn: ({ id, values }: { id: number; values: EmployeeDepartmentFormValues }) =>
+      updateEmployeeDepartment(id, values),
+    onSuccess: async () => {
+      await Promise.all([
+        invalidate(),
+        client.invalidateQueries({ queryKey: queryKeys.employees.all }),
+      ]);
+    },
+  });
   const remove = useMutation({ mutationFn: deleteEmployeeDepartment, onSuccess: invalidate });
   return { create, update, remove };
 }

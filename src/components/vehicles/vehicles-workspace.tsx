@@ -50,7 +50,7 @@ import {
   TableDirectoryToolbar,
   TableFilterPanel,
 } from "@/components/app-shell/table-directory-toolbar";
-import { SearchableSelect } from "@/components/ui/searchable-select";
+import { DirectoryBranchFilterSelect } from "@/components/app-shell/directory-branch-filter-select";
 import { useTranslation } from "@/lib/i18n";
 import { formatFormMutationError } from "@/lib/errors";
 import { countCompleteFilterRows } from "@/lib/table/filter-builder";
@@ -64,6 +64,11 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { normalizeApiError } from "@/lib/api/axios";
 import { reportBulkSettled } from "@/lib/api/report-bulk-settled";
 import { formatAuditDateTime } from "@/lib/audit/display";
+import { formatBranchFilterLabel } from "@/lib/branches/display";
+import {
+  omitBranchFilterFields,
+  omitBranchFilterRows,
+} from "@/lib/branches/directory-branch-filters";
 import { useBranchPicker } from "@/lib/branches/hooks/use-branches";
 import { useDirectoryBranchFilter } from "@/lib/branches/hooks/use-directory-branch-filter";
 import {
@@ -108,7 +113,7 @@ const defaultFilters: VehicleFilterState = {
 export function VehiclesWorkspace() {
   const { t } = useTranslation();
   const vehicleLabels = useVehicleLabels();
-  const vehicleFilterFields = useVehicleFilterFields();
+  const localizedVehicleFilterFields = useVehicleFilterFields();
   const branchesQuery = useBranchPicker(200);
   const branches = useMemo(() => branchesQuery.data?.items ?? [], [branchesQuery.data?.items]);
   const {
@@ -135,17 +140,34 @@ export function VehiclesWorkspace() {
   const [deleteTarget, setDeleteTarget] = useState<Vehicle | Vehicle[] | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const vehicleFilterFields = useMemo(
+    () => omitBranchFilterFields(localizedVehicleFilterFields, canSelectAnyBranch),
+    [canSelectAnyBranch, localizedVehicleFilterFields],
+  );
+  const vehicleFilterRows = useMemo(
+    () => omitBranchFilterRows(filters.rows, canSelectAnyBranch),
+    [canSelectAnyBranch, filters.rows],
+  );
+  const vehicleBranchFilterOptions = useMemo(
+    () =>
+      branches.map((branch) => ({
+        value: branch.code,
+        label: formatBranchFilterLabel(branch),
+      })),
+    [branches],
+  );
+
   const listParams = useMemo(
     () =>
       buildVehicleListParams({
         page,
         limit: pageLimit,
         query: debouncedQuery,
-        rows: filters.rows,
+        rows: vehicleFilterRows,
         sort,
         branchCode,
       }),
-    [branchCode, debouncedQuery, filters.rows, page, pageLimit, sort],
+    [branchCode, debouncedQuery, page, pageLimit, sort, vehicleFilterRows],
   );
 
   const { data, isLoading, isError, error, isFetching } = useVehicles(listParams, {
@@ -169,7 +191,7 @@ export function VehiclesWorkspace() {
     createVehicleMutation.isPending || updateVehicleMutation.isPending || deleteVehiclesMutation.isPending;
 
   useTableSelectionReset(
-    buildTableSelectionResetKey(debouncedQuery, filters.rows, branchCode),
+    buildTableSelectionResetKey(debouncedQuery, vehicleFilterRows, branchCode),
     setSelectedIds,
   );
 
@@ -386,6 +408,14 @@ export function VehiclesWorkspace() {
         ),
       },
       {
+        id: "insuranceDate",
+        label: t("vehicles.columns.insuranceDate"),
+        cellClassName: "text-muted-foreground",
+        renderCell: (vehicle) => (
+          <VehicleComplianceDateCell vehicle={vehicle} kind="insurance" today={complianceToday} />
+        ),
+      },
+      {
         id: "createdAt",
         label: t("vehicles.columns.createdAt"),
         cellClassName: "text-muted-foreground",
@@ -411,7 +441,7 @@ export function VehiclesWorkspace() {
   );
 
   const columnVisibility = useApiTableColumns("vehicles-v2", tableColumns, VEHICLE_API_TABLE_FIELDS);
-  const activeFilterCount = countCompleteFilterRows(filters.rows, vehicleFilterFields);
+  const activeFilterCount = countCompleteFilterRows(vehicleFilterRows, vehicleFilterFields);
   const hasActiveFilters = Boolean(filters.query.trim()) || activeFilterCount > 0;
   const listSummary = formatPaginatedListSummary(
     {
@@ -457,44 +487,21 @@ export function VehiclesWorkspace() {
               <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
             }
             search={
-              <div className="flex min-w-0 flex-1 items-center gap-2">
-                <div className="min-w-0 flex-1">
-                  <TableSearchInput
-                    value={filters.query}
-                    onChange={(query) => {
-                      setFilters((current) => ({ ...current, query }));
-                      setPage(1);
-                    }}
-                    placeholder={t("vehicles.search.placeholder")}
-                  />
-                </div>
-                {canSelectAnyBranch ? (
-                  <SearchableSelect
-                    id="vehicles-branch-filter"
-                    aria-label={t("routes.table.branchFilter")}
-                    value={selectValue}
-                    onValueChange={(nextBranchCode) => {
-                      setBranchCode(nextBranchCode);
-                      setPage(1);
-                    }}
-                    options={branchOptions}
-                    loading={branchesLoading}
-                    loadingMessage={t("common.loading")}
-                    placeholder={t("routes.table.branchFilter")}
-                    searchPlaceholder={t("routes.table.branchFilterSearch")}
-                    truncateSelection={false}
-                    fitToOptions
-                    className="max-w-full shrink-0"
-                  />
-                ) : null}
-              </div>
+              <TableSearchInput
+                value={filters.query}
+                onChange={(query) => {
+                  setFilters((current) => ({ ...current, query }));
+                  setPage(1);
+                }}
+                placeholder={t("vehicles.search.placeholder")}
+              />
             }
             filterPanel={
               <TableFilterPanel isLoading={isFetching || isSearchPending || !isBranchFilterReady}
                 resultSummary={listSummary}
                 presets={{
                   storageKey: "vehicles",
-                  rows: filters.rows,
+                  rows: vehicleFilterRows,
                   fields: vehicleFilterFields,
                   onApply: (rows) => {
                     setFilters((current) => ({ ...current, rows }));
@@ -510,10 +517,24 @@ export function VehiclesWorkspace() {
                     : undefined
                 }
               >
+                <DirectoryBranchFilterSelect
+                  id="vehicles-branch-filter"
+                  canSelectAnyBranch={canSelectAnyBranch}
+                  value={selectValue}
+                  options={branchOptions}
+                  loading={branchesLoading}
+                  onValueChange={(nextBranchCode) => {
+                    setBranchCode(nextBranchCode);
+                    setPage(1);
+                  }}
+                />
                 <TableAdvancedFilterBuilder
                   open={filtersOpen}
-                  rows={filters.rows}
+                  rows={vehicleFilterRows}
                   fields={vehicleFilterFields}
+                  dynamicOptions={{
+                    branches: branchesLoading ? [] : vehicleBranchFilterOptions,
+                  }}
                   onChange={(rows) => {
                     setFilters((current) => ({ ...current, rows }));
                     setPage(1);

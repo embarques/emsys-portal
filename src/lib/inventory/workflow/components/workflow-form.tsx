@@ -1,6 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { FormProvider, useFieldArray, useForm, useFormContext, useWatch } from 'react-hook-form';
+import { ConfirmDeleteDialog } from '@/components/app-shell/confirm-delete-dialog';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/lib/i18n';
 import { areFormValuesEquivalent } from '@/lib/forms/are-form-values-equivalent';
@@ -23,6 +24,7 @@ function PriceGroups({ index }: { index: number }) {
   const { control } = useFormContext();
   const groups = useFieldArray({ control, name: `lines.${index}.priceBreakdowns` });
   const pricingMode = useWatch({ name: `lines.${index}.pricingMode` });
+  const [pendingDeleteIndex, setPendingDeleteIndex] = useState<number | null>(null);
   if (pricingMode !== 'PRICE_GROUPS') return null;
   return (
     <div className="space-y-2 sm:col-span-2">
@@ -31,10 +33,23 @@ function PriceGroups({ index }: { index: number }) {
         <div key={group.id} className="flex flex-wrap items-end gap-2">
           <WorkflowField field={{ name: 'quantity', labelKey: 'groupQuantity', kind: 'number', min: 1 }} path={`lines.${index}.priceBreakdowns.${groupIndex}.quantity`} />
           <WorkflowField field={{ name: 'unitPriceMinor', kind: 'money' }} path={`lines.${index}.priceBreakdowns.${groupIndex}.unitPriceMinor`} />
-          <Button variant="ghost" type="button" onClick={() => groups.remove(groupIndex)}>{t('inventory.operations.removeGroup')}</Button>
+          <Button variant="ghost" type="button" onClick={() => setPendingDeleteIndex(groupIndex)}>{t('inventory.operations.removeGroup')}</Button>
         </div>
       ))}
       <Button variant="outline" type="button" onClick={() => groups.append({ quantity: '', unitPriceMinor: '' })}>{t('inventory.operations.addGroup')}</Button>
+      <ConfirmDeleteDialog
+        open={pendingDeleteIndex !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteIndex(null);
+        }}
+        title={t('common.dialogs.confirmRemoveTitle', { item: t('common.dialogs.items.priceGroup') })}
+        description={t('common.dialogs.confirmRemoveDescription', { item: t('common.dialogs.items.priceGroup') })}
+        onConfirm={() => {
+          if (pendingDeleteIndex == null) return;
+          groups.remove(pendingDeleteIndex);
+          setPendingDeleteIndex(null);
+        }}
+      />
     </div>
   );
 }
@@ -92,6 +107,7 @@ export function WorkflowForm({ target, onDone }: { target: WorkflowFormTarget; o
   const lines = useFieldArray({ control: form.control, name: 'lines' as never });
   const [review, setReview] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState('');
+  const [pendingDeleteLineIndex, setPendingDeleteLineIndex] = useState<number | null>(null);
   const mutation = useWorkflowWrite();
   const { notifySuccess } = useFeedback();
   const resourceLabel = t(`inventory.operations.resources.${resource.key}.label`);
@@ -164,7 +180,7 @@ export function WorkflowForm({ target, onDone }: { target: WorkflowFormTarget; o
                     <legend className="px-1 text-xs text-muted-foreground">{t('inventory.form.lineNumber', { number: index + 1 })}</legend>
                     {lineFields.map(field => <WorkflowField key={field.name} field={field} path={`lines.${index}.${field.name}`} />)}
                     {resource.key === 'sales-reports' && !command ? <PriceGroups index={index} /> : null}
-                    <Button type="button" variant="ghost" disabled={lines.fields.length <= 1} onClick={() => lines.remove(index)}>{t('inventory.form.removeLine')}</Button>
+                    <Button type="button" variant="ghost" disabled={lines.fields.length <= 1} onClick={() => setPendingDeleteLineIndex(index)}>{t('inventory.form.removeLine')}</Button>
                   </fieldset>
                 ))}
                 <Button type="button" variant="outline" onClick={() => lines.append(defaults(lineFields) as never)}>{t('inventory.form.addLine')}</Button>
@@ -179,6 +195,19 @@ export function WorkflowForm({ target, onDone }: { target: WorkflowFormTarget; o
           <Button type="button" variant="ghost" disabled={mutation.isPending} onClick={onDone}>{t('common.actions.cancel')}</Button>
         </div>
       </form>
+      <ConfirmDeleteDialog
+        open={pendingDeleteLineIndex !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteLineIndex(null);
+        }}
+        title={t('common.dialogs.confirmRemoveTitle', { item: t('common.dialogs.items.line') })}
+        description={t('common.dialogs.confirmRemoveDescription', { item: t('common.dialogs.items.line') })}
+        onConfirm={() => {
+          if (pendingDeleteLineIndex == null) return;
+          lines.remove(pendingDeleteLineIndex);
+          setPendingDeleteLineIndex(null);
+        }}
+      />
     </FormProvider>
   );
 }

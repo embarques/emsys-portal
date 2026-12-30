@@ -89,7 +89,11 @@ test("appointment details and optional receiver step work on desktop and mobile"
       await page.locator("#receiver-receiver-1").waitFor();
       await page.locator("#receiver-receiver-2").waitFor();
       await page.getByRole("button", { name: "Remove receiver 2", exact: true }).click();
+      await page.getByRole("dialog", { name: "Delete receiver?", exact: true }).getByRole("button", { name: "Delete", exact: true }).click();
+      await page.getByRole("dialog", { name: "Delete receiver?", exact: true }).waitFor({ state: "hidden" });
       await page.getByRole("button", { name: "Remove receiver 1", exact: true }).click();
+      await page.getByRole("dialog", { name: "Delete receiver?", exact: true }).getByRole("button", { name: "Delete", exact: true }).click();
+      await page.getByRole("dialog", { name: "Delete receiver?", exact: true }).waitFor({ state: "hidden" });
       assert.equal(await page.locator("#receiver-receiver-1, #receiver-receiver-2").count(), 0);
       await page.getByRole("button", { name: "Save appointment", exact: true }).click();
       const saved = JSON.parse(await page.locator("#appointment-saved").textContent());

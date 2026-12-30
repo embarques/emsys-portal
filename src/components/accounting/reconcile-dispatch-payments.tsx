@@ -1,8 +1,10 @@
 "use client";
 
 import { Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
 import { Controller, useFieldArray, useWatch, type UseFormReturn } from "react-hook-form";
 
+import { ConfirmDeleteDialog } from "@/components/app-shell/confirm-delete-dialog";
 import { FieldLabelRow } from "@/components/forms/field-label-row";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,6 +31,7 @@ export function ReconcileDispatchPayments({ form, paymentMethods, bankAccounts, 
   const { t } = useTranslation();
   const text = (key: string, values?: Record<string, string | number>) => t(`accounting.pendingInventory.dialog.${key}`, values);
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "payments", keyName: "fieldKey" });
+  const [pendingDeleteIndex, setPendingDeleteIndex] = useState<number | null>(null);
   const payments = useWatch({ control: form.control, name: "payments" });
   const lines = useWatch({ control: form.control, name: "lines" });
   const errors = form.formState.errors.payments;
@@ -155,7 +158,7 @@ export function ReconcileDispatchPayments({ form, paymentMethods, bankAccounts, 
               <div className="space-y-0.5">
                 {messages.map((message) => <p key={message} role="alert" className="text-xs text-destructive">{t(message)}</p>)}
               </div>
-              <Button type="button" size="sm" variant="ghost" onClick={() => remove(index)} aria-label={text("removePayment")}>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setPendingDeleteIndex(index)} aria-label={text("removePayment")}>
                 <Trash2 className="h-4 w-4" />
               </Button>
             </div>
@@ -169,6 +172,19 @@ export function ReconcileDispatchPayments({ form, paymentMethods, bankAccounts, 
       {errors?.message || errors?.root?.message ? (
         <p role="alert" className="text-xs text-destructive">{t((errors.message ?? errors.root?.message) as string)}</p>
       ) : null}
+      <ConfirmDeleteDialog
+        open={pendingDeleteIndex !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteIndex(null);
+        }}
+        title={t("common.dialogs.confirmRemoveTitle", { item: t("common.dialogs.items.payment") })}
+        description={t("common.dialogs.confirmRemoveDescription", { item: t("common.dialogs.items.payment") })}
+        onConfirm={() => {
+          if (pendingDeleteIndex == null) return;
+          remove(pendingDeleteIndex);
+          setPendingDeleteIndex(null);
+        }}
+      />
     </section>
   );
 }

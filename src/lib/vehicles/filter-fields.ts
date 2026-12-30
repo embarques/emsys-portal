@@ -1,5 +1,4 @@
 import {
-  VEHICLE_BRANCH_OPTIONS,
   VEHICLE_FUEL_TYPES,
   VEHICLE_GET_SEARCH_CAPABILITIES,
 } from "@/lib/vehicles/types";
@@ -25,9 +24,9 @@ export const VEHICLE_TABLE_FILTER_FIELDS: TableFilterFieldDefinition[] = [
   {
     field: "branch.code",
     label: "Branch",
-    operators: ["eq", "neq", "contains", "startsWith"],
+    operators: ["eq", "neq"],
     valueType: "select",
-    options: VEHICLE_BRANCH_OPTIONS,
+    optionsSource: "branches",
   },
   {
     field: "active",
@@ -53,6 +52,16 @@ export const VEHICLE_TABLE_FILTER_FIELDS: TableFilterFieldDefinition[] = [
     valueType: "text",
     placeholder: "Enter name…",
   },
+  ...[
+    { field: "inspectionDate", label: "Inspection expires" },
+    { field: "registrationDate", label: "Registration expires" },
+    { field: "insuranceDate", label: "Insurance expires" },
+  ].map((field): TableFilterFieldDefinition => ({
+    ...field,
+    operators: ["eq", "neq", "gt", "gte", "lt", "lte"],
+    valueType: "text",
+    placeholder: "YYYY-MM-DD",
+  })),
   {
     field: "createdAt",
     label: "Created at",

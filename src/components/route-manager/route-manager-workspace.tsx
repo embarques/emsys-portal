@@ -36,12 +36,16 @@ import {
   TableDirectoryToolbar,
   TableFilterPanel,
 } from "@/components/app-shell/table-directory-toolbar";
+import { DirectoryBranchFilterSelect } from "@/components/app-shell/directory-branch-filter-select";
 import { TableTagText } from "@/components/app-shell/table-tag-text";
-import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { formatFormMutationError, useUserError } from "@/lib/errors";
 import { reportBulkSettled } from "@/lib/api/report-bulk-settled";
 import { formatBranchCodeOnly, getBranchCodeBadgeClass } from "@/lib/branches/display";
+import {
+  omitBranchFilterFields,
+  omitBranchFilterRows,
+} from "@/lib/branches/directory-branch-filters";
 import { useDirectoryBranchFilter } from "@/lib/branches/hooks/use-directory-branch-filter";
 import { createApiListTextSearch } from "@/lib/api/search-query";
 import {
@@ -91,7 +95,7 @@ export function RouteManagerWorkspace() {
   const [query, setQuery] = useState("");
   const [filterRows, setFilterRows] = useState<TableFilterRowState[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const routeFilterFields = useRouteFilterFields();
+  const localizedRouteFilterFields = useRouteFilterFields();
   const {
     branchCode,
     selectValue,
@@ -112,8 +116,17 @@ export function RouteManagerWorkspace() {
   const [deleteTarget, setDeleteTarget] = useState<Route | Route[] | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const routeFilterFields = useMemo(
+    () => omitBranchFilterFields(localizedRouteFilterFields, canSelectAnyBranch),
+    [canSelectAnyBranch, localizedRouteFilterFields],
+  );
+  const visibleRouteFilterRows = useMemo(
+    () => omitBranchFilterRows(filterRows, canSelectAnyBranch),
+    [canSelectAnyBranch, filterRows],
+  );
+
   const listParams = useMemo(() => {
-    const completeRows = filterRows.filter((row) => isCompleteFilterRow(row));
+    const completeRows = visibleRouteFilterRows.filter((row) => isCompleteFilterRow(row));
     return {
       ...DEFAULT_ROUTE_LIST_PARAMS,
       page,
@@ -123,7 +136,7 @@ export function RouteManagerWorkspace() {
       ...(completeRows.length > 0 ? { filterRows: completeRows } : {}),
       ...(branchCode.trim() ? { branchCode: branchCode.trim() } : {}),
     };
-  }, [branchCode, debouncedQuery, filterRows, page, pageLimit, sort]);
+  }, [branchCode, debouncedQuery, page, pageLimit, sort, visibleRouteFilterRows]);
 
   const { data, isLoading, isError, error, isFetching } = useRoutes(listParams, {
     enabled: isBranchFilterReady,
@@ -148,7 +161,7 @@ export function RouteManagerWorkspace() {
     createMutation.isPending || updateMutation.isPending || deleteMutation.isPending;
 
   useTableSelectionReset(
-    buildTableSelectionResetKey(debouncedQuery, branchCode, filterRows),
+    buildTableSelectionResetKey(debouncedQuery, branchCode, visibleRouteFilterRows),
     setSelectedIds,
   );
 
@@ -320,7 +333,7 @@ export function RouteManagerWorkspace() {
 
   const columnVisibility = useApiTableColumns("routes-v4", tableColumns, ROUTE_API_TABLE_FIELDS);
 
-  const advancedFilterCount = countCompleteFilterRows(filterRows, routeFilterFields);
+  const advancedFilterCount = countCompleteFilterRows(visibleRouteFilterRows, routeFilterFields);
   const hasSearchOrAdvancedFilters = Boolean(query.trim()) || advancedFilterCount > 0;
   const hasActiveFilters = hasSearchOrAdvancedFilters || Boolean(branchCode.trim());
   const listSummary = formatPaginatedListSummary(
@@ -362,44 +375,21 @@ export function RouteManagerWorkspace() {
             activeFilterCount={advancedFilterCount}
             columnLayout={columnVisibility}
             search={
-              <div className="flex min-w-0 flex-1 items-center gap-2">
-                <div className="min-w-0 flex-1">
-                  <TableSearchInput
-                    value={query}
-                    onChange={(nextQuery) => {
-                      setQuery(nextQuery);
-                      setPage(1);
-                    }}
-                    placeholder={t("routes.table.searchPlaceholder")}
-                  />
-                </div>
-                {canSelectAnyBranch ? (
-                  <SearchableSelect
-                    id="routes-branch-filter"
-                    aria-label={t("routes.table.branchFilter")}
-                    value={selectValue}
-                    onValueChange={(nextBranchCode) => {
-                      setBranchCode(nextBranchCode);
-                      setPage(1);
-                    }}
-                    options={branchOptions}
-                    loading={branchesLoading}
-                    loadingMessage={t("common.loading")}
-                    placeholder={t("routes.table.branchFilter")}
-                    searchPlaceholder={t("routes.table.branchFilterSearch")}
-                    truncateSelection={false}
-                    fitToOptions
-                    className="max-w-full shrink-0"
-                  />
-                ) : null}
-              </div>
+              <TableSearchInput
+                value={query}
+                onChange={(nextQuery) => {
+                  setQuery(nextQuery);
+                  setPage(1);
+                }}
+                placeholder={t("routes.table.searchPlaceholder")}
+              />
             }
             filterPanel={
               <TableFilterPanel isLoading={isFetching || query.trim() !== debouncedQuery.trim()}
                 resultSummary={listSummary}
                 presets={{
                   storageKey: "routes",
-                  rows: filterRows,
+                  rows: visibleRouteFilterRows,
                   fields: routeFilterFields,
                   onApply: updateFilterRows,
                 }}
@@ -412,9 +402,20 @@ export function RouteManagerWorkspace() {
                     : undefined
                 }
               >
+                <DirectoryBranchFilterSelect
+                  id="routes-branch-filter"
+                  canSelectAnyBranch={canSelectAnyBranch}
+                  value={selectValue}
+                  options={branchOptions}
+                  loading={branchesLoading}
+                  onValueChange={(nextBranchCode) => {
+                    setBranchCode(nextBranchCode);
+                    setPage(1);
+                  }}
+                />
                 <TableAdvancedFilterBuilder
                   open={filtersOpen}
-                  rows={filterRows}
+                  rows={visibleRouteFilterRows}
                   fields={routeFilterFields}
                   onChange={updateFilterRows}
                 />

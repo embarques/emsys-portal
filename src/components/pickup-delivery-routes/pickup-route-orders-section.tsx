@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Loader2, Package, Trash2 } from "lucide-react";
 
+import { ConfirmDeleteDialog } from "@/components/app-shell/confirm-delete-dialog";
 import { useFeedback } from "@/components/app-shell/feedback-provider";
 import { TableSelectionToolbar } from "@/components/app-shell/table-selection-toolbar";
 import { TableTagText } from "@/components/app-shell/table-tag-text";
@@ -55,6 +56,7 @@ export function PickupRouteOrdersSection({
   const unassignMutation = useUnassignPickupsFromRoute();
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [confirmUnassignOpen, setConfirmUnassignOpen] = useState(false);
 
   const orders = useMemo(
     () =>
@@ -163,7 +165,13 @@ export function PickupRouteOrdersSection({
               variant="outline"
               size="sm"
               disabled={effectiveSelectedIds.length === 0 || isUnassigning}
-              onClick={() => void handleUnassign()}
+              onClick={() => {
+                if (effectiveSelectedIds.length === 0) {
+                  setActionError(t("routes.pickupRoutes.view.orders.selectAtLeastOne"));
+                  return;
+                }
+                setConfirmUnassignOpen(true);
+              }}
               className={cn("whitespace-nowrap", tableSelectionActionStyles.delete)}
             >
               {isUnassigning ? (
@@ -287,6 +295,25 @@ export function PickupRouteOrdersSection({
             </CompactTableScroll>
         </div>
       )}
+      <ConfirmDeleteDialog
+        open={confirmUnassignOpen}
+        onOpenChange={(open) => {
+          if (!isUnassigning) setConfirmUnassignOpen(open);
+        }}
+        title={t("routes.pickupRoutes.view.orders.removeFromRouteTitle")}
+        description={t(
+          effectiveSelectedIds.length === 1
+            ? "routes.pickupRoutes.view.orders.removeFromRouteDescription"
+            : "routes.pickupRoutes.view.orders.removeFromRouteDescription_plural",
+          { count: effectiveSelectedIds.length },
+        )}
+        confirmLabel={t("routes.pickupRoutes.view.orders.removeFromRoute")}
+        pendingLabel={t("orders.actions.unassigningRoute")}
+        isPending={isUnassigning}
+        onConfirm={() => {
+          void handleUnassign().then(() => setConfirmUnassignOpen(false));
+        }}
+      />
     </div>
   );
 }

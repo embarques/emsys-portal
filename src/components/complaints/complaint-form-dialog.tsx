@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { MessageSquareWarning, Plus, Trash2 } from "lucide-react";
 import { useFieldArray, useForm } from "react-hook-form";
@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Textarea } from "@/components/ui/textarea";
+import { ConfirmDeleteDialog } from "@/components/app-shell/confirm-delete-dialog";
 import { useFeedback } from "@/components/app-shell/feedback-provider";
 import { normalizeApiError } from "@/lib/api/axios";
 import { useCreateComplaintMutation } from "@/lib/complaints/hooks/use-complaints";
@@ -57,6 +58,7 @@ export function ComplaintFormDialog({
     defaultValues: emptyValues,
   });
   const references = useFieldArray({ control: form.control, name: "references" });
+  const [pendingDeleteIndex, setPendingDeleteIndex] = useState<number | null>(null);
   const mode = form.watch("complainantMode");
 
   useEffect(() => {
@@ -264,7 +266,7 @@ export function ComplaintFormDialog({
                     type="button"
                     size="icon"
                     variant="ghost"
-                    onClick={() => references.remove(index)}
+                    onClick={() => setPendingDeleteIndex(index)}
                     aria-label={t("common.actions.delete")}
                   >
                     <Trash2 className="size-4" />
@@ -289,6 +291,19 @@ export function ComplaintFormDialog({
           />
         </form>
       </CompactActionDialogContent>
+      <ConfirmDeleteDialog
+        open={pendingDeleteIndex !== null}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setPendingDeleteIndex(null);
+        }}
+        title={t("common.dialogs.confirmRemoveTitle", { item: t("common.dialogs.items.reference") })}
+        description={t("common.dialogs.confirmRemoveDescription", { item: t("common.dialogs.items.reference") })}
+        onConfirm={() => {
+          if (pendingDeleteIndex == null) return;
+          references.remove(pendingDeleteIndex);
+          setPendingDeleteIndex(null);
+        }}
+      />
     </Dialog>
   );
 }

@@ -18,10 +18,6 @@ function localizeFilterOption(
     return { ...option, label: t(`vehicles.enums.status.${statusKey}`) };
   }
 
-  if (field === "branch.code") {
-    return { ...option, label: t(`vehicles.enums.branchCode.${option.value}`) };
-  }
-
   return option;
 }
 

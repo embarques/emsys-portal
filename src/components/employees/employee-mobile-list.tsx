@@ -16,6 +16,7 @@ import { EmployeeMobileRow } from "@/components/employees/employee-mobile-row";
 import { EmployeeMobileSelectionToolbar } from "@/components/employees/employee-mobile-selection-toolbar";
 import { TableAdvancedFilterBuilder } from "@/components/app-shell/table-advanced-filter-builder";
 import { TableFilterPanel } from "@/components/app-shell/table-directory-toolbar";
+import { DirectoryBranchFilterSelect } from "@/components/app-shell/directory-branch-filter-select";
 import { TableSearchInput } from "@/components/app-shell/table-search-input";
 import { Button } from "@/components/ui/button";
 import type { Employee, EmployeeFilterState } from "@/lib/employees/types";
@@ -43,6 +44,10 @@ type EmployeeMobileListProps = {
   employeeFilterFields: FilterField[];
   branchFilterOptions: FilterOption[];
   branchesLoading: boolean;
+  canSelectAnyBranch: boolean;
+  branchSelectValue: string;
+  directoryBranchOptions: FilterOption[];
+  onBranchChange: (branchCode: string) => void;
   selectedIds: string[];
   onAdd: () => void;
   onSearchChange: (query: string) => void;
@@ -76,6 +81,10 @@ export function EmployeeMobileList({
   employeeFilterFields,
   branchFilterOptions,
   branchesLoading,
+  canSelectAnyBranch,
+  branchSelectValue,
+  directoryBranchOptions,
+  onBranchChange,
   selectedIds,
   onAdd,
   onSearchChange,
@@ -149,6 +158,14 @@ export function EmployeeMobileList({
           }}
           onClearAll={hasActiveFilters ? onClearFilters : undefined}
         >
+          <DirectoryBranchFilterSelect
+            id="employees-mobile-branch-filter"
+            canSelectAnyBranch={canSelectAnyBranch}
+            value={branchSelectValue}
+            options={directoryBranchOptions}
+            loading={branchesLoading}
+            onValueChange={onBranchChange}
+          />
           <TableAdvancedFilterBuilder
             open={filtersOpen}
             rows={filters.rows}

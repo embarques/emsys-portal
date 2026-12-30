@@ -38,7 +38,7 @@ import {
   TableDirectoryToolbar,
   TableFilterPanel,
 } from "@/components/app-shell/table-directory-toolbar";
-import { SearchableSelect } from "@/components/ui/searchable-select";
+import { DirectoryBranchFilterSelect } from "@/components/app-shell/directory-branch-filter-select";
 import { useWorkspaceTabs } from "@/lib/layout/hooks/use-workspace-tabs";
 import { useUserError } from "@/lib/errors/use-user-error";
 import {
@@ -59,6 +59,10 @@ import {
 import { useActiveRouteFilterFields } from "@/lib/pickup-delivery-routes/hooks/use-active-route-filter-fields";
 import { useAssignmentBusinessDate } from "@/lib/pickup-delivery-routes/hooks/use-assignment-today";
 import { useActiveRoutes, useDeleteActiveRoutes } from "@/lib/pickup-delivery-routes/hooks/use-pickup-delivery-routes";
+import {
+  omitBranchFilterFields,
+  omitBranchFilterRows,
+} from "@/lib/branches/directory-branch-filters";
 import { useDirectoryBranchFilter } from "@/lib/branches/hooks/use-directory-branch-filter";
 import { sameBranchCode } from "@/lib/branches/user-branch";
 import {
@@ -108,7 +112,7 @@ export function ActiveRoutesDirectoryWorkspace({
   const { t } = useTranslation();
   const { toErrorMessage } = useUserError();
   const copyPrefix = variant.copyPrefix;
-  const activeRouteFilterFields = useActiveRouteFilterFields(variant.routeType);
+  const localizedActiveRouteFilterFields = useActiveRouteFilterFields(variant.routeType);
   const { notifyDeleted, notifyError } = useFeedback();
   const [activeRouteFilters, setActiveRouteFilters] =
     useState<ActiveRouteFilterState>(defaultActiveRouteFilters);
@@ -174,13 +178,22 @@ export function ActiveRoutesDirectoryWorkspace({
     setActiveRoutePage(1);
   }
 
+  const activeRouteFilterFields = useMemo(
+    () => omitBranchFilterFields(localizedActiveRouteFilterFields, canSelectAnyBranch),
+    [canSelectAnyBranch, localizedActiveRouteFilterFields],
+  );
+  const activeRouteFilterRows = useMemo(
+    () => omitBranchFilterRows(activeRouteFilters.rows, canSelectAnyBranch),
+    [activeRouteFilters.rows, canSelectAnyBranch],
+  );
+
   const activeRouteListParams = useMemo(
     () =>
       buildActiveRouteListParams({
         page: activeRoutePage,
         limit: pageLimit,
         query: debouncedActiveRouteQuery,
-        rows: activeRouteFilters.rows,
+        rows: activeRouteFilterRows,
         routeType: variant.routeType,
         sort,
         branchCode,
@@ -188,7 +201,7 @@ export function ActiveRoutesDirectoryWorkspace({
       }),
     [
       activeRoutePage,
-      activeRouteFilters.rows,
+      activeRouteFilterRows,
       branchCode,
       date,
       debouncedActiveRouteQuery,
@@ -223,7 +236,7 @@ export function ActiveRoutesDirectoryWorkspace({
       variant.routeType ?? "daily",
       branchCode,
       date,
-      activeRouteFilters.rows,
+      activeRouteFilterRows,
     ),
     setSelectedActiveRouteIds,
   );
@@ -411,7 +424,7 @@ export function ActiveRoutesDirectoryWorkspace({
   const activeRouteColumnVisibility = useApiTableColumns(variant.columnVisibilityKey, activeRouteTableColumns, ACTIVE_ROUTE_API_TABLE_FIELDS);
 
   const advancedFilterCount = countCompleteFilterRows(
-    activeRouteFilters.rows,
+    activeRouteFilterRows,
     activeRouteFilterFields,
   );
   const hasActiveRouteFilters =
@@ -482,25 +495,6 @@ export function ActiveRoutesDirectoryWorkspace({
                     placeholder={t(`routes.${copyPrefix}.searchPlaceholder`)}
                   />
                 </div>
-                {canSelectAnyBranch ? (
-                  <SearchableSelect
-                    id="daily-routes-branch-filter"
-                    aria-label={t("routes.table.branchFilter")}
-                    value={selectValue}
-                    onValueChange={(nextBranchCode) => {
-                      setBranchCode(nextBranchCode);
-                      setActiveRoutePage(1);
-                    }}
-                    options={branchOptions}
-                    loading={branchesLoading}
-                    loadingMessage={t("common.loading")}
-                    placeholder={t("routes.table.branchFilter")}
-                    searchPlaceholder={t("routes.table.branchFilterSearch")}
-                    truncateSelection={false}
-                    fitToOptions
-                    className="max-w-full shrink-0"
-                  />
-                ) : null}
               </div>
             }
             filterPanel={
@@ -508,7 +502,7 @@ export function ActiveRoutesDirectoryWorkspace({
                 resultSummary={activeRouteListSummary}
                 presets={{
                   storageKey: variant.columnVisibilityKey,
-                  rows: activeRouteFilters.rows,
+                  rows: activeRouteFilterRows,
                   fields: activeRouteFilterFields,
                   onApply: (rows) => {
                     setActiveRouteFilters((current) => ({ ...current, rows }));
@@ -524,9 +518,20 @@ export function ActiveRoutesDirectoryWorkspace({
                     : undefined
                 }
               >
+                <DirectoryBranchFilterSelect
+                  id="daily-routes-branch-filter"
+                  canSelectAnyBranch={canSelectAnyBranch}
+                  value={selectValue}
+                  options={branchOptions}
+                  loading={branchesLoading}
+                  onValueChange={(nextBranchCode) => {
+                    setBranchCode(nextBranchCode);
+                    setActiveRoutePage(1);
+                  }}
+                />
                 <TableAdvancedFilterBuilder
                   open={filtersOpen}
-                  rows={activeRouteFilters.rows}
+                  rows={activeRouteFilterRows}
                   fields={activeRouteFilterFields}
                   onChange={(rows) => {
                     setActiveRouteFilters((current) => ({ ...current, rows }));

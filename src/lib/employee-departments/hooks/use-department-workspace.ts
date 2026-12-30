@@ -47,7 +47,6 @@ export function useDepartmentWorkspace(options: { onSaved?: (item: EmployeeDepar
     } catch (cause) { setError(normalizeApiError(cause).message); }
   });
   async function remove(item: EmployeeDepartment) {
-    if (!window.confirm(t("employeeDepartments.confirmDelete", { name: item.name }))) return;
     try {
       await mutations.remove.mutateAsync(item.id);
       feedback.notifyDeleted(t("employeeDepartments.entity"), 1);

@@ -67,7 +67,6 @@ export function useInvoicePolicyWorkspace(
   });
 
   async function remove(item: InvoicePolicy) {
-    if (!window.confirm(t("invoicePolicies.confirmDelete", { name: item.title }))) return;
     try {
       await mutations.remove.mutateAsync(item.id);
       feedback.notifyDeleted(t("invoicePolicies.entity"), 1);

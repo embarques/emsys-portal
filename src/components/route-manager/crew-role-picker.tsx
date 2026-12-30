@@ -2,7 +2,9 @@
 
 import { Car, ClipboardList, Hand, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { useState } from "react";
 
+import { ConfirmDeleteDialog } from "@/components/app-shell/confirm-delete-dialog";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/lib/i18n";
 import {
@@ -61,6 +63,7 @@ export function CrewRolePicker({
 }: CrewRolePickerProps) {
   const { t } = useTranslation();
   const visibleRoles = roles ?? ROLE_ORDER;
+  const [pendingRemoveId, setPendingRemoveId] = useState<number | null>(null);
 
   if (loading) {
     return <p className="text-sm text-muted-foreground">{t("routes.activeRoute.loadingRoute")}</p>;
@@ -138,7 +141,7 @@ export function CrewRolePicker({
                     variant="ghost"
                     size="icon"
                     className="ml-0.5 size-8 shrink-0 text-muted-foreground hover:text-destructive"
-                    onClick={() => onRemove(employee.id)}
+                    onClick={() => setPendingRemoveId(employee.id)}
                     aria-label={t("routes.form.removeCrewMember", { name: employee.name })}
                   >
                     <X className="size-4" />
@@ -149,6 +152,19 @@ export function CrewRolePicker({
           );
         })}
       </ul>
+      <ConfirmDeleteDialog
+        open={pendingRemoveId !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingRemoveId(null);
+        }}
+        title={t("common.dialogs.confirmRemoveTitle", { item: t("common.dialogs.items.crewMember") })}
+        description={t("common.dialogs.confirmRemoveDescription", { item: t("common.dialogs.items.crewMember") })}
+        onConfirm={() => {
+          if (pendingRemoveId == null) return;
+          onRemove?.(pendingRemoveId);
+          setPendingRemoveId(null);
+        }}
+      />
     </div>
   );
 }

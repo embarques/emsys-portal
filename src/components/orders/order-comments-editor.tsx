@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type FocusEvent } from "react";
 import { Banknote, Check, ClipboardList, MessageSquare, PackageOpen, Pencil, Plus, Trash2, Truck, type LucideIcon } from "lucide-react";
 
+import { ConfirmDeleteDialog } from "@/components/app-shell/confirm-delete-dialog";
 import { wizardInputFieldProps } from "@/components/invoices/invoice-wizard-styles";
 import { PaymentPendingInvoicesDialog } from "@/components/orders/payment-pending-invoices-dialog";
 import { Button } from "@/components/ui/button";
@@ -76,6 +77,7 @@ export function OrderCommentsEditor({
   const { t, locale } = useTranslation();
   const pendingInvoicesQuery = useSenderPendingInvoices(senderId, { enabled: quickEntry });
   const [paymentDialogIndex, setPaymentDialogIndex] = useState<number | null>(null);
+  const [pendingDeleteIndex, setPendingDeleteIndex] = useState<number | null>(null);
   const paymentFocusIndexRef = useRef<number | null>(null);
   const [editing, setEditing] = useState<EditingCell>(null);
   const [mobileEditingIndex, setMobileEditingIndex] = useState<number | null>(null);
@@ -555,7 +557,7 @@ export function OrderCommentsEditor({
                   variant="ghost"
                   size="icon"
                   className="size-8"
-                  onClick={() => removeComment(currentIndex)}
+                  onClick={() => setPendingDeleteIndex(currentIndex)}
                   aria-label={t("orders.comments.removeAria", { index: currentIndex + 1 })}
                 >
                   <Trash2 className="size-4" />
@@ -672,7 +674,7 @@ export function OrderCommentsEditor({
                   </span>
                 </button>
                 <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-muted-foreground hover:text-destructive"
-                  onClick={() => removeComment(index)}
+                  onClick={() => setPendingDeleteIndex(index)}
                   aria-label={t("orders.comments.removeAria", { index: index + 1 })}><Trash2 className="size-4" /></Button>
               </div>
             );
@@ -758,7 +760,7 @@ export function OrderCommentsEditor({
                       size="icon"
                       className="size-9 text-destructive hover:text-destructive"
                       aria-label={t("orders.comments.removeAria", { index: index + 1 })}
-                      onClick={() => removeComment(index)}
+                      onClick={() => setPendingDeleteIndex(index)}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -1045,7 +1047,7 @@ export function OrderCommentsEditor({
                     size="icon"
                     className="size-9 shrink-0 text-destructive hover:text-destructive"
                     aria-label={t("orders.comments.removeAria", { index: index + 1 })}
-                    onClick={() => removeComment(index)}
+                    onClick={() => setPendingDeleteIndex(index)}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -1057,7 +1059,19 @@ export function OrderCommentsEditor({
         </>
       )}
 
-
+      <ConfirmDeleteDialog
+        open={pendingDeleteIndex !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteIndex(null);
+        }}
+        title={t("common.dialogs.confirmRemoveTitle", { item: t("common.dialogs.items.comment") })}
+        description={t("common.dialogs.confirmRemoveDescription", { item: t("common.dialogs.items.comment") })}
+        onConfirm={() => {
+          if (pendingDeleteIndex == null) return;
+          removeComment(pendingDeleteIndex);
+          setPendingDeleteIndex(null);
+        }}
+      />
     </section>
   );
 }

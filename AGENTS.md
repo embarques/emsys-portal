@@ -1006,11 +1006,12 @@ useState
 Rules:
 
 1. Always work on a feature branch. Never edit or commit on `main` or `dev`.
-2. If the checked-out branch is already something other than `main` or `dev`, **stay on it** — even when the task is unrelated. Multiple agents sharing the same checkout must reuse that open feature branch; do not create a second branch per topic.
-3. Only create a new feature branch from `dev` when the current branch is `main` or `dev` (or the user explicitly asks for a new branch).
-4. Commit only when the user asks. Push only when the user asks.
-5. When the user asks to push or open a PR, target `dev` by default unless they specify otherwise.
-6. Do not invent merge/push workflows beyond what the user requested.
+2. Keep **all current portal work on one feature branch**. Parallel tasks, later follow-ups, and unrelated topics in the same checkout belong on that same branch.
+3. If a feature branch is already open, **do not create another branch**. Stay on the checked-out feature branch even when the task is unrelated. Do not open a second local branch, remote branch, or extra worktree for that work. Multiple agents sharing the same checkout must reuse that open feature branch.
+4. Create a new feature branch from `dev` only when the current branch is `main` or `dev` **and** no unfinished feature branch is already open in this checkout. If unfinished work is already on an existing feature branch, check that branch out and continue there. The user may still explicitly ask for a new branch.
+5. Commit only when the user asks. Push only when the user asks.
+6. When the user asks to push or open a PR, target `dev` by default unless they specify otherwise.
+7. Do not invent merge/push workflows beyond what the user requested.
 
 ---
 

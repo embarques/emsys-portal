@@ -1,7 +1,9 @@
 "use client";
 
 import { Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
 
+import { ConfirmDeleteDialog } from "@/components/app-shell/confirm-delete-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
@@ -86,6 +88,9 @@ export function OrderPartyEditor({
   onRemove,
 }: OrderPartyEditorProps) {
   const { t } = useTranslation();
+  const [pendingDelete, setPendingDelete] = useState<
+    { kind: "party" } | { kind: "phone"; index: number } | { kind: "address"; index: number } | null
+  >(null);
   const filteredCustomers = customers.filter((customer) => {
     if (customerFilter === "all") return true;
     return getCustomerClientType(customer) === customerFilter;
@@ -168,7 +173,7 @@ export function OrderPartyEditor({
           {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
         </div>
         {onRemove ? (
-          <Button type="button" variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={onRemove}>
+          <Button type="button" variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setPendingDelete({ kind: "party" })}>
             <Trash2 className="h-4 w-4" />
             {t("orders.partyEditor.remove")}
           </Button>
@@ -262,7 +267,7 @@ export function OrderPartyEditor({
                 size="sm"
                 className="text-destructive hover:text-destructive"
                 disabled={values.phones.length <= 1}
-                onClick={() => removePhone(index)}
+                onClick={() => setPendingDelete({ kind: "phone", index })}
               >
                 <Trash2 className="h-4 w-4" />
               </Button>
@@ -341,7 +346,7 @@ export function OrderPartyEditor({
                   size="sm"
                   className="text-destructive hover:text-destructive"
                   disabled={values.addresses.length <= 1}
-                  onClick={() => removeAddress(index)}
+                  onClick={() => setPendingDelete({ kind: "address", index })}
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
@@ -415,6 +420,35 @@ export function OrderPartyEditor({
           );
         })}
       </div>
+      <ConfirmDeleteDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+        title={t("common.dialogs.confirmRemoveTitle", {
+          item:
+            pendingDelete?.kind === "phone"
+              ? t("common.dialogs.items.phone")
+              : pendingDelete?.kind === "address"
+                ? t("common.dialogs.items.address")
+                : t("common.dialogs.items.receiver"),
+        })}
+        description={t("common.dialogs.confirmRemoveDescription", {
+          item:
+            pendingDelete?.kind === "phone"
+              ? t("common.dialogs.items.phone")
+              : pendingDelete?.kind === "address"
+                ? t("common.dialogs.items.address")
+                : t("common.dialogs.items.receiver"),
+        })}
+        onConfirm={() => {
+          if (!pendingDelete) return;
+          if (pendingDelete.kind === "party") onRemove?.();
+          if (pendingDelete.kind === "phone") removePhone(pendingDelete.index);
+          if (pendingDelete.kind === "address") removeAddress(pendingDelete.index);
+          setPendingDelete(null);
+        }}
+      />
     </section>
   );
 }

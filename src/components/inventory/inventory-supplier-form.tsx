@@ -3,6 +3,8 @@
 import { Building2, MapPin, Plus, Trash2, User } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { ConfirmDeleteDialog } from "@/components/app-shell/confirm-delete-dialog";
+
 import { AddressAutocompleteInput } from "@/components/addresses/address-autocomplete-input";
 import { selectFormFieldTextOnFocus, useFormEnterNavigation } from "@/hooks/use-form-enter-navigation";
 import { FormBody, FormFooter, FormSection } from "@/components/forms/form-shell";
@@ -46,6 +48,7 @@ function SupplierContactsEditor({
 }) {
   const { t } = useTranslation();
   const entries = contacts.length > 0 ? contacts : [createEmptySupplierContact()];
+  const [pendingDeleteIndex, setPendingDeleteIndex] = useState<number | null>(null);
 
   function patch(index: number, next: Partial<InventorySupplierContact>) {
     onChange(entries.map((entry, entryIndex) => (entryIndex === index ? { ...entry, ...next } : entry)));
@@ -105,7 +108,7 @@ function SupplierContactsEditor({
               className="col-start-2 row-start-1 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive @3xl:col-start-4"
               title={t("inventory.form.removeContact")}
               aria-label={t("inventory.form.removeContact")}
-              onClick={() => onChange(entries.filter((_, entryIndex) => entryIndex !== index))}
+              onClick={() => setPendingDeleteIndex(index)}
             >
               <Trash2 className="size-4" />
             </Button>
@@ -122,6 +125,19 @@ function SupplierContactsEditor({
         <Plus className="size-4" />
         {t("inventory.form.addContact")}
       </Button>
+      <ConfirmDeleteDialog
+        open={pendingDeleteIndex !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteIndex(null);
+        }}
+        title={t("common.dialogs.confirmRemoveTitle", { item: t("common.dialogs.items.contact") })}
+        description={t("common.dialogs.confirmRemoveDescription", { item: t("common.dialogs.items.contact") })}
+        onConfirm={() => {
+          if (pendingDeleteIndex == null) return;
+          onChange(entries.filter((_, entryIndex) => entryIndex !== pendingDeleteIndex));
+          setPendingDeleteIndex(null);
+        }}
+      />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Container, Plus, Save } from "lucide-react";
 
 import { ContainerDeleteDialog } from "@/components/containers/container-delete-dialog";
+import { ContainerDirectoryInsights } from "@/components/containers/container-directory-insights";
 import { ContainerForm } from "@/components/containers/container-form";
 import { ContainerViewSheet } from "@/components/containers/container-view-sheet";
 import { DataTable } from "@/components/app-shell/data-table";
@@ -52,20 +53,12 @@ import {
   formatOptionalContainerCost,
 } from "@/lib/containers/display";
 import {
-  useAverageContainerValueStats,
   useContainerStats,
   useContainers,
   useCreateContainer,
   useDeleteContainers,
-  useDepartedContainerStats,
   useUpdateContainer,
 } from "@/lib/containers/hooks/use-containers";
-import {
-  DEFAULT_DEPARTED_CONTAINER_STAT_PERIOD,
-  DEPARTED_CONTAINER_STAT_PERIOD_DAYS,
-} from "@/lib/containers/departed-container-stats";
-import { formatDepartedAnnualPace } from "@/lib/containers/display";
-import { formatInvoiceMoney } from "@/lib/invoices/display";
 import {
   DEFAULT_CONTAINER_LIST_PARAMS,
   buildContainerListParams,
@@ -89,7 +82,7 @@ const defaultFilters: ContainerFilterState = {
 };
 
 export function ContainersWorkspace() {
-  const { t, locale } = useTranslation();
+  const { t } = useTranslation();
   const { toErrorMessage } = useUserError();
   const containerFilterFields = useContainerFilterFields();
   const { notifyAdded, notifyUpdated, notifyDeleted, notifySuccess, notifyError } = useFeedback();
@@ -121,8 +114,6 @@ export function ContainersWorkspace() {
 
   const { data, isLoading, isError, error, isFetching } = useContainers(listParams);
   const stats = useContainerStats();
-  const departedStats = useDepartedContainerStats(DEFAULT_DEPARTED_CONTAINER_STAT_PERIOD);
-  const averageValueStats = useAverageContainerValueStats(DEFAULT_DEPARTED_CONTAINER_STAT_PERIOD);
   const createContainerMutation = useCreateContainer();
   const updateContainerMutation = useUpdateContainer();
   const deleteContainersMutation = useDeleteContainers();
@@ -359,48 +350,6 @@ export function ContainersWorkspace() {
     t,
   );
 
-  const insightMetrics = useMemo(() => {
-    const annualPace = formatDepartedAnnualPace(
-      departedStats.total,
-      DEPARTED_CONTAINER_STAT_PERIOD_DAYS[DEFAULT_DEPARTED_CONTAINER_STAT_PERIOD],
-    );
-
-    return [
-      {
-        label: t("containers.stats.total.label"),
-        value: stats.isLoading ? "…" : stats.total.toLocaleString(),
-        description: t("containers.stats.total.description"),
-        icon: Container,
-      },
-      {
-        label: t("containers.stats.departed.label"),
-        value: departedStats.isLoading ? "…" : departedStats.total.toLocaleString(locale),
-        description: departedStats.isLoading
-          ? undefined
-          : t("containers.stats.departed.annualPace", { pace: annualPace }),
-        icon: Container,
-      },
-      {
-        label: t("containers.stats.averageValue.label"),
-        value: averageValueStats.isLoading ? "…" : formatInvoiceMoney(averageValueStats.average),
-        description: averageValueStats.isLoading
-          ? undefined
-          : t("containers.stats.averageValue.description", { count: averageValueStats.containerCount }),
-        icon: Container,
-      },
-    ];
-  }, [
-    averageValueStats.average,
-    averageValueStats.containerCount,
-    averageValueStats.isLoading,
-    departedStats.isLoading,
-    departedStats.total,
-    locale,
-    stats.isLoading,
-    stats.total,
-    t,
-  ]);
-
   return (
     <div>
       <PageHeader
@@ -417,9 +366,14 @@ export function ContainersWorkspace() {
       <DirectoryInsightsFlip
         open={insightsOpen}
         onOpenChange={setInsightsOpen}
-        metrics={insightMetrics}
-        title={t("containers.title")}
         className="mt-6"
+        insights={
+          <ContainerDirectoryInsights
+            total={stats.total}
+            isLoading={stats.isLoading}
+            onBack={() => setInsightsOpen(false)}
+          />
+        }
       >
       <Card className="gap-0">
         <CardHeader className="gap-3 border-b py-4 pb-3">

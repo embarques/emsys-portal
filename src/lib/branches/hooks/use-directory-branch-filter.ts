@@ -22,7 +22,7 @@ type DirectoryBranchOption = {
 };
 
 /**
- * Toolbar branch filter for branch-scoped directories (daily routes, route crews, …).
+ * Directory branch filter for branch-scoped directories (daily routes, route crews, …).
  *
  * Without branch list/CRUD permissions, list stays on the signed-in user's
  * branch. With those permissions, users default to their branch and may choose

@@ -1,14 +1,15 @@
 ---
-description: Always work off main/dev; reuse the open feature branch when multiple agents share the workspace
+description: Keep all current portal work on one open feature branch
 alwaysApply: true
 ---
 
 # Git branch default
 
 - **`dev` is the integration baseline**; **`main` is protected**. Never edit or commit feature work directly on `main` or `dev`.
-- **Always work on a feature branch.** If the checked-out branch is already something other than `main` or `dev`, **stay on it** — even when the task is unrelated.
-- **Multi-agent / shared workspace:** When several agents (or parallel chats) are working on different things in the same checkout, they must **share that already-open feature branch**. Do not create a second branch just because the work is a different topic.
-- Only create a new feature branch from `dev` when the current branch is `main` or `dev` (or the user explicitly asks for a new branch).
-- Name new branches clearly for the work (e.g. `fix/…`, `feat/…`). Prefer the repo’s existing naming style.
-- Only switch, rename, or delete branches when the user asks, or when creating a branch because you are on `main`/`dev` as above.
+- **All current portal work stays on one feature branch.** Parallel tasks, later follow-ups, and unrelated topics in the same checkout belong on that same branch.
+- **If a feature branch is already open, do not create another branch.** Stay on the checked-out feature branch even when the new task is unrelated. Do not open a second local branch, remote branch, or extra worktree for that work.
+- **Multi-agent / shared workspace:** every agent or chat in this checkout must reuse the already-open feature branch.
+- Create a new feature branch from `dev` only when the current branch is `main` or `dev` **and** no unfinished feature branch is already open in this checkout. If unfinished work is already on an existing feature branch, check that branch out and continue there.
+- Name a new branch clearly for the work (e.g. `fix/…`, `feat/…`). Prefer the repo’s existing naming style.
+- Only switch, rename, or delete branches when the user asks, except for checking out the already-open unfinished feature branch as above.
 - Commit / push / PR only when the user asks.

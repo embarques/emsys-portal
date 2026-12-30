@@ -20,6 +20,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { ConfirmDeleteDialog } from "@/components/app-shell/confirm-delete-dialog";
 import { useFeedback } from "@/components/app-shell/feedback-provider";
 import { Button } from "@/components/ui/button";
 import {
@@ -965,6 +966,7 @@ function InvoiceLineItemsWizardEditor({
     committedItems.length === 0 ? createEmptyInvoiceLineItem() : null,
   );
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [focusDescription, setFocusDescription] = useState(committedItems.length === 0);
   const clearFocusDescription = useCallback(() => setFocusDescription(false), []);
   const activeDraft = draft ?? createEmptyInvoiceLineItem();
@@ -1207,7 +1209,7 @@ function InvoiceLineItemsWizardEditor({
           moveUpLabel={labels.moveUpLabel}
           moveDownLabel={labels.moveDownLabel}
           onEdit={startEdit}
-          onRemove={removeCommittedItem}
+          onRemove={setPendingDeleteId}
           onMove={moveCommittedItem}
         />
         <WizardLineItemsTable
@@ -1225,7 +1227,7 @@ function InvoiceLineItemsWizardEditor({
           moveUpLabel={labels.moveUpLabel}
           moveDownLabel={labels.moveDownLabel}
           onEdit={startEdit}
-          onRemove={removeCommittedItem}
+          onRemove={setPendingDeleteId}
           onMove={moveCommittedItem}
         />
         {!isDraftOpen ? (
@@ -1243,6 +1245,19 @@ function InvoiceLineItemsWizardEditor({
           </Button>
         ) : null}
       </section>
+      <ConfirmDeleteDialog
+        open={pendingDeleteId !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteId(null);
+        }}
+        title={t("common.dialogs.confirmRemoveTitle", { item: t("common.dialogs.items.lineItem") })}
+        description={t("common.dialogs.confirmRemoveDescription", { item: t("common.dialogs.items.lineItem") })}
+        onConfirm={() => {
+          if (!pendingDeleteId) return;
+          removeCommittedItem(pendingDeleteId);
+          setPendingDeleteId(null);
+        }}
+      />
     </div>
   );
 }
@@ -1264,6 +1279,7 @@ export function InvoiceLineItemsEditor({
     isWizard ? wizardInputFieldProps(value) : { className: undefined };
   const labelClass = isWizard ? "text-xs font-normal text-muted-foreground" : undefined;
   const [focusItemId, setFocusItemId] = useState<string | null>(null);
+  const [pendingDeleteIndex, setPendingDeleteIndex] = useState<number | null>(null);
   const clearFocusItemId = useCallback(() => setFocusItemId(null), []);
   // Merchandise quick-edit: dialog focus recovery can land on the first description
   // and open the catalog. Clear that so the user picks quantity, price, or description.
@@ -1399,7 +1415,7 @@ export function InvoiceLineItemsEditor({
                 moveDownLabel={labels.moveDownLabel}
                 dragToReorderLabel={labels.dragToReorderLabel}
                 onMove={moveLineItem}
-                onRemove={removeLineItem}
+                onRemove={setPendingDeleteIndex}
                 onUpdate={updateLineItem}
                 onChangeDescription={changeDescription}
                 onLoadCatalogItem={loadCatalogItem}
@@ -1447,6 +1463,19 @@ export function InvoiceLineItemsEditor({
           </div>
         )}
       </div>
+      <ConfirmDeleteDialog
+        open={pendingDeleteIndex !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteIndex(null);
+        }}
+        title={t("common.dialogs.confirmRemoveTitle", { item: t("common.dialogs.items.lineItem") })}
+        description={t("common.dialogs.confirmRemoveDescription", { item: t("common.dialogs.items.lineItem") })}
+        onConfirm={() => {
+          if (pendingDeleteIndex == null) return;
+          removeLineItem(pendingDeleteIndex);
+          setPendingDeleteIndex(null);
+        }}
+      />
     </div>
   );
 }

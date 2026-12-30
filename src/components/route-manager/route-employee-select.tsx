@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { X } from "lucide-react";
 
+import { ConfirmDeleteDialog } from "@/components/app-shell/confirm-delete-dialog";
 import { Button } from "@/components/ui/button";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -38,6 +39,7 @@ export function RouteEmployeeSelect({
   const { t } = useTranslation();
   const [employeeQuery, setEmployeeQuery] = useState("");
   const [pickerValue, setPickerValue] = useState("");
+  const [pendingRemoveId, setPendingRemoveId] = useState<number | null>(null);
   const debouncedEmployeeQuery = useDebouncedValue(employeeQuery, 300).trim();
   const selectedIds = useMemo(() => new Set(value.map((employee) => employee.id)), [value]);
   const normalizedBranchCode = branchCode?.trim() ?? "";
@@ -159,7 +161,7 @@ export function RouteEmployeeSelect({
                   variant="ghost"
                   size="icon"
                   className="size-8 shrink-0 text-muted-foreground hover:text-destructive"
-                  onClick={() => removeEmployee(employee.id)}
+                  onClick={() => setPendingRemoveId(employee.id)}
                   aria-label={t("routes.form.removeCrewMember", { name: employee.name })}
                 >
                   <X className="size-4" />
@@ -173,6 +175,19 @@ export function RouteEmployeeSelect({
       ) : null}
 
       {error ? <p className="text-xs text-destructive">{error}</p> : null}
+      <ConfirmDeleteDialog
+        open={pendingRemoveId !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingRemoveId(null);
+        }}
+        title={t("common.dialogs.confirmRemoveTitle", { item: t("common.dialogs.items.crewMember") })}
+        description={t("common.dialogs.confirmRemoveDescription", { item: t("common.dialogs.items.crewMember") })}
+        onConfirm={() => {
+          if (pendingRemoveId == null) return;
+          removeEmployee(pendingRemoveId);
+          setPendingRemoveId(null);
+        }}
+      />
     </div>
   );
 }

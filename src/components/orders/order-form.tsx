@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 
 import { useFormEnterNavigation } from "@/hooks/use-form-enter-navigation";
 
+import { ConfirmDeleteDialog } from "@/components/app-shell/confirm-delete-dialog";
 import { FieldEntityActions } from "@/components/forms/field-entity-actions";
 import { FormBody, FormFooterNoticeMessage, FormSection } from "@/components/forms/form-shell";
 import { wizardInputFieldProps, wizardSelectClassNameFor } from "@/components/invoices/invoice-wizard-styles";
@@ -137,6 +138,7 @@ export function OrderForm({
   const [formPhase, setFormPhase] = useState<FormPhase>("details");
   const [receiverToFocus, setReceiverToFocus] = useState<string | null>(null);
   const [addAddressTarget, setAddAddressTarget] = useState<AddAddressTarget | null>(null);
+  const [pendingDeleteReceiverKey, setPendingDeleteReceiverKey] = useState<string | null>(null);
   const receiverPanelRef = useRef<HTMLDivElement>(null);
   const addReceiverButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -444,7 +446,7 @@ export function OrderForm({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  onClick={() => removeReceiver(row.key)}
+                  onClick={() => setPendingDeleteReceiverKey(row.key)}
                   aria-label={t("orders.form.partyActions.removeReceiver", { number: index + 1 })}
                 >
                   <X className="size-4" />
@@ -743,6 +745,19 @@ export function OrderForm({
           if (!nextOpen) setAddAddressTarget(null);
         }}
         onAddressAdded={handleAddressAdded}
+      />
+      <ConfirmDeleteDialog
+        open={pendingDeleteReceiverKey !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteReceiverKey(null);
+        }}
+        title={t("common.dialogs.confirmRemoveTitle", { item: t("common.dialogs.items.receiver") })}
+        description={t("common.dialogs.confirmRemoveDescription", { item: t("common.dialogs.items.receiver") })}
+        onConfirm={() => {
+          if (!pendingDeleteReceiverKey) return;
+          removeReceiver(pendingDeleteReceiverKey);
+          setPendingDeleteReceiverKey(null);
+        }}
       />
     </>
   );

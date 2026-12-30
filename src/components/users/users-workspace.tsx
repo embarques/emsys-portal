@@ -51,6 +51,7 @@ import {
   TableDirectoryToolbar,
   TableFilterPanel,
 } from "@/components/app-shell/table-directory-toolbar";
+import { DirectoryBranchFilterSelect } from "@/components/app-shell/directory-branch-filter-select";
 import { countCompleteFilterRows } from "@/lib/table/filter-builder";
 import {
   buildTableSelectionResetKey,
@@ -63,9 +64,12 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { normalizeApiError } from "@/lib/api/axios";
 import { formatAuditDateTime } from "@/lib/audit/display";
 import { formatBranchFilterLabel } from "@/lib/branches/display";
+import {
+  omitBranchFilterFields,
+  omitBranchFilterRows,
+} from "@/lib/branches/directory-branch-filters";
 import { useDirectoryBranchFilter } from "@/lib/branches/hooks/use-directory-branch-filter";
 import { sameBranchCode } from "@/lib/branches/user-branch";
-import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useTranslation } from "@/lib/i18n";
 import { formatFormMutationError } from "@/lib/errors";
 import type { DataTableColumn } from "@/lib/table/types";
@@ -110,7 +114,7 @@ const defaultFilters: UserFilterState = {
 export function UsersWorkspace() {
   const { t } = useTranslation();
   const userLabels = useUserLabels();
-  const userFilterFields = useUserFilterFields();
+  const localizedUserFilterFields = useUserFilterFields();
   const {
     branchCode,
     selectValue,
@@ -142,17 +146,26 @@ export function UsersWorkspace() {
     return branches.find((branch) => sameBranchCode(branch.code, code))?.id;
   }, [branchCode, branches]);
 
+  const userFilterFields = useMemo(
+    () => omitBranchFilterFields(localizedUserFilterFields, canSelectAnyBranch),
+    [canSelectAnyBranch, localizedUserFilterFields],
+  );
+  const userFilterRows = useMemo(
+    () => omitBranchFilterRows(filters.rows, canSelectAnyBranch),
+    [canSelectAnyBranch, filters.rows],
+  );
+
   const listParams = useMemo(
     () =>
       buildUserListParams({
         page,
         limit: pageLimit,
         query: debouncedQuery,
-        rows: filters.rows,
+        rows: userFilterRows,
         sort,
         branchId: selectedBranchId,
       }),
-    [debouncedQuery, filters.rows, page, pageLimit, selectedBranchId, sort],
+    [debouncedQuery, page, pageLimit, selectedBranchId, sort, userFilterRows],
   );
 
   const { data, isLoading, isError, error, isFetching } = useUsers(listParams, {
@@ -179,7 +192,7 @@ export function UsersWorkspace() {
     createUserMutation.isPending || updateUserMutation.isPending || deactivateUserMutation.isPending;
 
   useTableSelectionReset(
-    buildTableSelectionResetKey(debouncedQuery, filters.rows, branchCode),
+    buildTableSelectionResetKey(debouncedQuery, userFilterRows, branchCode),
     setSelectedIds,
   );
 
@@ -423,7 +436,7 @@ export function UsersWorkspace() {
 
   const columnVisibility = useApiTableColumns("users", tableColumns, USER_API_TABLE_FIELDS);
   const listErrorMessage = isError ? normalizeApiError(error).message : null;
-  const activeFilterCount = countCompleteFilterRows(filters.rows, userFilterFields);
+  const activeFilterCount = countCompleteFilterRows(userFilterRows, userFilterFields);
   const hasActiveFilters = Boolean(filters.query.trim()) || activeFilterCount > 0;
   const hasBranchScope = Boolean(selectedBranchId);
   const listSummary = formatPaginatedListSummary(
@@ -445,7 +458,7 @@ export function UsersWorkspace() {
       resultSummary={listSummary}
       presets={{
         storageKey: "users",
-        rows: filters.rows,
+        rows: userFilterRows,
         fields: userFilterFields,
         onApply: (rows) => {
           setFilters((current) => ({ ...current, rows }));
@@ -461,9 +474,20 @@ export function UsersWorkspace() {
           : undefined
       }
     >
+      <DirectoryBranchFilterSelect
+        id="users-branch-filter"
+        canSelectAnyBranch={canSelectAnyBranch}
+        value={selectValue}
+        options={branchOptions}
+        loading={branchesLoading}
+        onValueChange={(nextBranchCode) => {
+          setBranchCode(nextBranchCode);
+          setPage(1);
+        }}
+      />
       <TableAdvancedFilterBuilder
         open={filtersOpen}
-        rows={filters.rows}
+        rows={userFilterRows}
         fields={userFilterFields}
         dynamicOptions={{
           branches: branchesLoading ? [] : branchFilterOptions,
@@ -535,37 +559,14 @@ export function UsersWorkspace() {
               <DirectoryInsightsToggle open={insightsOpen} onOpenChange={setInsightsOpen} />
             }
             search={
-              <div className="flex min-w-0 flex-1 items-center gap-2">
-                <div className="min-w-0 flex-1">
-                  <TableSearchInput
-                    value={filters.query}
-                    onChange={(query) => {
-                      setFilters((current) => ({ ...current, query }));
-                      setPage(1);
-                    }}
-                    placeholder={t("users.search.placeholder")}
-                  />
-                </div>
-                {canSelectAnyBranch ? (
-                  <SearchableSelect
-                    id="users-branch-filter"
-                    aria-label={t("routes.table.branchFilter")}
-                    value={selectValue}
-                    onValueChange={(nextBranchCode) => {
-                      setBranchCode(nextBranchCode);
-                      setPage(1);
-                    }}
-                    options={branchOptions}
-                    loading={branchesLoading}
-                    loadingMessage={t("common.loading")}
-                    placeholder={t("routes.table.branchFilter")}
-                    searchPlaceholder={t("routes.table.branchFilterSearch")}
-                    truncateSelection={false}
-                    fitToOptions
-                    className="max-w-full shrink-0"
-                  />
-                ) : null}
-              </div>
+              <TableSearchInput
+                value={filters.query}
+                onChange={(query) => {
+                  setFilters((current) => ({ ...current, query }));
+                  setPage(1);
+                }}
+                placeholder={t("users.search.placeholder")}
+              />
             }
             filterPanel={filtersPanel}
           />

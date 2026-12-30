@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ComponentType,
-  type ReactNode,
-} from "react";
+import { type ComponentType, type ReactNode } from "react";
 import { ArrowLeft, Sparkles } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -151,7 +145,7 @@ export function DirectoryInsightsShell({
   return (
     <div
       className={cn(
-        "flex h-full min-h-[22rem] flex-col overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm",
+        "flex flex-col overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm",
         className,
       )}
     >
@@ -172,7 +166,7 @@ export function DirectoryInsightsShell({
         {headerAction}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto p-5">{children}</div>
+      <div className="p-5">{children}</div>
     </div>
   );
 }
@@ -324,43 +318,19 @@ export function DirectoryInsightsFlip({
   className,
   title,
 }: DirectoryInsightsFlipProps) {
-  const frontRef = useRef<HTMLDivElement>(null);
-  const [frontHeight, setFrontHeight] = useState<number | undefined>();
-
-  useLayoutEffect(() => {
-    const node = frontRef.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (!entry || open) return;
-      setFrontHeight(entry.contentRect.height);
-    });
-
-    observer.observe(node);
-    setFrontHeight(node.getBoundingClientRect().height);
-
-    return () => observer.disconnect();
-  }, [open, children]);
-
   return (
-    <div
-      className={cn("[perspective:1600px]", className)}
-      style={frontHeight ? { minHeight: frontHeight } : undefined}
-    >
+    <div className={cn("[perspective:1600px]", className)}>
       <div
         className={cn(
           "relative w-full transition-transform duration-500 [transform-style:preserve-3d] motion-reduce:transition-none",
           open && "[transform:rotateY(180deg)]",
         )}
-        style={frontHeight ? { minHeight: frontHeight } : undefined}
       >
         <div
-          ref={frontRef}
           aria-hidden={open}
           className={cn(
             "[backface-visibility:hidden]",
-            open && "pointer-events-none",
+            open && "pointer-events-none absolute inset-x-0 top-0",
           )}
         >
           {children}
@@ -369,8 +339,8 @@ export function DirectoryInsightsFlip({
         <div
           aria-hidden={!open}
           className={cn(
-            "absolute inset-0 [backface-visibility:hidden] [transform:rotateY(180deg)]",
-            !open && "pointer-events-none",
+            "[backface-visibility:hidden] [transform:rotateY(180deg)]",
+            open ? "relative" : "pointer-events-none absolute inset-0",
           )}
         >
           {insights ?? (

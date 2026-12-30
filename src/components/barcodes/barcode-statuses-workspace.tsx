@@ -49,7 +49,6 @@ export function BarcodeStatusesWorkspace() {
     openCreate,
     openEdit,
     save,
-    remove,
     deleteRecord,
   } = useBarcodeStatusesWorkspace();
   const [viewStatus, setViewStatus] = useState<BarcodeStatusOption | null>(null);
@@ -147,7 +146,7 @@ export function BarcodeStatusesWorkspace() {
         onEdit={handleEdit}
         onDelete={(status) => {
           setViewStatus(null);
-          void remove(status);
+          bulkDelete.request([status]);
         }}
         deleteDisabled={isDeleting}
       />

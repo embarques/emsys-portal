@@ -16,6 +16,7 @@ import {
   useFormEnterNavigation,
 } from "@/hooks/use-form-enter-navigation";
 import { useIsGoogleMapsConfigured } from "@/lib/company/hooks/use-current-company";
+import { ConfirmDeleteDialog } from "@/components/app-shell/confirm-delete-dialog";
 import { FormBody, FormFooter, FormSection } from "@/components/forms/form-shell";
 import { PhoneListEditor } from "@/components/phones/phone-list-editor";
 import {
@@ -202,6 +203,7 @@ export function CustomerForm({
   const [pendingPhoneFocusIndex, setPendingPhoneFocusIndex] = useState<number | null>(
     () => initialState.pendingPhoneFocusIndex,
   );
+  const [pendingDeleteAddressIndex, setPendingDeleteAddressIndex] = useState<number | null>(null);
   const previousEntryNonce = useRef(entryNonce);
   const errorMessage = formError ?? externalError;
   const handleEnterNavigation = useFormEnterNavigation();
@@ -837,7 +839,7 @@ export function CustomerForm({
                                 aria-label={t("customers.form.address.remove")}
                                 title={t("customers.form.address.remove")}
                                 className="size-7 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                                onClick={() => removeAddress(index)}
+                                onClick={() => setPendingDeleteAddressIndex(index)}
                               >
                                 <Trash2 className="size-4" />
                               </Button>
@@ -879,6 +881,19 @@ export function CustomerForm({
         submitLabel={submitLabel}
         isSubmitting={isSubmitting}
         onCancel={onCancel}
+      />
+      <ConfirmDeleteDialog
+        open={pendingDeleteAddressIndex !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteAddressIndex(null);
+        }}
+        title={t("common.dialogs.confirmRemoveTitle", { item: t("common.dialogs.items.address") })}
+        description={t("common.dialogs.confirmRemoveDescription", { item: t("common.dialogs.items.address") })}
+        onConfirm={() => {
+          if (pendingDeleteAddressIndex == null) return;
+          removeAddress(pendingDeleteAddressIndex);
+          setPendingDeleteAddressIndex(null);
+        }}
       />
     </form>
   );

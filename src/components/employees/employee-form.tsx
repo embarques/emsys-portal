@@ -9,7 +9,7 @@ import { useAllBranchOptions } from "@/lib/branches/hooks/use-branches";
 import { useCanSelectAnyBranch } from "@/lib/branches/hooks/use-can-select-any-branch";
 import { resolveUserBranchRef } from "@/lib/branches/user-branch";
 import { MapPin, Phone, Plus, Pencil, User as UserIcon } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { PermissionGuard } from "@/lib/auth/guards/permission-guard";
@@ -41,6 +41,7 @@ import { useCreateUser, useCurrentUser, useUpdateUser, useUserPicker } from "@/l
 import { useIsGoogleMapsConfigured } from "@/lib/company/hooks/use-current-company";
 import { createEmptyUserForm, type User, type UserFormValues, userToFormValues } from "@/lib/users/types";
 import {
+  areEmployeeFormValuesEquivalent,
   createEmptyEmployeeForm,
   type EmployeeAddress,
   type EmployeeFormValues,
@@ -79,10 +80,11 @@ export function EmployeeForm({
   const createUserMutation = useCreateUser();
   const updateUserMutation = useUpdateUser();
   const branchesQuery = useAllBranchOptions();
-  const { control, reset, setValue, getValues, handleSubmit, formState: { errors } } = useForm<EmployeeFormValues>({
+  const { control, reset, setValue, getValues, handleSubmit, formState: { dirtyFields, errors } } = useForm<EmployeeFormValues>({
     defaultValues: initialValues ?? createEmptyEmployeeForm(),
     resolver: zodResolver(employeeFormSchema),
   });
+  const previousInitialValues = useRef(initialValues);
   const values = useWatch({ control }) as EmployeeFormValues;
   const usersQuery = useUserPicker(200, {
     active: true,
@@ -108,9 +110,17 @@ export function EmployeeForm({
   const handleEnterNavigation = useFormEnterNavigation();
 
   useEffect(() => {
-    reset(initialValues ?? createEmptyEmployeeForm());
-    setManualAddressEntry(false);
-  }, [initialValues, reset]);
+    const previous = previousInitialValues.current;
+    if (initialValues === previous || (initialValues && previous && areEmployeeFormValuesEquivalent(initialValues, previous))) {
+      return;
+    }
+    previousInitialValues.current = initialValues;
+    // Catalog renames refresh the employee from the API while the form is open.
+    reset(initialValues ?? createEmptyEmployeeForm(), {
+      keepDirtyValues: isEditing && Object.keys(dirtyFields).length > 0,
+    });
+    if (!isEditing) setManualAddressEntry(false);
+  }, [dirtyFields, initialValues, isEditing, reset]);
 
   const branches = useMemo(() => branchesQuery.data ?? [], [branchesQuery.data]);
   const userBranchRef = resolveUserBranchRef(currentUserQuery.data?.branch, branches);

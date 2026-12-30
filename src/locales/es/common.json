@@ -204,7 +204,24 @@
     "deleteOneTitle": "¿Eliminar {{entity}}?",
     "deleteManyTitle": "¿Eliminar {{entities}}?",
     "deleteOneDescription": "Esto eliminará permanentemente {{name}}. {{cannotBeUndone}}",
-    "deleteManyDescription": "Esto eliminará permanentemente {{count}} {{entities}} seleccionados. {{cannotBeUndone}}"
+    "deleteManyDescription": "Esto eliminará permanentemente {{count}} {{entities}} seleccionados. {{cannotBeUndone}}",
+    "confirmRemoveTitle": "¿Eliminar {{item}}?",
+    "confirmRemoveDescription": "Esto quitará {{item}}.",
+    "items": {
+      "phone": "el teléfono",
+      "address": "la dirección",
+      "lineItem": "el artículo",
+      "comment": "el comentario",
+      "city": "la ciudad o código postal",
+      "line": "la línea",
+      "contact": "el contacto",
+      "payment": "el pago",
+      "reference": "la referencia",
+      "receiver": "el destinatario",
+      "crewMember": "el miembro de la tripulación",
+      "employee": "el empleado",
+      "priceGroup": "el grupo de precios"
+    }
   },
   "apiColumns": {
     "IDNumber": "Número de identificación",

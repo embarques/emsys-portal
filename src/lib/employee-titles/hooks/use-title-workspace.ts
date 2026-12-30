@@ -47,7 +47,6 @@ export function useTitleWorkspace(options: { onSaved?: (item: EmployeeTitle) => 
     } catch (cause) { setError(normalizeApiError(cause).message); }
   });
   async function remove(item: EmployeeTitle) {
-    if (!window.confirm(t("employeeTitles.confirmDelete", { name: item.name }))) return;
     try {
       await mutations.remove.mutateAsync(item.id);
       feedback.notifyDeleted(t("employeeTitles.entity"), 1);
